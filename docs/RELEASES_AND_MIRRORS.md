@@ -44,9 +44,9 @@
 
 | Платформа | Версия | Файл в `/releases/` | Размер | Формат / Архитектура | Сборка |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **macOS** | `v1.0.0` | `Parhelio-Launcher-1.0.0-macos-arm64.dmg` | `4.40 МБ` (`4,613,819 B`) | Apple Silicon (`arm64`) `.dmg` (ad-hoc `codesign --deep`) | Локально + GitHub Actions |
-| **Windows** | `v1.0.0` | `Parhelio-Launcher-1.0.0-windows-x64.exe` | `3.11 МБ` (`3,266,052 B`) | `x86_64` NSIS Installer `.exe` | GitHub Actions (`windows-latest`) |
-| **Linux** | `v1.0.0` | `Parhelio-Launcher-1.0.0-linux-x64.AppImage` | `84.1 МБ` (`88,185,336 B`) | `x86_64` portable `.AppImage` | GitHub Actions (`ubuntu-latest`) |
+| **macOS** | `v1.1.0` | `Parhelio-Launcher-1.1.0-macos-arm64.dmg` | `5.10 МБ` (`5,352,616 B`) | Apple Silicon (`arm64`) `.dmg` (ad-hoc `codesign --deep`) | Локально + GitHub Actions |
+| **Windows** | `v1.1.0` | `Parhelio-Launcher-1.1.0-windows-x64.exe` | `3.83 МБ` (`4,013,242 B`) | `x86_64` NSIS Installer `.exe` | GitHub Actions (`windows-latest`) |
+| **Linux** | `v1.1.0` | `Parhelio-Launcher-1.1.0-linux-x64.AppImage` | `84.8 МБ` (`88,898,040 B`) | `x86_64` portable `.AppImage` | GitHub Actions (`ubuntu-latest`) |
 
 ---
 
