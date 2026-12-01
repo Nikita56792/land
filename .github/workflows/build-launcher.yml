@@ -7,6 +7,7 @@ on:
     paths:
       - "launcher/**"
       - "shared/**"
+      - ".github/workflows/build-launcher.yml"
   workflow_dispatch:
 
 permissions:
@@ -74,9 +75,8 @@ jobs:
             libssl-dev \
             pkg-config
 
-      - name: Install launcher npm dependencies
-        working-directory: launcher
-        run: npm ci
+      - name: Install root and launcher npm dependencies
+        run: npm ci && npm --prefix launcher ci
 
       - name: Build Tauri launcher (${{ matrix.target }})
         working-directory: launcher
