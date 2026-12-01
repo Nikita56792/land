@@ -99,41 +99,6 @@ export const STUDIO_INFO = {
   locationNote: 'Parhelio · Независимые порты для Wii U и софт для Mac',
 };
 
-export const DONATE_METHODS = {
-  ru: [
-    {
-      name: 'ЮMoney (Карты РФ · SberPay · Кошелёк)',
-      detail: 'Добровольный перевод на кофе, серверы и нейросети · 4100119696403242',
-      actionLabel: 'Перевести',
-      href: 'https://yoomoney.ru/to/4100119696403242',
-      valueToCopy: '4100119696403242',
-    },
-    {
-      name: 'Boosty (Разовый донат)',
-      detail: 'Альтернативный способ поддержки с карт РФ и из-за рубежа',
-      actionLabel: 'Открыть Boosty',
-      href: 'https://boosty.to/parhelios/donate',
-      valueToCopy: '',
-    },
-  ],
-  intl: [
-    {
-      name: 'Boosty — One-Time Donation',
-      detail: 'International cards & PayPal · voluntary support for Parhelio',
-      actionLabel: 'Donate on Boosty',
-      href: 'https://boosty.to/parhelios/donate',
-      valueToCopy: '',
-    },
-    {
-      name: 'Boosty — Parhelio Page',
-      detail: 'Follow updates or support monthly on boosty.to/parhelios',
-      actionLabel: 'Open Page',
-      href: 'https://boosty.to/parhelios',
-      valueToCopy: '',
-    },
-  ],
-};
-
 export const WIIU_PORTS: GamePort[] = [
   {
     id: 'minecraft-dualscreen',

@@ -272,7 +272,6 @@ pub async fn download_file(
     package_id: &str,
     file_name: &str,
     expected_size: u64,
-    mirror_preference: &str,
     destination_path: &str,
     dest_temp_path: &Path,
     cancel_flag: Arc<AtomicBool>,
@@ -290,7 +289,7 @@ pub async fn download_file(
             speed_bytes_per_sec: 0,
             eta_seconds: None,
             active_streams: 0,
-            mirror_id: mirror_preference.to_string(),
+            mirror_id: String::new(),
             mirror_name: "Выбор быстрого зеркала…".to_string(),
             extract_current: 0,
             extract_total: 0,
@@ -304,7 +303,7 @@ pub async fn download_file(
         return Err("Установка отменена пользователем (cancelled)".to_string());
     }
 
-    let ordered_mirrors = resolve_mirror_order(mirror_preference).await;
+    let ordered_mirrors = resolve_mirror_order().await;
     if ordered_mirrors.is_empty() {
         return Err("Список зеркал пуст".to_string());
     }
@@ -644,7 +643,8 @@ async fn download_chunk_with_failover(
                     || (status.is_success() && current_start == 0)
                 {
                     let mut stream = resp.bytes_stream();
-                    let mut write_buf: Vec<u8> = Vec::with_capacity(WRITE_BUFFER_THRESHOLD + 65_536);
+                    let mut write_buf: Vec<u8> =
+                        Vec::with_capacity(WRITE_BUFFER_THRESHOLD + 65_536);
                     let mut buf_offset = current_start;
 
                     while let Some(item) = stream.next().await {
@@ -689,14 +689,11 @@ async fn download_chunk_with_failover(
                                 // Flush whatever complete bytes we already received so resume continues seamlessly
                                 if !write_buf.is_empty() {
                                     let flush_data = std::mem::take(&mut write_buf);
-                                    let _ = positioned_file
-                                        .write_all_at(buf_offset, flush_data)
-                                        .await;
+                                    let _ =
+                                        positioned_file.write_all_at(buf_offset, flush_data).await;
                                 }
-                                attempt_failed = Some(format!(
-                                    "Обрыв потока на зеркале {}: {e}",
-                                    mirror.name
-                                ));
+                                attempt_failed =
+                                    Some(format!("Обрыв потока на зеркале {}: {e}", mirror.name));
                                 break;
                             }
                         }
@@ -715,10 +712,8 @@ async fn download_chunk_with_failover(
                         ));
                     }
                 } else {
-                    attempt_failed = Some(format!(
-                        "Зеркало {} вернуло HTTP {}",
-                        mirror.name, status
-                    ));
+                    attempt_failed =
+                        Some(format!("Зеркало {} вернуло HTTP {}", mirror.name, status));
                 }
             }
             Err(e) => {

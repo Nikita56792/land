@@ -4,8 +4,6 @@ export type GameStatus = 'ready' | 'playable' | 'wip';
 
 export type TargetMode = 'sd_auto' | 'custom_apps' | 'custom_install';
 
-export type MirrorPreference = 'auto' | 'ru' | 'global';
-
 export type ThemeMode = 'light' | 'dark';
 
 export interface MirrorDef {
@@ -14,17 +12,6 @@ export interface MirrorDef {
   region: string;
   baseUrl: string;
   pingPath: string;
-}
-
-export interface MirrorStatus {
-  id: string;
-  name: string;
-  region: string;
-  baseUrl: string;
-  reachable: boolean;
-  latencyMs: number | null;
-  speedMbps: number | null;
-  recommended: boolean;
 }
 
 export interface GamePackage {
@@ -82,7 +69,6 @@ export interface InstallRequest {
   fileName: string;
   sizeBytes: number;
   wupFolderName?: string | null;
-  mirrorPreference: MirrorPreference;
   targetMode: TargetMode;
   targetPath: string;
 }

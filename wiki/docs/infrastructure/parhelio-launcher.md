@@ -70,7 +70,7 @@ description: "Архитектура кроссплатформенного ла
 ```mermaid
 flowchart TD
     UI["React 19 UI (launcher/src/App.tsx)"] -->|"invoke('get_catalog')"| Cat["catalog.rs: parhelio.ru -> global.parhelio.ru -> embedded JSON"]
-    UI -->|"invoke('probe_mirrors')"| Mir["mirrors.rs: /ping.txt + Range 512 KiB speed probe"]
+    DL -->|"Автовыбор зеркала"| Mir["mirrors.rs: /ping.txt + Range 512 KiB speed probe"]
     UI -->|"invoke('list_drives')"| Drv["drives.rs: sysinfo + OS rules + Wii U SD heuristic"]
     UI -->|"invoke('install_package')"| Inst["installer.rs: install_lock + free space check (+32 MiB)"]
     Inst -->|"Step 1"| DL["downloader.rs: 8 workers x 8 MiB HTTP Range + failover"]
@@ -96,7 +96,7 @@ flowchart TD
 1. **Проверка доступности и RTT:** запрос `GET /ping.txt` (`PING_TIMEOUT = 2500 мс`, `connect_timeout = 2000 мс`). Зеркало считается доступным только при HTTP 2xx и теле ответа, начинающемся с `ok`.
 2. **Замер пропускной способности:** если пинг пройден, выполняется запрос с заголовком `Range: bytes=0-524287` (`512 КиБ`, `SPEED_PROBE_TIMEOUT = 3500 мс`) к одному из эталонных объектов (`/releases/Kraken-0.4.0.pkg` или `/releases/BuckshotRoulette.wuhb`). При получении не менее `16 384 Б` вычисляется `speed_mbps` с округлением до `0.1 Мбит/с`.
 
-Рекомендуемое зеркало (`mark_recommended`) выбирается функцией `compare_mirror_quality`: приоритет имеет более высокая `speed_mbps`, а при равенстве или отсутствии замера скорости — меньшая задержка `latency_ms`. В режиме `auto` функция `resolve_mirror_order` строит упорядоченный список `[primary, fallback]`; при явном выборе `ru` или `global` выбранное зеркало ставится первым, а второе остаётся резервным.
+Рекомендуемое зеркало (`mark_recommended`) выбирается функцией `compare_mirror_quality`: приоритет имеет более высокая `speed_mbps`, а при равенстве или отсутствии замера скорости — меньшая задержка `latency_ms`. Лаунчер автоматически сохраняет порядок зеркал на пять минут. Если основной источник недоступен, загрузчик использует резервный.
 
 ### Многопоточная загрузка и позиционированная запись (`downloader.rs`)
 

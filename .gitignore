@@ -14,3 +14,6 @@ launcher/src-tauri/gen/
 wiki/node_modules/
 wiki/.docusaurus/
 wiki/build/
+public/docs/
+public/launcher/
+parhelio-edition/

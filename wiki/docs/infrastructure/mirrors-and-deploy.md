@@ -49,12 +49,10 @@ flowchart TD
     UserRU["Клиент РФ / СНГ"] -->|"HTTPS напрямую (DNS-only)"| YC["parhelio.ru (Yandex Object Storage)"]
     UserGL["Клиент вне РФ / СНГ"] -->|"Открывает parhelio.ru или global.parhelio.ru"| CFW["global.parhelio.ru (Cloudflare Workers Static Assets)"]
 
-    YC -->|"SmartMirror: ping.txt + TZ"| SM["Клиентский модуль src/lib/mirrors.ts"]
-    CFW -->|"SmartMirror: ping.txt + TZ"| SM
-
-    SM -->|"РФ / СНГ или R2 недоступен"| CloudRU["parhelio-dl.s3.cloud.ru (Cloud.ru Evolution S3)"]
-    SM -->|"Мир или Cloud.ru недоступен"| R2["dl.parhelio.ru (Cloudflare R2 EEUR)"]
-    SM -.->|"Не-РФ TZ и globalMs + 60ms быстрее ruMs"| CFW
+    YC --> SM["Страница загрузки"]
+    CFW --> SM
+    SM -->|"HEAD файла"| CloudRU["Cloud.ru"]
+    SM -->|"HEAD файла"| R2["Cloudflare R2"]
 
     Dev["Рабочая станция разработчика"] -->|"deploy-site.sh (rclone sync)"| YC
     Dev -->|"deploy-site.sh (wrangler deploy)"| CFW
@@ -64,35 +62,13 @@ flowchart TD
 
 ---
 
-## 2. Алгоритм клиентского выбора зеркала `SmartMirror`
+## 2. Как сайт выбирает зеркало
 
-Клиентская логика реализована в `src/lib/mirrors.ts` и предоставляется компонентам через React-хук `useSmartMirror()`.
+При открытии страницы загрузки браузер параллельно отправляет на оба зеркала запросы `HEAD` для каждого файла. Ссылка ведёт на зеркало, которое первым подтвердило наличие нужного пакета. Проверка получает заголовки ответа без загрузки самого файла.
 
-### Зондирование и классификация клиента
+Успешный выбор действует пять минут для этого файла. Если нажать ссылку во время проверки, загрузка дождётся результата. Общий таймаут составляет 2,8 секунды. Если оба зеркала ответили ошибкой, страница сообщает о недоступности файла. Когда браузер не может прочитать ответы, сохраняется прямая ссылка на одно из непроверенных зеркал.
 
-1. При первом монтировании `startMirrorProbe()` запускает параллельный `Promise.all` к двум контрольным файлам `/ping.txt` (3 байта `ok\n`, `mode: 'cors'`, `cache: 'no-store'`):
-   - РФ: `https://parhelio-dl.s3.cloud.ru/ping.txt`
-   - Мир: `https://dl.parhelio.ru/ping.txt`
-2. Таймаут пробы ограничен `1900 мс` через `AbortController`. Зеркало считается исправным только при статусе HTTP 2xx и тексте ответа, начинающемся с `ok`; фактическая задержка фиксируется через `performance.now()`.
-3. Принадлежность к региону РФ/СНГ (`isLikelyRuCisClient`) определяется локально без внешних GeoIP-сервисов по набору из `43` часовых поясов IANA `RU_CIS_TIMEZONES` (`Intl.DateTimeFormat().resolvedOptions().timeZone`).
-
-### Правила выбора активного зеркала (`auto`)
-
-| Условие доступности | Выбранное зеркало (`detected`) |
-| :--- | :--- |
-| Доступно только `ru` (`ruOk && !globalOk`) | `ru` (прозрачный обход блокировки `dl.parhelio.ru`) |
-| Доступно только `global` (`!ruOk && globalOk`) | `global` |
-| Доступны оба, клиент открыл `global.parhelio.ru` | `global` |
-| Доступны оба, `isLikelyRuCisClient() == true` и `ruMs` не превышает `globalMs + 120 мс` | `ru` |
-| Доступны оба в остальных случаях | Зеркало с меньшим измеренным `RTT` (`ruMs` против `globalMs`) |
-
-### Бесшовный редирект на глобальный контур
-
-Если клиент **вне** `RU_CIS_TIMEZONES` открывает `parhelio.ru` или `www.parhelio.ru` в режиме `auto`, `globalOk == true` и либо `ru` недоступно, либо `globalMs + 60 мс` меньше `ruMs`, выполняется `window.location.replace` на `https://global.parhelio.ru` с сохранением `pathname`, `search` и `hash`. Автопереход отключается:
-- URL-параметром `?stay=1` (запоминается в `sessionStorage` под ключом `parhelio_stay_host = "1"`);
-- ручным переключением зеркала (`Авто / РФ / Мир`), сохраняемым в `localStorage` под ключом `parhelio_mirror_pref`.
-
-Все ссылки на загрузку формируются единой функцией `buildReleaseUrl(mirror, fileName)` → `<base>/releases/<encodeURIComponent(fileName)>`.
+На публичном домене запросы идут из браузера к хранилищам. При локальном запуске через Vite запросы заголовков проходят через сервер предпросмотра на том же компьютере.
 
 ---
 

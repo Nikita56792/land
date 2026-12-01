@@ -5,10 +5,10 @@
   "scripts": {
     "docusaurus": "docusaurus",
     "start": "docusaurus start",
-    "build": "docusaurus build --out-dir ../dist/docs",
+    "build": "docusaurus build --out-dir ../public/docs",
     "swizzle": "docusaurus swizzle",
     "clear": "docusaurus clear",
-    "serve": "docusaurus serve --dir ../dist/docs"
+    "serve": "docusaurus serve --dir ../public/docs"
   },
   "dependencies": {
     "@docusaurus/core": "^3.7.0",

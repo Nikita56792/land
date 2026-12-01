@@ -108,7 +108,9 @@ async fn probe_single_mirror(client: &reqwest::Client, mirror: MirrorConfig) -> 
             .await;
 
         if let Ok(resp) = req_result {
-            if resp.status().is_success() {
+            if resp.status() == reqwest::StatusCode::PARTIAL_CONTENT
+                && resp.content_length().is_some_and(|len| len <= 524288)
+            {
                 let transfer_start = Instant::now();
                 if let Ok(bytes) = resp.bytes().await {
                     if bytes.len() >= 16_384 {
@@ -209,41 +211,31 @@ fn compare_latency(a: Option<u64>, b: Option<u64>) -> Ordering {
 }
 
 /// Resolves ordered primary + optional fallback mirrors for a download request.
-pub async fn resolve_mirror_order(preference: &str) -> Vec<MirrorConfig> {
-    let all = default_mirrors();
-    match preference {
-        "ru" | "global" => {
-            let mut ordered = Vec::new();
-            if let Some(primary) = all.iter().find(|m| m.id == preference) {
-                ordered.push(primary.clone());
-            }
-            for other in &all {
-                if other.id != preference {
-                    ordered.push(other.clone());
-                }
-            }
-            ordered
-        }
-        _ => {
-            let statuses = probe_all_mirrors().await;
-            let mut reachable: Vec<MirrorStatus> =
-                statuses.into_iter().filter(|s| s.reachable).collect();
-            reachable.sort_by(|a, b| compare_mirror_quality(b, a));
-
-            let mut ordered = Vec::new();
-            for status in &reachable {
-                if let Some(cfg) = all.iter().find(|m| m.id == status.id) {
-                    ordered.push(cfg.clone());
-                }
-            }
-            for cfg in all {
-                if !ordered.iter().any(|m| m.id == cfg.id) {
-                    ordered.push(cfg);
-                }
-            }
-            ordered
+pub async fn resolve_mirror_order() -> Vec<MirrorConfig> {
+    const CACHE_LIFETIME: Duration = Duration::from_secs(300);
+    static CACHE: tokio::sync::Mutex<Option<(Instant, Vec<MirrorConfig>)>> =
+        tokio::sync::Mutex::const_new(None);
+    let mut cache = CACHE.lock().await;
+    if let Some((tested_at, order)) = cache.as_ref() {
+        if tested_at.elapsed() < CACHE_LIFETIME {
+            return order.clone();
         }
     }
+
+    let mut statuses = probe_all_mirrors().await;
+    statuses.retain(|status| status.reachable);
+    statuses.sort_by(|a, b| compare_mirror_quality(b, a));
+    let mut mirrors = default_mirrors();
+    mirrors.sort_by_key(|mirror| {
+        statuses
+            .iter()
+            .position(|status| status.id == mirror.id)
+            .unwrap_or(usize::MAX)
+    });
+    if !statuses.is_empty() {
+        *cache = Some((Instant::now(), mirrors.clone()));
+    }
+    mirrors
 }
 
 #[cfg(test)]

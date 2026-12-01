@@ -1,0 +1,34 @@
+.support-links {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.support-links summary {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: inherit;
+  font-weight: 500;
+  cursor: pointer;
+  list-style: none;
+}
+.support-links summary::-webkit-details-marker {
+  display: none;
+}
+.support-links summary:hover,
+.support-links a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.support-links > div {
+  display: flex;
+  gap: 15px;
+  padding: 7px 0 0 23px;
+}
+.support-links a {
+  font-size: 14px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}

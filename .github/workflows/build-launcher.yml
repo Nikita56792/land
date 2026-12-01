@@ -6,6 +6,7 @@ on:
       - main
     paths:
       - "launcher/**"
+      - "shared/**"
   workflow_dispatch:
 
 permissions:
@@ -26,17 +27,17 @@ jobs:
             os_label: macOS Apple Silicon
             target: aarch64-apple-darwin
             bundle: app
-            artifact_name: Parhelio-Launcher-1.0.0-macos-arm64.dmg
+            artifact_name: Parhelio-Launcher-1.1.0-macos-arm64.dmg
           - os: windows-latest
             os_label: Windows x64
             target: x86_64-pc-windows-msvc
             bundle: nsis
-            artifact_name: Parhelio-Launcher-1.0.0-windows-x64.exe
+            artifact_name: Parhelio-Launcher-1.1.0-windows-x64.exe
           - os: ubuntu-latest
             os_label: Linux x64
             target: x86_64-unknown-linux-gnu
             bundle: appimage
-            artifact_name: Parhelio-Launcher-1.0.0-linux-x64.AppImage
+            artifact_name: Parhelio-Launcher-1.1.0-linux-x64.AppImage
 
     runs-on: ${{ matrix.os }}
 

@@ -26,8 +26,7 @@ pub struct InstallRequest {
     pub size_bytes: u64,
     #[serde(default)]
     pub wup_folder_name: Option<String>,
-    pub mirror_preference: String, // "auto" | "ru" | "global"
-    pub target_mode: String,       // "sd_auto" | "custom_apps" | "custom_install" | "custom_wuhb_dir" | "custom_wup_dir"
+    pub target_mode: String, // "sd_auto" | "custom_apps" | "custom_install" | "custom_wuhb_dir" | "custom_wup_dir"
     pub target_path: String,
 }
 
@@ -164,10 +163,7 @@ pub fn sanitize_zip_entry_path(
     }
 
     // Filter macOS & Windows metadata junk
-    if segments
-        .iter()
-        .any(|s| s.eq_ignore_ascii_case("__MACOSX"))
-    {
+    if segments.iter().any(|s| s.eq_ignore_ascii_case("__MACOSX")) {
         return Ok(None);
     }
     if let Some(&file_name) = segments.last() {
@@ -180,9 +176,7 @@ pub fn sanitize_zip_entry_path(
     }
 
     // Prevent double install/install/ nesting
-    if dest_ends_with_install
-        && segments.len() >= 2
-        && segments[0].eq_ignore_ascii_case("install")
+    if dest_ends_with_install && segments.len() >= 2 && segments[0].eq_ignore_ascii_case("install")
     {
         segments.remove(0);
     }
@@ -197,9 +191,7 @@ pub fn sanitize_zip_entry_path(
         match comp {
             Component::Normal(_) => {}
             _ => {
-                return Err(format!(
-                    "Небезопасный компонент пути в архиве: {raw_name}"
-                ));
+                return Err(format!("Небезопасный компонент пути в архиве: {raw_name}"));
             }
         }
     }
@@ -303,7 +295,6 @@ pub async fn install_package(
         &request.package_id,
         &request.file_name,
         request.size_bytes,
-        &request.mirror_preference,
         &dest_display,
         &temp_file_path,
         Arc::clone(&cancel_flag),
@@ -329,7 +320,7 @@ pub async fn install_package(
                     speed_bytes_per_sec: 0,
                     eta_seconds: None,
                     active_streams: 0,
-                    mirror_id: request.mirror_preference.clone(),
+                    mirror_id: String::new(),
                     mirror_name: String::new(),
                     extract_current: 0,
                     extract_total: 0,
@@ -370,7 +361,10 @@ pub async fn install_package(
         )
         .await
     } else {
-        Err(format!("Неподдерживаемый формат пакета: {}", request.format))
+        Err(format!(
+            "Неподдерживаемый формат пакета: {}",
+            request.format
+        ))
     };
 
     match install_outcome {
@@ -661,17 +655,15 @@ async fn extract_wup_zip_to_destination(
 
             let out_path = extract_root.join(rel_path);
             if let Some(parent) = out_path.parent() {
-                fs::create_dir_all(parent).map_err(|e| {
-                    format!("Не удалось создать папку {}: {e}", parent.display())
-                })?;
+                fs::create_dir_all(parent)
+                    .map_err(|e| format!("Не удалось создать папку {}: {e}", parent.display()))?;
             }
 
             let mut entry = archive
                 .by_index(*zip_idx)
                 .map_err(|e| format!("Ошибка чтения файла из ZIP: {e}"))?;
-            let mut out_file = File::create(&out_path).map_err(|e| {
-                format!("Не удалось создать файл {}: {e}", out_path.display())
-            })?;
+            let mut out_file = File::create(&out_path)
+                .map_err(|e| format!("Не удалось создать файл {}: {e}", out_path.display()))?;
 
             let display_file = rel_path.to_string_lossy().to_string();
 

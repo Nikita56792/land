@@ -78,8 +78,9 @@ const config: Config = {
     navbar: {
       title: 'PARHELIO',
       logo: {
-        alt: 'Parhelio',
+        alt: '',
         src: 'img/mark.svg',
+        href: '/#home',
       },
       items: [
         {
@@ -149,7 +150,6 @@ const config: Config = {
           ],
         },
       ],
-      copyright: `Parhelio · Техническая документация на базе Docusaurus (MIT) · parhelio.ru`,
     },
     prism: {
       theme: prismThemes.github,
