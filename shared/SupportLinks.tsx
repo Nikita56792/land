@@ -9,8 +9,10 @@ const services = [
 
 export function SupportLinks({
   openExternal,
+  label = "На кофе и нейросети",
 }: {
   openExternal?: (url: string) => void;
+  label?: string;
 }) {
   function open(event: MouseEvent<HTMLAnchorElement>) {
     if (openExternal) {
@@ -22,7 +24,7 @@ export function SupportLinks({
     <details className="support-links">
       <summary>
         <Coffee size={16} aria-hidden="true" />
-        На кофе и нейросети
+        {label}
       </summary>
       <div>
         {services.map(([label, url]) => (

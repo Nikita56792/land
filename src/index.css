@@ -103,6 +103,7 @@ main:focus {
   align-items: center;
   position: relative;
   color: #565660;
+  white-space: nowrap;
 }
 .bar nav a:hover,
 .doc-link:hover,
@@ -131,6 +132,27 @@ main:focus {
 }
 .doc-link {
   margin-left: auto;
+  white-space: nowrap;
+}
+.lang-select {
+  appearance: none;
+  -webkit-appearance: none;
+  background: transparent
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23565660' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")
+    no-repeat right 8px center;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  color: #565660;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  line-height: 1.2;
+  padding: 8px 24px 8px 10px;
+  flex: none;
+}
+.lang-select:hover {
+  border-color: var(--violet);
+  color: var(--violet);
 }
 .launcher-link,
 .solid-link {
@@ -138,6 +160,7 @@ main:focus {
   color: white;
   padding: 10px 16px;
   border-radius: 6px;
+  white-space: nowrap;
 }
 .launcher-link:hover,
 .solid-link:hover {
@@ -378,10 +401,6 @@ time,
 .icon-kraken {
   background: #26314a;
   color: #bcd3e9;
-}
-.icon-fovea {
-  background: #d2eaf3;
-  color: #30597a;
 }
 .app-row p {
   font-size: 15px;
@@ -662,10 +681,20 @@ li {
   .bar nav {
     order: 3;
     width: 100%;
-    gap: 22px;
+    gap: 18px;
   }
   .bar nav a {
     min-height: 42px;
+    white-space: nowrap;
+  }
+  .lang-select {
+    font-size: 12px;
+    padding: 7px 20px 7px 8px;
+    background-position: right 6px center;
+  }
+  .launcher-link {
+    padding: 8px 12px;
+    font-size: 13px;
   }
   .feature {
     margin-top: 18px;

@@ -4,12 +4,11 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
-    "dev": "npm run build:launcher && vite --host 127.0.0.1",
+    "dev": "vite --host 127.0.0.1",
     "dev:wiki": "npm --prefix wiki run start",
     "build:wiki": "([ -d wiki/node_modules ] || npm --prefix wiki ci) && npm --prefix wiki run build",
-    "build:launcher": "([ -d launcher/node_modules ] || npm --prefix launcher ci) && npm --prefix launcher run build -- --outDir ../public/launcher --emptyOutDir",
     "build:site": "tsc --noEmit && vite build",
-    "build": "npm run build:wiki && npm run build:launcher && npm run build:site",
+    "build": "npm run build:wiki && npm run build:site",
     "preview": "vite preview --host 127.0.0.1 --port 4317 --strictPort"
   },
   "dependencies": {

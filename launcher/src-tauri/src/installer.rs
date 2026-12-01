@@ -387,12 +387,12 @@ pub async fn install_package(
                     eta_seconds: Some(0),
                     active_streams: 0,
                     mirror_id: dl.mirror_id.clone(),
-                    mirror_name: dl.mirror_used.clone(),
+                    mirror_name: String::new(),
                     extract_current: files_installed,
                     extract_total: files_installed,
                     current_file: request.file_name.clone(),
                     destination_path: final_dest_str.clone(),
-                    message: format!("{} успешно установлена", request.game_title),
+                    message: String::new(),
                 },
             );
 
@@ -447,7 +447,7 @@ async fn copy_wuhb_to_destination(
     src_temp: PathBuf,
     dest_file: PathBuf,
     mirror_id: String,
-    mirror_name: String,
+    _mirror_name: String,
     cancel_flag: Arc<AtomicBool>,
 ) -> Result<(PathBuf, u64, usize), String> {
     tokio::task::spawn_blocking(move || {
@@ -527,12 +527,12 @@ async fn copy_wuhb_to_destination(
                         eta_seconds: eta,
                         active_streams: 1,
                         mirror_id: mirror_id.clone(),
-                        mirror_name: mirror_name.clone(),
+                        mirror_name: String::new(),
                         extract_current: 1,
                         extract_total: 1,
                         current_file: request.file_name.clone(),
                         destination_path: dest_str.clone(),
-                        message: "Запись файла на накопитель…".to_string(),
+                        message: String::new(),
                     },
                 );
             }
@@ -564,7 +564,7 @@ async fn extract_wup_zip_to_destination(
     zip_temp: PathBuf,
     extract_root: PathBuf,
     mirror_id: String,
-    mirror_name: String,
+    _mirror_name: String,
     cancel_flag: Arc<AtomicBool>,
 ) -> Result<(PathBuf, u64, usize), String> {
     tokio::task::spawn_blocking(move || {
@@ -693,7 +693,7 @@ async fn extract_wup_zip_to_destination(
                         &app,
                         &request,
                         &mirror_id,
-                        &mirror_name,
+                        &_mirror_name,
                         &extract_root_str,
                         extract_start,
                         extracted_bytes,
@@ -715,7 +715,7 @@ async fn extract_wup_zip_to_destination(
                     &app,
                     &request,
                     &mirror_id,
-                    &mirror_name,
+                    &_mirror_name,
                     &extract_root_str,
                     extract_start,
                     extracted_bytes,
@@ -750,7 +750,7 @@ fn emit_extract_progress(
     app: &AppHandle,
     request: &InstallRequest,
     mirror_id: &str,
-    mirror_name: &str,
+    _mirror_name: &str,
     destination_path: &str,
     extract_start: Instant,
     extracted_bytes: u64,
@@ -787,12 +787,12 @@ fn emit_extract_progress(
             eta_seconds: eta,
             active_streams: 1,
             mirror_id: mirror_id.to_string(),
-            mirror_name: mirror_name.to_string(),
+            mirror_name: String::new(),
             extract_current,
             extract_total,
             current_file: current_file.to_string(),
             destination_path: destination_path.to_string(),
-            message: format!("Распаковка {extract_current}/{extract_total}…"),
+            message: String::new(),
         },
     );
 }

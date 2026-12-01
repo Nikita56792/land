@@ -7,8 +7,7 @@ import {
   Gamepad2,
 } from "lucide-react";
 import { type MacApp, type GamePort } from "./data/catalog";
-import { type PortUpdate, stories, formatDate } from "./data/editorial";
-import { appNotes, noteTitles, portNotes } from "./data/copy";
+import { type PortUpdate, stories } from "./data/editorial";
 import { useEffect, useState, type MouseEvent } from "react";
 import {
   cachedReleaseUrl,
@@ -16,9 +15,11 @@ import {
   resolveReleaseUrl,
 } from "./lib/mirrors";
 import { AppIcon, GameFacts } from "./Library";
+import { useI18n } from "./i18n";
 
 type FileEntry = { name: string; meta: string; file: string; path?: string };
 function DownloadFile({ item }: { item: FileEntry }) {
+  const { t, formatSize } = useI18n();
   const [href, setHref] = useState(
     () => cachedReleaseUrl(item.file) || defaultReleaseUrl(item.file),
   );
@@ -56,22 +57,19 @@ function DownloadFile({ item }: { item: FileEntry }) {
           <strong>{item.name}</strong>
           <small>{item.path || item.file}</small>
         </div>
-        <span className="mono">{item.meta}</span>
+        <span className="mono">{formatSize(item.meta)}</span>
       </a>
-      {unavailable && (
-        <p role="status">
-          Файл временно недоступен. Попробуйте скачать его позже.
-        </p>
-      )}
+      {unavailable && <p role="status">{t.fileUnavailable}</p>}
     </>
   );
 }
 
 function Downloads({ files }: { files: FileEntry[] }) {
+  const { t } = useI18n();
   return (
     <section className="file-box">
       <div className="section-head">
-        <h2>Файлы</h2>
+        <h2>{t.filesHeading}</h2>
       </div>
       {files.map((item) => (
         <DownloadFile key={item.file} item={item} />
@@ -79,6 +77,7 @@ function Downloads({ files }: { files: FileEntry[] }) {
     </section>
   );
 }
+
 function Specs({ rows }: { rows: { label: string; value: string }[] }) {
   return (
     <dl className="specs">
@@ -91,6 +90,7 @@ function Specs({ rows }: { rows: { label: string; value: string }[] }) {
     </dl>
   );
 }
+
 const wikiGame: Record<string, string> = {
   minecraft: "minecraft",
   buckshot: "buckshot-roulette",
@@ -98,13 +98,15 @@ const wikiGame: Record<string, string> = {
   acnh: "animal-crossing",
   subnautica: "subnautica",
 };
+
 export function PortDetail({ game }: { game: GamePort }) {
-  const story = stories[game.slug];
+  const { t, portDetail } = useI18n();
+  const detail = portDetail(game);
   const packages = game.mirrors.packages || [];
   return (
     <article className={"detail port-page port-" + game.slug}>
       <a className="back" href="#games">
-        Каталог портов
+        {t.portsHeading}
       </a>
       <header className="port-cover">
         <img
@@ -116,7 +118,7 @@ export function PortDetail({ game }: { game: GamePort }) {
         <div className="cover-copy">
           <div className="port-platform">
             <Gamepad2 size={18} /> Nintendo Wii U <span> / </span>
-            {packages.length ? "Доступен" : "В разработке"}
+            {packages.length ? t.statusAvailable : t.statusWip}
           </div>
           <h1>
             <img
@@ -124,13 +126,13 @@ export function PortDetail({ game }: { game: GamePort }) {
               alt={game.title}
             />
           </h1>
-          <p>{portNotes[game.slug]}</p>
+          <p>{detail.note}</p>
         </div>
       </header>
       <div className="port-record">
-        <GameFacts slug={game.slug} />
+        <GameFacts players={detail.players} genre={detail.genre} />
         <span className="record-version">
-          Сборка <b>{game.mirrors.releaseTag}</b>
+          {t.buildLabel} <b>{game.mirrors.releaseTag}</b>
         </span>
       </div>
       <div className="port-spread">
@@ -147,47 +149,47 @@ export function PortDetail({ game }: { game: GamePort }) {
             />
           ) : (
             <div className="file-box">
-              <h2>Статус порта</h2>
-              <p>В разработке. Публичной сборки пока нет.</p>
+              <h2>{t.portStatusHeading}</h2>
+              <p>{t.portWipNotice}</p>
             </div>
           )}
-          {game.notice && <p className="release-note">{game.notice}</p>}
+          {detail.notice && <p className="release-note">{detail.notice}</p>}
           <a
             className="text-link"
             href={"./docs/games/" + wikiGame[game.slug] + "/"}
           >
             <BookOpen size={16} />
-            Документация порта
+            {t.portDocsLink}
           </a>
         </aside>
       </div>
       <section className="screen-roles">
-        <h2>Два экрана Wii U</h2>
+        <h2>{t.dualScreenHeading}</h2>
         <div>
           <section>
             <h3>
               <Monitor size={21} />
-              Телевизор
+              {t.tvHeading}
             </h3>
-            <p>{game.tvRole}</p>
+            <p>{detail.tvRole}</p>
           </section>
           <section>
             <h3>
               <Gamepad2 size={21} />
-              GamePad
+              {t.gamepadHeading}
             </h3>
-            <p>{game.gamepadRole}</p>
+            <p>{detail.gamepadRole}</p>
           </section>
         </div>
       </section>
       <div className="port-spread port-reference">
         <section>
-          <h2>О сборке</h2>
-          <Specs rows={game.telemetry} />
+          <h2>{t.aboutBuildHeading}</h2>
+          <Specs rows={detail.telemetry} />
         </section>
         <section>
-          <h2>Вопросы об игре</h2>
-          {story.faq.map((item) => (
+          <h2>{t.faqHeading}</h2>
+          {detail.faq.map((item) => (
             <details key={item.q}>
               <summary>{item.q}</summary>
               <p>{item.a}</p>
@@ -195,16 +197,18 @@ export function PortDetail({ game }: { game: GamePort }) {
           ))}
         </section>
       </div>
-      <p className="port-credit">{story.developerCredit}</p>
+      <p className="port-credit">{detail.developerCredit}</p>
     </article>
   );
 }
 
 export function MacDetail({ app }: { app: MacApp }) {
+  const { t, appDetail } = useI18n();
+  const detail = appDetail(app);
   return (
     <article className="detail block">
       <a className="back" href="#apps">
-        Приложения для Mac
+        {t.appsHeading}
       </a>
       <div className="app-intro">
         <AppIcon app={app} />
@@ -213,7 +217,7 @@ export function MacDetail({ app }: { app: MacApp }) {
         </div>
       </div>
       <h1>{app.name}</h1>
-      <p className="lead">{appNotes[app.id]}</p>
+      <p className="lead">{detail.note}</p>
       <div className="detail-columns">
         <div>
           <Downloads
@@ -227,25 +231,25 @@ export function MacDetail({ app }: { app: MacApp }) {
           />
           <p className="detail-links">
             <a className="text-link" href={"./docs/mac/" + app.id + "/"}>
-              Документация
+              {t.documentationLink}
             </a>
             {app.mirrors.githubRepoUrl && (
               <a className="text-link" href={app.mirrors.githubRepoUrl}>
-                Исходный код
+                {t.sourceCodeLink}
               </a>
             )}
           </p>
         </div>
         <div>
-          <h2>Возможности</h2>
-          <Specs rows={app.specs} />
+          <h2>{t.featuresHeading}</h2>
+          <Specs rows={detail.specs} />
         </div>
       </div>
-      {app.screenshots?.length ? (
+      {detail.screenshots.length ? (
         <section>
-          <h2>Интерфейс</h2>
+          <h2>{t.interfaceHeading}</h2>
           <div className="gallery">
-            {app.screenshots.map((shot) => (
+            {detail.screenshots.map((shot) => (
               <figure key={shot.src}>
                 <img className="still" src={shot.src} alt={shot.caption} />
                 <figcaption>{shot.caption}</figcaption>
@@ -257,43 +261,48 @@ export function MacDetail({ app }: { app: MacApp }) {
     </article>
   );
 }
+
 export function Article({ note }: { note: PortUpdate }) {
+  const { t, formatDate, articleContent } = useI18n();
+  const content = articleContent(note);
   return (
     <article className="reading block">
       <a className="back" href="#updates">
-        Журнал разработки
+        {t.journalHeading}
       </a>
       <p className="overline">{formatDate(note.date)}</p>
-      <h1>{noteTitles[note.slug]}</h1>
-      <p className="lead">{note.intro}</p>
+      <h1>{content.title}</h1>
+      <p className="lead">{content.intro}</p>
       <img
         className="still"
         alt={stories[note.game].name}
         src={note.heroImage}
       />
-      {note.sections.map((s) => (
+      {content.sections.map((s) => (
         <section key={s.heading}>
           <h2>{s.heading}</h2>
           <p>{s.body}</p>
         </section>
       ))}
-      {note.changelog && (
+      {content.changelog && (
         <details>
-          <summary>Изменения в сборке</summary>
+          <summary>{t.buildChangesSummary}</summary>
           <ul>
-            {note.changelog.map((c) => (
+            {content.changelog.map((c) => (
               <li key={c}>{c}</li>
             ))}
           </ul>
         </details>
       )}
       <a className="text-link" href={"#games/" + note.game}>
-        Страница порта
+        {t.portPageLink}
       </a>
     </article>
   );
 }
+
 export function LauncherPage() {
+  const { t } = useI18n();
   const systems = [
     ["macOS", "arm64", ".dmg", "macos-arm64.dmg"],
     ["Windows", "x64", ".exe", "windows-x64.exe"],
@@ -305,23 +314,17 @@ export function LauncherPage() {
         <MonitorDown size={18} /> Nintendo Wii U
       </div>
       <h1>Parhelio Launcher</h1>
-      <p className="lead">
-        Выберите игру и формат пакета. Лаунчер скачает файлы и разложит их по
-        папкам на SD-карте.
-      </p>
-      <a href="./launcher/" className="solid-link">
-        Открыть локальный интерфейс
-      </a>
-      <h2>Опубликованная версия 1.1.0</h2>
+      <p className="lead">{t.launcherLead}</p>
+      <h2>{t.launcherVersionHeading}</h2>
       <Downloads
         files={systems.map(([name, arch, ext, suffix]) => ({
           name: name + " · " + arch,
           meta: ext,
-          file: "Parhelio-Launcher-1.1.0-" + suffix,
+          file: "Parhelio-Launcher-1.2.0-" + suffix,
         }))}
       />
       <a className="text-link" href="./docs/infrastructure/parhelio-launcher/">
-        Инструкция по установке
+        {t.installGuideLink}
       </a>
     </article>
   );

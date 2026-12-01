@@ -3,23 +3,27 @@ import { useEffect, useRef, useState } from "react";
 import { BookOpen, AppWindowMac } from "lucide-react";
 import { MAC_APPS, WIIU_PORTS, STUDIO_INFO } from "./data/catalog";
 import { updates } from "./data/editorial";
-import { noteTitles } from "./data/copy";
 import { FeaturedPort, GameLibrary, MacLibrary, Journal } from "./Library";
 import { PortDetail, MacDetail, Article, LauncherPage } from "./Details";
+import { LOCALE_OPTIONS, useI18n, type Locale } from "./i18n";
 
 const route = () => location.hash.slice(1).replace(/^\/+|\/+$/g, "") || "home";
-const sections = [
-  ["games", "Порты Wii U"],
-  ["apps", "Приложения Mac"],
-  ["updates", "Журнал"],
-];
+
 export default function App() {
+  const { locale, setLocale, t, articleTitle } = useI18n();
   const [path, setPath] = useState(route);
   const main = useRef<HTMLElement>(null);
   const [section, id] = path.split("/");
   const game = WIIU_PORTS.find((g) => g.slug === id);
   const app = MAC_APPS.find((a) => a.id === id);
   const note = updates.find((n) => n.slug === id);
+
+  const sections: readonly [string, string][] = [
+    ["games", t.navGames],
+    ["apps", t.navApps],
+    ["updates", t.navUpdates],
+  ];
+
   useEffect(() => {
     const change = () => {
       setPath(route());
@@ -29,6 +33,7 @@ export default function App() {
     window.addEventListener("hashchange", change);
     return () => window.removeEventListener("hashchange", change);
   }, []);
+
   let content, title;
   if (path === "home") {
     content = (
@@ -39,19 +44,19 @@ export default function App() {
         <Journal />
       </>
     );
-    title = "Порты для Wii U и приложения для Mac";
+    title = t.titleHome;
   } else if (path === "games") {
     content = <GameLibrary standalone />;
-    title = "Каталог портов";
+    title = t.titleGames;
   } else if (path === "apps") {
     content = <MacLibrary standalone />;
-    title = "Приложения для Mac";
+    title = t.titleApps;
   } else if (path === "updates") {
     content = <Journal standalone />;
-    title = "Журнал разработки";
+    title = t.titleUpdates;
   } else if (path === "launcher") {
     content = <LauncherPage />;
-    title = "Лаунчер";
+    title = t.titleLauncher;
   } else if (game && path === "games/" + id) {
     content = <PortDetail game={game} />;
     title = game.title;
@@ -60,21 +65,23 @@ export default function App() {
     title = app.name;
   } else if (note && path === "updates/" + id) {
     content = <Article note={note} />;
-    title = noteTitles[note.slug];
+    title = articleTitle(note.slug);
   } else {
     content = (
       <section className="block">
-        <h1>Страница не найдена</h1>
+        <h1>{t.notFoundTitle}</h1>
         <a className="text-link" href="#home">
-          На главную
+          {t.backHome}
         </a>
       </section>
     );
-    title = "Страница не найдена";
+    title = t.notFoundTitle;
   }
+
   useEffect(() => {
     document.title = title + " — Parhelio";
   }, [title]);
+
   return (
     <>
       <a
@@ -85,7 +92,7 @@ export default function App() {
           main.current?.focus();
         }}
       >
-        К содержимому
+        {t.skipToContent}
       </a>
       <header className="mast">
         <div className="wrap bar">
@@ -93,28 +100,36 @@ export default function App() {
             <img src="./mark.svg" alt="" />
             Parhelio
           </a>
-          <nav aria-label="Разделы">
+          <nav aria-label={t.navAria}>
             {sections.map(([key, label]) => (
               <a
                 key={key}
                 href={"#" + key}
-                aria-current={
-                  section === key || (key === "games" && path === "home")
-                    ? "page"
-                    : undefined
-                }
+                aria-current={section === key ? "page" : undefined}
               >
                 {label}
               </a>
             ))}
           </nav>
-          <a href="./docs/" className="doc-link" aria-label="Документация">
+          <a href="./docs/" className="doc-link" aria-label={t.docs}>
             <BookOpen size={17} />
-            <span>Документация</span>
+            <span>{t.docs}</span>
           </a>
+          <select
+            className="lang-select"
+            aria-label={t.languageLabel}
+            value={locale}
+            onChange={(e) => setLocale(e.target.value as Locale)}
+          >
+            {LOCALE_OPTIONS.map((opt) => (
+              <option key={opt.code} value={opt.code} lang={opt.code}>
+                {opt.shortLabel}
+              </option>
+            ))}
+          </select>
           <a className="launcher-link" href="#launcher">
             <AppWindowMac size={16} />
-            Лаунчер
+            {t.launcher}
           </a>
         </div>
       </header>
@@ -127,12 +142,12 @@ export default function App() {
             <img src="./mark.svg" alt="" />
             Parhelio
           </a>
-          <SupportLinks />
+          <SupportLinks label={t.supportLabel} />
           <a href={"mailto:" + STUDIO_INFO.contactEmail}>
             {STUDIO_INFO.contactEmail}
           </a>
           <a href={STUDIO_INFO.githubProfileUrl}>GitHub</a>
-          <a href="./old/">Старая версия</a>
+          <a href="./old/">{t.legacyVersion}</a>
         </div>
       </footer>
     </>

@@ -12,8 +12,6 @@ export const portNotes: Record<string, string> = {
 export const appNotes: Record<string, string> = {
   epidaurus: "Медиаплеер с поддержкой H.266, HDR и многоканального звука.",
   kraken: "Сжатие файлов и карта занятого места на диске.",
-  real3d: "Преобразование изображения в стереопару для очков XREAL.",
-  fovea: "Отслеживание взгляда с помощью камеры Mac.",
 };
 
 export const noteTitles: Record<string, string> = {

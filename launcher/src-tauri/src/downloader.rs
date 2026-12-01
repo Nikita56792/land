@@ -186,10 +186,10 @@ async fn probe_remote_file(
                     });
                 }
             } else {
-                last_error = format!("Зеркало {} вернуло HTTP {}", mirror.name, resp.status());
+                last_error = format!("HTTP {}", resp.status());
             }
         } else {
-            last_error = format!("Не удалось подключиться к зеркалу {}", mirror.name);
+            last_error = "Connection failed".to_string();
         }
 
         // 2. Fallback: direct 1-byte Range GET (works even when HEAD is blocked)
@@ -290,12 +290,12 @@ pub async fn download_file(
             eta_seconds: None,
             active_streams: 0,
             mirror_id: String::new(),
-            mirror_name: "Выбор быстрого зеркала…".to_string(),
+            mirror_name: String::new(),
             extract_current: 0,
             extract_total: 0,
             current_file: file_name.to_string(),
             destination_path: destination_path.to_string(),
-            message: "Проверка доступности зеркал Parhelio…".to_string(),
+            message: String::new(),
         },
     );
 
@@ -412,7 +412,7 @@ pub async fn download_file(
                         eta_seconds,
                         active_streams: active_streams.load(Ordering::Relaxed),
                         mirror_id: mirror.id.clone(),
-                        mirror_name: mirror.name.clone(),
+                        mirror_name: String::new(),
                         extract_current: 0,
                         extract_total: 0,
                         current_file: file_name.clone(),
@@ -692,8 +692,7 @@ async fn download_chunk_with_failover(
                                     let _ =
                                         positioned_file.write_all_at(buf_offset, flush_data).await;
                                 }
-                                attempt_failed =
-                                    Some(format!("Обрыв потока на зеркале {}: {e}", mirror.name));
+                                attempt_failed = Some(format!("Stream interrupted: {e}"));
                                 break;
                             }
                         }
@@ -707,17 +706,15 @@ async fn download_chunk_with_failover(
                             return Ok(());
                         }
                         attempt_failed = Some(format!(
-                            "Неполный фрагмент от {} ({written_in_chunk}/{total_chunk_len} Б)",
-                            mirror.name
+                            "Incomplete chunk ({written_in_chunk}/{total_chunk_len} B)"
                         ));
                     }
                 } else {
-                    attempt_failed =
-                        Some(format!("Зеркало {} вернуло HTTP {}", mirror.name, status));
+                    attempt_failed = Some(format!("HTTP {status}"));
                 }
             }
             Err(e) => {
-                attempt_failed = Some(format!("Ошибка сети ({}): {e}", mirror.name));
+                attempt_failed = Some(format!("Network error: {e}"));
             }
         }
 
@@ -789,12 +786,12 @@ async fn download_single_stream(
             let resp = match client.get(&url).send().await {
                 Ok(r) if r.status().is_success() => r,
                 Ok(r) => {
-                    last_err = format!("Зеркало {} вернуло HTTP {}", mirror.name, r.status());
+                    last_err = format!("HTTP {}", r.status());
                     tokio::time::sleep(Duration::from_millis(300 * (attempt + 1))).await;
                     continue;
                 }
                 Err(e) => {
-                    last_err = format!("Ошибка сети ({}): {e}", mirror.name);
+                    last_err = format!("Network error: {e}");
                     tokio::time::sleep(Duration::from_millis(300 * (attempt + 1))).await;
                     continue;
                 }
@@ -833,7 +830,7 @@ async fn download_single_stream(
                         }
                     }
                     Err(e) => {
-                        stream_err = Some(format!("Обрыв загрузки ({}): {e}", mirror.name));
+                        stream_err = Some(format!("Download interrupted: {e}"));
                         break;
                     }
                 }

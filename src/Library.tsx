@@ -1,10 +1,11 @@
 import { useState } from "react";
-import { Gamepad2, UsersRound, Disc3, Layers3, Eye } from "lucide-react";
+import { Gamepad2, UsersRound, Disc3, Layers3 } from "lucide-react";
 import { MAC_APPS, WIIU_PORTS, type MacApp } from "./data/catalog";
-import { stories, updates, formatDate } from "./data/editorial";
-import { appNotes, portNotes, noteTitles } from "./data/copy";
+import { updates } from "./data/editorial";
+import { useI18n } from "./i18n";
 
 export function FeaturedPort() {
+  const { t, portNote } = useI18n();
   return (
     <section className="feature">
       <div className="feature-copy">
@@ -14,36 +15,37 @@ export function FeaturedPort() {
         <h1>
           Minecraft<span>Wii U Edition</span>
         </h1>
-        <p>{portNotes.minecraft}</p>
+        <p>{portNote("minecraft")}</p>
         <a className="feature-link" href="#games/minecraft">
-          Открыть страницу порта
+          {t.featuredAction}
         </a>
       </div>
       <img
         className="feature-scene"
         src="./media/art/minecraft-scene.webp"
-        alt="Игроки Minecraft на берегу реки между лесом и горами"
+        alt={t.featuredSceneAlt}
         fetchPriority="high"
       />
     </section>
   );
 }
 
-const filters = ["Все", "Доступны", "В разработке"] as const;
 export function GameLibrary({ standalone = false }: { standalone?: boolean }) {
+  const { t, portNote } = useI18n();
   const [filter, setFilter] = useState<number>(0);
   const Heading = standalone ? "h1" : "h2";
+  const filters = [t.filterAll, t.filterAvailable, t.filterWip];
   const visible = WIIU_PORTS.filter(
     (g) => filter === 0 || (filter === 2) === (g.statusTone === "wip"),
   );
   return (
     <section className="library block">
       <div className="section-head">
-        <Heading>Каталог портов</Heading>
-        <div className="tabs" role="group" aria-label="Статус порта">
+        <Heading>{t.portsHeading}</Heading>
+        <div className="tabs" role="group" aria-label={t.portStatusAria}>
           {filters.map((f, i) => (
             <button
-              key={f}
+              key={i}
               aria-pressed={filter === i}
               onClick={() => setFilter(i)}
             >
@@ -62,12 +64,12 @@ export function GameLibrary({ standalone = false }: { standalone?: boolean }) {
               <span
                 className={"status " + (game.statusTone === "wip" ? "wip" : "")}
               >
-                {game.statusTone === "wip" ? "В разработке" : "Доступен"}
+                {game.statusTone === "wip" ? t.statusWip : t.statusAvailable}
               </span>
               <span className="mono">{game.mirrors.releaseTag}</span>
             </div>
             <h3>{game.title}</h3>
-            <p>{portNotes[game.slug]}</p>
+            <p>{portNote(game.slug)}</p>
           </a>
         ))}
       </div>
@@ -80,16 +82,18 @@ export function AppIcon({ app }: { app: MacApp }) {
     <img className="app-icon" src={app.iconUrl} alt="" />
   ) : (
     <span className={"app-icon icon-" + app.id}>
-      {app.id === "kraken" ? <Layers3 /> : <Eye />}
+      <Layers3 />
     </span>
   );
 }
+
 export function MacLibrary({ standalone = false }: { standalone?: boolean }) {
+  const { t, appNote } = useI18n();
   const Heading = standalone ? "h1" : "h2";
   return (
     <section className="block">
       <div className="section-head">
-        <Heading>Приложения для Mac</Heading>
+        <Heading>{t.appsHeading}</Heading>
       </div>
       <div className="app-list">
         {MAC_APPS.map((app) => (
@@ -97,7 +101,7 @@ export function MacLibrary({ standalone = false }: { standalone?: boolean }) {
             <AppIcon app={app} />
             <div>
               <h3>{app.name}</h3>
-              <p>{appNotes[app.id]}</p>
+              <p>{appNote(app.id)}</p>
             </div>
             <span className="mono">{app.version}</span>
           </a>
@@ -106,15 +110,17 @@ export function MacLibrary({ standalone = false }: { standalone?: boolean }) {
     </section>
   );
 }
+
 export function Journal({ standalone = false }: { standalone?: boolean }) {
+  const { t, formatDate, articleTitle } = useI18n();
   const Heading = standalone ? "h1" : "h2";
   return (
     <section className="block">
       <div className="section-head">
-        <Heading>Журнал разработки</Heading>
+        <Heading>{t.journalHeading}</Heading>
         {!standalone && (
           <a className="text-link" href="#updates">
-            Все записи
+            {t.allEntries}
           </a>
         )}
       </div>
@@ -124,7 +130,7 @@ export function Journal({ standalone = false }: { standalone?: boolean }) {
             <img loading="lazy" alt="" src={note.heroImage} />
             <div>
               <time dateTime={note.date}>{formatDate(note.date)}</time>
-              <h3>{noteTitles[note.slug]}</h3>
+              <h3>{articleTitle(note.slug)}</h3>
             </div>
           </a>
         ))}
@@ -133,17 +139,22 @@ export function Journal({ standalone = false }: { standalone?: boolean }) {
   );
 }
 
-export function GameFacts({ slug }: { slug: string }) {
-  const story = stories[slug];
+export function GameFacts({
+  players,
+  genre,
+}: {
+  players: string;
+  genre: string;
+}) {
   return (
     <div className="facts">
       <span>
         <UsersRound size={16} />
-        {story.players}
+        {players}
       </span>
       <span>
         <Disc3 size={16} />
-        {story.genre}
+        {genre}
       </span>
     </div>
   );

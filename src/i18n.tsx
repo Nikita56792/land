@@ -1,0 +1,672 @@
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
+import type { GamePort, MacApp } from "./data/catalog";
+import { appNotes, noteTitles, portNotes } from "./data/copy";
+import {
+  formatDate as formatEditorialDate,
+  stories,
+  type PortUpdate,
+} from "./data/editorial";
+import {
+  APP_TRANSLATIONS,
+  PORT_TRANSLATIONS,
+  type NonRuLocale,
+} from "./data/translations-ports";
+import { ARTICLE_TRANSLATIONS } from "./data/translations-articles";
+
+export type Locale = "ru" | NonRuLocale;
+
+export const LOCALE_OPTIONS: {
+  code: Locale;
+  shortLabel: string;
+  nativeName: string;
+}[] = [
+  { code: "ru", shortLabel: "RU", nativeName: "Русский" },
+  { code: "en", shortLabel: "EN", nativeName: "English" },
+  { code: "de", shortLabel: "DE", nativeName: "Deutsch" },
+  { code: "fr", shortLabel: "FR", nativeName: "Français" },
+  { code: "es", shortLabel: "ES", nativeName: "Español" },
+  { code: "ja", shortLabel: "JA", nativeName: "日本語" },
+];
+
+const STORAGE_KEY = "parhelio-lang";
+const VALID_LOCALES = new Set<string>(LOCALE_OPTIONS.map((o) => o.code));
+
+function isLocale(value: string | null): value is Locale {
+  return value !== null && VALID_LOCALES.has(value);
+}
+
+function detectInitialLocale(): Locale {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (isLocale(saved)) return saved;
+  } catch {
+    // Ignore storage access errors in restricted browsing contexts.
+  }
+
+  const langs =
+    typeof navigator !== "undefined"
+      ? navigator.languages && navigator.languages.length
+        ? navigator.languages
+        : navigator.language
+          ? [navigator.language]
+          : []
+      : [];
+
+  for (const raw of langs) {
+    const base = raw.toLowerCase().split("-")[0];
+    if (base === "ru" || base === "be" || base === "kk" || base === "uk") {
+      return "ru";
+    }
+    if (base === "de") return "de";
+    if (base === "fr") return "fr";
+    if (base === "es") return "es";
+    if (base === "ja") return "ja";
+    if (base === "en") return "en";
+  }
+  return "en";
+}
+
+export interface UiStrings {
+  skipToContent: string;
+  navAria: string;
+  navGames: string;
+  navApps: string;
+  navUpdates: string;
+  docs: string;
+  launcher: string;
+  languageLabel: string;
+  supportLabel: string;
+  legacyVersion: string;
+  titleHome: string;
+  titleGames: string;
+  titleApps: string;
+  titleUpdates: string;
+  titleLauncher: string;
+  notFoundTitle: string;
+  backHome: string;
+  featuredAction: string;
+  featuredSceneAlt: string;
+  portsHeading: string;
+  portStatusAria: string;
+  filterAll: string;
+  filterAvailable: string;
+  filterWip: string;
+  statusAvailable: string;
+  statusWip: string;
+  appsHeading: string;
+  journalHeading: string;
+  allEntries: string;
+  filesHeading: string;
+  fileUnavailable: string;
+  buildLabel: string;
+  portStatusHeading: string;
+  portWipNotice: string;
+  portDocsLink: string;
+  dualScreenHeading: string;
+  tvHeading: string;
+  gamepadHeading: string;
+  aboutBuildHeading: string;
+  faqHeading: string;
+  documentationLink: string;
+  sourceCodeLink: string;
+  featuresHeading: string;
+  interfaceHeading: string;
+  buildChangesSummary: string;
+  portPageLink: string;
+  launcherLead: string;
+  launcherVersionHeading: string;
+  installGuideLink: string;
+  mediaSectionAria: string;
+  inGameHeading: string;
+  gameplayVideoAria: (title: string) => string;
+  gameplayVideoCaption: string;
+  selectFrameAria: string;
+  showVideoAria: string;
+  videoLabel: string;
+}
+
+const UI_STRINGS: Record<Locale, UiStrings> = {
+  ru: {
+    skipToContent: "К содержимому",
+    navAria: "Разделы",
+    navGames: "Порты Wii U",
+    navApps: "Приложения Mac",
+    navUpdates: "Журнал",
+    docs: "Документация",
+    launcher: "Лаунчер",
+    languageLabel: "Язык",
+    supportLabel: "На кофе и нейросети",
+    legacyVersion: "Старая версия",
+    titleHome: "Порты для Wii U и приложения для Mac",
+    titleGames: "Каталог портов",
+    titleApps: "Приложения для Mac",
+    titleUpdates: "Журнал разработки",
+    titleLauncher: "Лаунчер",
+    notFoundTitle: "Страница не найдена",
+    backHome: "На главную",
+    featuredAction: "Открыть страницу порта",
+    featuredSceneAlt: "Игроки Minecraft на берегу реки между лесом и горами",
+    portsHeading: "Каталог портов",
+    portStatusAria: "Статус порта",
+    filterAll: "Все",
+    filterAvailable: "Доступны",
+    filterWip: "В разработке",
+    statusAvailable: "Доступен",
+    statusWip: "В разработке",
+    appsHeading: "Приложения для Mac",
+    journalHeading: "Журнал разработки",
+    allEntries: "Все записи",
+    filesHeading: "Файлы",
+    fileUnavailable:
+      "Файл временно недоступен. Попробуйте скачать его позже.",
+    buildLabel: "Сборка",
+    portStatusHeading: "Статус порта",
+    portWipNotice: "В разработке. Публичной сборки пока нет.",
+    portDocsLink: "Документация порта",
+    dualScreenHeading: "Два экрана Wii U",
+    tvHeading: "Телевизор",
+    gamepadHeading: "GamePad",
+    aboutBuildHeading: "О сборке",
+    faqHeading: "Вопросы об игре",
+    documentationLink: "Документация",
+    sourceCodeLink: "Исходный код",
+    featuresHeading: "Возможности",
+    interfaceHeading: "Интерфейс",
+    buildChangesSummary: "Изменения в сборке",
+    portPageLink: "Страница порта",
+    launcherLead:
+      "Выберите игру и формат пакета. Лаунчер скачает файлы и разложит их по папкам на SD-карте.",
+    launcherVersionHeading: "Опубликованная версия 1.2.0",
+    installGuideLink: "Инструкция по установке",
+    mediaSectionAria: "Снимки и видео",
+    inGameHeading: "В игре",
+    gameplayVideoAria: (title) => `Игровой процесс ${title}`,
+    gameplayVideoCaption: "Видео игрового процесса",
+    selectFrameAria: "Выбрать кадр",
+    showVideoAria: "Показать видео",
+    videoLabel: "Видео",
+  },
+  en: {
+    skipToContent: "Skip to content",
+    navAria: "Sections",
+    navGames: "Wii U Ports",
+    navApps: "Mac Apps",
+    navUpdates: "Journal",
+    docs: "Docs",
+    launcher: "Launcher",
+    languageLabel: "Language",
+    supportLabel: "Support",
+    legacyVersion: "Legacy version",
+    titleHome: "Wii U ports and Mac apps",
+    titleGames: "Port catalog",
+    titleApps: "Mac apps",
+    titleUpdates: "Development journal",
+    titleLauncher: "Launcher",
+    notFoundTitle: "Page not found",
+    backHome: "Back to home",
+    featuredAction: "Open port page",
+    featuredSceneAlt: "Minecraft players by a river between forest and mountains",
+    portsHeading: "Port catalog",
+    portStatusAria: "Port status",
+    filterAll: "All",
+    filterAvailable: "Available",
+    filterWip: "In development",
+    statusAvailable: "Available",
+    statusWip: "In development",
+    appsHeading: "Mac apps",
+    journalHeading: "Development journal",
+    allEntries: "All entries",
+    filesHeading: "Files",
+    fileUnavailable:
+      "File is temporarily unavailable. Please try downloading later.",
+    buildLabel: "Build",
+    portStatusHeading: "Port status",
+    portWipNotice: "In development. No public build yet.",
+    portDocsLink: "Port documentation",
+    dualScreenHeading: "Wii U dual screens",
+    tvHeading: "TV",
+    gamepadHeading: "GamePad",
+    aboutBuildHeading: "Build details",
+    faqHeading: "Questions",
+    documentationLink: "Documentation",
+    sourceCodeLink: "Source code",
+    featuresHeading: "Specifications",
+    interfaceHeading: "Interface",
+    buildChangesSummary: "Build changelog",
+    portPageLink: "Port page",
+    launcherLead:
+      "Pick a game and package format. The launcher downloads the files and places them into the right folders on your SD card.",
+    launcherVersionHeading: "Published version 1.2.0",
+    installGuideLink: "Installation guide",
+    mediaSectionAria: "Screenshots and video",
+    inGameHeading: "In-game",
+    gameplayVideoAria: (title) => `${title} gameplay video`,
+    gameplayVideoCaption: "Gameplay video",
+    selectFrameAria: "Select frame",
+    showVideoAria: "Show video",
+    videoLabel: "Video",
+  },
+  de: {
+    skipToContent: "Zum Inhalt springen",
+    navAria: "Bereiche",
+    navGames: "Wii U-Ports",
+    navApps: "Mac-Apps",
+    navUpdates: "Journal",
+    docs: "Doku",
+    launcher: "Launcher",
+    languageLabel: "Sprache",
+    supportLabel: "Unterstützen",
+    legacyVersion: "Alte Version",
+    titleHome: "Wii U-Ports und Mac-Apps",
+    titleGames: "Port-Katalog",
+    titleApps: "Mac-Apps",
+    titleUpdates: "Entwicklungsjournal",
+    titleLauncher: "Launcher",
+    notFoundTitle: "Seite nicht gefunden",
+    backHome: "Zur Startseite",
+    featuredAction: "Port-Seite öffnen",
+    featuredSceneAlt: "Minecraft-Spieler am Fluss zwischen Wald und Bergen",
+    portsHeading: "Port-Katalog",
+    portStatusAria: "Port-Status",
+    filterAll: "Alle",
+    filterAvailable: "Verfügbar",
+    filterWip: "In Entwicklung",
+    statusAvailable: "Verfügbar",
+    statusWip: "In Entwicklung",
+    appsHeading: "Mac-Apps",
+    journalHeading: "Entwicklungsjournal",
+    allEntries: "Alle Einträge",
+    filesHeading: "Dateien",
+    fileUnavailable:
+      "Datei vorübergehend nicht verfügbar. Bitte später erneut versuchen.",
+    buildLabel: "Build",
+    portStatusHeading: "Port-Status",
+    portWipNotice: "In Entwicklung. Noch kein öffentlicher Build.",
+    portDocsLink: "Port-Dokumentation",
+    dualScreenHeading: "Zwei Bildschirme der Wii U",
+    tvHeading: "Fernseher",
+    gamepadHeading: "GamePad",
+    aboutBuildHeading: "Über den Build",
+    faqHeading: "Fragen zum Spiel",
+    documentationLink: "Dokumentation",
+    sourceCodeLink: "Quellcode",
+    featuresHeading: "Funktionen",
+    interfaceHeading: "Oberfläche",
+    buildChangesSummary: "Änderungen im Build",
+    portPageLink: "Port-Seite",
+    launcherLead:
+      "Wähle ein Spiel und ein Paketformat. Der Launcher lädt die Dateien herunter und legt sie in die passenden Ordner auf der SD-Karte.",
+    launcherVersionHeading: "Veröffentlichte Version 1.2.0",
+    installGuideLink: "Installationsanleitung",
+    mediaSectionAria: "Screenshots und Video",
+    inGameHeading: "Im Spiel",
+    gameplayVideoAria: (title) => `Gameplay-Video zu ${title}`,
+    gameplayVideoCaption: "Gameplay-Video",
+    selectFrameAria: "Aufnahme auswählen",
+    showVideoAria: "Video anzeigen",
+    videoLabel: "Video",
+  },
+  fr: {
+    skipToContent: "Aller au contenu",
+    navAria: "Sections",
+    navGames: "Ports Wii U",
+    navApps: "Apps Mac",
+    navUpdates: "Journal",
+    docs: "Docs",
+    launcher: "Lanceur",
+    languageLabel: "Langue",
+    supportLabel: "Soutenir",
+    legacyVersion: "Ancienne version",
+    titleHome: "Portages Wii U et apps Mac",
+    titleGames: "Catalogue des ports",
+    titleApps: "Apps Mac",
+    titleUpdates: "Journal de développement",
+    titleLauncher: "Lanceur",
+    notFoundTitle: "Page introuvable",
+    backHome: "Retour à l'accueil",
+    featuredAction: "Ouvrir la page du port",
+    featuredSceneAlt:
+      "Joueurs de Minecraft au bord d'une rivière entre forêt et montagnes",
+    portsHeading: "Catalogue des ports",
+    portStatusAria: "Statut du port",
+    filterAll: "Tous",
+    filterAvailable: "Disponibles",
+    filterWip: "En développement",
+    statusAvailable: "Disponible",
+    statusWip: "En développement",
+    appsHeading: "Apps Mac",
+    journalHeading: "Journal de développement",
+    allEntries: "Tous les articles",
+    filesHeading: "Fichiers",
+    fileUnavailable:
+      "Fichier temporairement indisponible. Réessayez plus tard.",
+    buildLabel: "Build",
+    portStatusHeading: "Statut du port",
+    portWipNotice: "En développement. Aucune build publique pour le moment.",
+    portDocsLink: "Documentation du port",
+    dualScreenHeading: "Double écran Wii U",
+    tvHeading: "Téléviseur",
+    gamepadHeading: "GamePad",
+    aboutBuildHeading: "À propos du build",
+    faqHeading: "Questions",
+    documentationLink: "Documentation",
+    sourceCodeLink: "Code source",
+    featuresHeading: "Spécifications",
+    interfaceHeading: "Interface",
+    buildChangesSummary: "Journal des modifications",
+    portPageLink: "Page du port",
+    launcherLead:
+      "Choisissez un jeu et un format de paquet. Le lanceur télécharge les fichiers et les place dans les bons dossiers de la carte SD.",
+    launcherVersionHeading: "Version publiée 1.2.0",
+    installGuideLink: "Guide d'installation",
+    mediaSectionAria: "Captures et vidéo",
+    inGameHeading: "En jeu",
+    gameplayVideoAria: (title) => `Vidéo de gameplay ${title}`,
+    gameplayVideoCaption: "Vidéo de gameplay",
+    selectFrameAria: "Choisir une image",
+    showVideoAria: "Afficher la vidéo",
+    videoLabel: "Vidéo",
+  },
+  es: {
+    skipToContent: "Ir al contenido",
+    navAria: "Secciones",
+    navGames: "Ports Wii U",
+    navApps: "Apps Mac",
+    navUpdates: "Diario",
+    docs: "Docs",
+    launcher: "Launcher",
+    languageLabel: "Idioma",
+    supportLabel: "Apoyar",
+    legacyVersion: "Versión anterior",
+    titleHome: "Ports para Wii U y apps para Mac",
+    titleGames: "Catálogo de ports",
+    titleApps: "Apps para Mac",
+    titleUpdates: "Diario de desarrollo",
+    titleLauncher: "Launcher",
+    notFoundTitle: "Página no encontrada",
+    backHome: "Volver al inicio",
+    featuredAction: "Abrir página del port",
+    featuredSceneAlt:
+      "Jugadores de Minecraft junto a un río entre bosques y montañas",
+    portsHeading: "Catálogo de ports",
+    portStatusAria: "Estado del port",
+    filterAll: "Todos",
+    filterAvailable: "Disponibles",
+    filterWip: "En desarrollo",
+    statusAvailable: "Disponible",
+    statusWip: "En desarrollo",
+    appsHeading: "Apps para Mac",
+    journalHeading: "Diario de desarrollo",
+    allEntries: "Todas las entradas",
+    filesHeading: "Archivos",
+    fileUnavailable:
+      "El archivo no está disponible temporalmente. Inténtalo más tarde.",
+    buildLabel: "Compilación",
+    portStatusHeading: "Estado del port",
+    portWipNotice: "En desarrollo. Aún no hay compilación pública.",
+    portDocsLink: "Documentación del port",
+    dualScreenHeading: "Doble pantalla de Wii U",
+    tvHeading: "Televisor",
+    gamepadHeading: "GamePad",
+    aboutBuildHeading: "Sobre la compilación",
+    faqHeading: "Preguntas",
+    documentationLink: "Documentación",
+    sourceCodeLink: "Código fuente",
+    featuresHeading: "Especificaciones",
+    interfaceHeading: "Interfaz",
+    buildChangesSummary: "Cambios en la compilación",
+    portPageLink: "Página del port",
+    launcherLead:
+      "Elige un juego y un formato de paquete. El launcher descarga los archivos y los coloca en las carpetas correspondientes de la tarjeta SD.",
+    launcherVersionHeading: "Versión publicada 1.2.0",
+    installGuideLink: "Guía de instalación",
+    mediaSectionAria: "Capturas y vídeo",
+    inGameHeading: "En juego",
+    gameplayVideoAria: (title) => `Vídeo de juego de ${title}`,
+    gameplayVideoCaption: "Vídeo de juego",
+    selectFrameAria: "Seleccionar captura",
+    showVideoAria: "Mostrar vídeo",
+    videoLabel: "Vídeo",
+  },
+  ja: {
+    skipToContent: "本文へスキップ",
+    navAria: "セクション",
+    navGames: "Wii U ポート",
+    navApps: "Mac アプリ",
+    navUpdates: "開発日誌",
+    docs: "ドキュメント",
+    launcher: "ランチャー",
+    languageLabel: "言語",
+    supportLabel: "支援する",
+    legacyVersion: "旧バージョン",
+    titleHome: "Wii U ポートと Mac アプリ",
+    titleGames: "ポート一覧",
+    titleApps: "Mac アプリ",
+    titleUpdates: "開発日誌",
+    titleLauncher: "ランチャー",
+    notFoundTitle: "ページが見つかりません",
+    backHome: "ホームへ戻る",
+    featuredAction: "ポートページを開く",
+    featuredSceneAlt: "森と山に囲まれた川辺の Minecraft プレイヤー",
+    portsHeading: "ポート一覧",
+    portStatusAria: "ポートの状態",
+    filterAll: "すべて",
+    filterAvailable: "公開中",
+    filterWip: "開発中",
+    statusAvailable: "公開中",
+    statusWip: "開発中",
+    appsHeading: "Mac アプリ",
+    journalHeading: "開発日誌",
+    allEntries: "すべての記事",
+    filesHeading: "ファイル",
+    fileUnavailable:
+      "ファイルは一時的に利用できません。しばらくしてから再度お試しください。",
+    buildLabel: "ビルド",
+    portStatusHeading: "開発状況",
+    portWipNotice: "開発中です。公開ビルドはまだありません。",
+    portDocsLink: "ポートのドキュメント",
+    dualScreenHeading: "Wii U の2画面構成",
+    tvHeading: "テレビ",
+    gamepadHeading: "GamePad",
+    aboutBuildHeading: "ビルド情報",
+    faqHeading: "よくある質問",
+    documentationLink: "ドキュメント",
+    sourceCodeLink: "ソースコード",
+    featuresHeading: "主な仕様",
+    interfaceHeading: "インターフェース",
+    buildChangesSummary: "ビルドの変更点",
+    portPageLink: "ポートページ",
+    launcherLead:
+      "ゲームとパッケージ形式を選ぶと、ファイルをダウンロードして SD カードの適切なフォルダへ自動配置します。",
+    launcherVersionHeading: "公開バージョン 1.2.0",
+    installGuideLink: "インストール手順",
+    mediaSectionAria: "スクリーンショットと動画",
+    inGameHeading: "ゲーム画面",
+    gameplayVideoAria: (title) => `${title} のゲームプレイ動画`,
+    gameplayVideoCaption: "ゲームプレイ動画",
+    selectFrameAria: "フレームを選択",
+    showVideoAria: "動画を表示",
+    videoLabel: "動画",
+  },
+};
+
+export interface I18nContextValue {
+  locale: Locale;
+  setLocale: (next: Locale) => void;
+  t: UiStrings;
+  formatDate: (date: string) => string;
+  formatSize: (sizeLabel: string) => string;
+  portNote: (slug: string) => string;
+  portDetail: (game: GamePort) => {
+    note: string;
+    players: string;
+    genre: string;
+    tvRole: string;
+    gamepadRole: string;
+    notice?: string;
+    telemetry: { label: string; value: string }[];
+    gallery: { src: string; caption: string }[];
+    faq: { q: string; a: string }[];
+    developerCredit: string;
+  };
+  appNote: (id: string) => string;
+  appDetail: (app: MacApp) => {
+    note: string;
+    specs: { label: string; value: string }[];
+    screenshots: { src: string; caption: string }[];
+  };
+  articleTitle: (slug: string) => string;
+  articleContent: (note: PortUpdate) => {
+    title: string;
+    intro: string;
+    sections: { heading: string; body: string }[];
+    changelog?: string[];
+  };
+}
+
+const I18nContext = createContext<I18nContextValue | null>(null);
+
+export function I18nProvider({ children }: { children: ReactNode }) {
+  const [locale, setLocaleState] = useState<Locale>(detectInitialLocale);
+
+  useEffect(() => {
+    document.documentElement.lang = locale;
+  }, [locale]);
+
+  const setLocale = (next: Locale) => {
+    setLocaleState(next);
+    try {
+      localStorage.setItem(STORAGE_KEY, next);
+    } catch {
+      // Ignore storage write failures.
+    }
+  };
+
+  const value = useMemo<I18nContextValue>(() => {
+    const t = UI_STRINGS[locale];
+    const formatSize = (sizeLabel: string) =>
+      locale === "ru"
+        ? sizeLabel
+        : sizeLabel.replace(/ГБ/g, "GB").replace(/МБ/g, "MB");
+
+    const portNote = (slug: string) => {
+      if (locale === "ru") return portNotes[slug] ?? "";
+      return PORT_TRANSLATIONS[locale][slug]?.note ?? portNotes[slug] ?? "";
+    };
+
+    const portDetail = (game: GamePort) => {
+      const story = stories[game.slug];
+      if (locale === "ru") {
+        return {
+          note: portNotes[game.slug] ?? "",
+          players: story.players,
+          genre: story.genre,
+          tvRole: game.tvRole,
+          gamepadRole: game.gamepadRole,
+          notice: game.notice,
+          telemetry: game.telemetry,
+          gallery: story.gallery,
+          faq: story.faq,
+          developerCredit: story.developerCredit,
+        };
+      }
+      const tr = PORT_TRANSLATIONS[locale][game.slug];
+      return {
+        note: tr?.note ?? portNotes[game.slug] ?? "",
+        players: tr?.players ?? story.players,
+        genre: tr?.genre ?? story.genre,
+        tvRole: tr?.tvRole ?? game.tvRole,
+        gamepadRole: tr?.gamepadRole ?? game.gamepadRole,
+        notice: tr?.notice ?? game.notice,
+        telemetry: tr?.telemetry ?? game.telemetry,
+        gallery: story.gallery.map((shot, idx) => ({
+          src: shot.src,
+          caption: tr?.galleryCaptions[idx] ?? shot.caption,
+        })),
+        faq: tr?.faq ?? story.faq,
+        developerCredit: tr?.developerCredit ?? story.developerCredit,
+      };
+    };
+
+    const appNote = (id: string) => {
+      if (locale === "ru") return appNotes[id] ?? "";
+      return APP_TRANSLATIONS[locale][id]?.note ?? appNotes[id] ?? "";
+    };
+
+    const appDetail = (app: MacApp) => {
+      const baseShots = app.screenshots ?? [];
+      if (locale === "ru") {
+        return {
+          note: appNotes[app.id] ?? "",
+          specs: app.specs,
+          screenshots: baseShots,
+        };
+      }
+      const tr = APP_TRANSLATIONS[locale][app.id];
+      return {
+        note: tr?.note ?? appNotes[app.id] ?? "",
+        specs: tr?.specs ?? app.specs,
+        screenshots: baseShots.map((shot, idx) => ({
+          src: shot.src,
+          caption: tr?.screenshotCaptions?.[idx] ?? shot.caption,
+        })),
+      };
+    };
+
+    const articleTitle = (slug: string) => {
+      if (locale === "ru") return noteTitles[slug] ?? "";
+      return (
+        ARTICLE_TRANSLATIONS[locale][slug]?.title ?? noteTitles[slug] ?? ""
+      );
+    };
+
+    const articleContent = (note: PortUpdate) => {
+      if (locale === "ru") {
+        return {
+          title: noteTitles[note.slug] ?? note.title,
+          intro: note.intro,
+          sections: note.sections,
+          changelog: note.changelog,
+        };
+      }
+      const tr = ARTICLE_TRANSLATIONS[locale][note.slug];
+      return {
+        title: tr?.title ?? noteTitles[note.slug] ?? note.title,
+        intro: tr?.intro ?? note.intro,
+        sections: tr?.sections ?? note.sections,
+        changelog: tr?.changelog ?? note.changelog,
+      };
+    };
+
+    return {
+      locale,
+      setLocale,
+      t,
+      formatDate: (date: string) => formatEditorialDate(date, locale),
+      formatSize,
+      portNote,
+      portDetail,
+      appNote,
+      appDetail,
+      articleTitle,
+      articleContent,
+    };
+  }, [locale]);
+
+  return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;
+}
+
+export function useI18n() {
+  const ctx = useContext(I18nContext);
+  if (!ctx) {
+    throw new Error("useI18n must be used within I18nProvider");
+  }
+  return ctx;
+}

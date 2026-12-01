@@ -16,12 +16,15 @@ import {
   Check,
   CheckCircle2,
   Clock,
+  Coffee,
   Copy,
   Download,
+  ExternalLink,
   Folder,
   FolderOpen,
   Gamepad2,
   Gauge,
+  Globe,
   HardDrive,
   Layers,
   Loader2,
@@ -29,13 +32,23 @@ import {
   Plus,
   RefreshCw,
   Search,
-  Server,
   ShieldCheck,
   Sun,
   Trash2,
   Unplug,
   X,
 } from "lucide-react";
+import {
+  detectInitialLocale,
+  formatBytes,
+  formatEta,
+  formatSpeed,
+  LOCALE_OPTIONS,
+  saveLocale,
+  TRANSLATIONS,
+  type LauncherStrings,
+  type Locale,
+} from "./i18n";
 import {
   FALLBACK_CATALOG,
   isTauriRuntime,
@@ -60,41 +73,18 @@ interface ToastMessage {
   text: string;
 }
 
-const APP_VERSION = "1.1.0";
-function formatBytes(bytes: number): string {
-  if (!Number.isFinite(bytes) || bytes <= 0) return "0 Б";
-  const units = ["Б", "КБ", "МБ", "ГБ", "ТБ"];
-  let value = bytes;
-  let idx = 0;
-  while (value >= 1024 && idx < units.length - 1) {
-    value /= 1024;
-    idx += 1;
-  }
-  const digits = value >= 100 || idx === 0 ? 0 : value >= 10 ? 1 : 2;
-  return `${value.toFixed(digits)} ${units[idx]}`;
+interface CompletionModalState {
+  count: number;
+  path: string;
+  canEject: boolean;
 }
 
-function formatSpeed(bytesPerSec: number): string {
-  if (!Number.isFinite(bytesPerSec) || bytesPerSec <= 0) return "0.0 МБ/с";
-  const mbps = bytesPerSec / (1024 * 1024);
-  if (mbps >= 100) return `${mbps.toFixed(0)} МБ/с`;
-  if (mbps >= 1) return `${mbps.toFixed(1)} МБ/с`;
-  const kbps = bytesPerSec / 1024;
-  return `${kbps.toFixed(0)} КБ/с`;
-}
+const APP_VERSION = "1.2.0";
 
-function formatEta(seconds: number | null): string {
-  if (seconds === null || !Number.isFinite(seconds) || seconds < 0) return "—";
-  const total = Math.round(seconds);
-  const mins = Math.floor(total / 60);
-  const secs = total % 60;
-  if (mins >= 60) {
-    const hrs = Math.floor(mins / 60);
-    const remMins = mins % 60;
-    return `${hrs}ч ${String(remMins).padStart(2, "0")}м`;
-  }
-  return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
-}
+const DONATION_LINKS = [
+  { label: "ЮMoney", url: "https://yoomoney.ru/to/4100119696403242" },
+  { label: "Boosty", url: "https://boosty.to/parhelios/donate" },
+] as const;
 
 function joinDisplayPath(base: string, suffix: string): string {
   const cleanBase = base.replace(/[\\/]+$/, "");
@@ -103,28 +93,28 @@ function joinDisplayPath(base: string, suffix: string): string {
   return `${cleanBase}${sep}${normalizedSuffix}`;
 }
 
-function phaseLabel(progress: InstallProgress): string {
+function phaseLabel(progress: InstallProgress, t: LauncherStrings): string {
   switch (progress.phase) {
     case "connecting":
-      return "Подключение к зеркалу…";
+      return t.phaseConnecting;
     case "downloading":
       return progress.activeStreams > 1
-        ? `Загрузка · ${progress.activeStreams} потоков`
-        : "Загрузка файла";
+        ? t.phaseDownloadingStreams(progress.activeStreams)
+        : t.phaseDownloadingSingle;
     case "extracting":
-      return "Распаковка WUP на SD";
+      return t.phaseExtracting;
     case "copying":
-      return "Копирование .wuhb на SD";
+      return t.phaseCopying;
     case "verifying":
-      return "Проверка целостности";
+      return t.phaseVerifying;
     case "done":
-      return "Готово!";
+      return t.phaseDone;
     case "cancelled":
-      return "Отменено";
+      return t.phaseCancelled;
     case "error":
-      return "Ошибка установки";
+      return t.phaseError;
     default:
-      return progress.message || "Обработка…";
+      return t.phaseProcessing;
   }
 }
 
@@ -161,6 +151,9 @@ export default function App() {
   const inTauri = useMemo(() => isTauriRuntime(), []);
 
   const [theme, setTheme] = useState<ThemeMode>(getInitialTheme);
+  const [locale, setLocale] = useState<Locale>(detectInitialLocale);
+  const t = TRANSLATIONS[locale];
+
   const [catalog, setCatalog] = useState<Catalog>(FALLBACK_CATALOG);
   const [catalogLoading, setCatalogLoading] = useState<boolean>(true);
   const [drives, setDrives] = useState<DriveInfo[]>([]);
@@ -194,6 +187,8 @@ export default function App() {
     tone: "done" | "cancelled" | "error";
     text: string;
   } | null>(null);
+  const [completionModal, setCompletionModal] =
+    useState<CompletionModalState | null>(null);
 
   const [ejectingDrive, setEjectingDrive] = useState<boolean>(false);
   const [toast, setToast] = useState<ToastMessage | null>(null);
@@ -215,6 +210,19 @@ export default function App() {
     [],
   );
 
+  const openExternalUrl = useCallback(
+    (url: string) => {
+      if (inTauri) {
+        void openUrl(url).catch(() =>
+          showToast(t.toastExternalLinkFailed, "error"),
+        );
+      } else {
+        window.open(url, "_blank", "noopener,noreferrer");
+      }
+    },
+    [inTauri, showToast, t.toastExternalLinkFailed],
+  );
+
   useEffect(() => {
     document.documentElement.setAttribute("data-theme", theme);
     try {
@@ -223,6 +231,22 @@ export default function App() {
       // ignore
     }
   }, [theme]);
+
+  useEffect(() => {
+    document.documentElement.lang = locale;
+    saveLocale(locale);
+  }, [locale]);
+
+  useEffect(() => {
+    if (!completionModal) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setCompletionModal(null);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [completionModal]);
 
   // Helper to get active package for a game
   const getSelectedPackage = useCallback(
@@ -290,13 +314,13 @@ export default function App() {
       } catch (err) {
         console.error("list_drives failed:", err);
         if (!silent) {
-          showToast("Не удалось получить список дисков", "warning");
+          showToast(t.toastDrivesFailed, "warning");
         }
       } finally {
         setLoadingDrives(false);
       }
     },
-    [inTauri, showToast],
+    [inTauri, showToast, t.toastDrivesFailed],
   );
 
   // Boot effects
@@ -387,13 +411,19 @@ export default function App() {
   // Format mismatch warning for custom folder modes
   const folderModeWarning = useMemo(() => {
     if (targetMode === "custom_apps" && hasWupInQueue) {
-      return "В очереди есть WUP-пакет: для него обычно нужна папка install/";
+      return t.warnWupInApps;
     }
     if (targetMode === "custom_install" && hasWuhbInQueue) {
-      return "В очереди есть .wuhb: для Aroma он обычно кладётся в wiiu/apps/";
+      return t.warnWuhbInInstall;
     }
     return null;
-  }, [targetMode, hasWupInQueue, hasWuhbInQueue]);
+  }, [
+    targetMode,
+    hasWupInQueue,
+    hasWuhbInQueue,
+    t.warnWupInApps,
+    t.warnWuhbInInstall,
+  ]);
 
   // Filtered games
   const catalogCounts = useMemo(() => {
@@ -423,32 +453,29 @@ export default function App() {
     async (path: string) => {
       if (!path) return;
       if (!inTauri) {
-        showToast(`Открытие папки «${path}» доступно в десктоп-версии`, "info");
+        showToast(t.toastOpenFolderDesktopOnly(path), "info");
         return;
       }
       try {
         await invoke("open_folder", { path });
       } catch (err) {
-        showToast(`Не удалось открыть папку: ${String(err)}`, "error");
+        showToast(t.toastOpenFolderFailed(String(err)), "error");
       }
     },
-    [inTauri, showToast],
+    [inTauri, showToast, t],
   );
 
   const handlePickFolder = useCallback(
     async (mode: "custom_apps" | "custom_install") => {
       if (!inTauri) {
-        showToast(
-          "Системный выбор папки доступен в приложении Parhelio Launcher",
-          "info",
-        );
+        showToast(t.toastFolderPickerDesktopOnly, "info");
         return;
       }
       try {
         const title =
           mode === "custom_apps"
-            ? "Выберите папку wiiu/apps для .wuhb (Aroma)"
-            : "Выберите папку install для WUP Installer GX2";
+            ? t.pickAppsDialogTitle
+            : t.pickInstallDialogTitle;
         const picked = await openDialog({
           directory: true,
           multiple: false,
@@ -460,46 +487,43 @@ export default function App() {
           } else {
             setCustomInstallPath(picked);
           }
-          showToast("Папка назначения выбрана", "success");
+          showToast(t.toastFolderSelected, "success");
         }
       } catch (err) {
-        showToast(`Ошибка выбора папки: ${String(err)}`, "error");
+        showToast(t.toastFolderPickerFailed(String(err)), "error");
       }
     },
-    [inTauri, showToast],
+    [inTauri, showToast, t],
   );
 
   const handleEjectDrive = useCallback(
     async (drive: DriveInfo | null) => {
       if (!drive) return;
       if (!inTauri) {
-        showToast(
-          "Безопасное извлечение SD доступно в десктоп-приложении",
-          "info",
-        );
+        showToast(t.toastEjectDesktopOnly, "info");
         return;
       }
       if (isInstalling) {
-        showToast("Сначала завершите или отмените установку", "warning");
+        showToast(t.toastFinishBeforeEject, "warning");
         return;
       }
       setEjectingDrive(true);
       try {
-        const message = await invoke<string>("eject_drive", {
+        const ejectedLabel = await invoke<string>("eject_drive", {
           mountPath: drive.mountPath,
         });
-        showToast(
-          message || `SD-карта «${drive.name}» безопасно извлечена`,
-          "success",
+        showToast(t.toastEjected(ejectedLabel || drive.name), "success");
+        setCompletionModal((prev) =>
+          prev ? { ...prev, canEject: false } : null,
         );
         await refreshDrives(true);
       } catch (err) {
-        showToast(`Не удалось извлечь SD: ${String(err)}`, "error");
+        showToast(t.toastEjectFailed(String(err)), "error");
       } finally {
         setEjectingDrive(false);
       }
     },
-    [inTauri, isInstalling, refreshDrives, showToast],
+    [inTauri, isInstalling, refreshDrives, showToast, t],
   );
 
   const toggleQueueItem = useCallback((game: GameEntry, pkg: GamePackage) => {
@@ -512,7 +536,6 @@ export default function App() {
           (item) => item.pkg.id !== pkg.id || item.state === "installing",
         );
       }
-      // Replace any other pending package of the same game or allow both? Keeping distinct by pkg.id is super flexible.
       return [
         ...prev.filter((item) => item.pkg.id !== pkg.id),
         {
@@ -548,23 +571,17 @@ export default function App() {
       if (itemsToInstall.length === 0) return;
 
       if (!inTauri) {
-        showToast(
-          "Многопоточная загрузка и запись на SD выполняются в десктоп-версии Parhelio Launcher",
-          "info",
-        );
+        showToast(t.toastInstallDesktopOnly, "info");
         return;
       }
 
       if (!hasTarget) {
-        showToast("Сначала выберите SD-карту или папку назначения", "warning");
+        showToast(t.toastSelectTargetFirst, "warning");
         return;
       }
 
       if (freeSpaceStatus === "insufficient") {
-        showToast(
-          "Недостаточно свободного места на выбранной SD-карте",
-          "error",
-        );
+        showToast(t.toastInsufficientSpace, "error");
         return;
       }
 
@@ -572,6 +589,7 @@ export default function App() {
       setIsInstalling(true);
       setLastRunSummary(null);
       setLastCompletedPath(null);
+      setCompletionModal(null);
 
       let completedCount = 0;
       let lastPath: string | null = null;
@@ -609,7 +627,7 @@ export default function App() {
           extractTotal: 0,
           currentFile: item.pkg.fileName,
           destinationPath: resolvedTargetPath,
-          message: `Подготовка ${item.gameTitle}…`,
+          message: "",
         });
 
         const request: InstallRequest = {
@@ -620,7 +638,6 @@ export default function App() {
           fileName: item.pkg.fileName,
           sizeBytes: item.pkg.sizeBytes,
           wupFolderName: item.pkg.wupFolderName ?? null,
-
           targetMode,
           targetPath: resolvedTargetPath,
         };
@@ -650,8 +667,8 @@ export default function App() {
           setActiveProgress({
             packageId: item.pkg.id,
             phase: "done",
-            mirrorId: result.mirrorId,
-            mirrorName: result.mirrorName,
+            mirrorId: "",
+            mirrorName: "",
             downloadedBytes: result.bytesWritten || item.pkg.sizeBytes,
             totalBytes: result.bytesWritten || item.pkg.sizeBytes,
             speedBytesPerSec: 0,
@@ -661,7 +678,7 @@ export default function App() {
             extractTotal: result.filesExtracted,
             currentFile: item.pkg.fileName,
             destinationPath: result.destinationPath,
-            message: `Установлено: ${item.gameTitle}`,
+            message: "",
           });
         } catch (err) {
           const msg = String(err);
@@ -680,7 +697,7 @@ export default function App() {
                 ? {
                     ...prev,
                     phase: "cancelled",
-                    message: "Установка отменена пользователем",
+                    message: "",
                   }
                 : null,
             );
@@ -706,30 +723,38 @@ export default function App() {
       await refreshDrives(true);
 
       if (cancelRequestedRef.current) {
-        setLastRunSummary({ tone: "cancelled", text: "Загрузка отменена" });
-        showToast("Установка отменена", "warning");
+        setLastRunSummary({ tone: "cancelled", text: t.summaryCancelled });
+        showToast(t.toastInstallCancelled, "warning");
       } else if (encounteredError) {
         setLastRunSummary({ tone: "error", text: encounteredError });
-        showToast("Ошибка при установке пакета", "error");
+        showToast(t.toastInstallError, "error");
       } else if (completedCount > 0) {
         const label =
           completedCount === 1
-            ? "Игра установлена и готова к запуску на Wii U"
-            : `Установлено пакетов: ${completedCount} — готово к запуску на Wii U`;
+            ? t.summaryDoneSingle
+            : t.summaryDoneMulti(completedCount);
         setLastRunSummary({ tone: "done", text: label });
+        const finalPath = lastPath || resolvedTargetPath;
         if (lastPath) setLastCompletedPath(lastPath);
         showToast(label, "success");
+        setCompletionModal({
+          count: completedCount,
+          path: finalPath,
+          canEject:
+            targetMode === "sd_auto" && Boolean(selectedDrive?.isRemovable),
+        });
       }
     },
     [
       inTauri,
       hasTarget,
       freeSpaceStatus,
-
       resolvedTargetPath,
       targetMode,
+      selectedDrive,
       refreshDrives,
       showToast,
+      t,
     ],
   );
 
@@ -739,7 +764,6 @@ export default function App() {
         q.state === "queued" || q.state === "error" || q.state === "cancelled",
     );
     if (items.length === 0) return;
-    // Reset errored/cancelled items to queued before running
     setQueue((prev) =>
       prev.map((q) =>
         q.state === "error" || q.state === "cancelled"
@@ -771,18 +795,12 @@ export default function App() {
       });
 
       if (!inTauri) {
-        showToast(
-          "Пакет добавлен в очередь. Реальная загрузка и запись на SD работают в десктоп-приложении.",
-          "info",
-        );
+        showToast(t.toastAddedBrowserOnly, "info");
         return;
       }
 
       if (!hasTarget) {
-        showToast(
-          "Пакет добавлен в очередь — выберите SD-карту или папку",
-          "warning",
-        );
+        showToast(t.toastAddedSelectTarget, "warning");
         return;
       }
 
@@ -795,6 +813,8 @@ export default function App() {
       hasTarget,
       runInstallBatch,
       showToast,
+      t.toastAddedBrowserOnly,
+      t.toastAddedSelectTarget,
     ],
   );
 
@@ -847,25 +867,39 @@ export default function App() {
             <div className="brand-title-row">
               <span className="brand-name">Parhelio Launcher</span>
               <span className="version-pill">v{APP_VERSION}</span>
-              {!inTauri && <span className="preview-pill">В браузере</span>}
+              {!inTauri && (
+                <span className="preview-pill">{t.browserPreview}</span>
+              )}
             </div>
-            <span className="brand-sub">Установка портов Wii U</span>
+            <span className="brand-sub">{t.brandSub}</span>
           </div>
         </div>
 
         <div className="topbar-controls">
+          <div className="lang-select-wrap">
+            <Globe size={14} className="lang-icon" aria-hidden="true" />
+            <select
+              className="lang-select"
+              value={locale}
+              onChange={(e) => setLocale(e.target.value as Locale)}
+              aria-label={t.languageAria}
+            >
+              {LOCALE_OPTIONS.map((opt) => (
+                <option key={opt.code} value={opt.code}>
+                  {opt.short} · {opt.label}
+                </option>
+              ))}
+            </select>
+          </div>
+
           <button
             type="button"
             className="icon-btn theme-btn"
             onClick={() =>
               setTheme((prev) => (prev === "light" ? "dark" : "light"))
             }
-            title={
-              theme === "light"
-                ? "Переключить на тёмную тему"
-                : "Переключить на светлую тему"
-            }
-            aria-label="Переключить тему"
+            title={theme === "light" ? t.switchToDark : t.switchToLight}
+            aria-label={t.toggleThemeAria}
           >
             {theme === "light" ? <Moon size={15} /> : <Sun size={15} />}
           </button>
@@ -874,17 +908,17 @@ export default function App() {
 
       {/* Main Two-Column Workspace */}
       <main className="workspace">
-        {/* RIGHT COLUMN: Game Catalog */}
+        {/* LEFT/PRIMARY COLUMN: Game Catalog */}
         <section className="catalog-pane">
           <div className="library-heading">
-            <span>Nintendo Wii U</span>
-            <h1>Библиотека портов</h1>
+            <span>{t.libraryEyebrow}</span>
+            <h1>{t.libraryHeading}</h1>
           </div>
           <div className="catalog-toolbar">
             <div
               className="filter-pills"
               role="tablist"
-              aria-label="Фильтр каталога"
+              aria-label={t.filterAria}
             >
               <button
                 type="button"
@@ -893,7 +927,7 @@ export default function App() {
                 className={`filter-pill ${filter === "all" ? "is-active" : ""}`}
                 onClick={() => setFilter("all")}
               >
-                <span>Все</span>
+                <span>{t.filterAll}</span>
                 <span className="pill-num">{catalogCounts.all}</span>
               </button>
               <button
@@ -903,7 +937,7 @@ export default function App() {
                 className={`filter-pill ${filter === "ready" ? "is-active" : ""}`}
                 onClick={() => setFilter("ready")}
               >
-                <span>Готовые</span>
+                <span>{t.filterReady}</span>
                 <span className="pill-num">{catalogCounts.ready}</span>
               </button>
               <button
@@ -913,18 +947,18 @@ export default function App() {
                 className={`filter-pill ${filter === "wip" ? "is-active" : ""}`}
                 onClick={() => setFilter("wip")}
               >
-                <span>В разработке</span>
+                <span>{t.filterWip}</span>
                 <span className="pill-num">{catalogCounts.wip}</span>
               </button>
             </div>
 
             <div className="search-wrap">
-              <Search size={14} className="search-icon" />
+              <Search size={14} className="search-icon" aria-hidden="true" />
               <input
-                type="search"
-                aria-label="Поиск по названию или Title ID"
-                className="search-input"
-                placeholder="Поиск по названию или Title ID…"
+                type="text"
+                aria-label={t.searchAria}
+                className={`search-input ${searchQuery ? "has-value" : ""}`}
+                placeholder={t.searchPlaceholder}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
               />
@@ -933,7 +967,7 @@ export default function App() {
                   type="button"
                   className="search-clear"
                   onClick={() => setSearchQuery("")}
-                  aria-label="Очистить поиск"
+                  aria-label={t.clearSearchAria}
                 >
                   <X size={13} />
                 </button>
@@ -945,12 +979,12 @@ export default function App() {
             {catalogLoading ? (
               <div className="catalog-empty">
                 <Loader2 size={20} className="spin" />
-                <span>Загрузка каталога Parhelio…</span>
+                <span>{t.loadingCatalog}</span>
               </div>
             ) : filteredGames.length === 0 ? (
               <div className="catalog-empty">
                 <Gamepad2 size={22} />
-                <span>Ничего не найдено по запросу «{searchQuery}»</span>
+                <span>{t.noSearchResults(searchQuery)}</span>
               </div>
             ) : (
               <div className="game-list">
@@ -1025,7 +1059,7 @@ export default function App() {
                             type="button"
                             className="title-id-pill mono"
                             onClick={() => handleCopyTitleId(game.titleId)}
-                            title="Нажмите, чтобы скопировать Title ID"
+                            title={t.copyTitleIdHint}
                           >
                             <span>{game.titleId}</span>
                             {copiedTitleId === game.titleId ? (
@@ -1043,10 +1077,14 @@ export default function App() {
                                 <div
                                   className="format-switcher"
                                   role="group"
-                                  aria-label="Формат пакета"
+                                  aria-label={t.packageFormatAria}
                                 >
                                   {game.packages.map((pkg) => {
                                     const active = pkg.id === activePkg.id;
+                                    const sizeText =
+                                      pkg.sizeBytes > 0
+                                        ? formatBytes(pkg.sizeBytes, t)
+                                        : pkg.sizeLabel;
                                     return (
                                       <button
                                         key={pkg.id}
@@ -1062,11 +1100,11 @@ export default function App() {
                                       >
                                         <span>
                                           {pkg.format === "wuhb"
-                                            ? ".wuhb (Aroma)"
-                                            : "WUP GX2 (.zip)"}
+                                            ? t.formatWuhb
+                                            : t.formatWup}
                                         </span>
                                         <span className="fmt-size mono">
-                                          {pkg.sizeLabel}
+                                          {sizeText}
                                         </span>
                                       </button>
                                     );
@@ -1075,20 +1113,26 @@ export default function App() {
                               ) : (
                                 <div className="single-format-row">
                                   <span className="single-fmt-pill">
-                                    <span>{activePkg.label}</span>
+                                    <span>
+                                      {activePkg.format === "wuhb"
+                                        ? t.formatWuhb
+                                        : t.formatWup}
+                                    </span>
                                     <span className="fmt-size mono">
-                                      {activePkg.sizeLabel}
+                                      {activePkg.sizeBytes > 0
+                                        ? formatBytes(activePkg.sizeBytes, t)
+                                        : activePkg.sizeLabel}
                                     </span>
                                   </span>
                                   <span className="cfw-note">
-                                    Только WUP · нужен CFW с sigpatches
+                                    {t.wupOnlyCfwNote}
                                   </span>
                                 </div>
                               )}
 
                               <small
                                 className="install-hint mono"
-                                title={activePkg.installHint}
+                                title={activePkg.fileName}
                               >
                                 {activePkg.fileName}
                               </small>
@@ -1105,17 +1149,17 @@ export default function App() {
                                 {inQueue ? (
                                   <>
                                     <Check size={14} />
-                                    <span>В очереди</span>
+                                    <span>{t.inQueue}</span>
                                   </>
                                 ) : isInstalled ? (
                                   <>
                                     <CheckCircle2 size={14} />
-                                    <span>Установлено</span>
+                                    <span>{t.installed}</span>
                                   </>
                                 ) : (
                                   <>
                                     <Plus size={14} />
-                                    <span>В очередь</span>
+                                    <span>{t.addToQueue}</span>
                                   </>
                                 )}
                               </button>
@@ -1128,17 +1172,17 @@ export default function App() {
                                     handleQuickInstall(game, activePkg)
                                   }
                                   disabled={isInstalling}
-                                  title="Скачать и установить этот пакет сразу"
+                                  title={t.installNowHint}
                                 >
                                   <Download size={14} />
-                                  <span>Установить</span>
+                                  <span>{t.installNow}</span>
                                 </button>
                               )}
                             </div>
                           </div>
                         ) : (
                           <span className="development-label">
-                            В разработке · файлов пока нет
+                            {t.wipNoFiles}
                           </span>
                         )}
                       </div>
@@ -1149,14 +1193,15 @@ export default function App() {
             )}
           </div>
         </section>
-        {/* LEFT COLUMN: Target + Queue/Transfer + Support */}
+
+        {/* RIGHT/SIDEBAR COLUMN: Target + Queue/Transfer */}
         <aside className="sidebar">
           {/* Card 1: Target SD / Folder */}
           <section className="panel target-panel">
             <div className="panel-header">
               <div className="panel-title">
                 <HardDrive size={15} />
-                <span>Куда установить</span>
+                <span>{t.targetPanelTitle}</span>
               </div>
               {targetMode === "sd_auto" && (
                 <button
@@ -1164,13 +1209,13 @@ export default function App() {
                   className="ghost-mini-btn"
                   onClick={() => void refreshDrives()}
                   disabled={!inTauri || loadingDrives || isInstalling}
-                  title="Обновить список подключённых SD-карт"
+                  title={t.refreshDrivesHint}
                 >
                   <RefreshCw
                     size={12}
                     className={loadingDrives ? "spin" : ""}
                   />
-                  <span>Обновить</span>
+                  <span>{t.refreshDrives}</span>
                 </button>
               )}
             </div>
@@ -1185,7 +1230,7 @@ export default function App() {
                 onClick={() => setTargetMode("sd_auto")}
                 disabled={isInstalling}
               >
-                SD-карта (Авто)
+                {t.tabSdAuto}
               </button>
               <button
                 type="button"
@@ -1219,13 +1264,13 @@ export default function App() {
                     <div className="empty-drives-text">
                       <div className="empty-drives-title">
                         {inTauri
-                          ? "SD-карта не обнаружена"
-                          : "Запись на SD доступна в приложении"}
+                          ? t.emptyDrivesTitleTauri
+                          : t.emptyDrivesTitleBrowser}
                       </div>
                       <div className="empty-drives-sub">
                         {inTauri
-                          ? "Вставьте SD-карту Wii U (FAT32) и нажмите «Обновить», или выберите папку вручную."
-                          : "В браузере можно выбрать формат пакета и собрать очередь."}
+                          ? t.emptyDrivesSubTauri
+                          : t.emptyDrivesSubBrowser}
                       </div>
                     </div>
                   </div>
@@ -1266,7 +1311,7 @@ export default function App() {
                               {drive.isLikelyWiiuSd && (
                                 <span className="badge-wiiu-sd">
                                   <ShieldCheck size={11} />
-                                  Wii U SD
+                                  {t.wiiuSdBadge}
                                 </span>
                               )}
                               {drive.fsType && (
@@ -1291,10 +1336,10 @@ export default function App() {
 
                           <div className="drive-space-row">
                             <span className="mono">
-                              Свободно {formatBytes(drive.freeBytes)}
+                              {t.freeLabel(formatBytes(drive.freeBytes, t))}
                             </span>
                             <span className="mono muted">
-                              из {formatBytes(drive.totalBytes)}
+                              {t.ofTotalLabel(formatBytes(drive.totalBytes, t))}
                             </span>
                           </div>
                         </button>
@@ -1327,12 +1372,12 @@ export default function App() {
                           className="mono path-val"
                           title={joinDisplayPath(
                             selectedDrive.mountPath,
-                            "install/<Игра>/",
+                            t.installGamePlaceholder,
                           )}
                         >
                           {joinDisplayPath(
                             selectedDrive.mountPath,
-                            "install/<Игра>/",
+                            t.installGamePlaceholder,
                           )}
                         </span>
                       </div>
@@ -1348,7 +1393,7 @@ export default function App() {
                         disabled={isInstalling}
                       >
                         <FolderOpen size={13} />
-                        <span>Открыть SD</span>
+                        <span>{t.openSd}</span>
                       </button>
                       <button
                         type="button"
@@ -1361,8 +1406,8 @@ export default function App() {
                         }
                         title={
                           selectedDrive.isRemovable
-                            ? "Безопасно размонтировать и извлечь SD-карту"
-                            : "Этот том не является съёмным накопителем"
+                            ? t.ejectSdHint
+                            : t.ejectNotRemovableHint
                         }
                       >
                         {ejectingDrive ? (
@@ -1370,7 +1415,7 @@ export default function App() {
                         ) : (
                           <Unplug size={13} />
                         )}
-                        <span>Извлечь SD</span>
+                        <span>{t.ejectSd}</span>
                       </button>
                     </div>
                   </>
@@ -1380,8 +1425,8 @@ export default function App() {
               <div className="folder-section">
                 <p className="folder-explain">
                   {targetMode === "custom_apps"
-                    ? "Файлы Aroma (.wuhb) будут скопированы напрямую в выбранную папку (обычно sd:/wiiu/apps/)."
-                    : "Архивы WUP Installer (.zip) будут распакованы в подпапку игры внутри выбранной папки (обычно sd:/install/)."}
+                    ? t.customAppsExplain
+                    : t.customInstallExplain}
                 </p>
 
                 <button
@@ -1392,7 +1437,7 @@ export default function App() {
                 >
                   <Folder size={15} />
                   <span>
-                    {resolvedTargetPath ? "Изменить папку…" : "Выбрать папку…"}
+                    {resolvedTargetPath ? t.changeFolder : t.chooseFolder}
                   </span>
                 </button>
 
@@ -1408,13 +1453,13 @@ export default function App() {
                       type="button"
                       className="icon-mini-btn"
                       onClick={() => void handleOpenFolder(resolvedTargetPath)}
-                      title="Открыть в проводнике / Finder"
+                      title={t.openInFileManager}
                     >
                       <FolderOpen size={13} />
                     </button>
                   </div>
                 ) : (
-                  <div className="folder-empty-hint">Папка пока не выбрана</div>
+                  <div className="folder-empty-hint">{t.folderNotSelected}</div>
                 )}
               </div>
             )}
@@ -1425,7 +1470,7 @@ export default function App() {
             <div className="panel-header">
               <div className="panel-title">
                 <Layers size={15} />
-                <span>Очередь установки</span>
+                <span>{t.queuePanelTitle}</span>
                 {queue.length > 0 && (
                   <span className="count-pill">{queue.length}</span>
                 )}
@@ -1437,72 +1482,78 @@ export default function App() {
                   onClick={clearQueue}
                 >
                   <Trash2 size={12} />
-                  <span>Очистить</span>
+                  <span>{t.clearQueue}</span>
                 </button>
               )}
             </div>
 
             {queue.length === 0 ? (
               <div className="empty-queue">
-                <span>Выберите пакет в библиотеке и нажмите </span>
-                <strong>«В очередь»</strong>
+                <span>{t.emptyQueuePrefix}</span>
+                <strong>{t.emptyQueueAction}</strong>
               </div>
             ) : (
               <div className="queue-list">
-                {queue.map((item) => (
-                  <div
-                    key={item.pkg.id}
-                    className={`queue-item is-${item.state}`}
-                  >
-                    <span
-                      className="queue-dot"
-                      style={{ backgroundColor: item.gameAccent }}
-                    />
-                    <div className="queue-item-body">
-                      <div className="queue-item-title" title={item.gameTitle}>
-                        {item.gameTitle}
-                      </div>
-                      <div className="queue-item-meta">
-                        <span className={`fmt-chip is-${item.pkg.format}`}>
-                          {item.pkg.format === "wuhb"
-                            ? ".wuhb Aroma"
-                            : "WUP GX2"}
-                        </span>
-                        <span className="mono">{item.pkg.sizeLabel}</span>
-                      </div>
-                      {item.errorMessage && (
-                        <div
-                          className="queue-item-err"
-                          title={item.errorMessage}
-                        >
-                          {item.errorMessage}
+                {queue.map((item) => {
+                  const sizeText =
+                    item.pkg.sizeBytes > 0
+                      ? formatBytes(item.pkg.sizeBytes, t)
+                      : item.pkg.sizeLabel;
+                  return (
+                    <div
+                      key={item.pkg.id}
+                      className={`queue-item is-${item.state}`}
+                    >
+                      <span
+                        className="queue-dot"
+                        style={{ backgroundColor: item.gameAccent }}
+                      />
+                      <div className="queue-item-body">
+                        <div className="queue-item-title" title={item.gameTitle}>
+                          {item.gameTitle}
                         </div>
-                      )}
-                    </div>
+                        <div className="queue-item-meta">
+                          <span className={`fmt-chip is-${item.pkg.format}`}>
+                            {item.pkg.format === "wuhb"
+                              ? ".wuhb Aroma"
+                              : "WUP GX2"}
+                          </span>
+                          <span className="mono">{sizeText}</span>
+                        </div>
+                        {item.errorMessage && (
+                          <div
+                            className="queue-item-err"
+                            title={item.errorMessage}
+                          >
+                            {item.errorMessage}
+                          </div>
+                        )}
+                      </div>
 
-                    <div className="queue-item-right">
-                      {item.state === "installing" && (
-                        <Loader2 size={14} className="spin accent-icon" />
-                      )}
-                      {item.state === "done" && (
-                        <CheckCircle2 size={15} className="ok-icon" />
-                      )}
-                      {item.state === "error" && (
-                        <AlertTriangle size={15} className="err-icon" />
-                      )}
-                      {item.state !== "installing" && (
-                        <button
-                          type="button"
-                          className="icon-mini-btn"
-                          onClick={() => removeQueueItem(item.pkg.id)}
-                          aria-label={`Удалить ${item.gameTitle} из очереди`}
-                        >
-                          <X size={13} />
-                        </button>
-                      )}
+                      <div className="queue-item-right">
+                        {item.state === "installing" && (
+                          <Loader2 size={14} className="spin accent-icon" />
+                        )}
+                        {item.state === "done" && (
+                          <CheckCircle2 size={15} className="ok-icon" />
+                        )}
+                        {item.state === "error" && (
+                          <AlertTriangle size={15} className="err-icon" />
+                        )}
+                        {item.state !== "installing" && (
+                          <button
+                            type="button"
+                            className="icon-mini-btn"
+                            onClick={() => removeQueueItem(item.pkg.id)}
+                            aria-label={t.removeFromQueueAria(item.gameTitle)}
+                          >
+                            <X size={13} />
+                          </button>
+                        )}
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
 
@@ -1516,16 +1567,16 @@ export default function App() {
             {pendingQueueItems.length > 0 && (
               <div className="queue-summary">
                 <div className="summary-row">
-                  <span>Общий размер</span>
+                  <span>{t.totalSize}</span>
                   <strong className="mono">
-                    {formatBytes(totalQueueBytes)}
+                    {formatBytes(totalQueueBytes, t)}
                   </strong>
                 </div>
                 {targetMode === "sd_auto" && selectedDrive && (
                   <div className={`summary-row is-${freeSpaceStatus}`}>
-                    <span>Свободно на SD</span>
+                    <span>{t.freeOnSd}</span>
                     <strong className="mono">
-                      {formatBytes(selectedDrive.freeBytes)}
+                      {formatBytes(selectedDrive.freeBytes, t)}
                     </strong>
                   </div>
                 )}
@@ -1535,16 +1586,14 @@ export default function App() {
             {freeSpaceStatus === "insufficient" && (
               <div className="inline-alert is-error">
                 <AlertTriangle size={14} />
-                <span>На SD-карте недостаточно места для выбранных игр.</span>
+                <span>{t.insufficientSpaceAlert}</span>
               </div>
             )}
 
             {freeSpaceStatus === "tight" && (
               <div className="inline-alert is-warn">
                 <AlertTriangle size={14} />
-                <span>
-                  Места впритык: распаковка WUP требует небольшой запас на SD.
-                </span>
+                <span>{t.tightSpaceAlert}</span>
               </div>
             )}
 
@@ -1567,7 +1616,7 @@ export default function App() {
                     {activeProgress.phase === "error" && (
                       <AlertTriangle size={11} />
                     )}
-                    <span>{phaseLabel(activeProgress)}</span>
+                    <span>{phaseLabel(activeProgress, t)}</span>
                   </span>
                   <span className="transfer-pct mono">{activePercent}%</span>
                 </div>
@@ -1584,50 +1633,44 @@ export default function App() {
                     <Gauge size={12} />
                     <span className="mono">
                       {activeProgress.phase === "downloading"
-                        ? formatSpeed(activeProgress.speedBytesPerSec)
+                        ? formatSpeed(activeProgress.speedBytesPerSec, t)
                         : activeProgress.phase === "extracting" &&
                             activeProgress.extractTotal > 0
-                          ? `${activeProgress.extractCurrent}/${activeProgress.extractTotal} ф.`
-                          : formatBytes(activeProgress.downloadedBytes)}
+                          ? t.filesProgress(
+                              activeProgress.extractCurrent,
+                              activeProgress.extractTotal,
+                            )
+                          : formatBytes(activeProgress.downloadedBytes, t)}
                     </span>
                   </div>
                   <div className="stat-chip">
                     <Clock size={12} />
                     <span className="mono">
                       {activeProgress.phase === "done"
-                        ? "Готово"
-                        : `ETA ${formatEta(activeProgress.etaSeconds)}`}
+                        ? t.statusDone
+                        : `ETA ${formatEta(activeProgress.etaSeconds, t)}`}
                     </span>
                   </div>
-                  {activeProgress.mirrorName && (
-                    <div
-                      className="stat-chip stat-mirror"
-                      title={activeProgress.mirrorName}
-                    >
-                      <Server size={12} />
-                      <span>
-                        {activeProgress.mirrorId === "ru"
-                          ? "Cloud.ru"
-                          : activeProgress.mirrorId === "global"
-                            ? "R2"
-                            : activeProgress.mirrorName}
-                      </span>
-                    </div>
-                  )}
                 </div>
 
                 <div className="transfer-file-line">
                   <span
                     className="mono truncate"
-                    title={activeProgress.currentFile || activeProgress.message}
+                    title={
+                      activeProgress.phase === "error"
+                        ? activeProgress.message || activeProgress.currentFile
+                        : activeProgress.currentFile
+                    }
                   >
-                    {activeProgress.message || activeProgress.currentFile}
+                    {activeProgress.phase === "error"
+                      ? activeProgress.message || activeProgress.currentFile
+                      : activeProgress.currentFile}
                   </span>
                   {activeProgress.totalBytes > 0 &&
                     activeProgress.phase === "downloading" && (
                       <span className="mono muted nowrap">
-                        {formatBytes(activeProgress.downloadedBytes)} /{" "}
-                        {formatBytes(activeProgress.totalBytes)}
+                        {formatBytes(activeProgress.downloadedBytes, t)} /{" "}
+                        {formatBytes(activeProgress.totalBytes, t)}
                       </span>
                     )}
                 </div>
@@ -1645,7 +1688,7 @@ export default function App() {
                         }
                       >
                         <FolderOpen size={13} />
-                        <span>Открыть папку</span>
+                        <span>{t.openFolder}</span>
                       </button>
                       {targetMode === "sd_auto" && selectedDrive && (
                         <button
@@ -1655,7 +1698,7 @@ export default function App() {
                           disabled={ejectingDrive || !selectedDrive.isRemovable}
                         >
                           <Unplug size={13} />
-                          <span>Безопасно извлечь SD</span>
+                          <span>{t.safeEjectSd}</span>
                         </button>
                       )}
                     </div>
@@ -1671,7 +1714,7 @@ export default function App() {
                 onClick={() => void handleCancelInstall()}
               >
                 <X size={16} />
-                <span>Отменить установку</span>
+                <span>{t.cancelInstall}</span>
               </button>
             ) : (
               <button
@@ -1682,9 +1725,7 @@ export default function App() {
               >
                 <ArrowDownToLine size={16} />
                 <span>
-                  {targetMode === "sd_auto"
-                    ? "Скачать и установить на SD"
-                    : "Скачать в выбранную папку"}
+                  {targetMode === "sd_auto" ? t.installToSd : t.installToFolder}
                 </span>
               </button>
             )}
@@ -1693,19 +1734,110 @@ export default function App() {
       </main>
 
       <footer className="preview-foot">
-        {!inTauri && <a href="../#launcher">К странице лаунчера</a>}
+        {!inTauri && <a href="../#launcher">{t.backToLauncherPage}</a>}
         <SupportLinks
-          openExternal={
-            inTauri
-              ? (url) => {
-                  void openUrl(url).catch(() =>
-                    showToast("Не удалось открыть ссылку в браузере", "error"),
-                  );
-                }
-              : undefined
-          }
+          label={t.supportLabel}
+          openExternal={inTauri ? openExternalUrl : undefined}
         />
       </footer>
+
+      {/* Minimalist Queue-Complete Success Modal */}
+      {completionModal && (
+        <div
+          className="modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="completion-modal-title"
+          onClick={() => setCompletionModal(null)}
+        >
+          <div className="modal-card" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header">
+              <div className="modal-title-wrap">
+                <span className="modal-check-icon" aria-hidden="true">
+                  <CheckCircle2 size={20} />
+                </span>
+                <h2 id="completion-modal-title" className="modal-title">
+                  {t.modalTitle}
+                </h2>
+              </div>
+              <button
+                type="button"
+                className="icon-mini-btn"
+                onClick={() => setCompletionModal(null)}
+                aria-label={t.modalClose}
+              >
+                <X size={15} />
+              </button>
+            </div>
+
+            <p className="modal-summary">
+              {t.modalSummary(completionModal.count)}
+            </p>
+            <div className="modal-path mono" title={completionModal.path}>
+              {completionModal.path}
+            </div>
+
+            <div className="modal-actions-row">
+              <button
+                type="button"
+                className="secondary-btn"
+                onClick={() => void handleOpenFolder(completionModal.path)}
+              >
+                <FolderOpen size={14} />
+                <span>{t.openFolder}</span>
+              </button>
+              {completionModal.canEject && selectedDrive && (
+                <button
+                  type="button"
+                  className="secondary-btn is-emerald"
+                  onClick={() => void handleEjectDrive(selectedDrive)}
+                  disabled={ejectingDrive || !selectedDrive.isRemovable}
+                >
+                  {ejectingDrive ? (
+                    <Loader2 size={14} className="spin" />
+                  ) : (
+                    <Unplug size={14} />
+                  )}
+                  <span>{t.safeEjectSd}</span>
+                </button>
+              )}
+            </div>
+
+            <div className="modal-divider" />
+
+            <div className="modal-support">
+              <p className="modal-support-text">
+                <Coffee size={13} aria-hidden="true" />
+                <span>{t.modalSupportText}</span>
+              </p>
+              <div className="modal-support-links">
+                {DONATION_LINKS.map((item) => (
+                  <button
+                    key={item.label}
+                    type="button"
+                    className="modal-donate-btn"
+                    onClick={() => openExternalUrl(item.url)}
+                  >
+                    <span>{item.label}</span>
+                    <ExternalLink size={12} aria-hidden="true" />
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="modal-footer">
+              <button
+                type="button"
+                className="modal-close-btn"
+                onClick={() => setCompletionModal(null)}
+              >
+                {t.modalClose}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Floating Toast */}
       {toast && (
         <div
@@ -1718,7 +1850,7 @@ export default function App() {
             type="button"
             className="toast-close"
             onClick={() => setToast(null)}
-            aria-label="Закрыть уведомление"
+            aria-label={t.closeNotificationAria}
           >
             <X size={13} />
           </button>
