@@ -24,6 +24,7 @@ description: "Технический разбор C++-реконструкции
 | **Дополнительный шейдер** | `GammaCASShader.inc` (`gPixelShaderGammaCAS`, 230 слов / `0x398` байт) |
 | **Лимит памяти (`cos.xml`)** | `max_size = 0x40000000` (1 ГБ MEM2), `max_codesize = 0x0E000000` (224 МБ) |
 | **Форматы поставки** | `.wuhb` (~1.51 ГБ для Aroma) и WUP-пакет (`00000000.app`–`0000000A.app` + `.h3`/TMD) |
+| **Репозиторий модификаций** | [tnm7t6v8s8-beep/minecraft-wiiu-dualscreen](https://github.com/tnm7t6v8s8-beep/minecraft-wiiu-dualscreen) (патч-слой DualScreen + AMD CAS + 2P Miles/AX) |
 
 ### Структура исходного дерева
 

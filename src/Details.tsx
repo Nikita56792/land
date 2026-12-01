@@ -3,6 +3,7 @@ import {
   Download,
   MonitorDown,
   BookOpen,
+  Code2,
   Monitor,
   Gamepad2,
 } from "lucide-react";
@@ -154,13 +155,40 @@ export function PortDetail({ game }: { game: GamePort }) {
             </div>
           )}
           {detail.notice && <p className="release-note">{detail.notice}</p>}
-          <a
-            className="text-link"
-            href={"./docs/games/" + wikiGame[game.slug] + "/"}
-          >
-            <BookOpen size={16} />
-            {t.portDocsLink}
-          </a>
+          <div className="port-links">
+            <a
+              className="text-link"
+              href={"./docs/games/" + wikiGame[game.slug] + "/"}
+            >
+              <BookOpen size={16} />
+              {t.portDocsLink}
+            </a>
+            {game.mirrors.githubRepoUrl && (
+              <a
+                className="text-link"
+                href={game.mirrors.githubRepoUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <Code2 size={16} />
+                {game.slug === "buckshot"
+                  ? `${t.sourceCodeLink} · cafe-gd-runtime`
+                  : t.sourceCodeLink}
+              </a>
+            )}
+            {game.mirrors.extraRepos?.map((repo) => (
+              <a
+                key={repo.url}
+                className="text-link"
+                href={repo.url}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <Code2 size={16} />
+                {repo.label}
+              </a>
+            ))}
+          </div>
         </aside>
       </div>
       <section className="screen-roles">

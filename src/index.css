@@ -954,6 +954,12 @@ li {
 .port-release .text-link {
   color: var(--port-ink);
 }
+.port-links {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
 .port-release .file small {
   font-size: 13px;
 }

@@ -21,6 +21,7 @@ description: "Технический разбор портирования Slime
 | **Исполняемый код (`title/code/`)** | `Unity-master.rpx` (`21 МБ`) + **12** Mono AOT `.rpl` + **1** нативный `slime_wiiu.rpl` (`14,5 КБ`) |
 | **Резерв кода (`cos.xml`)** | `max_codesize = 0x09400000` (`148 МБ`), общий доступный бюджет MEM2 ~`849 МБ` |
 | **Видеовывод и частота** | `30 FPS` (`vSyncCount = 2`), TV `1280×720` (DRS `720p → 648p → 576p` + CAS), DRC `854×480` |
+| **Репозиторий портирования** | [tnm7t6v8s8-beep/slime-rancher-wiiu-port](https://github.com/tnm7t6v8s8-beep/slime-rancher-wiiu-port) (обёртка, `slime_wiiu.c` SIMD RPL и пайплайн без кода/ассетов игры) |
 
 ### Распределение ядер и ограничения `Unity-master.rpx`
 
