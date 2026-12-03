@@ -558,7 +558,7 @@ export const MAC_APPS: MacApp[] = [
     tagline:
       'Прозрачное сжатие и BLAKE3-дедупликация на Mac (~2.1×–4.0× экономии SSD) на скорости чтения до 14–20 ГБ/с',
     platform: 'macOS · Apple Silicon',
-    license: 'Open Source',
+    license: 'Apache-2.0',
     iconUrl: '',
     accentHex: '#34D399',
     description:
