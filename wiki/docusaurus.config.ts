@@ -99,6 +99,11 @@ const config: Config = {
           value: '<a class="navbar__link" href="/#apps">Приложения Mac</a>',
         },
         {
+          type: 'html',
+          position: 'left',
+          value: '<a class="navbar__link" href="/#asiwin">AsiWin</a>',
+        },
+        {
           type: 'docSidebar',
           sidebarId: 'docsSidebar',
           position: 'left',
@@ -132,12 +137,13 @@ const config: Config = {
           ],
         },
         {
-          title: 'Приложения macOS',
+          title: 'Приложения macOS и AsiWin',
           items: [
             {label: 'Epidaurus', to: '/mac/epidaurus/'},
             {label: 'Kraken', to: '/mac/kraken/'},
             {label: 'Real3D', to: '/mac/real3d/'},
             {label: 'Fovea', to: '/mac/fovea/'},
+            {label: 'AsiWin (Windows 11 ARM64)', to: '/macwin/architecture/'},
           ],
         },
         {

@@ -22,7 +22,7 @@ description: "Инженерный разбор нативного порта Bu
 | **Кадровый и видеопрофиль** | Ограничение `30 FPS`; 3D-рендер `1280×720` → вывод TV `1920×1080` (AMD CAS), DRC `854×480` |
 | **Локализация** | 17 языков (`BRLOC1` каталоги `.loc` + предсобранные `.r8`-атласы шрифтов) |
 | **Сохранения** | `SD:/save/openbr/` (`/vol/external01/save/openbr[/u_<pid>]`, резерв `/vol/save/openbr/playerdata.cfg`) |
-| **Открытые репозитории** | Движок-рантайм: [cafe-gd-runtime](https://github.com/tnm7t6v8s8-beep/cafe-gd-runtime) · Транслятор и ассет-пайплайн: [gd2cpp-wiiu](https://github.com/tnm7t6v8s8-beep/gd2cpp-wiiu) |
+| **Открытые репозитории** | Интеграция порта: [buckshot-roulette-wiiu](https://github.com/Nikita56792/buckshot-roulette-wiiu) · Движок-рантайм: [cafe-gd-runtime](https://github.com/Nikita56792/cafe-gd-runtime) · Транслятор и ассет-пайплайн: [gd2cpp-wiiu](https://github.com/Nikita56792/gd2cpp-wiiu) |
 
 ### Отказ от портирования рантайма Godot 4 на PowerPC
 

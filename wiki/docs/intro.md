@@ -31,6 +31,7 @@ flowchart LR
     Root["Документация Parhelio"] --> WiiU["Платформа Wii U"]
     Root --> Games["5 портов игр Wii U"]
     Root --> Mac["4 приложения macOS"]
+    Root --> AsiWin["AsiWin (Windows 11 ARM64)"]
     Root --> Infra["Инфраструктура"]
 
     WiiU --> HW["Архитектура Wii U"]
@@ -46,6 +47,8 @@ flowchart LR
     Mac --> KR["Kraken (NFSv3 + BLAKE3)"]
     Mac --> R3["Real3D (Core ML + Metal)"]
     Mac --> FV["Fovea (Swift 6 + ANE)"]
+
+    AsiWin --> AW["EL2 m1n1 + EDK2 + 7 драйверов"]
 
     Infra --> LN["Parhelio Launcher (Rust + Tauri v2)"]
     Infra --> MR["Зеркала, SmartMirror и деплой"]
@@ -68,10 +71,10 @@ flowchart LR
 
 | Проект | Метод портирования | Стек и ключевые показатели | Исходный код | Формат поставки | Статус |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| [Minecraft](/games/minecraft/) | C++-реконструкция под оригинальный ABI | RedHills (Clang 19 / Green Hills ABI), LLVM 22, WUT; TV `720p→1080p` AMD CAS + DRC `480p`, 2P аудио Miles/AX | [minecraft-wiiu-dualscreen](https://github.com/tnm7t6v8s8-beep/minecraft-wiiu-dualscreen) | `.wuhb` (`1.41 ГБ`), WUP `.zip` (`1.44 ГБ`) | Релиз (`Update v688`) |
-| [Buckshot Roulette](/games/buckshot-roulette/) | Трансляция скриптов в нативный C++20-рантайм | `gd2cpp-wiiu` (`co_task.h`), `.blayout` / `OBPK`, `28` шейдеров GX2 (`CafeGLSL`), `AXAudioEngine` + IMA-ADPCM, 1v1 | [cafe-gd-runtime](https://github.com/tnm7t6v8s8-beep/cafe-gd-runtime) · [gd2cpp-wiiu](https://github.com/tnm7t6v8s8-beep/gd2cpp-wiiu) | `.wuhb` (`303 МБ`), WUP `.zip` (`313 МБ`) | Релиз (`Build 116 / v44`) |
-| [Slime Rancher](/games/slime-rancher/) | Full-AOT Unity `5.6.5p4` + нативный SIMD `.rpl` | `Unity-master.rpx`, 100% Full-AOT (`50 719` методов), `slime_wiiu.rpl` (Paired Singles Core 2), WPVS, GCADPCM | [slime-rancher-wiiu-port](https://github.com/tnm7t6v8s8-beep/slime-rancher-wiiu-port) | Только WUP `.zip` (`902 МБ`) | Релиз WUP (`v42 NoLog`) |
-| [Animal Crossing: NH](/games/animal-crossing/) | Статическая рекомпиляция AArch64 → C → PPC32 | Рекомпилятор Switch v1.0.0 → PPC32 BE + WUT; `149 716` функций, `62` C HLE (`0 ULP`), `NVN → GX2` (`4 299` шейдеров), `WLZ4` | [acnh-wiiu-recomp](https://github.com/tnm7t6v8s8-beep/acnh-wiiu-recomp) | Внутренний WUP (`3.6 ГБ`) | Разработка (`Wave 9`) |
+| [Minecraft](/games/minecraft/) | C++-реконструкция под оригинальный ABI | RedHills (Clang 19 / Green Hills ABI), LLVM 22, WUT; TV `720p→1080p` AMD CAS + DRC `480p`, 2P аудио Miles/AX | [minecraft-wiiu-dualscreen](https://github.com/Nikita56792/minecraft-wiiu-dualscreen) | `.wuhb` (`1.41 ГБ`), WUP `.zip` (`1.44 ГБ`) | Релиз (`Update v688`) |
+| [Buckshot Roulette](/games/buckshot-roulette/) | Трансляция скриптов в нативный C++20-рантайм | `gd2cpp-wiiu` (`co_task.h`), `.blayout` / `OBPK`, `28` шейдеров GX2 (`CafeGLSL`), `AXAudioEngine` + IMA-ADPCM, 1v1 | [buckshot-roulette-wiiu](https://github.com/Nikita56792/buckshot-roulette-wiiu) · [cafe-gd-runtime](https://github.com/Nikita56792/cafe-gd-runtime) · [gd2cpp-wiiu](https://github.com/Nikita56792/gd2cpp-wiiu) | `.wuhb` (`303 МБ`), WUP `.zip` (`313 МБ`) | Релиз (`Build 116 / v44`) |
+| [Slime Rancher](/games/slime-rancher/) | Full-AOT Unity `5.6.5p4` + нативный SIMD `.rpl` | `Unity-master.rpx`, 100% Full-AOT (`50 719` методов), `slime_wiiu.rpl` (Paired Singles Core 2), WPVS, GCADPCM | [slime-rancher-wiiu-port](https://github.com/Nikita56792/slime-rancher-wiiu-port) | Только WUP `.zip` (`902 МБ`) | Релиз WUP (`v42 NoLog`) |
+| [Animal Crossing: NH](/games/animal-crossing/) | Статическая рекомпиляция AArch64 → C → PPC32 | Рекомпилятор Switch v1.0.0 → PPC32 BE + WUT; `149 716` функций, `62` C HLE (`0 ULP`), `NVN → GX2` (`4 299` шейдеров), `WLZ4` | [acnh-wiiu-recomp](https://github.com/Nikita56792/acnh-wiiu-recomp) | Внутренний WUP (`3.6 ГБ`) | Разработка (`Wave 9`) |
 | [Subnautica](/games/subnautica/) | Full-AOT Unity `5.6.5p4` + нативный `.rpl` | `Unity-master.rpx`, 100% Full-AOT (`45 582` метода), `5 600` шейдеров GX2, Single-RT WBOIT, `fmodstudio.rpl` | *(внутренний R&D)* | Внутренний WUP (`9.2 ГБ`) | R&D (`v18`) |
 
 :::note О форматах установки на Wii U
@@ -90,6 +93,14 @@ flowchart LR
 | [Kraken](/mac/kraken/) | `v0.4.0` · macOS arm64 | Пользовательский демон хранения + NFSv3 loopback (+ опция kext) + SwiftUI | Прозрачное сжатие (`2.1×–4.09×`) и BLAKE3-дедупликация без отключения SIP, чтение до `14–20 ГБ/с` за счёт распаковки в ОЗУ, побайтовая проверка целостности, Sunburst-карта тома и миграция «Free Up Space» | `Kraken-0.4.0.pkg` (`9.9 МБ`) |
 | [Real3D](/mac/real3d/) | `v1.2.0` · macOS 14+ | Swift + ScreenCaptureKit + Core ML (GPU ∥ ANE) + Metal | Zero-copy захват `IOSurface`, расщеплённый инференс Depth Anything V2/V3 (`60.0 FPS`), Metal DIBR (`~1.9 мс/кадр`), вывод Full SBS `3840×1080` и метрическое ортостерео «Real Scale» для XREAL | `Real3D-1.2.0.dmg` (`857 МБ`) |
 | [Fovea](/mac/fovea/) | `v1.0.0` · macOS 14+ | Swift 6 + Core ML ANE + Metal GPU | 3D eye tracking по обычной веб-камере (`60–120 Гц` ProMotion), 6DoF EPnP/ESKF, масштаб по радужке `11.7 мм`, Zero-Calibration через `LidAngleSensor`, MobileOne-S0 / UniGaze-B16, курсор MAGIC / Absolute / Dwell и 4-слойный фильтр жестов веками | `Fovea-1.0.0.dmg` (`164 МБ`) |
+
+---
+
+## AsiWin — нативная загрузка Windows 11 ARM64 на Apple Silicon (R&D)
+
+| Документ | Охват и ключевые компоненты |
+| :--- | :--- |
+| [Архитектура AsiWin](/macwin/architecture/) | Bare-metal стек запуска немодифицированной Windows 11 ARM64 на Apple Silicon (M1–M4 Max): тонкий EL2-гипервизор `unified-m1n1-win` (`vGICv3`, PSCI SMP, `VMID=1`, 30-бит blitter `0xc15`), прошивка EDK2 `AsiWinPkg` + генератор ACPI `asi-acpigen` (7 профилей SoC), 7 драйверов ARM64 WDK (`AppleAns`, `AppleInput`, `AppleAgx` + `AppleAgxVkIcd`, `AppleAudio`, `ApplePower`, `AppleWlanBt`, `AppleCamera`) и подтверждённые стендовые результаты на Apple M2 Air (`Mac14,2`, 8 ядер, 32.7 мин soak, 0 BugChecks). |
 
 ---
 

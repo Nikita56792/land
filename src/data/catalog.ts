@@ -183,7 +183,7 @@ export const WIIU_PORTS: GamePort[] = [
           installPath: 'sd:/install/Minecraft_WiiU/',
         },
       ],
-      githubRepoUrl: 'https://github.com/tnm7t6v8s8-beep/minecraft-wiiu-dualscreen',
+      githubRepoUrl: 'https://github.com/Nikita56792/minecraft-wiiu-dualscreen',
     },
   },
   {
@@ -270,11 +270,15 @@ export const WIIU_PORTS: GamePort[] = [
           installPath: 'sd:/install/BuckshotRoulette_WiiU/',
         },
       ],
-      githubRepoUrl: 'https://github.com/tnm7t6v8s8-beep/cafe-gd-runtime',
+      githubRepoUrl: 'https://github.com/Nikita56792/buckshot-roulette-wiiu',
       extraRepos: [
         {
+          label: 'cafe-gd-runtime (C++20/GX2)',
+          url: 'https://github.com/Nikita56792/cafe-gd-runtime',
+        },
+        {
           label: 'gd2cpp-wiiu (GDScript → C++20)',
-          url: 'https://github.com/tnm7t6v8s8-beep/gd2cpp-wiiu',
+          url: 'https://github.com/Nikita56792/gd2cpp-wiiu',
         },
       ],
     },
@@ -353,7 +357,7 @@ export const WIIU_PORTS: GamePort[] = [
           primary: true,
         },
       ],
-      githubRepoUrl: 'https://github.com/tnm7t6v8s8-beep/slime-rancher-wiiu-port',
+      githubRepoUrl: 'https://github.com/Nikita56792/slime-rancher-wiiu-port',
     },
   },
   {
@@ -418,7 +422,7 @@ export const WIIU_PORTS: GamePort[] = [
       serverFileName: 'ACNH_WiiU_WUP.zip',
       sizeLabel: 'Wave 9 (тестирование)',
       releaseTag: 'wave-9',
-      githubRepoUrl: 'https://github.com/tnm7t6v8s8-beep/acnh-wiiu-recomp',
+      githubRepoUrl: 'https://github.com/Nikita56792/acnh-wiiu-recomp',
     },
   },
   {

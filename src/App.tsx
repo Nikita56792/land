@@ -5,9 +5,13 @@ import { MAC_APPS, WIIU_PORTS, STUDIO_INFO } from "./data/catalog";
 import { updates } from "./data/editorial";
 import { FeaturedPort, GameLibrary, MacLibrary, Journal } from "./Library";
 import { PortDetail, MacDetail, Article, LauncherPage } from "./Details";
+import { AsiWinHomeBanner, AsiWinPage } from "./AsiWinPage";
 import { LOCALE_OPTIONS, useI18n, type Locale } from "./i18n";
 
-const route = () => location.hash.slice(1).replace(/^\/+|\/+$/g, "") || "home";
+const defaultRoute = () =>
+  location.hostname === "asiwin.parhelio.ru" ? "asiwin" : "home";
+const route = () =>
+  location.hash.slice(1).replace(/^\/+|\/+$/g, "") || defaultRoute();
 
 export default function App() {
   const { locale, setLocale, t, articleTitle } = useI18n();
@@ -21,6 +25,7 @@ export default function App() {
   const sections: readonly [string, string][] = [
     ["games", t.navGames],
     ["apps", t.navApps],
+    ["asiwin", "AsiWin"],
     ["updates", t.navUpdates],
   ];
 
@@ -41,6 +46,7 @@ export default function App() {
         <FeaturedPort />
         <GameLibrary />
         <MacLibrary />
+        <AsiWinHomeBanner />
         <Journal />
       </>
     );
@@ -51,6 +57,9 @@ export default function App() {
   } else if (path === "apps") {
     content = <MacLibrary standalone />;
     title = t.titleApps;
+  } else if (path === "asiwin") {
+    content = <AsiWinPage />;
+    title = "AsiWin";
   } else if (path === "updates") {
     content = <Journal standalone />;
     title = t.titleUpdates;

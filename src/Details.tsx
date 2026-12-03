@@ -171,9 +171,7 @@ export function PortDetail({ game }: { game: GamePort }) {
                 rel="noopener noreferrer"
               >
                 <Code2 size={16} />
-                {game.slug === "buckshot"
-                  ? `${t.sourceCodeLink} · cafe-gd-runtime`
-                  : t.sourceCodeLink}
+                {t.sourceCodeLink}
               </a>
             )}
             {game.mirrors.extraRepos?.map((repo) => (
