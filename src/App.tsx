@@ -5,7 +5,8 @@ import { MAC_APPS, WIIU_PORTS, STUDIO_INFO } from "./data/catalog";
 import { updates } from "./data/editorial";
 import { FeaturedPort, GameLibrary, MacLibrary, Journal } from "./Library";
 import { PortDetail, MacDetail, Article, LauncherPage } from "./Details";
-import { AsiWinHomeBanner, AsiWinPage } from "./AsiWinPage";
+import { AsiWinHomeBanner, AsiWinPage, asiwinIcon } from "./AsiWinPage";
+import { ASIWIN_PRESENTATION } from "./data/asiwin-page";
 import { LOCALE_OPTIONS, useI18n, type Locale } from "./i18n";
 
 const defaultRoute = () =>
@@ -46,7 +47,9 @@ export default function App() {
         <FeaturedPort />
         <GameLibrary />
         <MacLibrary />
-        <AsiWinHomeBanner />
+        <div className="asiwin-entry">
+          <AsiWinHomeBanner />
+        </div>
         <Journal />
       </>
     );
@@ -59,7 +62,7 @@ export default function App() {
     title = t.titleApps;
   } else if (path === "asiwin") {
     content = <AsiWinPage />;
-    title = "AsiWin";
+    title = ASIWIN_PRESENTATION[locale].title;
   } else if (path === "updates") {
     content = <Journal standalone />;
     title = t.titleUpdates;
@@ -89,7 +92,9 @@ export default function App() {
 
   useEffect(() => {
     document.title = title + " — Parhelio";
-  }, [title]);
+    const favicon = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
+    if (favicon) favicon.href = path === "asiwin" ? asiwinIcon : "./mark.svg";
+  }, [path, title]);
 
   return (
     <>

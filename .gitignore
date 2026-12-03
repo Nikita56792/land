@@ -4,6 +4,7 @@ dist/
 downloads/*
 !downloads/.gitkeep
 *.dmg
+!src/assets/asiwin/AsiWin-Installer-Dev-arm64.dmg
 *.pkg
 *.wuhb
 *.zip

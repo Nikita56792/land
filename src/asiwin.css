@@ -1,0 +1,411 @@
+.asiwin-entry {
+  margin-top: 20px;
+}
+.asiwin-home {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 65px;
+  width: fit-content;
+  max-width: 100%;
+  padding: 8px 14px 8px 10px;
+  background: #edf4ff;
+  color: #152843;
+  border: 1px solid #d5e4f6;
+  border-radius: 9px;
+}
+.asiwin-home:hover {
+  border-color: #537fbe;
+  background: #e4efff;
+}
+.asiwin-home img {
+  flex: none;
+}
+.asiwin-home-copy {
+  display: grid;
+  gap: 2px;
+  font-size: 15px;
+  line-height: 1.25;
+}
+.asiwin-home-link {
+  margin-left: 12px;
+  color: #114f9c;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  font-size: 14px;
+  font-weight: 620;
+}
+.asiwin-page {
+  --asiwin-ink: #122240;
+  --asiwin-muted: #465976;
+  --asiwin-link: #134d9e;
+  --asiwin-line: #d7e2ee;
+  color: var(--asiwin-ink);
+  padding-top: clamp(14px, 2.6vw, 36px);
+}
+.asiwin-hero {
+  isolation: isolate;
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: clamp(432px, 42vw, 585px);
+  overflow: hidden;
+  border-radius: 14px;
+  background: #ecf5ff;
+}
+.asiwin-art {
+  position: absolute;
+  z-index: -2;
+  right: 0;
+  top: 0;
+  width: 61%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 64% center;
+}
+.asiwin-hero::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: linear-gradient(90deg, #ecf5ff 39%, #ecf5fff0 46%, #ecf5ff00 63%);
+}
+.asiwin-hero-copy {
+  max-width: 57%;
+  padding: clamp(26px, 4.7vw, 75px);
+}
+.asiwin-identity {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 25px;
+  letter-spacing: -0.025em;
+  line-height: 1;
+}
+.asiwin-page h1 {
+  font-size: clamp(49px, 5.2vw, 79px);
+  line-height: 0.99;
+  letter-spacing: -0.058em;
+  margin: 20px 0;
+  text-wrap: balance;
+}
+.asiwin-hero-copy > p:not(.asiwin-meta) {
+  color: #304867;
+  font-size: clamp(17px, 1.42vw, 21px);
+  line-height: 1.5;
+  max-width: 35ch;
+}
+.asiwin-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 19px;
+  align-items: center;
+  margin-top: 25px;
+}
+.asiwin-download {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 12px 17px;
+  border-radius: 6px;
+  background: #113f85;
+  color: white;
+  font-size: 15px;
+  font-weight: 650;
+  line-height: 1.45;
+}
+.asiwin-download:hover {
+  background: #0b306b;
+}
+.asiwin-download svg,
+.asiwin-doc-link svg,
+.asiwin-status svg {
+  flex: none;
+}
+.asiwin-doc-link,
+.asiwin-inline-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding-block: 4px;
+  color: var(--asiwin-link);
+  font-size: 15px;
+  font-weight: 640;
+}
+.asiwin-doc-link:hover,
+.asiwin-inline-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.asiwin-meta {
+  margin-top: 13px;
+  color: #3e5371;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.asiwin-meta span {
+  margin-inline: 3px;
+}
+.asiwin-art-credit {
+  position: absolute;
+  right: 12px;
+  bottom: 10px;
+  padding: 3px 7px;
+  border-radius: 4px;
+  background: #0a2141b8;
+  color: #fff;
+  font-size: 12px;
+  line-height: 1.4;
+}
+.asiwin-art-credit:hover {
+  text-decoration: underline;
+}
+
+.asiwin-section {
+  margin-top: clamp(38px, 5vw, 75px);
+}
+.asiwin-page h2 {
+  margin: 0 0 22px;
+  font-size: clamp(31px, 3.2vw, 48px);
+  line-height: 1.06;
+}
+.asiwin-page h3 {
+  font-size: 22px;
+  line-height: 1.24;
+  letter-spacing: -0.025em;
+}
+.asiwin-compatibility {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-block: 1px solid var(--asiwin-line);
+}
+.asiwin-compat-item {
+  padding: 23px clamp(20px, 2.9vw, 44px);
+}
+.asiwin-compat-item:first-child {
+  padding-left: 0;
+}
+.asiwin-compat-item + .asiwin-compat-item {
+  border-left: 1px solid var(--asiwin-line);
+}
+.asiwin-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+  color: #135c52;
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 1.4;
+}
+.asiwin-compat-item:nth-child(2) .asiwin-status {
+  color: #224e8c;
+}
+.asiwin-compat-item:nth-child(3) .asiwin-status {
+  color: #595674;
+}
+.asiwin-compat-item p,
+.asiwin-setup p,
+.asiwin-setup li,
+.asiwin-layers p,
+.asiwin-faq p {
+  margin-top: 8px;
+  color: var(--asiwin-muted);
+  font-size: 16px;
+  line-height: 1.6;
+}
+.asiwin-installer {
+  display: grid;
+  grid-template-columns: 0.82fr 1.18fr;
+  margin-top: clamp(38px, 5vw, 75px);
+  border: 1px solid var(--asiwin-line);
+  border-radius: 12px;
+  overflow: hidden;
+  background: #fff;
+}
+.asiwin-package,
+.asiwin-setup {
+  padding: clamp(23px, 3.2vw, 49px);
+}
+.asiwin-package {
+  background: #eef5ff;
+}
+.asiwin-package h2 {
+  margin: 14px 0 6px;
+  font-size: clamp(28px, 2.7vw, 42px);
+}
+.asiwin-package-version {
+  margin-bottom: 18px;
+  color: #3d5272;
+  font: 14px/1.5 var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+.asiwin-signature,
+.asiwin-credit {
+  margin-top: 13px;
+  color: var(--asiwin-muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+.asiwin-checksum > summary {
+  color: var(--asiwin-link);
+}
+.asiwin-checksum code {
+  display: block;
+  margin-top: 8px;
+  color: var(--asiwin-muted);
+  overflow-wrap: anywhere;
+}
+.asiwin-setup ol {
+  margin: 15px 0;
+  padding-left: 22px;
+}
+.asiwin-setup li {
+  padding-left: 3px;
+}
+.asiwin-setup li::marker {
+  color: var(--asiwin-link);
+  font-weight: 650;
+}
+.asiwin-disclosure,
+.asiwin-checksum {
+  margin: 0;
+  border-top: 1px solid var(--asiwin-line);
+  padding: 14px 0;
+}
+.asiwin-disclosure:last-child {
+  border-bottom: 1px solid var(--asiwin-line);
+}
+.asiwin-checksum {
+  margin-top: 13px;
+}
+.asiwin-disclosure summary {
+  font-size: 16px;
+}
+.asiwin-disclosure[open] > summary {
+  color: var(--asiwin-link);
+}
+.asiwin-layers,
+.asiwin-faq {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 28px;
+  row-gap: 18px;
+  padding-block: 18px 5px;
+}
+.asiwin-layers span {
+  color: var(--asiwin-link);
+  font: 650 12px/1.5 var(--mono);
+}
+.asiwin-layers h3,
+.asiwin-faq h3 {
+  font-size: 18px;
+  margin-top: 6px;
+}
+.asiwin-table-wrap {
+  overflow-x: auto;
+  margin-top: 14px;
+}
+.asiwin-table {
+  min-width: 610px;
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.asiwin-table th,
+.asiwin-table td {
+  padding: 12px;
+  border-bottom: 1px solid var(--asiwin-line);
+  vertical-align: top;
+}
+.asiwin-table thead {
+  background: #eef5ff;
+}
+.asiwin-disclosure .specs {
+  margin: 14px 0 0;
+}
+.asiwin-credit {
+  margin-top: 23px;
+}
+
+@media (max-width: 850px) {
+  .asiwin-hero-copy {
+    max-width: 64%;
+  }
+  .asiwin-hero h1 {
+    font-size: clamp(44px, 6.7vw, 62px);
+  }
+  .asiwin-hero::before {
+    background: linear-gradient(
+      90deg,
+      #ecf5ff 38%,
+      #ecf5ffe8 48%,
+      #ecf5ff00 73%
+    );
+  }
+}
+@media (max-width: 670px) {
+  .asiwin-hero {
+    display: flex;
+    flex-direction: column-reverse;
+    align-items: stretch;
+    min-height: 0;
+  }
+  .asiwin-hero::before {
+    content: none;
+  }
+  .asiwin-art {
+    position: static;
+    width: 100%;
+    height: clamp(155px, 43vw, 275px);
+    object-position: center 54%;
+  }
+  .asiwin-hero-copy {
+    max-width: none;
+    padding: 23px;
+  }
+  .asiwin-identity {
+    font-size: 21px;
+  }
+  .asiwin-identity img {
+    width: 44px;
+    height: 44px;
+  }
+  .asiwin-hero h1 {
+    margin: 12px 0;
+    font-size: clamp(35px, 8.5vw, 55px);
+    text-wrap: initial;
+  }
+  .asiwin-actions {
+    margin-top: 16px;
+  }
+  .asiwin-compatibility,
+  .asiwin-installer,
+  .asiwin-layers,
+  .asiwin-faq {
+    grid-template-columns: 1fr;
+  }
+  .asiwin-compat-item,
+  .asiwin-compat-item:first-child {
+    padding: 17px 0;
+  }
+  .asiwin-compat-item + .asiwin-compat-item {
+    border: 0;
+    border-top: 1px solid var(--asiwin-line);
+  }
+}
+@media (max-width: 380px) {
+  .asiwin-home {
+    gap: 6px;
+  }
+  .asiwin-home-copy,
+  .asiwin-home-link {
+    font-size: 13px;
+  }
+  .asiwin-home-link {
+    margin-left: 6px;
+  }
+}

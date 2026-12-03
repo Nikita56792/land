@@ -1,15 +1,6 @@
 import type { Locale } from "../i18n";
 
 export interface AsiWinCopy {
-  overline: string;
-  title: string;
-  lead: string;
-  homeCardTag: string;
-  homeCardLead: string;
-  homeCardAction: string;
-  statusTitle: string;
-  statusBody: string;
-  docsLink: string;
   layersHeading: string;
   layers: { tag: string; title: string; body: string }[];
   matrixHeading: string;
@@ -24,17 +15,6 @@ export interface AsiWinCopy {
 
 export const ASIWIN_COPY: Record<Locale, AsiWinCopy> = {
   ru: {
-    overline: "Apple Silicon · M1–M4 Max · Активная разработка (L4 / Wave 3)",
-    title: "AsiWin",
-    lead: "Нативный bare-metal запуск немодифицированной Windows 11 ARM64 рядом с macOS на компьютерах Apple Silicon через тонкий EL2-гипервизор (unified-m1n1-win), прошивку EDK2 (AsiWinPkg), динамический ACPI на 7 SoC и комплект из 7 WDK-драйверов ARM64.",
-    homeCardTag: "Bare-metal R&D · Apple Silicon",
-    homeCardLead:
-      "Нативный запуск немодифицированной Windows 11 ARM64 на M1–M4 Max: тонкий EL2-гипервизор, UEFI EDK2, динамический ACPI и 7 WDK-драйверов без эмуляции CPU/NVMe/USB.",
-    homeCardAction: "Открыть страницу AsiWin",
-    statusTitle: "Статус: активная разработка и hardware bring-up (L4 / Wave 3)",
-    statusBody:
-      "Публичного установщика для конечных пользователей пока нет. На физическом Apple M2 Air (Mac14,2) подтверждена живая RAM-загрузка Windows 11 ARM64: все 8 ядер, 32,7 мин стабильного прогона без BugCheck, 30-битный экран 2560×1664, внутренний NVMe (AppleAns), клавиатура/трекпад (AppleInput), USB-C Порт 1 и PCIe. 31/31 регрессионных гейтов, 18/18 SSOT-контрактов и 7/7 аудит WHQL DCH пройдены.",
-    docsLink: "Техническая архитектура в вики",
     layersHeading: "Четыре уровня стека",
     layers: [
       {
@@ -96,17 +76,6 @@ export const ASIWIN_COPY: Record<Locale, AsiWinCopy> = {
       "Windows является товарным знаком Microsoft Corporation. Apple Silicon и macOS являются товарными знаками Apple Inc. AsiWin — независимый исследовательский проект, не аффилированный с Microsoft или Apple.",
   },
   en: {
-    overline: "Apple Silicon · M1–M4 Max · Active R&D (L4 / Wave 3)",
-    title: "AsiWin",
-    lead: "Native bare-metal boot of unmodified Windows 11 ARM64 alongside macOS on Apple Silicon via a thin EL2 hypervisor (unified-m1n1-win), native EDK2 UEFI (AsiWinPkg), dynamic ACPI for 7 SoCs, and 7 WDK-signed ARM64 drivers.",
-    homeCardTag: "Bare-metal R&D · Apple Silicon",
-    homeCardLead:
-      "Native boot of unmodified Windows 11 ARM64 on M1–M4 Max: thin EL2 hypervisor, EDK2 UEFI, dynamic ACPI, and 7 WDK drivers with zero CPU/NVMe/USB emulation.",
-    homeCardAction: "Open AsiWin page",
-    statusTitle: "Status: active development & hardware bring-up (L4 / Wave 3)",
-    statusBody:
-      "No public end-user installer yet. On physical Apple M2 Air (Mac14,2), live RAM boot of Windows 11 ARM64 is verified: all 8 cores online, 32.7 min soak with zero BugChecks, 30-bit 2560×1664 display, internal NVMe (AppleAns), built-in keyboard/trackpad (AppleInput), USB-C Port 1, and PCIe. 31/31 regression gates, 18/18 SSOT contracts, and 7/7 WHQL DCH audit pass.",
-    docsLink: "Technical architecture in wiki",
     layersHeading: "Four-layer stack",
     layers: [
       {
@@ -168,17 +137,6 @@ export const ASIWIN_COPY: Record<Locale, AsiWinCopy> = {
       "Windows is a trademark of Microsoft Corporation. Apple Silicon and macOS are trademarks of Apple Inc. AsiWin is an independent open-source R&D project, not affiliated with Microsoft or Apple.",
   },
   de: {
-    overline: "Apple Silicon · M1–M4 Max · Aktive Entwicklung (L4 / Wave 3)",
-    title: "AsiWin",
-    lead: "Nativer Bare-Metal-Start eines unmodifizierten Windows 11 ARM64 neben macOS auf Apple Silicon über einen schlanken EL2-Hypervisor (unified-m1n1-win), EDK2 UEFI (AsiWinPkg), dynamisches ACPI für 7 SoCs und 7 WDK-signierte ARM64-Treiber.",
-    homeCardTag: "Bare-Metal R&D · Apple Silicon",
-    homeCardLead:
-      "Nativer Start von unmodifiziertem Windows 11 ARM64 auf M1–M4 Max: EL2-Hypervisor, EDK2 UEFI, dynamisches ACPI und 7 WDK-Treiber ohne CPU/NVMe/USB-Emulation.",
-    homeCardAction: "AsiWin-Seite öffnen",
-    statusTitle: "Status: aktive Entwicklung und Hardware-Bring-up (L4 / Wave 3)",
-    statusBody:
-      "Noch kein öffentlicher Installer. Auf einem echten Apple M2 Air (Mac14,2) verifiziert: alle 8 Kerne online, 32,7 Min. Dauertest ohne BugCheck, 30-Bit-Display 2560×1664, interne NVMe (AppleAns), Tastatur/Trackpad (AppleInput), USB-C Port 1 und PCIe. 31/31 Regression-Gates und 7/7 WHQL-Audit bestanden.",
-    docsLink: "Technische Architektur im Wiki",
     layersHeading: "Vier-Schichten-Stack",
     layers: [
       {
@@ -240,17 +198,6 @@ export const ASIWIN_COPY: Record<Locale, AsiWinCopy> = {
       "Windows ist eine Marke der Microsoft Corporation. Apple Silicon und macOS sind Marken der Apple Inc. AsiWin ist ein unabhängiges Forschungsprojekt ohne Verbindung zu Microsoft oder Apple.",
   },
   fr: {
-    overline: "Apple Silicon · M1–M4 Max · R&D active (L4 / Wave 3)",
-    title: "AsiWin",
-    lead: "Démarrage bare-metal natif de Windows 11 ARM64 non modifié aux côtés de macOS sur Apple Silicon via un hyperviseur EL2 léger (unified-m1n1-win), EDK2 UEFI (AsiWinPkg), ACPI dynamique pour 7 SoC et 7 pilotes ARM64 signés WDK.",
-    homeCardTag: "R&D bare-metal · Apple Silicon",
-    homeCardLead:
-      "Démarrage natif de Windows 11 ARM64 non modifié sur M1–M4 Max : hyperviseur EL2, EDK2 UEFI, ACPI dynamique et 7 pilotes WDK sans émulation CPU/NVMe/USB.",
-    homeCardAction: "Ouvrir la page AsiWin",
-    statusTitle: "Statut : développement actif et bring-up matériel (L4 / Wave 3)",
-    statusBody:
-      "Pas encore d'installeur grand public. Vérifié sur matériel réel Apple M2 Air (Mac14,2) : 8 cœurs actifs, test de stabilité 32,7 min sans BugCheck, écran 30 bits 2560×1664, NVMe interne (AppleAns), clavier/trackpad (AppleInput), USB-C Port 1 et PCIe. 31/31 portes de régression et audit WHQL 7/7 validés.",
-    docsLink: "Architecture technique dans le wiki",
     layersHeading: "Pile en quatre couches",
     layers: [
       {
@@ -312,17 +259,6 @@ export const ASIWIN_COPY: Record<Locale, AsiWinCopy> = {
       "Windows est une marque de Microsoft Corporation. Apple Silicon et macOS sont des marques d'Apple Inc. AsiWin est un projet de R&D indépendant, non affilié à Microsoft ni à Apple.",
   },
   es: {
-    overline: "Apple Silicon · M1–M4 Max · I+D activa (L4 / Wave 3)",
-    title: "AsiWin",
-    lead: "Arranque bare-metal nativo de Windows 11 ARM64 sin modificar junto a macOS en Apple Silicon mediante un hipervisor EL2 ligero (unified-m1n1-win), EDK2 UEFI (AsiWinPkg), ACPI dinámico para 7 SoC y 7 controladores ARM64 firmados con WDK.",
-    homeCardTag: "I+D bare-metal · Apple Silicon",
-    homeCardLead:
-      "Arranque nativo de Windows 11 ARM64 sin modificar en M1–M4 Max: hipervisor EL2, EDK2 UEFI, ACPI dinámico y 7 controladores WDK sin emulación de CPU/NVMe/USB.",
-    homeCardAction: "Abrir página de AsiWin",
-    statusTitle: "Estado: desarrollo activo y bring-up en hardware (L4 / Wave 3)",
-    statusBody:
-      "Aún sin instalador público. Verificado en hardware real Apple M2 Air (Mac14,2): 8 núcleos en línea, prueba continua de 32,7 min sin BugCheck, pantalla de 30 bits 2560×1664, NVMe interno (AppleAns), teclado/trackpad (AppleInput), USB-C Puerto 1 y PCIe. 31/31 puertas de regresión y auditoría WHQL 7/7 superadas.",
-    docsLink: "Arquitectura técnica en la wiki",
     layersHeading: "Pila de cuatro capas",
     layers: [
       {
@@ -384,17 +320,6 @@ export const ASIWIN_COPY: Record<Locale, AsiWinCopy> = {
       "Windows es una marca registrada de Microsoft Corporation. Apple Silicon y macOS son marcas de Apple Inc. AsiWin es un proyecto independiente de I+D, no afiliado a Microsoft ni a Apple.",
   },
   ja: {
-    overline: "Apple Silicon · M1–M4 Max · アクティブ開発 (L4 / Wave 3)",
-    title: "AsiWin",
-    lead: "軽量 EL2 ハイパーバイザ（unified-m1n1-win）、ネイティブ EDK2 UEFI（AsiWinPkg）、7 SoC 対応の動的 ACPI、WDK 署名済み ARM64 ドライバ 7 本により、Apple Silicon 上で無改変の Windows 11 ARM64 を macOS とデュアルブートするネイティブ実験プロジェクト。",
-    homeCardTag: "ベアメタル R&D · Apple Silicon",
-    homeCardLead:
-      "M1–M4 Max 上での無改変 Windows 11 ARM64 ネイティブ起動：軽量 EL2 ハイパーバイザ、EDK2 UEFI、動的 ACPI、WDK ドライバ 7 本（CPU/NVMe/USB エミュレーションなし）。",
-    homeCardAction: "AsiWin ページを開く",
-    statusTitle: "ステータス：アクティブ開発・実機 bring-up（L4 / Wave 3）",
-    statusBody:
-      "一般向けインストーラはまだ未公開です。実機 Apple M2 Air (Mac14,2) にて RAM 起動を確認済み：8 コア全稼働、32.7 分の連続稼働（BugCheck 0）、30-bit 2560×1664 表示、内蔵 NVMe (AppleAns)、キーボード/トラックパッド (AppleInput)、USB-C Port 1、PCIe が動作。31/31 回帰テスト・18/18 SSOT・7/7 WHQL 監査に合格。",
-    docsLink: "Wiki の技術アーキテクチャ解説",
     layersHeading: "4 層アーキテクチャ",
     layers: [
       {
