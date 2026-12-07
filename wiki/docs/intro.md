@@ -88,7 +88,7 @@ flowchart LR
 | Приложение | Версия и ОС | Стек | Ключевые подсистемы и метрики | Дистрибутив |
 | :--- | :--- | :--- | :--- | :--- |
 | [Epidaurus](/mac/epidaurus/) | `v0.2.0` · macOS 15+ | Rust + FFmpeg 9 + C ABI + SwiftUI / AppKit | Многопоточный декодер VVdeC H.266 (`302 FPS` NEON на 4K10), HDR10 / Dolby Vision в EDR, 16-канальный объектный Dolby Atmos TrueHD → Apple HRTF, HTDemucs 6-stem 3D upmix, прямой торрент-стриминг `libtorrent 2.1.2` | `Epidaurus-0.2.0.dmg` (`31 МБ`) |
-| [Kraken](/mac/kraken/) | `v0.4.0` · macOS arm64 | Пользовательский демон хранения + NFSv3 loopback (+ опция kext) + SwiftUI | Прозрачное сжатие (`2.1×–4.09×`) и BLAKE3-дедупликация без отключения SIP, чтение до `14–20 ГБ/с` за счёт распаковки в ОЗУ, побайтовая проверка целостности, Sunburst-карта тома и миграция «Free Up Space» | `Kraken-0.4.0.pkg` (`9.9 МБ`) |
+| [Kraken](/mac/kraken/) | `v0.4.0` · macOS arm64 | Пользовательский демон хранения + NFSv3 loopback (+ опция kext build 12) + SwiftUI | Прозрачное сжатие (`2.1×–4.09×`) и BLAKE3-дедупликация без отключения SIP, Fast Compress (APFS), NFS `fast-unpack`, `boot-daemon`, чтение до `14–20 ГБ/с` за счёт распаковки в ОЗУ, побайтовая проверка целостности, Sunburst-карта тома и миграция «Free Up Space» | `Kraken-0.4.0.pkg` (`11.6 МБ`) |
 
 ---
 

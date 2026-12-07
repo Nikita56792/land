@@ -1007,9 +1007,9 @@ export const APP_TRANSLATIONS: Record<
       note: "Transparent file compression and a visual disk-usage map.",
       specs: [
         { label: "Space savings", value: "2.1× – 4.09× (Office/IDEs/games)" },
-        { label: "Read speed (Tier 1/2)", value: "14 – 20 GB/s (on a 5.5 GB/s SSD)" },
-        { label: "Mounting", value: "NFSv3 loopback (no kext) + optional kext with SIP off" },
-        { label: "UI tools", value: "Sunburst disk map + Free Up Space" },
+        { label: "Read speed (Tier 1/2)", value: "14 – 20 GB/s (on a 5.5 GB/s SSD) + NFS Fast Unpack" },
+        { label: "Mounting", value: "NFSv3 loopback + boot-daemon (no kext) / kext build 12" },
+        { label: "UI tools", value: "Sunburst disk map + Free Up Space + Fast Compress (APFS)" },
       ],
       screenshotCaptions: [
         "Sunburst volume map and space savings breakdown",
@@ -1033,9 +1033,9 @@ export const APP_TRANSLATIONS: Record<
       note: "Transparente Dateikompression und interaktive Speicherplatzkarte.",
       specs: [
         { label: "Platzersparnis", value: "2.1× – 4.09× (Office/IDEs/Spiele)" },
-        { label: "Leserate (Tier 1/2)", value: "14 – 20 GB/s (bei 5.5 GB/s SSD)" },
-        { label: "Einbindung", value: "NFSv3-Loopback (ohne kext) + optional kext bei SIP off" },
-        { label: "UI-Werkzeuge", value: "Sunburst-Festplattenkarte + Free Up Space" },
+        { label: "Leserate (Tier 1/2)", value: "14 – 20 GB/s (bei 5.5 GB/s SSD) + NFS Fast Unpack" },
+        { label: "Einbindung", value: "NFSv3-Loopback + boot-daemon (ohne kext) / kext build 12" },
+        { label: "UI-Werkzeuge", value: "Sunburst-Karte + Free Up Space + Fast Compress (APFS)" },
       ],
       screenshotCaptions: [
         "Sunburst-Volumenkarte und Übersicht der Platzersparnis",
@@ -1059,9 +1059,9 @@ export const APP_TRANSLATIONS: Record<
       note: "Compression transparente des fichiers et carte d'occupation du disque.",
       specs: [
         { label: "Gain d'espace", value: "2.1× – 4.09× (bureautique/IDE/jeux)" },
-        { label: "Lecture (Tier 1/2)", value: "14 – 20 GB/s (sur SSD 5.5 GB/s)" },
-        { label: "Montage", value: "Loopback NFSv3 (sans kext) + option kext si SIP off" },
-        { label: "Outils UI", value: "Carte Sunburst du disque + Free Up Space" },
+        { label: "Lecture (Tier 1/2)", value: "14 – 20 GB/s (sur SSD 5.5 GB/s) + NFS Fast Unpack" },
+        { label: "Montage", value: "Loopback NFSv3 + boot-daemon (sans kext) / kext build 12" },
+        { label: "Outils UI", value: "Carte Sunburst + Free Up Space + Fast Compress (APFS)" },
       ],
       screenshotCaptions: [
         "Carte Sunburst du volume et économies d'espace",
@@ -1085,9 +1085,9 @@ export const APP_TRANSLATIONS: Record<
       note: "Compresión transparente de archivos y mapa de espacio ocupado en disco.",
       specs: [
         { label: "Ahorro de espacio", value: "2.1× – 4.09× (Office/IDEs/juegos)" },
-        { label: "Lectura (Tier 1/2)", value: "14 – 20 GB/s (en SSD de 5.5 GB/s)" },
-        { label: "Montaje", value: "NFSv3 loopback (sin kext) + opción kext con SIP off" },
-        { label: "Herramientas UI", value: "Mapa de disco Sunburst + Free Up Space" },
+        { label: "Lectura (Tier 1/2)", value: "14 – 20 GB/s (en SSD de 5.5 GB/s) + NFS Fast Unpack" },
+        { label: "Montaje", value: "NFSv3 loopback + boot-daemon (sin kext) / kext build 12" },
+        { label: "Herramientas UI", value: "Mapa Sunburst + Free Up Space + Fast Compress (APFS)" },
       ],
       screenshotCaptions: [
         "Mapa Sunburst del volumen y ahorro de espacio",
@@ -1111,9 +1111,9 @@ export const APP_TRANSLATIONS: Record<
       note: "透過的なファイル圧縮とディスク使用量の可視化マップ。",
       specs: [
         { label: "容量削減", value: "2.1× – 4.09×（Office / IDE / ゲーム）" },
-        { label: "読み込み (Tier 1/2)", value: "14 – 20 GB/s（5.5 GB/s SSD 環境）" },
-        { label: "マウント方式", value: "NFSv3 ループバック（kext 不要）+ SIP 無効時 kext 対応" },
-        { label: "UI ツール", value: "Sunburst ディスクマップ + Free Up Space" },
+        { label: "読み込み (Tier 1/2)", value: "14 – 20 GB/s（5.5 GB/s SSD）+ NFS Fast Unpack" },
+        { label: "マウント方式", value: "NFSv3 + boot-daemon（kext 不要）/ kext build 12" },
+        { label: "UI ツール", value: "Sunburst マップ + Free Up Space + Fast Compress (APFS)" },
       ],
       screenshotCaptions: [
         "ボリュームの Sunburst マップと容量削減の内訳",

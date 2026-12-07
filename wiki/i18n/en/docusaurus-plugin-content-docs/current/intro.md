@@ -88,7 +88,7 @@ All applications are built natively for `arm64` macOS using direct system framew
 | Application | Version & OS | Stack | Key Subsystems & Metrics | Package |
 | :--- | :--- | :--- | :--- | :--- |
 | [Epidaurus](/mac/epidaurus/) | `v0.2.0` · macOS 15+ | Rust + FFmpeg 9 + C ABI + SwiftUI / AppKit | Multi-threaded VVdeC H.266 decoder (`302 FPS` NEON at 4K10), HDR10 / Dolby Vision in EDR, 16-channel object-based Dolby Atmos TrueHD → Apple HRTF, HTDemucs 6-stem 3D upmix, direct torrent streaming via `libtorrent 2.1.2` | `Epidaurus-0.2.0.dmg` (`31 MB`) |
-| [Kraken](/mac/kraken/) | `v0.4.0` · macOS arm64 | User-space storage daemon + NFSv3 loopback (+ optional kext) + SwiftUI | Transparent compression (`2.1×–4.09×`) and BLAKE3 deduplication without disabling SIP, up to `14–20 GB/s` reads via in-RAM decompression, byte-exact integrity verification, Sunburst volume map, and "Free Up Space" migration | `Kraken-0.4.0.pkg` (`9.9 MB`) |
+| [Kraken](/mac/kraken/) | `v0.4.0` · macOS arm64 | User-space storage daemon + NFSv3 loopback (+ optional kext build 12) + SwiftUI | Transparent compression (`2.1×–4.09×`) and BLAKE3 deduplication without disabling SIP, Fast Compress (APFS), NFS `fast-unpack`, `boot-daemon`, up to `14–20 GB/s` reads via in-RAM decompression, byte-exact integrity verification, Sunburst volume map, and "Free Up Space" migration | `Kraken-0.4.0.pkg` (`11.6 MB`) |
 
 ---
 

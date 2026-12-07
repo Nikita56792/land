@@ -178,8 +178,8 @@ All files below are replicated with identical names across both mirrors (`https:
 
 | Application | Version | File in `/releases/` | Size | Format |
 | :--- | :--- | :--- | :--- | :--- |
-| **Epidaurus** | `v0.2.0` | `Epidaurus-0.2.0.dmg` | `31 MB` (`33,002,895 B`) | `.dmg` disk image |
-| **Kraken** | `v0.4.0` | `Kraken-0.4.0.pkg` | `9.9 MB` (`10,414,255 B`) | `.pkg` installer |
+| **Epidaurus** | `v0.2.0` | `Epidaurus-0.2.0.dmg` | `31.7 MB` (`33,247,351 B`) | `.dmg` disk image |
+| **Kraken** | `v0.4.0` | `Kraken-0.4.0.pkg` | `11.6 MB` (`12,186,451 B`) | `.pkg` installer |
 
 ### Parhelio Launcher (`v1.0.0`)
 

@@ -16,8 +16,8 @@ description: "Architectural overview of Kraken v0.4.0 for Apple Silicon macOS: t
 | Target Platform | macOS (Apple Silicon; benchmark host: M4 Max 12P+4E, 48 GB RAM, 1 TB AP1024Z SSD, macOS 26.6.2 / 27.0) |
 | Source Code | `github.com/Nikita56792/kraken` |
 | Storage Core | `kraken-core` (Rust, edition 2024: `redb 4.2`, `blake3 1.8`, `fastcdc 5.0`, `zstd 0.14`, `lz4_flex 0.14`, `reed-solomon-simd 3.1`, `quick_cache 0.7`, `jpegxl-sys`) |
-| Virtual Volume Frontends | `nfs/kraken-nfs` (NFSv3 loopback and KrakenFS protocol), `kext/` (`com.kraken.filesystems.krakenfs`, arm64e), `fuse/kraken_fuse` (read-only fallback) |
-| User Interface | `app/Kraken.app` (menu bar, Statistics, Disk Map, Free Up Space) and `kraken` CLI |
+| Virtual Volume Frontends | `nfs/kraken-nfs` (NFSv3 loopback and KrakenFS protocol), `kext/` (`com.kraken.filesystems.krakenfs`, arm64e), `fuse/kraken_fuse` & `fuse/kraken_ll` (read-only macFUSE fallback) |
+| User Interface | `app/Kraken.app` (menu bar, Statistics, Disk Map, Free Up Space with **Fast Compress (APFS)**, Preferences with **Fast unpack (NFS)** and **Mount at Mac startup (before login)**) and `kraken` CLI |
 
 Kraken's engineering goal is to substantially reduce the footprint of applications, assets, datasets, and source trees on a Mac's internal SSD without requiring users to disable System Integrity Protection (SIP), while remaining fully transparent to macOS and applications: native Finder support, memory-mapped I/O (`mmap`), binary execution (`exec`, `dlopen`), code-signature verification (`codesign --verify --deep --strict`), and APFS naming semantics (case-insensitive, case-preserving lookup with Unicode normalization via the `FOLDED` table).
 
@@ -33,21 +33,24 @@ These constraints motivate a three-tier architecture where each workload and use
 
 ## Three-Tier Storage Architecture (Tier 1–3)
 
-| Parameter | Tier 1 (`apfs-optimize` / `service`) | Tier 2 / 3 Compatibility (NFSv3 loopback) | Tier 3 Kernel (`KrakenFS` kext) |
+| Parameter | Tier 1 (`kraken fast` / `apfs-optimize` / `service`) | Tier 2 / 3 Compatibility (NFSv3 loopback) | Tier 3 Kernel (`KrakenFS` kext build 12) |
 |---|---|---|---|
-| Operating Environment | Standard APFS volume (`decmpfs` + `clonefile`) | Virtual volume `~/Kraken Disk` (`127.0.0.1` NFSv3) | Local `krakenfs` volume (`/dev/krakenfs0…63`) |
+| Operating Environment | Standard APFS volume (`decmpfs` + `clonefile`, GUI **Fast Compress (APFS)**) | Virtual volume `~/Kraken Disk` (`127.0.0.1` NFSv3) | Local `krakenfs` volume (`/dev/krakenfs0…63`) |
 | SIP Requirement | Full SIP enabled | Full SIP enabled | Partially reduced (`csrutil enable --without kext`) |
 | Decompression Site | macOS kernel (LZFSE / LZBITMAP) | `kraken-nfs` daemon over `kraken-core` | `kraken-nfs --frontend kfs` daemon |
+| Local Shadow Cache | Not needed (native APFS) | `fast-unpack` (`<store>/fast-cache/`, default `on` in NFS, up to 2 GiB, `pread(2)` for hot binaries and assets) | Not needed (native page cache + kext) |
 | Deduplication | Whole-file (`clonefile`) | FastCDC 64 KiB chunks + BLAKE3 | FastCDC 64 KiB chunks + BLAKE3 |
 | Extended Attributes | Native APFS | AppleDouble sidecar files (`._*`) | Native (`native_xattr`, resource fork) |
-| `clonefile` / `renamex_np` | Native APFS | No | Yes (kext build 10+) |
+| `clonefile` / `renamex_np` | Native APFS | No | Yes (kext build 12) |
 | Cold Read (large compressible) | 4.4 GB/s (1 thread), **14.0 GB/s** (4 threads) | 3.7–6.5 GB/s (readahead 32–128) | **6.4–6.7 GB/s** (1 thread), **9.7 GB/s** (3 threads) |
 | Write (large compressible) | Kernel decompresses file on write | 1.0–1.3 GB/s (with live compression) | Up to **8.9 GB/s** async; **2.35 GB/s** sustained with `fsync` |
-| Small Files (write) | Native APFS | 8.5–21× slower than APFS (20–37 RPCs/file) | ~3× slower than APFS (20–30 µs kernel ↔ daemon round trips) |
+| Small Files (write / copy) | Native APFS | 8.5–21× slower than APFS (20–37 RPCs/file) | ~2–3× slower than APFS (`ditto /Applications/Utilities`, 3,026 items: `~1.36 s` vs `0.45 s` APFS; kernel→daemon requests dropped from `70,881` [build 7] / `44,624` [build 10] to `~19,800–20,000` [builds 11–12]) |
 
 ### Tier 1: Native APFS Optimizer (`decmpfs` + `clonefile`)
 
 Uses macOS's built-in in-kernel `decmpfs` compression and whole-file `clonefile` deduplication. The default `--dc-codec auto` policy selects **LZBITMAP** (types 13/14) for files 1 MiB and larger, and **LZFSE** (types 11/12) for smaller files; tiny files live inline inside the inode record (0 disk data blocks). Because decompression runs in the macOS kernel, `exec`, `mmap`, and `codesign` incur zero user-space bridge overhead.
+
+For quick in-place compression of applications and folders without a kext, virtual volume, or symlinks, Kraken provides `kraken fast compress|status|decompress` (in-place APFS `decmpfs`, defaulting to `lzfse`). In the GUI app, this workflow is exposed directly under **Free Up Space… ▸ Fast Compress (APFS) / Decompress**.
 
 Tier 1's limitation is inherent to APFS: any write to a `decmpfs`-compressed file decompresses it completely, and deduplication only applies to identical whole files. Tier 1 therefore targets applications (`/Applications`), SDKs, and mostly static trees; the background `kraken service` (a LaunchAgent at `background` QoS with an incremental `(dev, ino, size, mtime, ctime)` cache) processes them while idle and on AC power only.
 
@@ -61,6 +64,7 @@ The backing store resides in a regular APFS directory (default `~/Library/Kraken
 ├── segments/NNNNNNNN.krs    # append-only ~256 MiB segments (KRK1 records + payload)
 ├── parity/NNNNNNNN.par      # Reed-Solomon parity sidecars (K=256, P=1..4)
 ├── hot/                     # hot layer (unaligned writes and CoW tails)
+├── fast-cache/              # FastUnpack shadow cache for NFS mode (up to 2 GiB LRU)
 └── space-reserve            # 256 MiB reserved file ensuring unlink/compact always succeed
 ```
 
@@ -68,11 +72,20 @@ The backing store resides in a regular APFS directory (default `~/Library/Kraken
 
 With full SIP enabled, "Kraken Disk" mounts locally via the built-in `nfs/kraken-nfs` NFSv3 server on `127.0.0.1` using `mount_nfs` with `vers=3,tcp,nolocks,soft,rsize=1048576,readahead=32,rdirplus,noatime`. Page caching, `mmap`, and `exec` are handled by macOS's stock in-kernel NFS client. Two critical bugs were fixed in the vendored `nfsserve` library: preserving the `ACCESS3_EXECUTE` bit (without which the kernel denies `exec`) and eliminating O(n²) degradation when pruning the retransmission cache on every RPC. `noatime` prevents a storm of `SETATTR(atime)` calls on application launch.
 
+To accelerate hot reads in NFS mode, Kraken runs an automatic background shadow cache called **`FastUnpack`** (`nfs/src/fast.rs`, `<store>/fast-cache/`): 3 background workers unpack hot files (executables, `.dylib`, `.so`, `.pak`, `.bundle`, `.unity3d`, `.assets`, `.bin`, `.gguf`, `.safetensors`, `.wasm`, `.dat`, plus any file read repeatedly within 30 s) and serve reads via direct `pread(2)`. The cache enforces a `2 GiB` LRU budget, a `4 GiB` minimum free SSD space guard, and a `10 min` idle TTL, with immediate invalidation on any `write`, `truncate`, `setattr`, `rename`, or `unlink`. It defaults to `on` in NFS mode and can be controlled via `kraken disk set-option fast-unpack on|off|auto` or the **Fast unpack (NFS)** toggle in Preferences.
+
+To mount Kraken Disk before login so Free Up Space symlinks work immediately on Mac boot, Kraken provides **`boot-daemon`** (`/Library/LaunchDaemons/com.kraken.disk.<user>.plist`), managed via `sudo kraken disk boot-daemon install|uninstall|status` or the **Mount at Mac startup (before login)** toggle in Preferences.
+
 ### Tier 3: Optional `KrakenFS` kext
 
 With partially reduced SIP (`csrutil enable --without kext`), the installer loads the custom `com.kraken.filesystems.krakenfs` kext — an `arm64e` port of open-source `osxfuse 3.8.3` with all private kernel struct accesses replaced by public KPIs, the sub-block `pagein` bug fixed, and maximum request sizes raised up to 16 MiB (default 8 MiB).
 
-All compression, deduplication, and metadata logic intentionally stays in the user-space daemon `kraken-nfs --frontend kfs`: the kernel module acts purely as a stable page-cached transport, enabling storage engine updates without reboots and minimizing kernel-panic surface. Kext build 10 adds asynchronous writes (`kfs_async_writes`, up to 8 in-flight writes with deferred error reporting on `fsync`/`close`), native xattrs (on first switch from NFS, `._*` sidecars migrate to native attributes — 947,263 files migrated on a production disk with zero errors), instant `clonefile`, and atomic `renamex_np` (`RENAME_SWAP`/`RENAME_EXCL`). The on-disk store format is identical to NFS mode: if the kext fails to load (for instance after a macOS update), the `kraken disk` supervisor automatically mounts the same store over NFS.
+All compression, deduplication, and metadata logic intentionally stays in the user-space daemon `kraken-nfs --frontend kfs`: the kernel module acts purely as a stable page-cached transport, enabling storage engine updates without reboots and minimizing kernel-panic surface. **Kext builds 11–12** (live on macOS 27 / `arm64e`) build on build 10's asynchronous writes (`kfs_async_writes`, up to 8 in-flight writes with deferred error reporting on `fsync`/`close`), native xattrs (947,263 `._*` sidecar files migrated on a production disk with zero errors), instant `clonefile`, and atomic `renamex_np` (`RENAME_SWAP`/`RENAME_EXCL`):
+
+- **Build 11:** Adds `attr-reply` (`counters.attr_replies`) and `complete-dirs` (`counters.dir_absent_hits`, up to 32 MiB/mount and 2,048 keys/dir), cutting kernel→daemon requests on `ditto /Applications/Utilities` (3,026 items) from `70,881` (build 7) and `44,624` (build 10) down to `~19,800–20,000` (`~1.36 s` vs `0.45 s` on APFS).
+- **Build 12:** Adds shared per-node read locks (`FUSEFS_SHARED_LOCK`), a per-vnode negative cache for 5 hot macOS xattrs (`com.apple.macl`, `FinderInfo`, `quarantine`, `ResourceFork`, `decmpfs`; `counters.xattr_neg_hits`), drops the biglock across `uiomove()`, pins handles across `readdir`, fixes `VFS_RENAME_SWAP` in `complete-dirs`, and adds `off_t` overflow guards.
+
+For safe live upgrades, installer `postinstall` automatically stages `KrakenFS.kext` and `com.kraken.krakenfs.load.plist`, and stages updated `kraken` / `kraken-nfs` binaries into `~/Library/Application Support/Kraken/bin/<label>/` whenever an active kext volume is busy. The on-disk store format is identical to NFS mode: if the kext fails to load (for instance after a macOS update), the `kraken disk` supervisor automatically mounts the same store over NFS.
 
 ---
 
@@ -192,7 +205,7 @@ Everyday application workload comparison using **VS Code 1.137** (1.52 GB, 2,784
 1. **Write ordering (I1–I8, W1–W5):** `redb` metadata and `Op::Append` intent-log entries never reference data not yet persisted in a segment; `F_BARRIERFSYNC` / `F_FULLFSYNC` precedes commit. `F_PUNCHHOLE` on hot files executes strictly after checkpoint sync.
 2. **End-to-end read verification:** Every read verifies the header `xxh3`, payload `xxh3`, and matching `BLAKE3-id`. Corrupted blocks cannot be returned to applications.
 3. **Reed–Solomon parity (`parity/*.par`):** Powered by `reed-solomon-simd 3.1.0` (GF(2¹⁶), ARM64 NEON, **23.2 GB/s** encoding). By default, `P = 1` parity stripe is generated per stripe group of `K = 256` 64 KiB stripes (+0.42% overhead), recovering any single corrupted 64 KiB stripe within a 16 MiB group. Reads hitting a corrupt block repair in memory on the fly; `kraken scrub --repair` validates reconstructed stripes against `xxh3` and every affected record against `BLAKE3` before writing repairs back to disk.
-4. **SSD exhaustion and `kill -9` protection:** Below ~1.75 GB free space, volume writes return `ENOSPC`; the store retains a 256 MiB `space-reserve` file that is released if an external process fills the SSD, ensuring deletes and segment compaction (`kraken compact`) always succeed. On `kill -9`, the supervisor restarts the server (~0.28 s for NFS without unmounting, ~0.5–1 s for KrakenFS) and replays the WAL with zero loss of `fsync`-acknowledged data (verified by `bench/kfs_kill9.sh`, `bench/kfs_async.sh`, `bench/kfs_full.sh`, 191 `core` tests, and 27 `nfs` tests).
+4. **SSD exhaustion and `kill -9` protection:** Below ~1.75 GB free space, volume writes return `ENOSPC`; the store retains a 256 MiB `space-reserve` file that is released if an external process fills the SSD, ensuring deletes and segment compaction (`kraken compact`) always succeed. On `kill -9`, the supervisor restarts the server (~0.28 s for NFS without unmounting, ~0.5–1 s for KrakenFS) and replays the WAL with zero loss of `fsync`-acknowledged data (verified by `bench/kfs_kill9.sh`, `bench/kfs_async.sh`, `bench/kfs_full.sh`, `bench/kfs_caches.sh`, `214` tests in `core`, and `41` tests in `nfs` — 255 tests total).
 
 ### "Free Up Space" and Safe Symlink Relocation
 
@@ -206,17 +219,26 @@ The relocation protocol is safe to interrupt at any point:
 
 ### Safe Rollback Mechanisms
 
-- **Tier 1 (`apfs-optimize`):** Each file is written to a temporary file, read back through the kernel with BLAKE3 verification, and swapped over the original via atomic `rename(2)` only after re-checking `(ino, size, mtime, ctime)`. `--dry-run` is the default. Full rollback is `kraken apfs-decompress DIR --apply`.
-- **Kraken Disk and Free Up Space symlinks:** To restore an item, remove the symlink (in Finder or `rm NAME` without a trailing `/`) and copy the directory back to APFS. `/Applications/Kraken.app/Contents/Resources/uninstall.sh` removes the app and LaunchAgent while preserving the backing store (`--delete-data` is required explicitly).
-- **Returning from Tier 3 to full SIP:** Removing `/Library/Extensions/Kraken.kext`, running `kmutil rebuild`, and executing `csrutil enable` in Recovery restores full SIP; Kraken Disk continues mounting automatically in NFSv3 mode over the exact same store.
+- **Tier 1 (`kraken fast` / `apfs-optimize`):** Each file is written to a temporary file, read back through the kernel with BLAKE3 verification, and swapped over the original via atomic `rename(2)` only after re-checking `(ino, size, mtime, ctime)`. `--dry-run` is the default for `apfs-optimize`. Full rollback is `kraken fast decompress DIR` or `kraken apfs-decompress DIR --apply`.
+- **Kraken Disk and Free Up Space symlinks:** To restore an item, remove the symlink (in Finder or `rm NAME` without a trailing `/`) and copy the directory back to APFS. `/Applications/Kraken.app/Contents/Resources/uninstall.sh` removes the app, LaunchAgent, and `boot-daemon` (`/Library/LaunchDaemons/com.kraken.disk.<user>.plist`) while preserving the backing store (`--delete-data` is required explicitly, and `--delete-data` is refused while the volume or daemon is active).
+- **Returning from Tier 3 to full SIP:** Removing `/Library/Filesystems/krakenfs.fs` (`Contents/Extensions/KrakenFS.kext` and `Contents/Resources/mount_krakenfs`) and `/Library/LaunchDaemons/com.kraken.krakenfs.load.plist` (handled by `uninstall.sh` or `sudo /Applications/Kraken.app/Contents/Resources/krakenfs/uninstall.sh`), running `kmutil rebuild`, and executing `csrutil enable` in Recovery restores full SIP; Kraken Disk continues mounting automatically in NFSv3 mode over the exact same store.
 
 Primary CLI commands for diagnostics, maintenance, and manual rollback:
 
 ```bash
-# Tier 1: estimate (dry-run by default), apply, and full rollback
+# Tier 1: in-place APFS fast compression (lzfse) and full optimizer (dry-run by default)
+kraken fast compress ~/Games/SomeGame.app
+kraken fast status ~/Games/SomeGame.app
+kraken fast decompress ~/Games/SomeGame.app
 kraken apfs-optimize ~/Games/SomeGame.app
 kraken apfs-optimize ~/Games/SomeGame.app --apply
 kraken apfs-decompress ~/Games/SomeGame.app --apply
+
+# Virtual volume controls: FastUnpack, boot-daemon, and DB maintenance
+kraken disk set-option fast-unpack on|off|auto
+sudo kraken disk boot-daemon install|status|uninstall
+kraken disk compact-db
+kraken disk clean-backups [--apply]
 
 # Tier 2: initialize, import, byte-for-byte verify, parity repair, and compact
 kraken init ~/KrakenStore
@@ -235,5 +257,5 @@ Partially reducing SIP (`csrutil enable --without kext`) switches the Mac to **P
 :::
 
 - **Incompressible formats:** H.264/HEVC/AV1 video, AAC/Opus audio, HEIC photos, and entropy-compressed game archives (for example, Oodle archives in Cyberpunk 2077: 1.00–1.08×) cannot be reduced by any lossless method. Storing them on the virtual volume yields no space savings (beyond exact-duplicate dedup) and caps read throughput at the bridge ceiling (3–4.7 GB/s vs. 6.3 GB/s on APFS).
-- **Small-file and metadata overhead:** In NFSv3 mode, macOS issues 20–37 RPCs per newly written file and creates `._*` sidecars for extended attributes, making bulk copies of trees like `VS Code` or `Excel.app` 8.5–21× slower than APFS (use `tar xf` or direct `kraken import` for bulk ingestion). Additionally, each fresh NFS mount triggers Gatekeeper re-verification of binaries (+2.5–3 s on first launch), and new apps prompt for the "Network Volumes" TCC permission. KrakenFS eliminates these effects, though kernel ↔ daemon round trips still leave small-file writes roughly 3× slower than native APFS.
+- **Small-file and metadata overhead:** In NFSv3 mode, macOS issues 20–37 RPCs per newly written file and creates `._*` sidecars for extended attributes, making bulk copies of trees like `VS Code` or `Excel.app` 8.5–21× slower than APFS (use `tar xf` or direct `kraken import` for bulk ingestion). Additionally, each fresh NFS mount triggers Gatekeeper re-verification of binaries (+2.5–3 s on first launch), and new apps prompt for the "Network Volumes" TCC permission. KrakenFS eliminates these effects, though kernel ↔ daemon round trips still leave small-file writes roughly 2–3× slower than native APFS.
 - **System integrations and symlink semantics:** The volume mounts with `nosuid` and is not indexed by Spotlight; Time Machine skips the mounted volume itself, though it does back up the backing directory `~/Library/Kraken/Disk`. When handling Free Up Space symlinks, running `rm -rf NAME/` with a trailing slash deletes the target's contents on the volume, and atomically replacing a single-file symlink via `rename` creates a local copy rather than updating the file on Kraken Disk.
