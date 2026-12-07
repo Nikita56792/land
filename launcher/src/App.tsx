@@ -1,5 +1,6 @@
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { SupportLinks } from "../../shared/SupportLinks";
+import { catalogRefreshMs, fetchLatestCatalog, initialCatalog } from "./catalog";
 import React, {
   useCallback,
   useEffect,
@@ -50,9 +51,7 @@ import {
   type Locale,
 } from "./i18n";
 import {
-  FALLBACK_CATALOG,
   isTauriRuntime,
-  type Catalog,
   type DriveInfo,
   type GameEntry,
   type GamePackage,
@@ -80,11 +79,7 @@ interface CompletionModalState {
 }
 
 const APP_VERSION = "1.2.0";
-
-const DONATION_LINKS = [
-  { label: "ЮMoney", url: "https://yoomoney.ru/to/4100119696403242" },
-  { label: "Boosty", url: "https://boosty.to/parhelios/donate" },
-] as const;
+const bundledCovers = new Set(["minecraft", "buckshot", "slime", "acnh"]);
 
 function joinDisplayPath(base: string, suffix: string): string {
   const cleanBase = base.replace(/[\\/]+$/, "");
@@ -154,8 +149,10 @@ export default function App() {
   const [locale, setLocale] = useState<Locale>(detectInitialLocale);
   const t = TRANSLATIONS[locale];
 
-  const [catalog, setCatalog] = useState<Catalog>(FALLBACK_CATALOG);
-  const [catalogLoading, setCatalogLoading] = useState<boolean>(true);
+  const [catalog, setCatalog] = useState(initialCatalog);
+  const catalogRef = useRef(catalog);
+  const refreshInProgress = useRef(false);
+  const [catalogLoading, setCatalogLoading] = useState(false);
   const [drives, setDrives] = useState<DriveInfo[]>([]);
   const [loadingDrives, setLoadingDrives] = useState<boolean>(false);
   const [targetMode, setTargetMode] = useState<TargetMode>("sd_auto");
@@ -262,35 +259,45 @@ export default function App() {
     [selectedFormatByGame],
   );
 
-  // Load catalog
   const loadCatalog = useCallback(async () => {
+    if (refreshInProgress.current) return;
+    refreshInProgress.current = true;
     setCatalogLoading(true);
     try {
-      if (inTauri) {
-        const data = await invoke<Catalog>("get_catalog");
-        if (data && Array.isArray(data.games) && data.games.length > 0) {
-          setCatalog(data);
-        }
-      } else {
-        try {
-          const resp = await fetch("./launcher-catalog.json");
-          if (resp.ok) {
-            const data = (await resp.json()) as Catalog;
-            if (data && Array.isArray(data.games) && data.games.length > 0) {
-              setCatalog(data);
-            }
-          }
-        } catch {
-          setCatalog(FALLBACK_CATALOG);
-        }
+      const latest = await fetchLatestCatalog(inTauri, catalogRef.current);
+      if (latest && latest !== catalogRef.current) {
+        catalogRef.current = latest;
+        setCatalog(latest);
       }
+      return Boolean(latest);
     } catch (err) {
-      console.error("Failed to load catalog:", err);
-      setCatalog(FALLBACK_CATALOG);
+      console.warn("Catalog refresh failed:", err);
+      return false;
     } finally {
+      refreshInProgress.current = false;
       setCatalogLoading(false);
     }
   }, [inTauri]);
+
+  useEffect(() => {
+    const refresh = () => {
+      void loadCatalog();
+    };
+    const refreshWhileVisible = () => {
+      if (!document.hidden) refresh();
+    };
+    refresh();
+    const timer = window.setInterval(refreshWhileVisible, catalogRefreshMs);
+    window.addEventListener("online", refresh);
+    window.addEventListener("focus", refreshWhileVisible);
+    document.addEventListener("visibilitychange", refreshWhileVisible);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("online", refresh);
+      window.removeEventListener("focus", refreshWhileVisible);
+      document.removeEventListener("visibilitychange", refreshWhileVisible);
+    };
+  }, [loadCatalog]);
 
   // Refresh drives
   const refreshDrives = useCallback(
@@ -325,9 +332,8 @@ export default function App() {
 
   // Boot effects
   useEffect(() => {
-    void loadCatalog();
     void refreshDrives(true);
-  }, [loadCatalog, refreshDrives]);
+  }, [refreshDrives]);
 
   // Listen to Tauri live install-progress events
   useEffect(() => {
@@ -910,9 +916,25 @@ export default function App() {
       <main className="workspace">
         {/* LEFT/PRIMARY COLUMN: Game Catalog */}
         <section className="catalog-pane">
-          <div className="library-heading">
-            <span>{t.libraryEyebrow}</span>
-            <h1>{t.libraryHeading}</h1>
+          <div className="catalog-heading-row">
+            <div className="library-heading">
+              <span>{t.libraryEyebrow}</span>
+              <h1>{t.libraryHeading}</h1>
+            </div>
+            <button
+              type="button"
+              className="icon-btn"
+              aria-label={t.refreshCatalog}
+              title={t.refreshCatalog}
+              disabled={catalogLoading}
+              onClick={async () => {
+                if ((await loadCatalog()) === false) {
+                  showToast(t.catalogRefreshFailed, "warning");
+                }
+              }}
+            >
+              <RefreshCw size={16} className={catalogLoading ? "spin" : undefined} />
+            </button>
           </div>
           <div className="catalog-toolbar">
             <div
@@ -976,12 +998,7 @@ export default function App() {
           </div>
 
           <div className="catalog-scroll">
-            {catalogLoading ? (
-              <div className="catalog-empty">
-                <Loader2 size={20} className="spin" />
-                <span>{t.loadingCatalog}</span>
-              </div>
-            ) : filteredGames.length === 0 ? (
+            {filteredGames.length === 0 ? (
               <div className="catalog-empty">
                 <Gamepad2 size={22} />
                 <span>{t.noSearchResults(searchQuery)}</span>
@@ -1000,7 +1017,11 @@ export default function App() {
                   const isInstalled = activePkg
                     ? Boolean(installedPkgIds[activePkg.id])
                     : false;
-                  const coverBroken = Boolean(failedCovers[game.id]);
+                  const localCover = bundledCovers.has(game.slug)
+                    ? "./covers/" + game.slug + "-cover.webp"
+                    : "";
+                  const coverUrl = failedCovers[game.coverUrl] ? localCover : game.coverUrl;
+                  const coverBroken = !coverUrl || failedCovers[coverUrl];
 
                   return (
                     <article
@@ -1016,24 +1037,14 @@ export default function App() {
                       <div className="game-cover-wrap">
                         {!coverBroken ? (
                           <img
-                            src={
-                              [
-                                "minecraft",
-                                "buckshot",
-                                "slime",
-                                "subnautica",
-                                "acnh",
-                              ].includes(game.slug)
-                                ? "./covers/" + game.slug + "-cover.webp"
-                                : game.coverUrl
-                            }
+                            src={coverUrl}
                             alt={game.title}
                             className="game-cover-img"
                             loading="lazy"
                             onError={() =>
                               setFailedCovers((prev) => ({
                                 ...prev,
-                                [game.id]: true,
+                                [coverUrl]: true,
                               }))
                             }
                           />
@@ -1737,6 +1748,7 @@ export default function App() {
         {!inTauri && <a href="../#launcher">{t.backToLauncherPage}</a>}
         <SupportLinks
           label={t.supportLabel}
+          links={catalog.donations}
           openExternal={inTauri ? openExternalUrl : undefined}
         />
       </footer>
@@ -1803,27 +1815,30 @@ export default function App() {
               )}
             </div>
 
-            <div className="modal-divider" />
-
-            <div className="modal-support">
-              <p className="modal-support-text">
-                <Coffee size={13} aria-hidden="true" />
-                <span>{t.modalSupportText}</span>
-              </p>
-              <div className="modal-support-links">
-                {DONATION_LINKS.map((item) => (
-                  <button
-                    key={item.label}
-                    type="button"
-                    className="modal-donate-btn"
-                    onClick={() => openExternalUrl(item.url)}
-                  >
-                    <span>{item.label}</span>
-                    <ExternalLink size={12} aria-hidden="true" />
-                  </button>
-                ))}
-              </div>
-            </div>
+            {catalog.donations.length > 0 && (
+              <>
+                <div className="modal-divider" />
+                <div className="modal-support">
+                  <p className="modal-support-text">
+                    <Coffee size={13} aria-hidden="true" />
+                    <span>{t.modalSupportText}</span>
+                  </p>
+                  <div className="modal-support-links">
+                    {catalog.donations.map((item) => (
+                      <button
+                        key={item.url}
+                        type="button"
+                        className="modal-donate-btn"
+                        onClick={() => openExternalUrl(item.url)}
+                      >
+                        <span>{item.label}</span>
+                        <ExternalLink size={12} aria-hidden="true" />
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </>
+            )}
 
             <div className="modal-footer">
               <button

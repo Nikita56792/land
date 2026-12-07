@@ -70,7 +70,7 @@ sync_files() {
   printf 'ok\n' > "$tmp_ping/ping.txt"
 
   pack_wup_zip \
-    "/Users/nikitasyzdykov/Kraken Disk/Desktop/what-to-do/OpenBuckshotRoulette-main/releases/WiiU/2026-11-27_Build116_v44/Install/BuckshotRoulette_WiiU" \
+    "/Users/nikitasyzdykov/Kraken Disk/Desktop/what-to-do/OpenBuckshotRoulette-main/releases/WiiU/2026-12-07_Build127_v55/Install/BuckshotRoulette_WiiU" \
     "BuckshotRoulette_WiiU-WUP.zip" || true
 
   pack_wup_zip \
@@ -84,10 +84,8 @@ sync_files() {
   local -a entries=(
     "/Users/nikitasyzdykov/Kraken Disk/Desktop/kraken/dist/Kraken-0.4.0.pkg|Kraken-0.4.0.pkg"
     "/Users/nikitasyzdykov/Kraken Disk/Desktop/what-to-do/realgame/app/build/Epidaurus-0.2.0.dmg|Epidaurus-0.2.0.dmg"
-    "/Users/nikitasyzdykov/Kraken Disk/Desktop/what-to-do/eye_track/build/Fovea-1.0.0.dmg|Fovea-1.0.0.dmg"
-    "/Users/nikitasyzdykov/Kraken Disk/Desktop/what-to-do/OpenBuckshotRoulette-main/releases/WiiU/2026-11-27_Build116_v44/WUHB/BuckshotRoulette.wuhb|BuckshotRoulette.wuhb"
+    "/Users/nikitasyzdykov/Kraken Disk/Desktop/what-to-do/OpenBuckshotRoulette-main/releases/WiiU/2026-12-07_Build127_v55/WUHB/BuckshotRoulette.wuhb|BuckshotRoulette.wuhb"
     "$STAGE/BuckshotRoulette_WiiU-WUP.zip|BuckshotRoulette_WiiU-WUP.zip"
-    "/Users/nikitasyzdykov/Kraken Disk/Desktop/real3d/checkpoints/Real3D-1.2.0.dmg|Real3D-1.2.0.dmg"
     "$STAGE/SlimeRancher_WiiU_NoLog-WUP.zip|SlimeRancher_WiiU_NoLog-WUP.zip"
     "/Users/nikitasyzdykov/Downloads/mcwiiu-reconstructed-main/build/wiiu/Minecraft.WiiU.wuhb|Minecraft.WiiU.wuhb"
     "$STAGE/Minecraft_WiiU-WUP.zip|Minecraft_WiiU-WUP.zip"
@@ -124,6 +122,7 @@ sync_files() {
       if [[ -f "$src" ]]; then
         echo "==> Syncing $dst -> ${remote_spec}/releases/${dst}"
         rclone copyto "$src" "${remote_spec}/releases/${dst}" \
+          --ignore-times \
           --s3-no-check-bucket \
           --s3-chunk-size 16M \
           --s3-upload-concurrency 4 \

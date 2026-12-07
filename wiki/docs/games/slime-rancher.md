@@ -3,24 +3,25 @@ id: slime-rancher
 title: "Slime Rancher (Wii U): Full-AOT Unity 5.6, Core 2 SIMD и WPVS"
 sidebar_label: "Slime Rancher"
 sidebar_position: 3
-description: "Технический разбор портирования Slime Rancher v1.2.2 на Wii U (v42 NoLog): 100% Full-AOT (50 719 методов), Paired Singles SIMD RPL, батчинг, WPVS, GX2-шейдеры и GCADPCM."
+description: "Технический разбор портирования Slime Rancher v1.2.2 на Wii U (v45 NoLog): 100% Full-AOT (50 736 методов), Paired Singles SIMD RPL, батчинг, WPVS, 4 184 GX2-шейдера и GCADPCM."
 ---
 
 # Slime Rancher (Wii U): Full-AOT Unity 5.6, Core 2 SIMD и WPVS
 
-Порт **Slime Rancher v1.2.2** на Nintendo Wii U (выпуск **v42 NoLog**) представляет собой перенос коммерческой 3D-игры с ПК-ветки **Unity 2017.1.3f1** на консольный рантайм **Unity 5.6.5p4 (`cafe_master_WiiU`)**. Для удержания `28–30 FPS` на стоковом железе Wii U (`1,24 ГГц` in-order Espresso, `550 МГц` Latte, `849 МБ` доступной MEM2) потребовалась полная AOT-компиляция всех `50 719` методов C#, вынесение горячих вычислений в нативный Paired Singles SIMD-плагин на Core 2, офлайн-перестройка геометрии/PVS/шейдеров и перевод 100 % звука на аппаратный 120 МГц AX DSP.
+Порт **Slime Rancher v1.2.2** на Nintendo Wii U (выпуск **v45 NoLog**) представляет собой перенос коммерческой 3D-игры с ПК-ветки **Unity 2017.1.3f1** на консольный рантайм **Unity 5.6.5p4 (`cafe_master_WiiU`)**. Для удержания `28–30 FPS` на стоковом железе Wii U (`1,24 ГГц` in-order Espresso, `550 МГц` Latte, `849 МБ` доступной MEM2) потребовалась полная AOT-компиляция всех `50 736` методов `Assembly-CSharp.dll` (`54 343` метода суммарно по 4 игровым DLL), вынесение горячих вычислений в нативный Paired Singles SIMD-плагин на Core 2, офлайн-перестройка геометрии/PVS/шейдеров и перевод 100 % звука на аппаратный 120 МГц AX DSP.
 
 ## 1. Паспорт сборки и аппаратные рамки
 
-| Параметр | Значение (v42 NoLog) |
+| Параметр | Значение (v45 NoLog) |
 |---|---|
 | **Title ID / Product Code** | `0005000021000002` / `WUP-P-SLIM` |
 | **Исходная / целевая платформа** | Slime Rancher `v1.2.2` (`Unity 2017.1.3f1`) → `Unity 5.6.5p4` Wii U (`targetPlatform = 36`) |
-| **Релизный профиль** | **v42 NoLog** (без SD-логов и без `seed_save`), Region Free (`FFFFFFFF`), `drc_use = 1` |
-| **Установочный пакет (WUP)** | `946 183 492` байт (~`902,4 МБ`), 23 `.app` (макс. чанк `857,1 МБ`), 58 файлов |
-| **Исполняемый код (`title/code/`)** | `Unity-master.rpx` (`21 МБ`) + **12** Mono AOT `.rpl` + **1** нативный `slime_wiiu.rpl` (`14,5 КБ`) |
+| **Релизный профиль** | **v45 NoLog** (`Safe2ndSaveRAM`, `FastAnimAsyncLoad`, `OnscreenTV-CAS`, `DrcMapLive+ZoomFix`, `StdBootSound`, без SD-логов и `seed_save`), Region Free (`FFFFFFFF`), `drc_use = 1` |
+| **Установочный пакет (WUP)** | `962 469 140` Б (~`917,9 МБ`; `.zip` `962 475 312` Б / `918 МБ`), `22` `.app` (макс. чанк `00000015.app` = `875,5 МБ` / `918 028 288` Б), `30` файлов в каталоге WUP (`57` файлов содержимого в FST) |
+| **Исполняемый код (`title/code/`)** | `Unity-master.rpx` (`21 МБ`) + **12** Mono AOT `.rpl` + **1** нативный `slime_wiiu.rpl` (`14,2 КБ` / `14 554` Б) |
+| **Звук загрузки (`meta/`)** | Стандартный `meta/bootSound.btsnd` (`2,91 МБ`, `StdBootSound` в v45) |
 | **Резерв кода (`cos.xml`)** | `max_codesize = 0x09400000` (`148 МБ`), общий доступный бюджет MEM2 ~`849 МБ` |
-| **Видеовывод и частота** | `30 FPS` (`vSyncCount = 2`), TV `1280×720` (DRS `720p → 648p → 576p` + CAS), DRC `854×480` |
+| **Видеовывод и частота** | `30 FPS` (`vSyncCount = 2`), TV `1280×720` (DRS `720p → 648p → 576p` + `OnscreenTV-CAS`), DRC `854×480` |
 | **Репозиторий портирования** | [Nikita56792/slime-rancher-wiiu-port](https://github.com/Nikita56792/slime-rancher-wiiu-port) (обёртка, `slime_wiiu.c` SIMD RPL и пайплайн без кода/ассетов игры) |
 
 ### Распределение ядер и ограничения `Unity-master.rpx`
@@ -49,7 +50,7 @@ description: "Технический разбор портирования Slime
 | `UnityEngine_Networking_dll.rpl` / `UnityEngine_UI_dll.rpl` | `747 КБ` / `580 КБ` | Подсистемы сети и uGUI |
 | `Assembly-CSharp-firstpass_dll.rpl` / `Mono_Security_dll.rpl` | `331 КБ` / `294 КБ` | Вспомогательные сборки игры и безопасности Mono |
 | `Logger_dll.rpl` / `Assembly-UnityScript_dll.rpl` | `5,1 КБ` / `4,4 КБ` | Служебные игровые сборки |
-| `slime_wiiu.rpl` (`slime_wiiu_nolog.rpl`) | `14,5 КБ` (NoLog) | Нативный C/PPC плагин с Core 2 SIMD и `WiiU_RubberBoneStep4` (39 экспортов) |
+| `slime_wiiu.rpl` (`slime_wiiu_nolog.rpl`) | `14,2 КБ` (`14 554` Б, NoLog) | Нативный C/PPC плагин с Core 2 SIMD и `WiiU_RubberBoneStep4` (39 экспортов) |
 
 Загрузчик `OSDynLoad` разрешает 13 `.rpl` из `/vol/code/` установленного тайтла при резервировании `max_codesize = 0x09400000` (`148 МБ`) в `cos.xml`, а сохранения завязаны на системный квотируемый раздел `/$SAVE` (`SaveCommand.FlushQuota()`). Формат Aroma `.wuhb` не предоставляет ни многомодульной загрузки `/vol/code/` с 148-мегабайтным `max_codesize`, ни нативного `/$SAVE`, поэтому сборка распространяется исключительно как универсальный WUP-пакет (`console_id = 0`, шифрование общим Wii U Common Key из `otp.bin[0xE0:0xF0]`, независимая AES-CBC + TMD + H0–H3 + FST верификация в `pack_slime_wiiu_console.py`).
 
@@ -59,9 +60,9 @@ flowchart LR
     PC --> AST["convert_slime_assets.py + merge_static_meshes.py + optimize_level3_world.py"]
     PC --> SHD["extract_slime_shaders.py + compile_slime_wiiu_shaders.py"]
     PC --> AUD["convert_slime_audio.py + gcadpcm_enc.c"]
-    IL --> AOT["mono-cross89 Full-AOT -> 12 .rpl (50 719 методов)"]
+    IL --> AOT["mono-cross89 Full-AOT -> 12 .rpl (50 736 методов)"]
     CPLUG["slime_wiiu.c (-Wa,-m750cl, -DWIIU_NO_LOG)"] --> RPL["slime_wiiu_nolog.rpl (39 экспортов)"]
-    AST --> WUP["WUP-пакет 0005000021000002 (902.4 МБ, 23 .app)"]
+    AST --> WUP["WUP-пакет 0005000021000002 (917.9 МБ, 22 .app)"]
     SHD --> WUP
     AUD --> WUP
     AOT --> WUP
@@ -82,9 +83,9 @@ flowchart LR
 
 ### 100% Full-AOT, трамплины и сборка `NoLog`
 
-На Wii U JIT-компиляция отключена. Пайплайн `tools/build_slime_aot.py` компилирует игровые DLL через `mono-cross89` (Docker-образ `subnautica-mono-debug`) в PowerPC GHS ABI с покрытием **50 719 из 50 719 методов (100 %)** и перештамповывает MVID/версии/токены 8 донорских BCL/Unity `.rpl`. Чтобы устранить нехватку IMT-трамплинов в Full-AOT, в `mscorlib_dll.rpl` расширены таблицы до **`4096` specific / `4096` rgctx / `4096` imt**, а в `RewriteSlimeWiiU.cs` добавлена автоматическая девиртуализация `DevirtualizeGenericVirtualCalls`.
+На Wii U JIT-компиляция отключена. Пайплайн `tools/build_slime_aot.py` компилирует игровые DLL через `mono-cross89` (Docker-образ `subnautica-mono-debug`) в PowerPC GHS ABI с покрытием **50 736 из 50 736 методов `Assembly-CSharp.dll` (100 %)** (`54 343` метода суммарно по 4 скомпилированным игровым DLL) и перештамповывает MVID/версии/токены 8 донорских BCL/Unity `.rpl`. Чтобы устранить нехватку IMT-трамплинов в Full-AOT, в `mscorlib_dll.rpl` расширены таблицы до **`4096` specific / `4096` rgctx / `4096` imt**, а в `RewriteSlimeWiiU.cs` добавлена автоматическая девиртуализация `DevirtualizeGenericVirtualCalls`.
 
-Исполняемые файлы RPX строго разделены (`tools/patch_slime_rpx.py`): в консольный пакет попадает только `Unity-master.rpx` со штатным PhysX `SqAABBTree` BVH (`O(log N)`), тогда как `Unity-master-cemu.rpx` с `--cemu-bucket-pruner` (обход бага рекомпилятора Cemu 2.6, работающий в 10 раз медленнее на реальном Espresso при `26 050` коллайдерах) используется исключительно в эмуляторе. В релизной сборке **v42 NoLog** плагин `slime_wiiu.c` собирается с `-DWIIU_NO_LOG`: из `slime_wiiu_nolog.rpl` полностью удалены импорты `FS*`/`OSReport` и поток записи `/vol/external01/slime_wiiu.log` при сохранении всех `39` экспортов.
+Исполняемые файлы RPX строго разделены (`tools/patch_slime_rpx.py`): в консольный пакет попадает только `Unity-master.rpx` со штатным PhysX `SqAABBTree` BVH (`O(log N)`), тогда как `Unity-master-cemu.rpx` с `--cemu-bucket-pruner` (обход бага рекомпилятора Cemu 2.6, работающий в 10 раз медленнее на реальном Espresso при `26 050` коллайдерах) используется исключительно в эмуляторе. В релизной сборке **v45 NoLog** плагин `slime_wiiu.c` собирается с `-DWIIU_NO_LOG`: из `slime_wiiu_nolog.rpl` (`14,2 КБ` / `14 554` Б) полностью удалены импорты `FS*`/`OSReport` и поток записи `/vol/external01/slime_wiiu.log` при сохранении всех `39` экспортов.
 
 ## 3. Нативный C/PPC плагин `slime_wiiu.rpl` на Core 2
 
@@ -127,7 +128,7 @@ __asm__ __volatile__(
 | `Rcas` / `Rw` | Проход `WiiUAMDCAS` (`Rcas`) и вторичные камеры `WeaponCamera` / `HeldCamera` (`Rw`) |
 | `W` | Ожидание вертикальной синхронизации (`VSync`) и смены буферов |
 
-В релизной сборке **v42 NoLog** запись на SD и все импорты `FS*`/`OSReport` полностью исключены на этапе препроцессора (`-DWIIU_NO_LOG`), но таймеры `g_ema_work_ms` продолжают управлять динамическим разрешением и адаптивной частотой физики.
+В релизной сборке **v45 NoLog** запись на SD и все импорты `FS*`/`OSReport` полностью исключены на этапе препроцессора (`-DWIIU_NO_LOG`), но таймеры `g_ema_work_ms` продолжают управлять динамическим разрешением и адаптивной частотой физики.
 
 ## 4. Оптимизация геометрии, окклюзии и графического конвейера GX2
 
@@ -137,28 +138,34 @@ __asm__ __volatile__(
 
 | Преобразование | Исходное состояние | Результат в порте | Измеренный эффект |
 |---|---|---|---|
-| Статический батчинг `level3` (`worldGenerated`) | `24 434` подмеша | `2 686` батчей | `-21 748` draw calls (включая `986` MR деревьев Мшистого покрова) |
+| Статический батчинг `level3` (`worldGenerated`) | `26 280` подмешей | `2 988` батчей | `-23 292` draw calls (+ v44 фикс solid-LOD0 для Древних руин, Стеклянной пустыни и хранилищ Vaults) |
 | Статический батчинг `MainMenu` и префабов | `342` draws (`MainMenu`), `34` (`patchOcaoca04`) | `63` draws (`-81,6 %`), `6` (`patchOcaoca04`) | Плюс отключены `147` теневых `castShadows == 3` рендереров |
-| Step 7 Prune мёртвых объектов | `70 436` осиротевших узлов | Удалены (`0`) | Сокращение RAM и времени загрузки `level3` |
+| Step 7 Prune мёртвых объектов | `106 570` осиротевших узлов | Удалены (`0`) | Сокращение RAM и времени загрузки `level3` |
 | Сжатие VBO + Tom Forsyth | `Float32`, несортированные индексы | `Float16` (выравнивание 4 Б) + кэш `32` вершин | `level3` и `779` мешей (`sharedassets2`/`3`), снижение трафика MEM2 |
 | `PlayerSettings.gpuSkinning` | `True` (GX2 StreamOut) | `False` (CPU skinning) | `BeginRP/f` `-27 %` (`22 → 16`), `Barriers/f` `-28,6 %` (`21 → 15`) |
-| **Dual-Volume WPVS v2** (`wiiu_pvs.bin`, `4 029 КБ`) | Без предпросчёта | `12 742` ячеек, `2 455 / 2 455` батчей | Отсечение **более 32 %** батчей за ~`0,001 мс` (Vol 0 `80×14×81`, Vol 1 `19×11×49`) |
+| **Dual-Volume WPVS v2** (`wiiu_pvs.bin`, `4 527,6 КБ`) | Без предпросчёта | `12 742` ячеек, `2 757 / 2 757` батчей | Отсечение **`31,5 %`** батчей за ~`0,001 мс` (Vol 0 `80×14×81`, Vol 1 `19×11×49`) |
 
-Декоративные объекты без коллайдеров вынесены на сферический `Camera.layerCullDistances`: `L11` цветы (`36 м`), `L15` акторы (`70 м`), `L24` трава (`32 м`), `L25` декор/навесы (`75 м`), `L29` AirNet (`55 м`). Выпуклые пропы переведены с `MeshCollider` на `SphereCollider`/`BoxCollider`, а невыпуклый рельеф и скалы сохранены без изменений. Мипмапы текстур генерируются с раздельным масштабированием RGB и Alpha (`_resize_rgba_straight`), что устранило цветной шум на текстурах с картой гладкости в альфа-канале (`objWoodKit01`).
+Декоративные объекты без коллайдеров вынесены на сферический `Camera.layerCullDistances`: `L11` цветы (`30 м`), `L15` акторы (`58 м`), `L24` трава (`26 м`), `L25` декор/навесы (`60 м`), `L29` AirNet (`45 м`). Выпуклые пропы переведены с `MeshCollider` на `SphereCollider`/`BoxCollider`, а невыпуклый рельеф и скалы сохранены без изменений. Мипмапы текстур генерируются с раздельным масштабированием RGB и Alpha (`_resize_rgba_straight`), что устранило цветной шум на текстурах с картой гладкости в альфа-канале (`objWoodKit01`).
 
-### Шейдеры GX2 (2 821 PS + 965 VS) и Single-RT Luma AMD CAS
+### Шейдеры GX2 (3 169 PS + 1 015 VS) и Single-RT Luma AMD CAS (`OnscreenTV-CAS`)
 
-Пайплайн `extract_slime_shaders.py` + `compile_slime_wiiu_shaders.py` переводит DX11-шейдеры в бинарные GX2 CAFE-блобы (`platform = 17`): **2 821** пиксельный шейдер, **965** вершинных шейдеров и `712`-байтный `Hidden/WiiU/AMDCASUpscale` (0 ошибок на `10 994` инструкциях R600):
+Пайплайн `extract_slime_shaders.py` + `compile_slime_wiiu_shaders.py` переводит DX11-шейдеры в бинарные GX2 CAFE-блобы (`platform = 17`): **3 169** пиксельных шейдеров и **1 015** вершинных шейдеров (всего **4 184** шейдера, `11 378` стадий R600 с `0` ошибок компиляции), а также `704`-байтный пиксельный шейдер `Hidden/WiiU/AMDCASUpscale`:
 
 - **Ликвидация бесконечных циклов**: развёрнуты все `while(true)` циклы ShaderForge (`47 PS + 19 VS`); 4–8-октавный fBM с `uint`-делением переведён в развёрнутый 2-октавный `float`.
 - **Удаление `GrabPass`**: любой `GrabPass` сливает MEM1 eDRAM в MEM2. Заменены `Vac Cone (Refract) → SR/FX/Vac Cone`, `Dialogue ScreenBlur → UI/Unlit/Transparent`, нейтрализован `SR/FX/Glitch`.
 - **Восстановление Early-Z / Hi-Z (`KILL_ENABLE = 0`)**: на TeraScale 2 инструкция `discard` выключает Hi-Z на всём материале. Удалён мёртвый `discard` в `SR/Actor/Recolor x8` (`1 117` построек), в `ZWrite Off` шейдерах (`Vac Cone`, `Tornado Low`) `discard` заменён на `alpha = 0.0`.
 - **Сокращение TEX-выборок**: в `SR/Paintlight/Triplanar Topper` (`30/30` вариантов) удалены `3` мёртвые выборки `_TopperDetailTex`, добавлены ранние ветки и плавный дистанционный fade (`25–42 м` для `_Depth`, `55–65 м` для `SandSea`) — с `25–31` до `5–12` TEX-выборок. В проекторных декалях (`SR/Slime/Splat`) тангенты восстанавливаются при нулевом векторе, а выборка переведена на `textureLod(..., 0.0)` без мипмапов.
-- **Single-RT MEM1 Luma-only 5-tap AMD CAS (`WiiUAMDCAS`)**: три ступени DRS с жёстким полом `576p` — `Tier 0` `1280×720` (`0 МБ` RT, 0 проходов CAS) → `Tier 1` `1152×648` (CAS `0,70`) → `Tier 2` `1024×576` (CAS `0,78`). Используется один переиспользуемый RT в MEM1 (`4,5–5,7 МБ` на `576p`/`648p`, экономия до `10,7 МБ` MEM1 против двойного буфера) с гистерезисом переключения (`workMs > 26,5 мс` вниз за `0,15–0,35 с`, `< 19,5 мс` вверх через `5,0 с`). В `MainMenu` и при полноэкранных меню RT освобождается.
+- **Single-RT MEM1 Luma-only 5-tap AMD CAS (`OnscreenTV-CAS` в v45)**: три ступени DRS с жёстким полом `576p` — `Tier 0` `1280×720` (`0 МБ` RT, 0 проходов CAS) → `Tier 1` `1152×648` (CAS `0,70`) → `Tier 2` `1024×576` (CAS `0,78`). Используется один переиспользуемый RT в MEM1 (`4,5–5,7 МБ` на `576p`/`648p`, экономия до `10,7 МБ` MEM1 против двойного буфера) с гистерезисом переключения (`workMs > 26,5 мс` вниз за `0,15–0,35 с`, `< 19,5 мс` вверх через `5,0 с`). В v45 вывод CAS переведён на выделенную связку `WiiUCasPresentBlit` / `WiiUCasPresentCam` строго в TV-экран (`OnscreenTV-CAS`), что полностью исключает «протекание» CAS-буфера на GamePad. В `MainMenu` и при полноэкранных меню RT освобождается.
 
 ## 5. Аппаратный звук GCADPCM и патч `Unity-master.rpx`
 
-Через собственный энкодер `tools/gcadpcm_enc.c` и `tools/convert_slime_audio.py` **583 из 583** `AudioClip` транскодированы в аппаратный **GCADPCM** внутри FSB5 (`mode = 6`, `chunk = 7`, `m_CompressionFormat = 8`, `m_LoadType = 0` `DecompressOnLoad` → `FMOD_HARDWARE` на `120 МГц` AX DSP). `432` коротких 3D SFX переведены в `24 кГц Mono` (`6,31 МБ` резидентно), порог стриминга поднят с `16 КБ` до `128 КБ`; лимит голосов — `32` реальных / `128` виртуальных, пул `SECTR_AudioSystem` ограничен до `MaxInstances <= 48` и `LowpassInstances <= 4`, аудио-окклюзия и спам `LogWarning` вырезаны.
+Через собственный энкодер `tools/gcadpcm_enc.c` и `tools/convert_slime_audio.py` **583 из 583** `AudioClip` транскодированы в аппаратный **GCADPCM** внутри FSB5 (`mode = 6`, `chunk = 7`, `m_CompressionFormat = 8` → `FMOD_HARDWARE` на `120 МГц` AX DSP): **536** клипов в режиме `DecompressOnLoad` (`46,71 МБ`) и **47** клипов в режиме `Streaming` (`430,95 МБ`). Начиная с v44 применяется трёхуровневая раскладка памяти аудио:
+
+1. **97 boot-preload клипов** (`2,90 МБ`) — загружаются при старте (UI, базовые эффекты вакпака и ранчо);
+2. **439 отложенных мировых SFX** — подгружаются порциями без фризов через `PumpDeferredAudioClips(16)` уже после входа в мир;
+3. **47 потоковых (`Streaming`) треков** (`430,95 МБ`) — музыка и длинный эмбиент с потоковым чтением и аппаратным декодированием AX DSP.
+
+Лимит голосов — `32` реальных / `128` виртуальных, пул `SECTR_AudioSystem` ограничен до `MaxInstances <= 48` и `LowpassInstances <= 4`, аудио-окклюзия и спам `LogWarning` вырезаны.
 
 Поскольку `AudioSourceOutput.SetMainAudioOutput(TV | GamePad)` управляет лишь программным микшером `FMOD_SOFTWARE`, аппаратные голоса AX DSP в функции `FMOD::ChannelWiiU::updateMix` (`0x0465cb70`) имели `mControllerSpeaker = 0` и обходили вывод на GamePad по переходу `beq 0x0465d2b4`. Одноинструкционный патч в `tools/patch_slime_rpx.py` открывает одновременное аппаратное микширование на TV и GamePad:
 
@@ -166,45 +173,45 @@ __asm__ __volatile__(
 0x0465D2AC: 41820008 (beq +8)  ->  60000000 (nop)
 ```
 
-## 6. Сенсорная карта GamePad, бюджет RAM (849 МБ), FastSyncLoad и `/$SAVE`
+## 6. Сенсорная карта GamePad, бюджет RAM (849 МБ), FastAnimAsyncLoad и `/$SAVE`
 
-### Интерактивная карта `MapUI` на экране GamePad
+### Интерактивная карта `MapUI` на экране GamePad (`DrcMapLive+ZoomFix` в v45)
 
 При активном DRC-буфере (`IsDRCBufferDisabled = 0`) карта мира работает на GamePad независимо от TV:
 
 - `MapUI` изолируется на слое `30` (сохраняя аппаратный stencil `Mask`, необходимый 4 шейдерам `SR/UI/Map*`, в отличие от прочих меню, где `Mask` заменён на `RectMask2D`, и `AchievementsUI`, где 57 вложенных масок заменены прямым `Image.Type.Filled`) и переводится в `ScreenSpaceCamera` на `_drcMapCam`.
-- Отрисовка выполняется в 64×64-выровненный `RenderTexture(1024, 576)` (ширина `854` не кратна `64` и вызывала `SIGBUS` в `GX2TileMode::Tiled2DThin1`) **по требованию** — `3 Гц` в покое и `15 Гц` при касании (плюс `0,6 с` инерции), после чего блитится на Display 1 (`_drcPresentCam`, `CameraClearFlags.Nothing`, `0,05 мс` GPU).
-- В покое `_drcMapCam.targetTexture = null` сохраняет точное 1:1 соответствие координат тачскрина (`1280×720`), а `InControl.MouseBindingSource.GetValue/ButtonIsPressed` блокируется на время `_drcMapActive == true` — касания карты полностью изолированы от стрельбы вакпаком и вращения камеры на TV.
-- Для полноэкранных меню (`AchievementsUI`, `PediaUI`) перед отключением 3D-камеры снимается одиночный замороженный кадр в `RenderTexture(1024, 576)` на подложке `WiiUFrozenBgCanvas` (`sortingOrder = -10`), а при закрытии RT немедленно освобождается.
+- В v45 рендер карты переведён на нативный **`RenderTexture(854, 480, 24, ARGB32)`** (`-0,4 МБ` MEM1 относительно прежнего RT `1024×576`) с трёхступенчатой адаптивной частотой: **`7,5 Гц`** в покое, **`15 Гц`** при касании (плюс `0,60 с` инерции) и **`30 Гц`** при удержании кнопок масштаба и панорамирования, после чего блитится на Display 1 (`_drcPresentCam`, `CameraClearFlags.Nothing`, `0,05 мс` GPU).
+- `_drcMapCam.targetTexture = _drcMapRt` теперь остаётся постоянно привязанным, а включение/отключение рендера управляется флагом `_drcMapCam.enabled` в `LateUpdate()`. Для кнопок масштаба и навигации (`+`/`-`/`N`/`S`/`E`/`W`) реализована проверка попадания в обоих пространствах координат (`854×480` и `1280×720`), а `InControl.MouseBindingSource.GetValue/ButtonIsPressed` блокируется на время `_drcMapActive == true` — касания карты полностью изолированы от стрельбы вакпаком и вращения камеры на TV.
+- Для полноэкранных меню (`AchievementsUI`, `PediaUI`) перед отключением 3D-камеры по-прежнему снимается одиночный замороженный кадр в `RenderTexture(1024, 576)` на подложке `WiiUFrozenBgCanvas` (`sortingOrder = -10`), а при закрытии RT немедленно освобождается.
 - Вызов `SRStandaloneInputModule.ProcessMouseEvent` пропускается при отсутствии касаний (`ShouldProcessMouse`), устраняя ежекадровый 93-графический `RaycastAll`, а `WiiUInputFieldGate` блокирует самопроизвольное открытие системной клавиатуры SWKBD при наведении на `InputField`.
 
 ```mermaid
 flowchart TD
     T["Касание экрана GamePad (VPAD)"] --> M{"_drcMapActive == true?"}
-    M -- "Да" --> B["Блокировка InControl.MouseBindingSource (изоляция TV/вакпака)"]
-    B --> R["Рендер MapUI (Layer 30, Stencil Mask) в RT 1024x576 (15 Гц тач / 3 Гц покой)"]
+    M -- "Да" --> B["Блокировка InControl.MouseBindingSource + dual-space hit-test 854x480 / 1280x720"]
+    B --> R["Рендер MapUI (Layer 30, Stencil Mask) в RT 854x480 (30 Гц зум / 15 Гц тач / 7.5 Гц покой)"]
     R --> D["_drcPresentCam (Display 1, 0.05 мс GPU) -> Экран GamePad 854x480"]
     M -- "Нет" --> TV["Зеркало TV (DisplayIndex.TV) + стандартный ввод контроллера"]
 ```
 
-### Память (849 МБ), Zero-GC, FastSyncLoad v42, Proxy-Vista и `/$SAVE`
+### Память (849 МБ), Zero-GC, FastAnimAsyncLoad (v45), Proxy-Vista и `/$SAVE`
 
-На розничной Wii U доступный объём MEM2 составляет ~`849 МБ` (`Rsv ≈ 535–555 МБ`, `max_codesize = 148 МБ`, сумма `Rsv + GC + max_codesize <= 825 МБ`). Для исключения OOM и микрофризов реализованы:
+На розничной Wii U доступный объём MEM2 составляет ~`849 МБ` (`Alloc ≈ 542–554 МБ`, `Rsv ≈ 561–573 МБ`, `GC ≈ 20–25 МБ`, `max_codesize = 148 МБ`, сумма `Rsv + GC + max_codesize <= 825 МБ`). Для исключения OOM и микрофризов реализованы:
 
-- **Zero-GC и управление Boehm Heap**: скорость аллокаций на тяжёлом сохранении (День 87–91) снижена с `+410..680 КБ/с` до **`+123 КБ/с`** (устранение боксинга `enum` в Mono 2.6, замена LINQ и `Dictionary.Values/Keys` на struct-перечислители и общие списки, ранний выход по `relativeVelocity.sqrMagnitude` до аллокации `Collision.contacts`, паузные гварды). Куча Boehm однократно предрасширяется на `+16 МБ` после загрузки мира; `GC.Collect()` вызывается только на паузе или перед сохранением (аварийный порог `180 МБ`). В `SavedGame.PushActorData` сохраняются 100 % акторов ранчо, всё в радиусе `70 м` от `LandPlot` и `120 м` от игрока, игрушки, гордо и золотые слаймы, а удалённые дикие мобы отсеиваются (пересоздаются при входе в биом).
+- **Zero-GC и `Safe2ndSaveRAM` (v45)**: скорость аллокаций на тяжёлом сохранении (День 87–91) снижена с `+410..680 КБ/с` до **`+123 КБ/с`** (устранение боксинга `enum` в Mono 2.6, замена LINQ и `Dictionary.Values/Keys` на struct-перечислители и общие списки, ранний выход по `relativeVelocity.sqrMagnitude` до аллокации `Collision.contacts`, паузные гварды). В v45 **удалено предрасширение Boehm-слабов (`Safe2ndSaveRAM`)**, чтобы сохранить запас MEM2 при повторной загрузке второго сохранения подряд; `GC.Collect()` вызывается только на паузе или перед сохранением (аварийный порог `180 МБ`). В `SavedGame.PushActorData` сохраняются 100 % акторов ранчо, всё в радиусе `70 м` от `LandPlot` и `120 м` от игрока, игрушки, гордо и золотые слаймы, а удалённые дикие мобы отсеиваются (пересоздаются при входе в биом).
 - **Одноразовая предрегистрация вместо `FindObjectsOfType`**: мировые `Canvas` (`262`), `ParticleSystem` (`1 022`) и `PointLight` (`426`) регистрируются один раз при загрузке через `Resources.FindObjectsOfTypeAll<T>()` (фильтр `scene.buildIndex == 3`) и хуки спавна — устраняет серии фризов по `116–162 мс`.
-- **FastSyncLoad (v42)**: 3-этапная загрузка мира — (1) выгрузка 3D-корней `MainMenu` при сохранении `LoadingUI`, `SourcePool` и `SECTR_AudioSystem` (музыка меню продолжает играть на AX DSP), при `Alloc < 380 МБ` `Resources.UnloadUnusedAssets()` пропускается, оставляя `sharedassets2.assets` (`129,5 МБ`) в RAM; (2) показ одного чистого кадра `LoadingUI`; (3) синхронный `SceneManager.LoadScene` без VSync-слайсинга (`2–3×` ускорение загрузки).
-- **Proxy-Vista (v42)**: `RegionLoader` удерживает быстрое окно `LoadSize = (100, 115, 100)` и `WakeSize = (34, 48, 34)` (`UnloadBuffer = 0,25`), тогда как `farClipPlane` расширен до `260–440 м` (`>= 440 м` в Стеклянной пустыне), отрисовывая до горизонта все **114** официальных 1-draw-call мешей `Region *_Proxy` без роста CPU/U1/Rd. Для HUD оставлены ровно 2 под-Canvas (`Ammo Slots`, `MailIcon`), так как 10 под-Canvas в v41 удваивали `U2c` (`3,6 → 7,3 мс`).
+- **4-этапный `FastAnimAsyncLoad` (v45) и `FastSyncLoadMainMenu` (v43)**: прежний 3-этапный синхронный `FastSyncLoad` заменён на **4-этапный `FastAnimAsyncLoad`** с живым анимированным экраном загрузки `LoadingUI` и непрерывным воспроизведением музыки на AX DSP (при `Alloc < 380 МБ` `Resources.UnloadUnusedAssets()` пропускается, сохраняя `sharedassets2.assets` `128,7 МБ` в RAM). Возврат в главное меню ускорен через `FastSyncLoadMainMenu` (v43).
+- **Proxy-Vista (с v42) и структура HUD**: `RegionLoader` удерживает быстрое окно `LoadSize = (100, 115, 100)` и `WakeSize = (30, 42, 30)` (`UnloadBuffer = 0,25`), тогда как `farClipPlane` расширен до `260–440 м` (`>= 440 м` в Стеклянной пустыне), отрисовывая до горизонта все **114** официальных 1-draw-call мешей `Region *_Proxy` без роста CPU/U1/Rd. Для HUD выделены ровно **3** под-Canvas (`Ammo Slots`, `MailIcon` и полоска энергии/здоровья `StatusBar`), плюс отдельный под-Canvas для `InputField` в `NewGameUI` (10 под-Canvas в v41 удваивали `U2c` `3,6 → 7,3 мс`).
 - **Надёжная работа с `/$SAVE`**: все `File.Copy` / `File.Move` перенаправлены на потоковое копирование (`WiiUFileOps`), добавлен `WiiUIO.SafeCreateDirectory`, а запись, удаление и сохранение настроек завершаются безусловным `SaveCommand.FlushQuota(FSRetFlag.All)`.
 
 ## 7. Инженерные компромиссы, тайм-слайсинг и динамика FPS
 
-Для удержания **`28–30 FPS`** на стоковой Wii U в v42 приняты системные ограничения по графическому пайплайну и частоте обновления второстепенных систем.
+Для удержания **`28–30 FPS`** на стоковой Wii U в v45 приняты системные ограничения по графическому пайплайну и частоте обновления второстепенных систем.
 
-### Зафиксированный профиль качества v42
+### Зафиксированный профиль качества v45
 
 ```text
-Экран TV:           1280x720 (DRS 1024x576 -> 1152x648 -> 1280x720 + Luma AMD CAS)
+Экран TV:           1280x720 (DRS 1024x576 -> 1152x648 -> 1280x720 + OnscreenTV-CAS)
 Экран GamePad DRC:  854x480 (DisplayIndex.TV по умолчанию; DisplayIndex.GamePad для MapUI)
 Ограничение кадров: QualitySettings.vSyncCount = 2, Application.targetFrameRate = 30
 Физика:             30..40 Гц адаптивно (пол 30 Гц), Time.maximumDeltaTime = 0.035f
@@ -212,7 +219,7 @@ flowchart TD
                     anisotropicFiltering = Disable, blendWeights = TwoBones, lodBias = 0.72f,
                     Shader.globalMaximumLOD = 400, Shadows = NONE, Water = LOW, AO/Bloom = false
 Скиннинг:           PlayerSettings.gpuSkinning = False (CPU skinning -> 0 GX2 StreamOut stalls)
-Аудио:              583/583 GCADPCM (FMOD_HARDWARE, 120 МГц AX DSP), 32 real / 128 virtual voices
+Аудио:              583/583 GCADPCM (97 preload + 439 deferred + 47 streaming, 120 МГц AX DSP), 32 real / 128 virtual
 Память и RPX:       cos.xml max_codesize = 0x09400000 (148 МБ), SqAABBTree BVH + DRC ON
 ```
 
@@ -220,7 +227,7 @@ flowchart TD
 
 ### Таблица тайм-слайсинга подсистем
 
-| Система / метод | Штатная частота | Частота на Wii U (v42) | Инвариант сохранения отзывчивости |
+| Система / метод | Штатная частота | Частота на Wii U (v45) | Инвариант сохранения отзывчивости |
 |---|---|---|---|
 | Физика мира (`Time.fixedDeltaTime`) | `50 Гц` (`0,02 с`) | **`30–40 Гц`** адаптивно (`maxDt = 0,035 с`) | Нижний пол `30 Гц` в мире (исключает поломку прыжков; `20 Гц` только в `MainMenu`) |
 | `SlimeSpatialC2` (Core 2 SIMD) | — | **`10 Гц`** (каждый 3-й кадр) | Асинхронно на Core 2, без задержек Core 1 |
@@ -233,11 +240,11 @@ flowchart TD
 | `AmbianceZone` / `SECTR_AudioEnvironmentZone` | `30 Гц` | **`7,5 Гц`** | Плавный фейд `3 с` остаётся идентичным на слух |
 | `SiloSlotUI` / `FireColumn` / `Teleport` / `GordoEat` | `30 Гц` | **`3–5 Гц`** (`GordoEat` куллинг `> 22 м`) | Триггеры `OnTriggerEnter` работают без пропусков |
 | `SpawnResource` / `GardenCountdownUI` / `Extractor` | `30 Гц` | **`1–2 Гц`** + dirty-check минут | Нулевые строковые аллокации до смены минуты |
-| Карта GamePad (`MapUI`) | `30 Гц` | **`3 Гц`** (покой) / **`15 Гц`** (касание + `0,6 с`) | Живой маркер игрока обновляется на `3,3 Гц`, рендер по требованию |
+| Карта GamePad (`MapUI`) | `30 Гц` | **`7,5 Гц`** (покой) / **`15 Гц`** (касание + `0,60 с`) / **`30 Гц`** (удержание зум/пан) | Живой маркер и плавное масштабирование в нативном RT `854×480` |
 
 ### Эволюция производительности (тяжёлое сохранение, День 87–91)
 
-| Метрика (тяжёлый сейв День 87–91) | `v34` (Wii U) | `v36` (Wii U) | `v38` (Wii U) | `v40–v42` (Cemu + Wii U Sim) |
+| Метрика (тяжёлый сейв День 87–91) | `v34` (Wii U) | `v36` (Wii U) | `v38` (Wii U) | `v40–v45` (Cemu + Wii U Sim) |
 |---|---|---|---|---|
 | **MainMenu (`1280×720` натив)** | `19,5 FPS` (`45,8 мс`) | `30,0 FPS` (`12,5 мс`) | `30,0 FPS` | `30,0 FPS` |
 | **Ранчо (в т.ч. с картой на GamePad)** | `25,6 FPS` (`35,2 мс`) | `29,6–29,9 FPS` | `29,5–30,1 FPS` | `29,9–30,1 FPS` |
@@ -246,5 +253,5 @@ flowchart TD
 | **GC-аллокации / ошибки шейдеров, FMOD, C#** | `+410..680 КБ/с` | `+147 КБ/с` | `+123 КБ/с` (`0/0/0`) | `+123 КБ/с` (`0/0/0`) |
 
 :::note Условия установки и эксплуатации
-Для установки WUP-пакета требуется CFW с активными `sigpatches` (Aroma `01_sigpatches.rpx` или Tiramisu/Mocha) и около `910 МБ` свободного места на NAND или USB-накопителе. При копировании с macOS на FAT32 SD-карту обязательна очистка служебных файлов `._*` (`dot_clean -m`), чтобы исключить сбои чтения в WUP Installer GX2.
+Для установки WUP-пакета требуется CFW с активными `sigpatches` (Aroma `01_sigpatches.rpx` или Tiramisu/Mocha) и около `930–950 МБ` свободного места на NAND или USB-накопителе. При копировании с macOS на FAT32 SD-карту обязательна очистка служебных файлов `._*` (`dot_clean -m`), чтобы исключить сбои чтения в WUP Installer GX2.
 :::

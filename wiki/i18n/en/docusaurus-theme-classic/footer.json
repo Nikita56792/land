@@ -1,0 +1,23 @@
+{
+  "link.title.Платформа Wii U": {
+    "message": "Wii U platform"
+  },
+  "link.title.Приложения macOS и AsiWin": {
+    "message": "macOS apps and AsiWin"
+  },
+  "link.title.Инфраструктура и сайт": {
+    "message": "Infrastructure and website"
+  },
+  "link.item.label.Архитектура Wii U": {
+    "message": "Wii U architecture"
+  },
+  "link.item.label.Методы портирования": {
+    "message": "Porting methods"
+  },
+  "link.item.label.Зеркала и деплой": {
+    "message": "Mirrors and deployment"
+  },
+  "link.item.label.Главная parhelio.ru": {
+    "message": "Parhelio home"
+  }
+}

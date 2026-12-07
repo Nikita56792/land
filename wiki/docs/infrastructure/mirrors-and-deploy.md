@@ -22,8 +22,8 @@ description: "Топология parhelio.ru (Yandex + Cloud.ru) и global.parhe
 
 | Контур | Веб-статика и вики | Файловое зеркало (`/releases/`) | Бюджет / Free Tier | Текущее занятие |
 | :--- | :--- | :--- | :--- | :--- |
-| **РФ / СНГ** | `https://parhelio.ru` — Yandex Object Storage (бакет `parhelio.ru`, `213.180.193.247`) | `https://parhelio-dl.s3.cloud.ru` — Cloud.ru Evolution (бакет `parhelio-ru-storage`, домен `parhelio-dl`) | Yandex: ~2–5 ₽/мес; Cloud.ru: `15 ГБ` хранения, `10 ТБ/мес` трафика | Статика `~15 МБ`, релизы `~5.47 ГБ` (`36%`) |
-| **Мир (Global)** | `https://global.parhelio.ru` — Cloudflare Workers Static Assets (`parhelio`, `wrangler.jsonc`) | `https://dl.parhelio.ru` — Cloudflare R2 (бакет `parhelio-wstorage`, регион EEUR) | Workers: Free Plan (`100k` запросов/сутки); R2: `10 ГБ` хранения, безлимитный трафик (`0` за egress) | Статика `~15 МБ`, релизы `~5.47 ГБ` (`55%`) |
+| **РФ / СНГ** | `https://parhelio.ru` — Yandex Object Storage (бакет `parhelio.ru`, `213.180.193.247`) | `https://parhelio-dl.s3.cloud.ru` — Cloud.ru Evolution (бакет `parhelio-ru-storage`, домен `parhelio-dl`) | Yandex: ~2–5 ₽/мес; Cloud.ru: `15 ГБ` хранения, `10 ТБ/мес` трафика | Статика `~15 МБ`, релизы `~4.47 ГБ` (`30%`) |
+| **Мир (Global)** | `https://global.parhelio.ru` — Cloudflare Workers Static Assets (`parhelio`, `wrangler.jsonc`) | `https://dl.parhelio.ru` — Cloudflare R2 (бакет `parhelio-wstorage`, регион EEUR) | Workers: Free Plan (`100k` запросов/сутки); R2: `10 ГБ` хранения, безлимитный трафик (`0` за egress) | Статика `~15 МБ`, релизы `~4.47 ГБ` (`45%`) |
 
 ### Карта DNS и TLS зоны `parhelio.ru`
 
@@ -166,11 +166,11 @@ Workflow `.github/workflows/deploy-pages.yml` оставлен как вспом
 
 | Проект | Версия / Title ID | Файл в `/releases/` | Размер | Формат и назначение |
 | :--- | :--- | :--- | :--- | :--- |
-| **Minecraft: Wii U Edition** | `Update v688` · `00050000101D7500` | `Minecraft.WiiU.wuhb` | `1.41 ГБ` (`1 510 059 508 Б`) | Aroma `.wuhb` → `sd:/wiiu/apps/` |
+| **Minecraft: Wii U Edition** | `Update v688` · `00050000101D7500` | `Minecraft.WiiU.wuhb` | `1.41 ГБ` (`1 510 064 148 Б`) | Aroma `.wuhb` → `sd:/wiiu/apps/` |
 | **Minecraft: Wii U Edition** | `Update v688` · `00050000101D7500` | `Minecraft_WiiU-WUP.zip` | `1.44 ГБ` (`1 541 515 992 Б`) | WUP Store `.zip` → `sd:/install/Minecraft_WiiU/` |
-| **Buckshot Roulette** | `Build 116 / v44` · `000500001337B001` | `BuckshotRoulette.wuhb` | `303 МБ` (`318 047 300 Б`) | Aroma `.wuhb` → `sd:/wiiu/apps/` |
-| **Buckshot Roulette** | `Build 116 / v44` · `000500001337B001` | `BuckshotRoulette_WiiU-WUP.zip` | `313 МБ` (`328 575 016 Б`) | WUP Store `.zip` → `sd:/install/BuckshotRoulette_WiiU/` |
-| **Slime Rancher** | `v42 NoLog` · `0005000021000002` | `SlimeRancher_WiiU_NoLog-WUP.zip` | `902 МБ` (`946 189 864 Б`) | Только WUP Store `.zip` → `sd:/install/SlimeRancher_WiiU_NoLog/` |
+| **Buckshot Roulette** | `Build 127 / v55` · `000500001337B001` | `BuckshotRoulette.wuhb` | `303 МБ` (`318 170 452 Б`) | Aroma `.wuhb` → `sd:/wiiu/apps/` |
+| **Buckshot Roulette** | `Build 127 / v55` · `000500001337B001` | `BuckshotRoulette_WiiU-WUP.zip` | `313 МБ` (`328 673 320 Б`) | WUP Store `.zip` → `sd:/install/BuckshotRoulette_WiiU/` |
+| **Slime Rancher** | `v45 NoLog` · `0005000021000002` | `SlimeRancher_WiiU_NoLog-WUP.zip` | `918 МБ` (`962 475 312 Б`) | Только WUP Store `.zip` → `sd:/install/SlimeRancher_WiiU_NoLog/` |
 | **Animal Crossing: NH** | `Wave 9` · `0005000021AC0001` | *(не опубликован)* | `3.6 ГБ` (внутр. WUP) | Активная оптимизация CPU и тестирование |
 | **Subnautica** | `R&D v18` · `0005000021000003` | *(не опубликован)* | `9.2 ГБ` (внутр. WUP) | R&D, прорабатывается формат адаптера |
 
@@ -180,8 +180,6 @@ Workflow `.github/workflows/deploy-pages.yml` оставлен как вспом
 | :--- | :--- | :--- | :--- | :--- |
 | **Epidaurus** | `v0.2.0` | `Epidaurus-0.2.0.dmg` | `31 МБ` (`33 002 895 Б`) | Образ `.dmg` |
 | **Kraken** | `v0.4.0` | `Kraken-0.4.0.pkg` | `9.9 МБ` (`10 414 255 Б`) | Установщик `.pkg` |
-| **Real3D** | `v1.2.0` | `Real3D-1.2.0.dmg` | `857 МБ` (`898 500 428 Б`) | Образ `.dmg` |
-| **Fovea** | `v1.0.0` | `Fovea-1.0.0.dmg` | `164 МБ` (`171 544 377 Б`) | Образ `.dmg` |
 
 ### Parhelio Launcher (`v1.0.0`)
 

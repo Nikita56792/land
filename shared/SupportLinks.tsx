@@ -2,17 +2,21 @@ import type { MouseEvent } from "react";
 import { Coffee } from "lucide-react";
 import "./support.css";
 
-const services = [
-  ["ЮMoney", "https://yoomoney.ru/to/4100119696403242"],
-  ["Boosty", "https://boosty.to/parhelios/donate"],
-] as const;
+import catalog from "../public/launcher-catalog.json";
+
+export interface SupportLink {
+  label: string;
+  url: string;
+}
 
 export function SupportLinks({
   openExternal,
   label = "На кофе и нейросети",
+  links = catalog.donations,
 }: {
   openExternal?: (url: string) => void;
   label?: string;
+  links?: readonly SupportLink[];
 }) {
   function open(event: MouseEvent<HTMLAnchorElement>) {
     if (openExternal) {
@@ -20,6 +24,8 @@ export function SupportLinks({
       openExternal(event.currentTarget.href);
     }
   }
+  if (links.length === 0) return null;
+
   return (
     <details className="support-links">
       <summary>
@@ -27,7 +33,7 @@ export function SupportLinks({
         {label}
       </summary>
       <div>
-        {services.map(([label, url]) => (
+        {links.map(({ label, url }) => (
           <a
             key={label}
             href={url}

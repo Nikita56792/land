@@ -64,27 +64,65 @@ pub fn embedded_catalog() -> Result<Catalog, String> {
         .map_err(|e| format!("Ошибка разбора встроенного каталога: {e}"))
 }
 
-pub async fn fetch_catalog() -> Result<Catalog, String> {
-    if let Ok(client) = reqwest::Client::builder()
-        .timeout(Duration::from_secs(3))
-        .connect_timeout(Duration::from_secs(2))
-        .user_agent("ParhelioLauncher/1.0")
-        .build()
+const MAX_CATALOG_BYTES: usize = 512 * 1024;
+
+async fn fetch_candidate(
+    client: &reqwest::Client,
+    url: &str,
+    check_id: u128,
+) -> Option<serde_json::Value> {
+    let mut response = client
+        .get(url)
+        .query(&[("_", check_id.to_string())])
+        .header(reqwest::header::CACHE_CONTROL, "no-cache")
+        .send()
+        .await
+        .ok()?;
+    if !response.status().is_success() {
+        return None;
+    }
+    if response
+        .content_length()
+        .is_some_and(|len| len > MAX_CATALOG_BYTES as u64)
     {
-        for url in CATALOG_URLS {
-            if let Ok(resp) = client.get(url).send().await {
-                if resp.status().is_success() {
-                    if let Ok(catalog) = resp.json::<Catalog>().await {
-                        if !catalog.games.is_empty() && !catalog.mirrors.is_empty() {
-                            return Ok(catalog);
-                        }
-                    }
-                }
-            }
-        }
+        return None;
     }
 
-    embedded_catalog()
+    let mut body = Vec::new();
+    while let Some(chunk) = response.chunk().await.ok()? {
+        if chunk.len() > MAX_CATALOG_BYTES - body.len() {
+            return None;
+        }
+        body.extend_from_slice(&chunk);
+    }
+    serde_json::from_slice(&body).ok()
+}
+
+pub async fn fetch_catalog() -> Vec<serde_json::Value> {
+    let Ok(client) = reqwest::Client::builder()
+        .timeout(Duration::from_secs(5))
+        .connect_timeout(Duration::from_secs(2))
+        .https_only(true)
+        .redirect(reqwest::redirect::Policy::none())
+        .user_agent("ParhelioLauncher")
+        .build()
+    else {
+        return Vec::new();
+    };
+    let check_id = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_millis();
+
+    futures_util::future::join_all(
+        CATALOG_URLS
+            .iter()
+            .map(|url| fetch_candidate(&client, url, check_id)),
+    )
+    .await
+    .into_iter()
+    .flatten()
+    .collect()
 }
 
 #[cfg(test)]

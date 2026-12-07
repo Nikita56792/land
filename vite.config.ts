@@ -1,6 +1,8 @@
+import { readFileSync } from "node:fs";
 import { defineConfig, type ProxyOptions } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
+import { validateCatalog } from "./shared/launcherCatalog";
 
 // Expose only metadata for release files from the two catalog origins.
 function releaseProbe(target: string): ProxyOptions {
@@ -28,9 +30,27 @@ const proxy = {
   ),
 };
 
+const launcherCatalog = new URL(
+  "./public/launcher-catalog.json",
+  import.meta.url,
+);
+
 export default defineConfig({
   base: "./",
-  plugins: [react(), tailwindcss()],
+  plugins: [
+    react(),
+    tailwindcss(),
+    {
+      name: "validate-launcher-catalog",
+      buildStart() {
+        const catalog: unknown = JSON.parse(
+          readFileSync(launcherCatalog, "utf8"),
+        );
+        if (!validateCatalog(catalog))
+          this.error("Invalid public/launcher-catalog.json");
+      },
+    },
+  ],
   server: { proxy },
   preview: { proxy },
 });

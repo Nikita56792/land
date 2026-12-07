@@ -35,8 +35,6 @@ const sidebars: SidebarsConfig = {
       items: [
         'mac/epidaurus',
         'mac/kraken',
-        'mac/real3d',
-        'mac/fovea',
       ],
     },
     {

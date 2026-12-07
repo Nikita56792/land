@@ -2278,3 +2278,10 @@ button:disabled {
     transform: translateY(0) scale(1);
   }
 }
+
+.catalog-heading-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}

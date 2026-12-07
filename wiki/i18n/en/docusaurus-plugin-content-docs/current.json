@@ -1,0 +1,20 @@
+{
+  "sidebar.docsSidebar.category.Архитектура Wii U": {
+    "message": "Wii U architecture"
+  },
+  "sidebar.docsSidebar.category.Порты игр для Wii U": {
+    "message": "Wii U game ports"
+  },
+  "sidebar.docsSidebar.category.Приложения для macOS": {
+    "message": "macOS apps"
+  },
+  "sidebar.docsSidebar.category.AsiWin (Windows 11 ARM64)": {
+    "message": "AsiWin (Windows 11 ARM64)"
+  },
+  "sidebar.docsSidebar.category.Инфраструктура и лаунчер": {
+    "message": "Infrastructure and launcher"
+  },
+  "sidebar.docsSidebar.doc.Введение и карта знаний": {
+    "message": "Introduction and guide"
+  }
+}

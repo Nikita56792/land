@@ -81,6 +81,7 @@ jobs:
             --endpoint-url https://storage.yandexcloud.net \
             --delete \
             --exclude "*.html" \
+            --exclude "launcher-catalog.json" \
             --cache-control "public, max-age=31536000, immutable"
           aws s3 sync ./dist s3://parhelio.ru/ \
             --endpoint-url https://storage.yandexcloud.net \
@@ -88,3 +89,7 @@ jobs:
             --include "*.html" \
             --content-type "text/html; charset=utf-8" \
             --cache-control "public, max-age=0, must-revalidate"
+          aws s3 cp ./dist/launcher-catalog.json s3://parhelio.ru/launcher-catalog.json \
+            --endpoint-url https://storage.yandexcloud.net \
+            --content-type "application/json" \
+            --cache-control "no-cache"

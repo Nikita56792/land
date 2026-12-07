@@ -39,6 +39,7 @@ if [[ $DO_YANDEX -eq 1 ]]; then
   command -v rclone >/dev/null 2>&1 || { echo "rclone not found. Run: brew install rclone" >&2; exit 1; }
   rclone sync "$ROOT/dist" "yandex:${YANDEX_BUCKET}" \
     --exclude "*.html" \
+    --exclude "/launcher-catalog.json" \
     --header-upload "Cache-Control: public, max-age=31536000, immutable" \
     --transfers 8 \
     --fast-list \
@@ -51,6 +52,11 @@ if [[ $DO_YANDEX -eq 1 ]]; then
     --transfers 8 \
     --fast-list \
     --stats-one-line
+  rclone copyto "$ROOT/dist/launcher-catalog.json" "yandex:${YANDEX_BUCKET}/launcher-catalog.json" \
+    --ignore-times \
+    --header-upload "Content-Type: application/json" \
+    --header-upload "Cache-Control: no-cache"
+
   echo "    ✓ Yandex Object Storage updated (parhelio.ru)"
 fi
 

@@ -34,7 +34,8 @@ export interface LauncherStrings {
   searchPlaceholder: string;
   searchAria: string;
   clearSearchAria: string;
-  loadingCatalog: string;
+  refreshCatalog: string;
+  catalogRefreshFailed: string;
   noSearchResults: (query: string) => string;
 
   // Game card
@@ -168,7 +169,8 @@ export const TRANSLATIONS: Record<Locale, LauncherStrings> = {
     searchPlaceholder: "Поиск по названию или Title ID…",
     searchAria: "Поиск по названию или Title ID",
     clearSearchAria: "Очистить поиск",
-    loadingCatalog: "Загрузка каталога Parhelio…",
+    refreshCatalog: "Обновить каталог",
+    catalogRefreshFailed: "Не удалось получить свежий каталог. Показана сохранённая версия.",
     noSearchResults: (q) => `Ничего не найдено по запросу «${q}»`,
 
     copyTitleIdHint: "Нажмите, чтобы скопировать Title ID",
@@ -313,7 +315,8 @@ export const TRANSLATIONS: Record<Locale, LauncherStrings> = {
     searchPlaceholder: "Search by title or Title ID…",
     searchAria: "Search by title or Title ID",
     clearSearchAria: "Clear search",
-    loadingCatalog: "Loading Parhelio catalog…",
+    refreshCatalog: "Refresh catalog",
+    catalogRefreshFailed: "Could not update the catalog. Showing the saved version.",
     noSearchResults: (q) => `No results for “${q}”`,
 
     copyTitleIdHint: "Click to copy Title ID",
@@ -455,7 +458,8 @@ export const TRANSLATIONS: Record<Locale, LauncherStrings> = {
     searchPlaceholder: "Nach Titel oder Title ID suchen…",
     searchAria: "Nach Titel oder Title ID suchen",
     clearSearchAria: "Suche leeren",
-    loadingCatalog: "Parhelio-Katalog wird geladen…",
+    refreshCatalog: "Katalog aktualisieren",
+    catalogRefreshFailed: "Der Katalog konnte nicht aktualisiert werden. Die gespeicherte Version wird angezeigt.",
     noSearchResults: (q) => `Keine Treffer für „${q}“`,
 
     copyTitleIdHint: "Klicken, um die Title ID zu kopieren",
@@ -601,7 +605,8 @@ export const TRANSLATIONS: Record<Locale, LauncherStrings> = {
     searchPlaceholder: "Rechercher par titre ou Title ID…",
     searchAria: "Rechercher par titre ou Title ID",
     clearSearchAria: "Effacer la recherche",
-    loadingCatalog: "Chargement du catalogue Parhelio…",
+    refreshCatalog: "Actualiser le catalogue",
+    catalogRefreshFailed: "Impossible d’actualiser le catalogue. La version enregistrée reste affichée.",
     noSearchResults: (q) => `Aucun résultat pour « ${q} »`,
 
     copyTitleIdHint: "Cliquer pour copier le Title ID",
@@ -746,7 +751,8 @@ export const TRANSLATIONS: Record<Locale, LauncherStrings> = {
     searchPlaceholder: "Buscar por título o Title ID…",
     searchAria: "Buscar por título o Title ID",
     clearSearchAria: "Limpiar búsqueda",
-    loadingCatalog: "Cargando catálogo de Parhelio…",
+    refreshCatalog: "Actualizar catálogo",
+    catalogRefreshFailed: "No se pudo actualizar el catálogo. Se muestra la versión guardada.",
     noSearchResults: (q) => `Sin resultados para «${q}»`,
 
     copyTitleIdHint: "Haz clic para copiar el Title ID",
@@ -891,7 +897,8 @@ export const TRANSLATIONS: Record<Locale, LauncherStrings> = {
     searchPlaceholder: "タイトルまたは Title ID で検索…",
     searchAria: "タイトルまたは Title ID で検索",
     clearSearchAria: "検索をクリア",
-    loadingCatalog: "Parhelio カタログを読み込み中…",
+    refreshCatalog: "カタログを更新",
+    catalogRefreshFailed: "カタログを更新できませんでした。保存済みのバージョンを表示しています。",
     noSearchResults: (q) => `「${q}」に一致する項目はありません`,
 
     copyTitleIdHint: "クリックして Title ID をコピー",

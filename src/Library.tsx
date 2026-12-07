@@ -1,34 +1,8 @@
 import { useState } from "react";
-import { Gamepad2, UsersRound, Disc3, Layers3 } from "lucide-react";
+import { UsersRound, Disc3, Layers3 } from "lucide-react";
 import { MAC_APPS, WIIU_PORTS, type MacApp } from "./data/catalog";
 import { updates } from "./data/editorial";
 import { useI18n } from "./i18n";
-
-export function FeaturedPort() {
-  const { t, portNote } = useI18n();
-  return (
-    <section className="feature">
-      <div className="feature-copy">
-        <div className="overline">
-          <Gamepad2 size={18} /> Nintendo Wii U
-        </div>
-        <h1>
-          Minecraft<span>Wii U Edition</span>
-        </h1>
-        <p>{portNote("minecraft")}</p>
-        <a className="feature-link" href="#games/minecraft">
-          {t.featuredAction}
-        </a>
-      </div>
-      <img
-        className="feature-scene"
-        src="./media/art/minecraft-scene.webp"
-        alt={t.featuredSceneAlt}
-        fetchPriority="high"
-      />
-    </section>
-  );
-}
 
 export function GameLibrary({ standalone = false }: { standalone?: boolean }) {
   const { t, portNote } = useI18n();

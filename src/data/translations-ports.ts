@@ -35,7 +35,7 @@ export const PORT_TRANSLATIONS: Record<
         { label: "Version / Title ID", value: "Update v688 · 00050000101D7500" },
         { label: "Formats", value: "Aroma .wuhb (1.41 GB) · WUP .zip (1.44 GB)" },
         { label: "2P Mode", value: "TV 1080p CAS + GamePad 480p" },
-        { label: "Saves", value: "nn::save · 51 MB quota · up to 99 worlds" },
+        { label: "Saves", value: "nn::save · 512 MB quota (480 MB limit) · up to 99 worlds" },
       ],
       galleryCaptions: [
         "Waterfall valley — classic Wii U Edition world",
@@ -51,11 +51,11 @@ export const PORT_TRANSLATIONS: Record<
         },
         {
           q: "How do I enable dual-screen co-op and separate audio?",
-          a: "Open the in-game settings and enable Separate GamePad (SeparateGamePadCheckbox). Player 1 plays on the TV (Pro Controller / Classic / Wii Remote), while Player 2 uses the Wii U GamePad. Audio splits automatically in hardware via AX DSP on Core 2 (HDMI vs GamePad 3.5 mm).",
+          a: "Separate GamePad (SeparateGamePadCheckbox) is enabled by default and can be toggled in the in-game settings. Player 1 plays on the TV (Pro Controller / Classic / Wii Remote), while Player 2 uses the Wii U GamePad. Audio splits automatically in hardware via AX DSP on Core 2 (HDMI vs GamePad 3.5 mm).",
         },
         {
           q: "Is this a mod of the original binary or a source build?",
-          a: "It is a full build from C++ decompilation (3,753 .cpp and 4,016 .hpp files, RedHills Clang 19 + WUT): Minecraft.Client.rpx (9.38 MB) contains no original binary code while remaining fully compatible with nn::save (up to 99 worlds).",
+          a: "It is a full build from C++ decompilation (3,753 .cpp and 4,016 .hpp/.h files, RedHills Clang 19 + WUT): Minecraft.Client.rpx (8.95 MB) contains no original binary code while remaining fully compatible with nn::save (512 MB quota / 480 MB limit, up to 99 worlds).",
         },
       ],
       developerCredit:
@@ -69,7 +69,7 @@ export const PORT_TRANSLATIONS: Record<
       gamepadRole:
         "Independent Player 2 camera (854×480) + touchscreen + private DRCOnly audio",
       telemetry: [
-        { label: "Build / Title ID", value: "Build 116 v44 · 000500001337B001" },
+        { label: "Build / Title ID", value: "Build 127 v55 · 000500001337B001" },
         { label: "Formats", value: "Aroma .wuhb (303 MB) · WUP .zip (313 MB)" },
         { label: "Graphics", value: "720p→1080p AMD CAS · 30 FPS · 28 .gsh" },
         { label: "Languages / Mode", value: "17 languages · SP + local 2P (no online)" },
@@ -89,12 +89,12 @@ export const PORT_TRANSLATIONS: Record<
           a: "For instant launch under Aroma, download BuckshotRoulette.wuhb (303 MB) and place it in sd:/wiiu/apps/ (saves go to SD:/save/openbr/). To install a Wii U Menu channel icon, download BuckshotRoulette_WiiU-WUP.zip (313 MB, Title ID 000500001337B001, Region Free), extract to sd:/install/BuckshotRoulette_WiiU/, and install via WUP Installer GX2 or NUSspli.",
         },
         {
-          q: "How does Build 116 differ from the PC release?",
-          a: "Alongside the full single-player campaign and all 17 languages, it adds an exclusive local 1v1 mode on a single console (TV = P1, GamePad = P2 with separate cameras and audio). Online multiplayer (Join Game) is disabled; SD:/openbr_render.cfg lets you switch between 720p+CAS, 1080p, and auto.",
+          q: "How does Build 127 differ from the PC release?",
+          a: "Alongside the full single-player campaign and all 17 languages, it adds an exclusive local 1v1 mode on a single console (TV = P1, GamePad = P2 with separate cameras, private Magnifying Glass shell inspection, targeted VPAD/WPAD rumble, and split audio). Online multiplayer (Join Game) is disabled; SD:/openbr_render.cfg lets you switch between 720p+CAS, 1080p, and auto.",
         },
         {
           q: "Which controllers are supported?",
-          a: "Wii U GamePad (sticks, buttons, and touchscreen with 2.5 px debounce), Wii U Pro Controller, Classic Controller, and Wii Remote (+ Nunchuk and IR pointer with 3.0 px filtering).",
+          a: "Wii U GamePad (sticks, buttons, VPAD rumble, and touchscreen with 2.5 px debounce), Wii U Pro Controller, Classic Controller, and Wii Remote (+ Nunchuk, IR pointer with 1.2 px filtering, Wii Remote speaker 3 kHz ADPCM, and WPAD rumble).",
         },
       ],
       developerCredit:
@@ -104,14 +104,14 @@ export const PORT_TRANSLATIONS: Record<
       note: "The ranch on the TV, live interactive world map on the GamePad.",
       players: "1 player · TV + GamePad map",
       genre: "Adventure · Ranch",
-      tvRole: "Ranch world 720p→576p DRS + Luma-only AMD CAS @ 30 FPS",
+      tvRole: "Ranch world 720p→576p DRS + OnscreenTV-CAS @ 30 FPS",
       gamepadRole:
-        "Independent interactive MapUI (1:1 touch without pausing gameplay)",
+        "Independent native 854×480 MapUI (7.5–30 Hz, 1:1 touch without pausing)",
       telemetry: [
-        { label: "Version / Title ID", value: "v42 NoLog · 0005000021000002" },
-        { label: "Format", value: "WUP Installer .zip only (902 MB)" },
-        { label: "Graphics", value: "DRS 720p→576p + Luma CAS · 30 FPS" },
-        { label: "Verification", value: "23 .app · AES/TMD/H0–H3/FST PASS" },
+        { label: "Version / Title ID", value: "v45 NoLog · 0005000021000002" },
+        { label: "Format", value: "WUP Installer .zip only (918 MB)" },
+        { label: "Graphics", value: "DRS 720p→576p + OnscreenTV-CAS · 30 FPS" },
+        { label: "Verification", value: "22 .app · AES/TMD/H0–H3/FST PASS" },
       ],
       notice:
         "Available as WUP Installer only (no .wuhb — Unity RPX + 13 .rpl modules install as a full title). Extract to sd:/install/SlimeRancher_WiiU_NoLog/ and install via WUP Installer GX2 or NUSspli (CFW with sigpatches required). Shadows, SSAO, Bloom, and MSAA are disabled to hold 30 FPS.",
@@ -129,11 +129,11 @@ export const PORT_TRANSLATIONS: Record<
         },
         {
           q: "How do I enable the map on the Wii U GamePad?",
-          a: "Open the in-game Options menu and toggle GamePad map output. The map renders on demand (3–15 Hz, ~0.05 ms GPU), does not pause TV gameplay, and isolates touch input from the vacpack and camera.",
+          a: "Open the in-game Options menu and toggle GamePad map output. The native 854×480 map renders on demand (7.5–30 Hz), does not pause TV gameplay, and isolates touch input from the vacpack and camera.",
         },
         {
           q: "What visual trade-offs were made to target 30 FPS?",
-          a: "Shadows, SSAO, Bloom, MSAA, and HDR are disabled; water uses LOW mode, and dynamic resolution scales down to 576p under load with Luma-only AMD CAS sharpening (menus remain native 720p). Within the ~849 MB RAM limit on late saves, distant wild slimes are culled on load (100% of ranch plots, corrals, and gordos are preserved).",
+          a: "Shadows, SSAO, Bloom, MSAA, and HDR are disabled; water uses LOW mode, and dynamic resolution scales down to 576p under load with OnscreenTV-CAS sharpening (menus remain native 720p). Safe2ndSaveRAM and 4-stage FastAnimAsyncLoad v45 keep late saves within the ~849 MB RAM limit (100% of ranch plots, corrals, and gordos are preserved).",
         },
       ],
       developerCredit:
@@ -228,7 +228,7 @@ export const PORT_TRANSLATIONS: Record<
         { label: "Version / Title ID", value: "Update v688 · 00050000101D7500" },
         { label: "Formate", value: "Aroma .wuhb (1.41 GB) · WUP .zip (1.44 GB)" },
         { label: "2P-Modus", value: "TV 1080p CAS + GamePad 480p" },
-        { label: "Spielstände", value: "nn::save · 51 MB Kontingent · bis zu 99 Welten" },
+        { label: "Spielstände", value: "nn::save · 512 MB Kontingent (480 MB Limit) · bis zu 99 Welten" },
       ],
       galleryCaptions: [
         "Tal mit Wasserfall — klassische Welt der Wii U Edition",
@@ -244,11 +244,11 @@ export const PORT_TRANSLATIONS: Record<
         },
         {
           q: "Wie aktiviere ich den Zweibildschirm-Modus und getrenntes Audio?",
-          a: "Aktiviere in den Spieleinstellungen „Separate GamePad“ (SeparateGamePadCheckbox). Spieler 1 spielt am TV (Pro Controller / Classic / Wii Remote), Spieler 2 am Wii U GamePad. Der Ton wird per AX DSP auf Core 2 automatisch getrennt (HDMI vs. GamePad 3,5 mm).",
+          a: "„Separate GamePad“ (SeparateGamePadCheckbox) ist standardmäßig aktiviert und lässt sich in den Spieleinstellungen umschalten. Spieler 1 spielt am TV (Pro Controller / Classic / Wii Remote), Spieler 2 am Wii U GamePad. Der Ton wird per AX DSP auf Core 2 automatisch getrennt (HDMI vs. GamePad 3,5 mm).",
         },
         {
           q: "Ist das ein Mod des Originals oder ein eigener Quellcode-Build?",
-          a: "Es handelt sich um einen vollständigen Build aus einer C++-Dekompilation (3.753 .cpp- und 4.016 .hpp-Dateien, RedHills Clang 19 + WUT): Minecraft.Client.rpx (9,38 MB) enthält keinen Original-Binärcode, bleibt aber voll kompatibel zu nn::save (bis zu 99 Welten).",
+          a: "Es handelt sich um einen vollständigen Build aus einer C++-Dekompilation (3.753 .cpp- und 4.016 .hpp/.h-Dateien, RedHills Clang 19 + WUT): Minecraft.Client.rpx (8,95 MB) enthält keinen Original-Binärcode, bleibt aber voll kompatibel zu nn::save (512 MB Kontingent / 480 MB Limit, bis zu 99 Welten).",
         },
       ],
       developerCredit:
@@ -262,7 +262,7 @@ export const PORT_TRANSLATIONS: Record<
       gamepadRole:
         "Eigene Perspektive für Spieler 2 (854×480) + Touchscreen + DRCOnly-Audio",
       telemetry: [
-        { label: "Build / Title ID", value: "Build 116 v44 · 000500001337B001" },
+        { label: "Build / Title ID", value: "Build 127 v55 · 000500001337B001" },
         { label: "Formate", value: "Aroma .wuhb (303 MB) · WUP .zip (313 MB)" },
         { label: "Grafik", value: "720p→1080p AMD CAS · 30 FPS · 28 .gsh" },
         { label: "Sprachen / Modus", value: "17 Sprachen · SP + lokales 2P (kein Online)" },
@@ -282,12 +282,12 @@ export const PORT_TRANSLATIONS: Record<
           a: "Für den Direktstart unter Aroma lade BuckshotRoulette.wuhb (303 MB) nach sd:/wiiu/apps/ (Spielstände in SD:/save/openbr/). Für ein Icon im Wii U-Menü lade BuckshotRoulette_WiiU-WUP.zip (313 MB, Title ID 000500001337B001, Region Free), entpacke nach sd:/install/BuckshotRoulette_WiiU/ und installiere per WUP Installer GX2 oder NUSspli.",
         },
         {
-          q: "Wie unterscheidet sich Build 116 von der PC-Version?",
-          a: "Zusätzlich zur vollständigen Einzelspieler-Kampagne und allen 17 Sprachen gibt es einen lokalen 1v1-Modus auf einer Konsole (TV = P1, GamePad = P2 mit getrennten Kameras und Audio). Online-Multiplayer ist deaktiviert; über SD:/openbr_render.cfg lässt sich 720p+CAS / 1080p / auto wählen.",
+          q: "Wie unterscheidet sich Build 127 von der PC-Version?",
+          a: "Zusätzlich zur vollständigen Einzelspieler-Kampagne und allen 17 Sprachen gibt es einen lokalen 1v1-Modus auf einer Konsole (TV = P1, GamePad = P2 mit getrennten Kameras, privater Patronenprüfung per Lupe, gezielter VPAD/WPAD-Vibration und getrenntem Audio). Online-Multiplayer ist deaktiviert; über SD:/openbr_render.cfg lässt sich 720p+CAS / 1080p / auto wählen.",
         },
         {
           q: "Welche Controller werden unterstützt?",
-          a: "Wii U GamePad (Sticks, Tasten und Touchscreen mit 2,5-px-Entprellung), Wii U Pro Controller, Classic Controller sowie Wii Remote (+ Nunchuk und IR-Zeiger mit 3,0-px-Filterung).",
+          a: "Wii U GamePad (Sticks, Tasten, VPAD-Vibration und Touchscreen mit 2,5-px-Entprellung), Wii U Pro Controller, Classic Controller sowie Wii Remote (+ Nunchuk, IR-Zeiger mit 1,2-px-Filterung, Wii-Remote-Lautsprecher 3 kHz ADPCM und WPAD-Vibration).",
         },
       ],
       developerCredit:
@@ -297,14 +297,14 @@ export const PORT_TRANSLATIONS: Record<
       note: "Die Ranch auf dem Fernseher, interaktive Weltkarte auf dem GamePad.",
       players: "1 Spieler · TV + GamePad-Karte",
       genre: "Abenteuer · Ranch",
-      tvRole: "Ranch-Welt 720p→576p DRS + Luma-only AMD CAS @ 30 FPS",
+      tvRole: "Ranch-Welt 720p→576p DRS + OnscreenTV-CAS @ 30 FPS",
       gamepadRole:
-        "Unabhängige interaktive MapUI (1:1-Touch ohne Spielpause)",
+        "Unabhängige native 854×480 MapUI (7,5–30 Hz, 1:1-Touch ohne Spielpause)",
       telemetry: [
-        { label: "Version / Title ID", value: "v42 NoLog · 0005000021000002" },
-        { label: "Format", value: "Nur WUP Installer .zip (902 MB)" },
-        { label: "Grafik", value: "DRS 720p→576p + Luma CAS · 30 FPS" },
-        { label: "Prüfung", value: "23 .app · AES/TMD/H0–H3/FST PASS" },
+        { label: "Version / Title ID", value: "v45 NoLog · 0005000021000002" },
+        { label: "Format", value: "Nur WUP Installer .zip (918 MB)" },
+        { label: "Grafik", value: "DRS 720p→576p + OnscreenTV-CAS · 30 FPS" },
+        { label: "Prüfung", value: "22 .app · AES/TMD/H0–H3/FST PASS" },
       ],
       notice:
         "Nur als WUP Installer verfügbar (kein .wuhb — Unity RPX + 13 .rpl werden als regulärer Titel installiert). Nach sd:/install/SlimeRancher_WiiU_NoLog/ entpacken und mit WUP Installer GX2 oder NUSspli installieren (CFW mit Sigpatches erforderlich). Schatten, SSAO, Bloom und MSAA sind für stabile 30 FPS deaktiviert.",
@@ -322,11 +322,11 @@ export const PORT_TRANSLATIONS: Record<
         },
         {
           q: "Wie aktiviere ich die Karte auf dem Wii U GamePad?",
-          a: "Öffne im Spiel die Optionen und schalte die Kartenausgabe für das GamePad ein. Die Karte rendert bei Bedarf (3–15 Hz, ~0,05 ms GPU), pausiert das TV-Bild nicht und trennt Touch-Eingaben vom Vacpack und der Kamera.",
+          a: "Öffne im Spiel die Optionen und schalte die Kartenausgabe für das GamePad ein. Die native 854×480-Karte rendert bei Bedarf (7,5–30 Hz), pausiert das TV-Bild nicht und trennt Touch-Eingaben vom Vacpack und der Kamera.",
         },
         {
           q: "Welche grafischen Kompromisse wurden für 30 FPS gemacht?",
-          a: "Schatten, SSAO, Bloom, MSAA und HDR sind deaktiviert; Wasser läuft im LOW-Modus und DRS skaliert unter Last bis 576p mit Luma-only AMD CAS (Menüs bleiben nativ in 720p). Wegen des ~849-MB-RAM-Limits werden bei großen Spielständen entfernte wilde Slimes beim Laden verworfen (Ranch, Gehege und Gordos bleiben zu 100 % erhalten).",
+          a: "Schatten, SSAO, Bloom, MSAA und HDR sind deaktiviert; Wasser läuft im LOW-Modus und DRS skaliert unter Last bis 576p mit OnscreenTV-CAS (Menüs bleiben nativ in 720p). Safe2ndSaveRAM und 4-stufiges FastAnimAsyncLoad v45 halten große Spielstände im ~849-MB-RAM-Limit (Ranch, Gehege und Gordos bleiben zu 100 % erhalten).",
         },
       ],
       developerCredit:
@@ -421,7 +421,7 @@ export const PORT_TRANSLATIONS: Record<
         { label: "Version / Title ID", value: "Update v688 · 00050000101D7500" },
         { label: "Formats", value: "Aroma .wuhb (1.41 GB) · WUP .zip (1.44 GB)" },
         { label: "Mode 2P", value: "TV 1080p CAS + GamePad 480p" },
-        { label: "Sauvegardes", value: "nn::save · quota 51 MB · jusqu'à 99 mondes" },
+        { label: "Sauvegardes", value: "nn::save · quota 512 MB (limite 480 MB) · jusqu'à 99 mondes" },
       ],
       galleryCaptions: [
         "Vallée avec cascade — monde classique de la Wii U Edition",
@@ -437,11 +437,11 @@ export const PORT_TRANSLATIONS: Record<
         },
         {
           q: "Comment activer le double écran et l'audio séparé ?",
-          a: "Ouvrez les paramètres du jeu et activez « Separate GamePad » (SeparateGamePadCheckbox). Le joueur 1 joue sur la TV (Pro Controller / Classic / Wii Remote) et le joueur 2 sur le Wii U GamePad. L'audio est séparé matériellement par l'AX DSP sur Core 2 (HDMI vs prise 3,5 mm du GamePad).",
+          a: "« Separate GamePad » (SeparateGamePadCheckbox) est activé par défaut et peut être basculé dans les paramètres du jeu. Le joueur 1 joue sur la TV (Pro Controller / Classic / Wii Remote) et le joueur 2 sur le Wii U GamePad. L'audio est séparé matériellement par l'AX DSP sur Core 2 (HDMI vs prise 3,5 mm du GamePad).",
         },
         {
           q: "S'agit-il d'un mod du binaire d'origine ou d'une compilation depuis les sources ?",
-          a: "C'est une compilation complète issue d'une décompilation C++ (3 753 .cpp et 4 016 .hpp, RedHills Clang 19 + WUT) : Minecraft.Client.rpx (9,38 Mo) ne contient aucun code binaire d'origine tout en restant 100 % compatible avec nn::save (jusqu'à 99 mondes).",
+          a: "C'est une compilation complète issue d'une décompilation C++ (3 753 .cpp et 4 016 .hpp/.h, RedHills Clang 19 + WUT) : Minecraft.Client.rpx (8,95 Mo) ne contient aucun code binaire d'origine tout en restant 100 % compatible avec nn::save (quota 512 Mo / limite 480 Mo, jusqu'à 99 mondes).",
         },
       ],
       developerCredit:
@@ -455,7 +455,7 @@ export const PORT_TRANSLATIONS: Record<
       gamepadRole:
         "Angle indépendant Joueur 2 (854×480) + tactile + audio privé DRCOnly",
       telemetry: [
-        { label: "Build / Title ID", value: "Build 116 v44 · 000500001337B001" },
+        { label: "Build / Title ID", value: "Build 127 v55 · 000500001337B001" },
         { label: "Formats", value: "Aroma .wuhb (303 MB) · WUP .zip (313 MB)" },
         { label: "Graphismes", value: "720p→1080p AMD CAS · 30 FPS · 28 .gsh" },
         { label: "Langues / Mode", value: "17 langues · Solo + 2P local (hors ligne)" },
@@ -475,12 +475,12 @@ export const PORT_TRANSLATIONS: Record<
           a: "Pour un lancement direct sous Aroma, placez BuckshotRoulette.wuhb (303 Mo) dans sd:/wiiu/apps/ (sauvegardes dans SD:/save/openbr/). Pour une icône dans le menu Wii U, extrayez BuckshotRoulette_WiiU-WUP.zip (313 Mo, Title ID 000500001337B001, Region Free) dans sd:/install/BuckshotRoulette_WiiU/ et installez via WUP Installer GX2 ou NUSspli.",
         },
         {
-          q: "En quoi Build 116 diffère-t-il de la version PC ?",
-          a: "En plus de la campagne solo complète et des 17 langues, il ajoute un mode PvP local 1v1 exclusif sur une seule console (TV = P1, GamePad = P2 avec caméras et audio séparés). Le mode en ligne est désactivé ; SD:/openbr_render.cfg permet de basculer entre 720p+CAS, 1080p et auto.",
+          q: "En quoi Build 127 diffère-t-il de la version PC ?",
+          a: "En plus de la campagne solo complète et des 17 langues, il ajoute un mode PvP local 1v1 exclusif sur une seule console (TV = P1, GamePad = P2 avec caméras séparées, inspection privée de la cartouche à la Loupe, vibrations ciblées VPAD/WPAD et audio séparé). Le mode en ligne est désactivé ; SD:/openbr_render.cfg permet de basculer entre 720p+CAS, 1080p et auto.",
         },
         {
           q: "Quelles manettes sont prises en charge ?",
-          a: "Wii U GamePad (sticks, boutons et écran tactile avec filtrage 2,5 px), Wii U Pro Controller, Classic Controller et Wii Remote (+ Nunchuk et pointeur IR filtré à 3,0 px).",
+          a: "Wii U GamePad (sticks, boutons, vibration VPAD et écran tactile avec filtrage 2,5 px), Wii U Pro Controller, Classic Controller et Wii Remote (+ Nunchuk, pointeur IR filtré à 1,2 px, haut-parleur Wii Remote 3 kHz ADPCM et vibration WPAD).",
         },
       ],
       developerCredit:
@@ -490,14 +490,14 @@ export const PORT_TRANSLATIONS: Record<
       note: "Le ranch sur la TV, la carte tactile interactive sur le GamePad.",
       players: "1 joueur · TV + carte GamePad",
       genre: "Aventure · Ranch",
-      tvRole: "Monde du ranch 720p→576p DRS + Luma-only AMD CAS @ 30 FPS",
+      tvRole: "Monde du ranch 720p→576p DRS + OnscreenTV-CAS @ 30 FPS",
       gamepadRole:
-        "Carte interactive MapUI indépendante (tactile 1:1 sans pause)",
+        "Carte interactive MapUI native 854×480 (7,5–30 Hz, tactile 1:1 sans pause)",
       telemetry: [
-        { label: "Version / Title ID", value: "v42 NoLog · 0005000021000002" },
-        { label: "Format", value: "WUP Installer .zip uniquement (902 MB)" },
-        { label: "Graphismes", value: "DRS 720p→576p + Luma CAS · 30 FPS" },
-        { label: "Vérification", value: "23 .app · AES/TMD/H0–H3/FST PASS" },
+        { label: "Version / Title ID", value: "v45 NoLog · 0005000021000002" },
+        { label: "Format", value: "WUP Installer .zip uniquement (918 MB)" },
+        { label: "Graphismes", value: "DRS 720p→576p + OnscreenTV-CAS · 30 FPS" },
+        { label: "Vérification", value: "22 .app · AES/TMD/H0–H3/FST PASS" },
       ],
       notice:
         "Disponible uniquement au format WUP Installer (pas de .wuhb — Unity RPX + 13 modules .rpl s'installent comme un titre complet). Extrayez dans sd:/install/SlimeRancher_WiiU_NoLog/ et installez via WUP Installer GX2 ou NUSspli (CFW avec sigpatches requis). Ombres, SSAO, Bloom et MSAA sont désactivés pour maintenir 30 FPS.",
@@ -515,11 +515,11 @@ export const PORT_TRANSLATIONS: Record<
         },
         {
           q: "Comment activer la carte sur le Wii U GamePad ?",
-          a: "Ouvrez le menu Options en jeu et activez l'affichage de la carte sur le GamePad. Elle se rafraîchit à la demande (3–15 Hz, ~0,05 ms GPU), ne met pas le jeu en pause et isole le tactile du Vacpack et de la caméra.",
+          a: "Ouvrez le menu Options en jeu et activez l'affichage de la carte sur le GamePad. La carte native 854×480 se rafraîchit à la demande (7,5–30 Hz), ne met pas le jeu en pause et isole le tactile du Vacpack et de la caméra.",
         },
         {
           q: "Quels compromis graphiques permettent de viser 30 FPS ?",
-          a: "Ombres, SSAO, Bloom, MSAA et HDR sont désactivés ; l'eau est en mode LOW et la résolution dynamique descend jusqu'à 576p avec netteté Luma-only AMD CAS (les menus restent en 720p natif). Sous la limite de ~849 Mo de RAM sur les sauvegardes avancées, les slimes sauvages lointains sont écartés au chargement (100 % du ranch, enclos et gordos sont conservés).",
+          a: "Ombres, SSAO, Bloom, MSAA et HDR sont désactivés ; l'eau est en mode LOW et la résolution dynamique descend jusqu'à 576p avec netteté OnscreenTV-CAS (les menus restent en 720p natif). Safe2ndSaveRAM et le chargement en 4 étapes FastAnimAsyncLoad v45 maintiennent les sauvegardes avancées sous la limite de ~849 Mo de RAM (100 % du ranch, enclos et gordos sont conservés).",
         },
       ],
       developerCredit:
@@ -614,7 +614,7 @@ export const PORT_TRANSLATIONS: Record<
         { label: "Versión / Title ID", value: "Update v688 · 00050000101D7500" },
         { label: "Formatos", value: "Aroma .wuhb (1.41 GB) · WUP .zip (1.44 GB)" },
         { label: "Modo 2P", value: "TV 1080p CAS + GamePad 480p" },
-        { label: "Guardado", value: "nn::save · cuota 51 MB · hasta 99 mundos" },
+        { label: "Guardado", value: "nn::save · cuota 512 MB (límite 480 MB) · hasta 99 mundos" },
       ],
       galleryCaptions: [
         "Valle con cascada — mundo clásico de Wii U Edition",
@@ -630,11 +630,11 @@ export const PORT_TRANSLATIONS: Record<
         },
         {
           q: "¿Cómo activar el modo de doble pantalla y audio separado?",
-          a: "Abre los ajustes del juego y activa «Separate GamePad» (SeparateGamePadCheckbox). El jugador 1 juega en la TV (Pro Controller / Classic / Wii Remote) y el jugador 2 en el Wii U GamePad. El sonido se separa por hardware mediante AX DSP en Core 2 (HDMI frente a 3,5 mm del GamePad).",
+          a: "«Separate GamePad» (SeparateGamePadCheckbox) está activado por defecto y se puede cambiar en los ajustes del juego. El jugador 1 juega en la TV (Pro Controller / Classic / Wii Remote) y el jugador 2 en el Wii U GamePad. El sonido se separa por hardware mediante AX DSP en Core 2 (HDMI frente a 3,5 mm del GamePad).",
         },
         {
           q: "¿Es una modificación del original o una compilación desde código fuente?",
-          a: "Es una compilación completa desde decompilación en C++ (3 753 .cpp y 4 016 .hpp, RedHills Clang 19 + WUT): Minecraft.Client.rpx (9.38 MB) no contiene código del binario original y mantiene compatibilidad total con nn::save (hasta 99 mundos).",
+          a: "Es una compilación completa desde decompilación en C++ (3 753 .cpp y 4 016 .hpp/.h, RedHills Clang 19 + WUT): Minecraft.Client.rpx (8.95 MB) no contiene código del binario original y mantiene compatibilidad total con nn::save (cuota 512 MB / límite 480 MB, hasta 99 mundos).",
         },
       ],
       developerCredit:
@@ -648,7 +648,7 @@ export const PORT_TRANSLATIONS: Record<
       gamepadRole:
         "Ángulo propio del Jugador 2 (854×480) + pantalla táctil + audio privado DRCOnly",
       telemetry: [
-        { label: "Build / Title ID", value: "Build 116 v44 · 000500001337B001" },
+        { label: "Build / Title ID", value: "Build 127 v55 · 000500001337B001" },
         { label: "Formatos", value: "Aroma .wuhb (303 MB) · WUP .zip (313 MB)" },
         { label: "Gráficos", value: "720p→1080p AMD CAS · 30 FPS · 28 .gsh" },
         { label: "Idiomas / Modo", value: "17 idiomas · 1P + 2P local (sin online)" },
@@ -668,12 +668,12 @@ export const PORT_TRANSLATIONS: Record<
           a: "Para iniciar rápido bajo Aroma, descarga BuckshotRoulette.wuhb (303 MB) y colócalo en sd:/wiiu/apps/ (guardado en SD:/save/openbr/). Para instalar icono en el menú de Wii U, descarga BuckshotRoulette_WiiU-WUP.zip (313 MB, Title ID 000500001337B001, Region Free), extráelo en sd:/install/BuckshotRoulette_WiiU/ e instálalo con WUP Installer GX2 o NUSspli.",
         },
         {
-          q: "¿En qué se diferencia Build 116 de la versión de PC?",
-          a: "Además de la campaña individual completa y los 17 idiomas, añade un modo local 1v1 exclusivo en una sola consola (TV = P1, GamePad = P2 con cámaras y audio separados). El online está desactivado; SD:/openbr_render.cfg permite elegir 720p+CAS, 1080p o auto.",
+          q: "¿En qué se diferencia Build 127 de la versión de PC?",
+          a: "Además de la campaña individual completa y los 17 idiomas, añade un modo local 1v1 exclusivo en una sola consola (TV = P1, GamePad = P2 con cámaras separadas, inspección privada del cartucho con la Lupa, vibración dirigida VPAD/WPAD y audio separado). El online está desactivado; SD:/openbr_render.cfg permite elegir 720p+CAS, 1080p o auto.",
         },
         {
           q: "¿Qué mandos son compatibles?",
-          a: "Wii U GamePad (sticks, botones y pantalla táctil con filtro de 2,5 px), Wii U Pro Controller, Classic Controller y Wii Remote (+ Nunchuk y puntero IR con filtro de 3,0 px).",
+          a: "Wii U GamePad (sticks, botones, vibración VPAD y pantalla táctil con filtro de 2,5 px), Wii U Pro Controller, Classic Controller y Wii Remote (+ Nunchuk, puntero IR con filtro de 1,2 px, altavoz Wii Remote 3 kHz ADPCM y vibración WPAD).",
         },
       ],
       developerCredit:
@@ -683,14 +683,14 @@ export const PORT_TRANSLATIONS: Record<
       note: "El rancho en la TV y un mapa táctil interactivo en el GamePad.",
       players: "1 jugador · TV + mapa en GamePad",
       genre: "Aventura · Rancho",
-      tvRole: "Mundo del rancho 720p→576p DRS + Luma-only AMD CAS @ 30 FPS",
+      tvRole: "Mundo del rancho 720p→576p DRS + OnscreenTV-CAS @ 30 FPS",
       gamepadRole:
-        "Mapa interactivo MapUI independiente (táctil 1:1 sin pausar el juego)",
+        "Mapa interactivo MapUI nativo 854×480 (7,5–30 Hz, táctil 1:1 sin pausa)",
       telemetry: [
-        { label: "Versión / Title ID", value: "v42 NoLog · 0005000021000002" },
-        { label: "Formato", value: "Solo WUP Installer .zip (902 MB)" },
-        { label: "Gráficos", value: "DRS 720p→576p + Luma CAS · 30 FPS" },
-        { label: "Verificación", value: "23 .app · AES/TMD/H0–H3/FST PASS" },
+        { label: "Versión / Title ID", value: "v45 NoLog · 0005000021000002" },
+        { label: "Formato", value: "Solo WUP Installer .zip (918 MB)" },
+        { label: "Gráficos", value: "DRS 720p→576p + OnscreenTV-CAS · 30 FPS" },
+        { label: "Verificación", value: "22 .app · AES/TMD/H0–H3/FST PASS" },
       ],
       notice:
         "Disponible solo en formato WUP Installer (sin .wuhb — Unity RPX + 13 módulos .rpl se instalan como título completo). Extrae en sd:/install/SlimeRancher_WiiU_NoLog/ e instala mediante WUP Installer GX2 o NUSspli (requiere CFW con sigpatches). Sombras, SSAO, Bloom y MSAA están desactivados para sostener 30 FPS.",
@@ -708,11 +708,11 @@ export const PORT_TRANSLATIONS: Record<
         },
         {
           q: "¿Cómo activo el mapa en el Wii U GamePad?",
-          a: "Abre el menú de Opciones en el juego y activa la salida del mapa en el GamePad. Se renderiza bajo demanda (3–15 Hz, ~0,05 ms GPU), no pausa el juego en la TV y aísla los toques del vacpack y la cámara.",
+          a: "Abre el menú de Opciones en el juego y activa la salida del mapa en el GamePad. El mapa nativo 854×480 se renderiza bajo demanda (7,5–30 Hz), no pausa el juego en la TV y aísla los toques del vacpack y la cámara.",
         },
         {
           q: "¿Qué compromisos gráficos se hicieron para mantener 30 FPS?",
-          a: "Se desactivan sombras, SSAO, Bloom, MSAA y HDR; el agua corre en modo LOW y la resolución dinámica baja hasta 576p con nitidez Luma-only AMD CAS (los menús se mantienen en 720p nativo). Por el límite de ~849 MB de RAM en partidas avanzadas, los slimes salvajes lejanos se descartan al cargar (se conserva el 100 % del rancho, corrales y gordos).",
+          a: "Se desactivan sombras, SSAO, Bloom, MSAA y HDR; el agua corre en modo LOW y la resolución dinámica baja hasta 576p con nitidez OnscreenTV-CAS (los menús se mantienen en 720p nativo). Safe2ndSaveRAM y la carga en 4 fases FastAnimAsyncLoad v45 mantienen las partidas avanzadas dentro del límite de ~849 MB de RAM (se conserva el 100 % del rancho, corrales y gordos).",
         },
       ],
       developerCredit:
@@ -807,7 +807,7 @@ export const PORT_TRANSLATIONS: Record<
         { label: "バージョン / Title ID", value: "Update v688 · 00050000101D7500" },
         { label: "配布形式", value: "Aroma .wuhb (1.41 GB) · WUP .zip (1.44 GB)" },
         { label: "2Pモード", value: "TV 1080p CAS + GamePad 480p" },
-        { label: "セーブデータ", value: "nn::save · 上限51 MB · 最大99ワールド" },
+        { label: "セーブデータ", value: "nn::save · 512 MB枠（上限480 MB） · 最大99ワールド" },
       ],
       galleryCaptions: [
         "滝のある渓谷 — Wii U Editionの定番ワールド",
@@ -823,11 +823,11 @@ export const PORT_TRANSLATIONS: Record<
         },
         {
           q: "2画面プレイと音声分離の有効化方法は？",
-          a: "ゲーム内設定で「Separate GamePad」（SeparateGamePadCheckbox）を有効にします。プレイヤー1はテレビ（Proコントローラー / クラシック / Wiiリモコン）、プレイヤー2は Wii U GamePad で操作します。音声は Core 2 の AX DSP により自動で分離されます（HDMI と GamePad 3.5 mm）。",
+          a: "「Separate GamePad」（SeparateGamePadCheckbox）はデフォルトで有効になっており、ゲーム内設定から切り替え可能です。プレイヤー1はテレビ（Proコントローラー / クラシック / Wiiリモコン）、プレイヤー2は Wii U GamePad で操作します。音声は Core 2 の AX DSP により自動で分離されます（HDMI と GamePad 3.5 mm）。",
         },
         {
           q: "オリジナルバイナリの改造ですか、ソースからのビルドですか？",
-          a: "C++ 逆コンパイル（3,753 個の .cpp と 4,016 個の .hpp、RedHills Clang 19 + WUT）からの完全ビルドです。Minecraft.Client.rpx（9.38 MB）に元のバイナリコードは含まれませんが、nn::save 形式（最大99ワールド）と完全互換です。",
+          a: "C++ 逆コンパイル（3,753 個の .cpp と 4,016 個の .hpp/.h、RedHills Clang 19 + WUT）からの完全ビルドです。Minecraft.Client.rpx（8.95 MB）に元のバイナリコードは含まれませんが、nn::save 形式（512 MB枠 / 上限480 MB、最大99ワールド）と完全互換です。",
         },
       ],
       developerCredit:
@@ -841,7 +841,7 @@ export const PORT_TRANSLATIONS: Record<
       gamepadRole:
         "プレイヤー2専用視点（854×480）+ タッチ操作 + 個別 DRCOnly 音声",
       telemetry: [
-        { label: "ビルド / Title ID", value: "Build 116 v44 · 000500001337B001" },
+        { label: "ビルド / Title ID", value: "Build 127 v55 · 000500001337B001" },
         { label: "配布形式", value: "Aroma .wuhb (303 MB) · WUP .zip (313 MB)" },
         { label: "グラフィックス", value: "720p→1080p AMD CAS · 30 FPS · 28 .gsh" },
         { label: "言語 / モード", value: "17言語 · 1P + ローカル2P（オンライン非対応）" },
@@ -861,12 +861,12 @@ export const PORT_TRANSLATIONS: Record<
           a: "Aroma で手軽に起動するなら BuckshotRoulette.wuhb（303 MB）を sd:/wiiu/apps/ に入れてください（セーブ先：SD:/save/openbr/）。Wii U メニューにアイコンを追加する場合は BuckshotRoulette_WiiU-WUP.zip（313 MB、Title ID 000500001337B001、Region Free）を sd:/install/BuckshotRoulette_WiiU/ に展開し、WUP Installer GX2 または NUSspli でインストールします。",
         },
         {
-          q: "Build 116 は PC 版とどう違いますか？",
-          a: "シングルプレイ全編と全17言語に加え、1台の Wii U で遊ぶローカル 1v1 対戦（TV = P1、GamePad = P2、カメラ・音声を分離）を追加しています。オンライン対戦は無効で、SD:/openbr_render.cfg から 720p+CAS / 1080p / auto を切り替え可能です。",
+          q: "Build 127 は PC 版とどう違いますか？",
+          a: "シングルプレイ全編と全17言語に加え、1台の Wii U で遊ぶローカル 1v1 対戦（TV = P1、GamePad = P2、カメラ分離・虫眼鏡の非公開確認・VPAD/WPAD 個別振動・音声分離）を追加しています。オンライン対戦は無効で、SD:/openbr_render.cfg から 720p+CAS / 1080p / auto を切り替え可能です。",
         },
         {
           q: "どのコントローラーに対応していますか？",
-          a: "Wii U GamePad（スティック・ボタン・2.5 px デバウンス付きタッチ操作）、Wii U Proコントローラー、クラシックコントローラー、Wiiリモコン（ヌンチャクおよび 3.0 px フィルタ付き IR ポインター）に対応します。",
+          a: "Wii U GamePad（スティック・ボタン・VPAD 振動・2.5 px デバウンス付きタッチ操作）、Wii U Proコントローラー、クラシックコントローラー、Wiiリモコン（ヌンチャク・1.2 px フィルタ付き IR ポインター・Wiiリモコンスピーカー 3 kHz ADPCM・WPAD 振動）に対応します。",
         },
       ],
       developerCredit:
@@ -876,14 +876,14 @@ export const PORT_TRANSLATIONS: Record<
       note: "テレビに牧場、GamePadにタッチ対応ワールドマップを表示。",
       players: "1人 · TV + GamePadマップ",
       genre: "アドベンチャー · 牧場",
-      tvRole: "牧場ワールド 720p→576p DRS + Luma-only AMD CAS @ 30 FPS",
+      tvRole: "牧場ワールド 720p→576p DRS + OnscreenTV-CAS @ 30 FPS",
       gamepadRole:
-        "独立インタラクティブ MapUI（ポーズ不要の1:1タッチ操作）",
+        "独立ネイティブ 854×480 MapUI（7.5〜30 Hz・ポーズ不要の1:1タッチ操作）",
       telemetry: [
-        { label: "バージョン / Title ID", value: "v42 NoLog · 0005000021000002" },
-        { label: "配布形式", value: "WUP Installer .zip 専用 (902 MB)" },
-        { label: "グラフィックス", value: "DRS 720p→576p + Luma CAS · 30 FPS" },
-        { label: "検証", value: "23 .app · AES/TMD/H0–H3/FST PASS" },
+        { label: "バージョン / Title ID", value: "v45 NoLog · 0005000021000002" },
+        { label: "配布形式", value: "WUP Installer .zip 専用 (918 MB)" },
+        { label: "グラフィックス", value: "DRS 720p→576p + OnscreenTV-CAS · 30 FPS" },
+        { label: "検証", value: "22 .app · AES/TMD/H0–H3/FST PASS" },
       ],
       notice:
         "WUP Installer 形式のみ対応（.wuhb なし — Unity RPX と 13 個の .rpl を通常タイトルとしてインストールします）。sd:/install/SlimeRancher_WiiU_NoLog/ に展開し、WUP Installer GX2 または NUSspli で導入してください（sigpatches 対応 CFW が必要）。30 FPS 維持のため影・SSAO・Bloom・MSAA は無効です。",
@@ -901,11 +901,11 @@ export const PORT_TRANSLATIONS: Record<
         },
         {
           q: "Wii U GamePad にマップを表示するには？",
-          a: "ゲーム内のオプションメニューから GamePad マップ出力を有効にしてください。マップは必要時のみ描画され（3〜15 Hz、GPU ~0.05 ms）、テレビ側のゲームを止めず、タッチ操作もバキュームパックやカメラと干渉しません。",
+          a: "ゲーム内のオプションメニューから GamePad マップ出力を有効にしてください。ネイティブ 854×480 マップは必要時のみ描画され（7.5〜30 Hz）、テレビ側のゲームを止めず、タッチ操作もバキュームパックやカメラと干渉しません。",
         },
         {
           q: "30 FPS を維持するためにどの描画要素を省いていますか？",
-          a: "影・SSAO・Bloom・MSAA・HDR を無効化し、水は LOW モード、高負荷時は動的解像度で 576p まで下げて Luma-only AMD CAS を適用しています（メニューはネイティブ 720p）。約 849 MB の RAM 制約のため、進行したセーブでは遠方の野生スライムを読み込み時に間引きます（牧場・囲い・ゴルドは 100% 保持）。",
+          a: "影・SSAO・Bloom・MSAA・HDR を無効化し、水は LOW モード、高負荷時は動的解像度で 576p まで下げて OnscreenTV-CAS を適用しています（メニューはネイティブ 720p）。Safe2ndSaveRAM と4段階の FastAnimAsyncLoad v45 により、進行したセーブでも約 849 MB の RAM 制約内に収まります（牧場・囲い・ゴルドは 100% 保持）。",
         },
       ],
       developerCredit:

@@ -125,3 +125,14 @@ article {
   background-color: #0b101b;
   border-top: 1px solid rgba(148, 163, 184, 0.14);
 }
+
+.docs-language {
+  padding: 0.3rem 0.45rem;
+  border: 1px solid var(--ifm-toc-border-color);
+  border-radius: 0.4rem;
+  background: var(--ifm-background-surface-color);
+  color: var(--ifm-font-color-base);
+  font: inherit;
+  font-size: 0.875rem;
+  cursor: pointer;
+}

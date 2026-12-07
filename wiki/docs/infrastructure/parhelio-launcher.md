@@ -41,8 +41,8 @@ description: "Архитектура кроссплатформенного ла
 
 | Модуль (`launcher/src-tauri/src/`) | Ответственность |
 | :--- | :--- |
-| `lib.rs` | Инициализация плагинов (`dialog`, `opener`), регистрация 9 IPC-команд, `AppState` |
-| `catalog.rs` | Загрузка `launcher-catalog.json` по сети с цепочкой fallback на встроенный JSON |
+| `lib.rs` | Инициализация плагинов (`dialog`, `opener`), регистрация 8 IPC-команд, `AppState` |
+| `catalog.rs` | Параллельная загрузка `launcher-catalog.json` с двух доменов |
 | `mirrors.rs` | Параллельный пинг `/ping.txt`, 512 КиБ тест скорости и сортировка зеркал |
 | `drives.rs` | Кроссплатформенный скан дисков (`sysinfo`), эвристика Wii U SD, расчёт свободного места и `eject` |
 | `downloader.rs` | 8-поточный HTTP Range загрузчик, `PositionedFile`, failover и телеметрия прогресса |
@@ -52,7 +52,7 @@ description: "Архитектура кроссплатформенного ла
 
 | Команда | Сигнатура и назначение |
 | :--- | :--- |
-| `get_catalog` / `fetch_catalog` | Возвращает актуальную структуру `Catalog` (алиасы одной реализации `catalog::fetch_catalog`) |
+| `fetch_catalog` | Возвращает массив полученных JSON для проверки на стороне клиента |
 | `probe_mirrors` | Запускает параллельный замер доступности, RTT и скорости обоих зеркал (`Vec<MirrorStatus>`) |
 | `list_drives` | Выполняет сканирование подключённых накопителей в `tokio::task::spawn_blocking` (`Vec<DriveInfo>`) |
 | `eject_drive(mount_path)` | Безопасно размонтирует и извлекает носитель средствами ОС |
@@ -69,7 +69,9 @@ description: "Архитектура кроссплатформенного ла
 
 ```mermaid
 flowchart TD
-    UI["React 19 UI (launcher/src/App.tsx)"] -->|"invoke('get_catalog')"| Cat["catalog.rs: parhelio.ru -> global.parhelio.ru -> embedded JSON"]
+    UI["React 19 UI (launcher/src/App.tsx)"] -->|"invoke('fetch_catalog')"| Cat["catalog.rs: parhelio.ru и global.parhelio.ru параллельно"]
+    Cat --> Verify["catalog.ts: валидация, выбор по updatedAt, локальный кеш"]
+    Verify --> UI
     DL -->|"Автовыбор зеркала"| Mir["mirrors.rs: /ping.txt + Range 512 KiB speed probe"]
     UI -->|"invoke('list_drives')"| Drv["drives.rs: sysinfo + OS rules + Wii U SD heuristic"]
     UI -->|"invoke('install_package')"| Inst["installer.rs: install_lock + free space check (+32 MiB)"]
@@ -178,14 +180,12 @@ let _ = active_mirror_idx.compare_exchange(
 
 ## 5. Динамический каталог и цепочка fallback
 
-Каталог игр и зеркал вынесен в JSON-файл `public/launcher-catalog.json` (`schemaVersion: 1`), публикуемый вместе со статическим сайтом. Это позволяет добавлять новые порты и обновлять версии без пересборки лаунчера.
+Файл `public/launcher-catalog.json` публикуется вместе с сайтом. Он содержит список игр, пакеты установки и ссылки на поддержку. Каждая публикация получает новый `updatedAt` в UTC.
 
-Цепочка разрешения каталога в `catalog::fetch_catalog()`:
-
-1. `GET https://parhelio.ru/launcher-catalog.json` (`connect_timeout: 2 с`, `timeout: 3 с`).
-2. При недоступности или невалидном JSON — `GET https://global.parhelio.ru/launcher-catalog.json`.
-3. Валидация ответа: оба массива `games` и `mirrors` должны быть непустыми.
-4. При полном отсутствии сети — локальный встроенный каталог `include_str!("../../../public/launcher-catalog.json")`, скомпилированный внутрь бинарника Rust (в веб-режиме предпросмотра UI используется эквивалентный `FALLBACK_CATALOG` из `launcher/src/types.ts`).
+1. Нативный лаунчер запрашивает файл с обоих доменов Parhelio параллельно. Таймаут соединения — 2 секунды, общий таймаут — 5 секунд на запрос. Размер ответа ограничен 512 КиБ.
+2. Клиент проверяет структуру данных и формат ссылок. Из корректных ответов выбирается версия с самым свежим `updatedAt`. После проверки каталог сохраняется в локальном хранилище.
+3. При запуске без сети лаунчер берёт последнюю сохранённую версию. Если кеш пуст, используется тот же JSON из сборки. Во время проверки текущий список остаётся доступен.
+4. Обновление запускается автоматически при открытии, каждые пять минут в открытом окне и при восстановлении сети. Проверку также можно запустить кнопкой у заголовка.
 
 ---
 

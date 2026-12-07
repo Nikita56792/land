@@ -121,7 +121,7 @@ export const WIIU_PORTS: GamePort[] = [
     summary:
       'Полная C++-реконструкция Minecraft: Wii U Edition (Update v688, 3 753 .cpp без исходного бинарника) с настоящим двухэкранным кооперативом без split-screen, апскейлом 720p→1080p AMD FidelityFX CAS, сенсорным DualScreenUI и аппаратно разделённым звуком.',
     highlights: [
-      'Два независимых полных экрана (SeparateGamePad): TV 16:9 для P1 и GamePad 854×480 для P2 с собственными камерами и HUD',
+      'Два независимых полных экрана (SeparateGamePad включён по умолчанию): TV 16:9 для P1 и GamePad 854×480 для P2 с собственными камерами и HUD',
       'Кастомный fused-шейдер AMD FidelityFX CAS (sharpness 0.38) + Gamma для вывода 1080p на TV и прямой сэмплинг 720p на DRC',
       'Аппаратно разделённый звук Miles/BinkA на Core 2 (AXInit, 128 голосов): два 3D-слушателя и два музыкальных потока (HDMI vs GamePad 3.5 мм)',
       'Два готовых формата на зеркалах Parhelio: автономный .wuhb для Aroma и полный WUP Installer (Title ID 00050000101D7500 v688)',
@@ -129,9 +129,9 @@ export const WIIU_PORTS: GamePort[] = [
     techSolutions: [
       {
         tag: 'REDHILLS C++ DECOMP',
-        title: '9.38 МБ чистый RPX без оригинального кода',
+        title: '8.95 МБ чистый RPX без оригинального кода',
         detail:
-          '3 753 .cpp и 4 016 .hpp скомпилированы RedHills (Clang 19 с Green Hills C++ ABI) + LLVM 22 + WUT. 3-ядерный аффинити Espresso (CPU 0/1/2) и кастомная арена dlmalloc в MEM2.',
+          '3 753 .cpp и 4 016 .hpp/.h скомпилированы RedHills (Clang 19 с Green Hills C++ ABI) + LLVM 22 + WUT. 3-ядерный аффинити Espresso (CPU 0/1/2) и кастомная арена dlmalloc в MEM2.',
       },
       {
         tag: 'GX2 + AMD CAS 1080P',
@@ -156,7 +156,7 @@ export const WIIU_PORTS: GamePort[] = [
       { label: 'Версия / Title ID', value: 'Update v688 · 00050000101D7500' },
       { label: 'Форматы', value: 'Aroma .wuhb (1.41 ГБ) · WUP .zip (1.44 ГБ)' },
       { label: 'Режим 2P', value: 'TV 1080p CAS + GamePad 480p' },
-      { label: 'Сохранения', value: 'nn::save · квота 51 МБ · до 99 миров' },
+      { label: 'Сохранения', value: 'nn::save · квота 512 МБ (лимит 480 МБ) · до 99 миров' },
     ],
     mirrors: {
       serverPath: './downloads/Minecraft.WiiU.wuhb',
@@ -190,8 +190,8 @@ export const WIIU_PORTS: GamePort[] = [
     id: 'buckshot-roulette',
     slug: 'buckshot',
     title: 'Buckshot Roulette',
-    subtitle: 'Build 116 (v44) · Нативный C++20/GX2 + локальный 1v1',
-    badge: 'Релиз Build 116 · .wuhb + WUP',
+    subtitle: 'Build 127 (v55) · Нативный C++20/GX2 + локальный 1v1',
+    badge: 'Релиз Build 127 · .wuhb + WUP',
     statusTone: 'ready',
     engineStack: 'GDScript → C++20 Coroutines · WUT GX2 · AX DSP',
     dualScreenMode: 'Локальный 1v1: Игрок 1 (TV 1080p CAS) ↔ Игрок 2 (GamePad DRC)',
@@ -204,19 +204,19 @@ export const WIIU_PORTS: GamePort[] = [
     videoUrl: './media/games/buckshot-roulette.mp4',
     accentHex: '#F87171',
     summary:
-      'Собственный нативный C++20 / PowerPC / WUT рантайм (без движка Godot на консоли): трансляция GDScript в C++20-корутины, 28 нативных GX2-шейдеров с AMD CAS 720p→1080p, аппаратный звук AX DSP с IMA-ADPCM и локальный 1v1 на двух экранах.',
+      'Собственный нативный C++20 / PowerPC / WUT рантайм (без движка Godot на консоли): трансляция GDScript в C++20-корутины, 28 нативных GX2-шейдеров с AMD CAS 720p→1080p, аппаратный звук AX DSP с IMA-ADPCM, вибрация VPAD/WPAD, динамик Wii Remote и локальный 1v1 на двух экранах.',
     highlights: [
-      'Собственный транслятор GDScript → C++20 с корутинами (co_task.h) и бинарными сценами .blayout / OBPK (game.rpx 4.17 МБ)',
-      'Асимметричная дуэль 1v1 на одной консоли: раздельные камеры, FP/TP-видимость предметов, личные паузы и разведённый звук TVOnly/DRCOnly',
+      'Собственный транслятор GDScript → C++20 с корутинами (co_task.h) и бинарными сценами .blayout / OBPK (game.rpx 4.16 МБ)',
+      'Асимметричная дуэль 1v1 на одной консоли: раздельные камеры, приватный просмотр патрона Лупой (Magnifying Glass), адресная вибрация VPAD/WPAD и разведённый звук TVOnly/DRCOnly',
       'Нативное аудио AX DSP + 4-bit IMA-ADPCM сжало сборку с ~1.28 ГБ до 303–313 МБ со стримингом длинных треков на Core 2',
-      'GamePad (антидребезг тачскрина 2.5 px), Pro Controller, Classic Controller, Wii Remote + IR-указатель (3.0 px), nn::swkbd и все 17 языков',
+      'GamePad (антидребезг тачскрина 2.5 px), Pro Controller, Classic Controller, Wii Remote + IR-указатель (1.2 px), динамик Wii Remote (3 кГц ADPCM), вибрация VPAD/WPAD, nn::swkbd и все 17 языков',
     ],
     techSolutions: [
       {
         tag: 'GD → C++20 RUNTIME',
         title: 'Без Godot на консоли: корутины и OBPK-пакеты',
         detail:
-          'Скрипты SP и MP транслированы в C++20 (co_task.h для await, timer_queue, сигналы). Сцены, анимации и скелеты собраны в .blayout и пакеты OBPK; единый game.rpx весит 4.17 МБ.',
+          'Скрипты SP и MP транслированы в C++20 (co_task.h для await, timer_queue, сигналы). Сцены, анимации и скелеты собраны в .blayout и пакеты OBPK; единый game.rpx весит 4.16 МБ.',
       },
       {
         tag: '28 GX2 SHADERS + CAS',
@@ -232,13 +232,13 @@ export const WIIU_PORTS: GamePort[] = [
       },
       {
         tag: 'PROCUI & INPUT',
-        title: 'Все контроллеры Wii U, nn::swkbd и чистый выход',
+        title: 'Все контроллеры Wii U, динамик Wii Remote, вибрация и nn::swkbd',
         detail:
-          'GamePad, Pro Controller, Classic и Wii Remote IR с антидребезгом и гистерезисом наведения; системная клавиатура nn::swkbd для имён в лобби, 17 языков и проверенный выход ProcUI в Wii U Menu.',
+          'GamePad, Pro Controller, Classic и Wii Remote с IR-указателем (1.2 px), динамиком Wii Remote (3 кГц ADPCM) и адресной вибрацией VPAD/WPAD в 1v1; системная клавиатура nn::swkbd, 17 языков и проверенный выход ProcUI в Wii U Menu.',
       },
     ],
     telemetry: [
-      { label: 'Сборка / Title ID', value: 'Build 116 v44 · 000500001337B001' },
+      { label: 'Сборка / Title ID', value: 'Build 127 v55 · 000500001337B001' },
       { label: 'Форматы', value: 'Aroma .wuhb (303 МБ) · WUP .zip (313 МБ)' },
       { label: 'Графика', value: '720p→1080p AMD CAS · 30 FPS · 28 .gsh' },
       { label: 'Языки / Режим', value: '17 языков · SP + локальный 2P (без онлайна)' },
@@ -250,7 +250,7 @@ export const WIIU_PORTS: GamePort[] = [
       serverFileName: 'BuckshotRoulette.wuhb',
       cloudFileName: 'BuckshotRoulette.wuhb',
       sizeLabel: '303 МБ',
-      releaseTag: 'Build 116',
+      releaseTag: 'Build 127',
       packages: [
         {
           id: 'br-wuhb',
@@ -287,37 +287,37 @@ export const WIIU_PORTS: GamePort[] = [
     id: 'slime-rancher',
     slug: 'slime',
     title: 'Slime Rancher',
-    subtitle: 'v42 NoLog · Full-AOT Unity 5.6.5p4 · WUP Installer',
-    badge: 'Релиз v42 · WUP (902 МБ)',
+    subtitle: 'v45 NoLog · Full-AOT Unity 5.6.5p4 · WUP Installer',
+    badge: 'Релиз v45 · WUP (918 МБ)',
     statusTone: 'playable',
     engineStack: 'Unity 5.6.5p4 RPX · 100% Full-AOT · Core 2 SIMD RPL',
-    dualScreenMode: 'TV Далёкое Запределье (DRS + CAS) + GamePad живая карта',
-    tvRole: 'Мир ранчо 720p→576p DRS + Luma-only AMD CAS @ 30 FPS',
-    gamepadRole: 'Независимая интерактивная карта MapUI (тач 1:1 без паузы игры)',
+    dualScreenMode: 'TV Далёкое Запределье (DRS + OnscreenTV-CAS) + GamePad живая карта 854×480',
+    tvRole: 'Мир ранчо 720p→576p DRS + OnscreenTV-CAS @ 30 FPS',
+    gamepadRole: 'Независимая интерактивная карта MapUI 854×480 (7.5–30 Гц, тач 1:1 без паузы)',
     fpsTarget: '30 FPS lock · ~28–30 FPS на ранчо · только WUP',
     installPath: 'sd:/install/SlimeRancher_WiiU_NoLog/',
     videoUrl: './media/games/slime-rancher.mp4',
     accentHex: '#FB7185',
     summary:
-      'Порт PC Slime Rancher v1.2.2 на консольный Unity 5.6.5p4 (Unity-master.rpx) со 100% Full-AOT компиляцией (50 719 методов), собственным SIMD-плагином slime_wiiu.rpl на Core 2, 3 786 нативными GX2-шейдерами, WPVS-окклюзией и живой сенсорной картой на GamePad.',
+      'Порт PC Slime Rancher v1.2.2 на консольный Unity 5.6.5p4 (Unity-master.rpx) со 100% Full-AOT компиляцией (50 736 методов), собственным SIMD-плагином slime_wiiu.rpl на Core 2, 4 184 нативными GX2-шейдерами, WPVS-окклюзией, OnscreenTV-CAS и живой сенсорной картой 854×480 на GamePad.',
     highlights: [
-      '100% Full-AOT компиляция (50 719 / 50 719 методов) в 12 .rpl + нативный C/PPC плагин slime_wiiu.rpl с Paired Singles SIMD куллингом на Core 2',
-      'Офлайн-батчинг мира (24 434 → 2 686 батчей, -70 436 лишних объектов), Float16 VBO + Tom Forsyth и Dual-Volume WPVS (12 742 ячеек, отсечение >32% батчей)',
-      '2 821 PS + 965 VS скомпилированы под GX2, вырезаны GrabPass-сливы MEM1, восстановлен Early-Z/Hi-Z + Single-RT Luma-only AMD CAS (720p→648p→576p)',
-      '100% аудио (583/583) в аппаратном GCADPCM (AX DSP 120 МГц, ~0% CPU) + патч вывода звука одновременно на TV и GamePad',
+      '100% Full-AOT компиляция (50 736 / 50 736 методов) в 12 .rpl + нативный C/PPC плагин slime_wiiu.rpl с Paired Singles SIMD куллингом на Core 2',
+      'Офлайн-батчинг мира (26 280 → 2 988 батчей, -23 292 draw calls, -106 570 мёртвых объектов), Float16 VBO + Tom Forsyth и Dual-Volume WPVS (отсечение 31.5% батчей)',
+      '4 184 шейдера GX2 (3 169 PS + 1 015 VS), вырезаны GrabPass-сливы MEM1, восстановлен Early-Z/Hi-Z + OnscreenTV-CAS (720p→648p→576p) и 4-этапная загрузка FastAnimAsyncLoad v45',
+      '100% аудио (583/583) в аппаратном GCADPCM (AX DSP 120 МГц, ~0% CPU), Safe2ndSaveRAM и живая карта 854×480 на GamePad (7.5–30 Гц)',
     ],
     techSolutions: [
       {
         tag: 'FULL-AOT + SIMD RPL',
-        title: '50 719 методов AOT + Core 2 Paired Singles',
+        title: '50 736 методов AOT + Core 2 Paired Singles',
         detail:
-          'IL-перезапись API Unity 2017.1→5.6.5p4 и компиляция всех 50 719 методов в .rpl. Плагин slime_wiiu_nolog.rpl (-DWIIU_NO_LOG) выполняет пространственный куллинг 512 акторов инструкциями psq_l/ps_madd/frsqrte.',
+          'IL-перезапись API Unity 2017.1→5.6.5p4 и компиляция всех 50 736 методов в .rpl. Плагин slime_wiiu_nolog.rpl (-DWIIU_NO_LOG) выполняет пространственный куллинг 512 акторов инструкциями psq_l/ps_madd/frsqrte.',
       },
       {
         tag: 'GX2 + WPVS + CAS',
-        title: '3 786 шейдеров, -21 748 draw calls и PVS v2',
+        title: '4 184 шейдера GX2, -23 292 draw calls и WPVS (31.5%)',
         detail:
-          'Убраны все GrabPass и while(true) fBM-циклы, восстановлен Early-Z (KILL_ENABLE=0), собран WPVS на 12 742 ячеек, Float16 VBO и Single-RT Luma-only AMD CAS (пол 576p; меню в нативных 720p).',
+          '3 169 PS + 1 015 VS под GX2, убраны GrabPass и while(true) fBM-циклы, восстановлен Early-Z (KILL_ENABLE=0), офлайн-батчинг 26 280 → 2 988 (-106 570 мёртвых объектов), WPVS (31.5%), Float16 VBO и OnscreenTV-CAS (пол 576p; меню в нативных 720p).',
       },
       {
         tag: 'AX DSP GCADPCM',
@@ -327,16 +327,16 @@ export const WIIU_PORTS: GamePort[] = [
       },
       {
         tag: 'GAMEPAD MAPUI & RAM',
-        title: 'Сенсорная карта без паузы + укладка в 849 МБ',
+        title: 'Нативная карта 854×480 + FastAnimAsyncLoad v45',
         detail:
-          'Карта на GamePad (рендер по требованию 3–15 Гц, ~0.05 мс GPU, тач изолирован от вакпака). Zero-GC, FastSyncLoad v42, Proxy-Vista farClip и безопасные сохранения /$SAVE.',
+          'Нативная карта 854×480 на GamePad (7.5–30 Гц по требованию, тач изолирован от вакпака). Zero-GC, 4-этапная загрузка FastAnimAsyncLoad v45, Safe2ndSaveRAM, Proxy-Vista farClip и безопасные сохранения /$SAVE.',
       },
     ],
     telemetry: [
-      { label: 'Версия / Title ID', value: 'v42 NoLog · 0005000021000002' },
-      { label: 'Формат', value: 'Только WUP Installer .zip (902 МБ)' },
-      { label: 'Графика', value: 'DRS 720p→576p + Luma CAS · 30 FPS' },
-      { label: 'Верификация', value: '23 .app · AES/TMD/H0–H3/FST PASS' },
+      { label: 'Версия / Title ID', value: 'v45 NoLog · 0005000021000002' },
+      { label: 'Формат', value: 'Только WUP Installer .zip (918 МБ)' },
+      { label: 'Графика', value: 'DRS 720p→576p + OnscreenTV-CAS · 30 FPS' },
+      { label: 'Верификация', value: '22 .app · AES/TMD/H0–H3/FST PASS' },
     ],
     notice:
       'Доступно только в формате WUP Installer (без .wuhb — Unity RPX + 13 .rpl устанавливаются как полноценный тайтл). Распакуйте в sd:/install/SlimeRancher_WiiU_NoLog/ и установите через WUP Installer GX2 или NUSspli (нужен CFW с sigpatches). Тени, SSAO, Bloom и MSAA отключены ради 30 FPS.',
@@ -344,15 +344,15 @@ export const WIIU_PORTS: GamePort[] = [
       serverPath: './downloads/SlimeRancher_WiiU_NoLog-WUP.zip',
       serverFileName: 'SlimeRancher_WiiU_NoLog-WUP.zip',
       cloudFileName: 'SlimeRancher_WiiU_NoLog-WUP.zip',
-      sizeLabel: '902 МБ',
-      releaseTag: 'v42-nolog',
+      sizeLabel: '918 МБ',
+      releaseTag: 'v45-nolog',
       packages: [
         {
           id: 'sr-wup',
           formatLabel: 'Скачать WUP Installer (.zip)',
           shortTag: 'WUP GX2 (NoLog)',
           fileName: 'SlimeRancher_WiiU_NoLog-WUP.zip',
-          sizeLabel: '902 МБ',
+          sizeLabel: '918 МБ',
           installPath: 'sd:/install/SlimeRancher_WiiU_NoLog/',
           primary: true,
         },

@@ -3,7 +3,8 @@ import { useEffect, useRef, useState } from "react";
 import { BookOpen, AppWindowMac } from "lucide-react";
 import { MAC_APPS, WIIU_PORTS, STUDIO_INFO } from "./data/catalog";
 import { updates } from "./data/editorial";
-import { FeaturedPort, GameLibrary, MacLibrary, Journal } from "./Library";
+import { FeaturedProjects } from "./FeaturedProjects";
+import { GameLibrary, MacLibrary, Journal } from "./Library";
 import { PortDetail, MacDetail, Article, LauncherPage } from "./Details";
 import { AsiWinHomeBanner, AsiWinPage, asiwinIcon } from "./AsiWinPage";
 import { ASIWIN_PRESENTATION } from "./data/asiwin-page";
@@ -44,7 +45,7 @@ export default function App() {
   if (path === "home") {
     content = (
       <>
-        <FeaturedPort />
+        <FeaturedProjects />
         <GameLibrary />
         <MacLibrary />
         <div className="asiwin-entry">

@@ -1,10 +1,23 @@
+import {existsSync, readdirSync} from 'node:fs';
+import {join} from 'node:path';
 import {themes as prismThemes} from 'prism-react-renderer';
 import type {Config} from '@docusaurus/types';
 import type * as Preset from '@docusaurus/preset-classic';
 
+const englishDocs = join(__dirname, 'i18n/en/docusaurus-plugin-content-docs/current');
+function hasEnglishDocs(source: string, translated: string): boolean {
+  return readdirSync(source, {withFileTypes: true}).every(entry => {
+    const target = join(translated, entry.name);
+    if (entry.isDirectory()) return hasEnglishDocs(join(source, entry.name), target);
+    return !/\.mdx?$/.test(entry.name) || existsSync(target);
+  });
+}
+const englishAvailable = existsSync(englishDocs) && hasEnglishDocs(join(__dirname, 'docs'), englishDocs);
+const english = process.env.DOCUSAURUS_CURRENT_LOCALE === 'en';
+
 const config: Config = {
-  title: 'Parhelio — Техническая документация',
-  tagline: 'Инженерная база знаний по портам Nintendo Wii U (Cafe OS / GX2) и нативному ПО для Apple Silicon',
+  title: english ? 'Parhelio — Technical documentation' : 'Parhelio — Техническая документация',
+  tagline: english ? 'Engineering documentation for Nintendo Wii U ports and native Apple Silicon software' : 'Инженерная база знаний по портам Nintendo Wii U (Cafe OS / GX2) и нативному ПО для Apple Silicon',
   favicon: 'img/mark.svg',
 
   url: 'https://parhelio.ru',
@@ -15,7 +28,7 @@ const config: Config = {
 
   i18n: {
     defaultLocale: 'ru',
-    locales: ['ru'],
+    locales: englishAvailable ? ['ru', 'en'] : ['ru'],
   },
 
   markdown: {
@@ -86,17 +99,17 @@ const config: Config = {
         {
           type: 'html',
           position: 'left',
-          value: '<a class="navbar__link" href="/#home">Главная</a>',
+          value: `<a class="navbar__link" href="/#home">${english ? 'Home' : 'Главная'}</a>`,
         },
         {
           type: 'html',
           position: 'left',
-          value: '<a class="navbar__link" href="/#games">Игры Wii U</a>',
+          value: `<a class="navbar__link" href="/#games">${english ? 'Wii U games' : 'Игры Wii U'}</a>`,
         },
         {
           type: 'html',
           position: 'left',
-          value: '<a class="navbar__link" href="/#apps">Приложения Mac</a>',
+          value: `<a class="navbar__link" href="/#apps">${english ? 'Mac apps' : 'Приложения Mac'}</a>`,
         },
         {
           type: 'html',
@@ -112,8 +125,9 @@ const config: Config = {
         {
           type: 'html',
           position: 'left',
-          value: '<a class="navbar__link" href="/#updates">Обновления</a>',
+          value: `<a class="navbar__link" href="/#updates">${english ? 'Updates' : 'Обновления'}</a>`,
         },
+        ...(englishAvailable ? [{type: 'localeDropdown' as const, position: 'right' as const}] : []),
         {
           href: 'https://github.com/Nikita56792',
           label: 'GitHub',
@@ -141,8 +155,6 @@ const config: Config = {
           items: [
             {label: 'Epidaurus', to: '/mac/epidaurus/'},
             {label: 'Kraken', to: '/mac/kraken/'},
-            {label: 'Real3D', to: '/mac/real3d/'},
-            {label: 'Fovea', to: '/mac/fovea/'},
             {label: 'AsiWin (Windows 11 ARM64)', to: '/macwin/architecture/'},
           ],
         },

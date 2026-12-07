@@ -4,7 +4,6 @@ pub mod drives;
 pub mod installer;
 pub mod mirrors;
 
-use catalog::Catalog;
 use drives::DriveInfo;
 use installer::{InstallRequest, InstallResult};
 use mirrors::MirrorStatus;
@@ -29,12 +28,7 @@ impl Default for AppState {
 }
 
 #[tauri::command]
-async fn get_catalog() -> Result<Catalog, String> {
-    catalog::fetch_catalog().await
-}
-
-#[tauri::command]
-async fn fetch_catalog() -> Result<Catalog, String> {
+async fn fetch_catalog() -> Vec<serde_json::Value> {
     catalog::fetch_catalog().await
 }
 
@@ -133,7 +127,6 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .manage(AppState::default())
         .invoke_handler(tauri::generate_handler![
-            get_catalog,
             fetch_catalog,
             probe_mirrors,
             list_drives,

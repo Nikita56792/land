@@ -93,6 +93,8 @@ export interface UiStrings {
   backHome: string;
   featuredAction: string;
   featuredSceneAlt: string;
+  featuredProjects: string;
+  featuredAppAction: string;
   portsHeading: string;
   portStatusAria: string;
   filterAll: string;
@@ -152,6 +154,8 @@ const UI_STRINGS: Record<Locale, UiStrings> = {
     notFoundTitle: "Страница не найдена",
     backHome: "На главную",
     featuredAction: "Открыть страницу порта",
+    featuredProjects: "Подборка проектов",
+    featuredAppAction: "Открыть страницу приложения",
     featuredSceneAlt: "Игроки Minecraft на берегу реки между лесом и горами",
     portsHeading: "Каталог портов",
     portStatusAria: "Статус порта",
@@ -212,6 +216,8 @@ const UI_STRINGS: Record<Locale, UiStrings> = {
     notFoundTitle: "Page not found",
     backHome: "Back to home",
     featuredAction: "Open port page",
+    featuredProjects: "Featured projects",
+    featuredAppAction: "View app",
     featuredSceneAlt: "Minecraft players by a river between forest and mountains",
     portsHeading: "Port catalog",
     portStatusAria: "Port status",
@@ -272,6 +278,8 @@ const UI_STRINGS: Record<Locale, UiStrings> = {
     notFoundTitle: "Seite nicht gefunden",
     backHome: "Zur Startseite",
     featuredAction: "Port-Seite öffnen",
+    featuredProjects: "Ausgewählte Projekte",
+    featuredAppAction: "Zur App",
     featuredSceneAlt: "Minecraft-Spieler am Fluss zwischen Wald und Bergen",
     portsHeading: "Port-Katalog",
     portStatusAria: "Port-Status",
@@ -332,6 +340,8 @@ const UI_STRINGS: Record<Locale, UiStrings> = {
     notFoundTitle: "Page introuvable",
     backHome: "Retour à l'accueil",
     featuredAction: "Ouvrir la page du port",
+    featuredProjects: "Projets à découvrir",
+    featuredAppAction: "Voir l’application",
     featuredSceneAlt:
       "Joueurs de Minecraft au bord d'une rivière entre forêt et montagnes",
     portsHeading: "Catalogue des ports",
@@ -393,6 +403,8 @@ const UI_STRINGS: Record<Locale, UiStrings> = {
     notFoundTitle: "Página no encontrada",
     backHome: "Volver al inicio",
     featuredAction: "Abrir página del port",
+    featuredProjects: "Proyectos destacados",
+    featuredAppAction: "Ver aplicación",
     featuredSceneAlt:
       "Jugadores de Minecraft junto a un río entre bosques y montañas",
     portsHeading: "Catálogo de ports",
@@ -454,6 +466,8 @@ const UI_STRINGS: Record<Locale, UiStrings> = {
     notFoundTitle: "ページが見つかりません",
     backHome: "ホームへ戻る",
     featuredAction: "ポートページを開く",
+    featuredProjects: "注目のプロジェクト",
+    featuredAppAction: "アプリの詳細を見る",
     featuredSceneAlt: "森と山に囲まれた川辺の Minecraft プレイヤー",
     portsHeading: "ポート一覧",
     portStatusAria: "ポートの状態",
