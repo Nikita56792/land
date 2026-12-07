@@ -162,7 +162,6 @@ export default function App() {
             {STUDIO_INFO.contactEmail}
           </a>
           <a href={STUDIO_INFO.githubProfileUrl}>GitHub</a>
-          <a href="./old/">{t.legacyVersion}</a>
         </div>
       </footer>
     </>

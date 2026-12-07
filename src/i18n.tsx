@@ -83,7 +83,6 @@ export interface UiStrings {
   launcher: string;
   languageLabel: string;
   supportLabel: string;
-  legacyVersion: string;
   titleHome: string;
   titleGames: string;
   titleApps: string;
@@ -145,7 +144,6 @@ const UI_STRINGS: Record<Locale, UiStrings> = {
     launcher: "Лаунчер",
     languageLabel: "Язык",
     supportLabel: "На кофе и нейросети",
-    legacyVersion: "Старая версия",
     titleHome: "Порты для Wii U и приложения для Mac",
     titleGames: "Каталог портов",
     titleApps: "Приложения для Mac",
@@ -207,7 +205,6 @@ const UI_STRINGS: Record<Locale, UiStrings> = {
     launcher: "Launcher",
     languageLabel: "Language",
     supportLabel: "Support",
-    legacyVersion: "Legacy version",
     titleHome: "Wii U ports and Mac apps",
     titleGames: "Port catalog",
     titleApps: "Mac apps",
@@ -269,7 +266,6 @@ const UI_STRINGS: Record<Locale, UiStrings> = {
     launcher: "Launcher",
     languageLabel: "Sprache",
     supportLabel: "Unterstützen",
-    legacyVersion: "Alte Version",
     titleHome: "Wii U-Ports und Mac-Apps",
     titleGames: "Port-Katalog",
     titleApps: "Mac-Apps",
@@ -331,7 +327,6 @@ const UI_STRINGS: Record<Locale, UiStrings> = {
     launcher: "Lanceur",
     languageLabel: "Langue",
     supportLabel: "Soutenir",
-    legacyVersion: "Ancienne version",
     titleHome: "Portages Wii U et apps Mac",
     titleGames: "Catalogue des ports",
     titleApps: "Apps Mac",
@@ -394,7 +389,6 @@ const UI_STRINGS: Record<Locale, UiStrings> = {
     launcher: "Launcher",
     languageLabel: "Idioma",
     supportLabel: "Apoyar",
-    legacyVersion: "Versión anterior",
     titleHome: "Ports para Wii U y apps para Mac",
     titleGames: "Catálogo de ports",
     titleApps: "Apps para Mac",
@@ -457,7 +451,6 @@ const UI_STRINGS: Record<Locale, UiStrings> = {
     launcher: "ランチャー",
     languageLabel: "言語",
     supportLabel: "支援する",
-    legacyVersion: "旧バージョン",
     titleHome: "Wii U ポートと Mac アプリ",
     titleGames: "ポート一覧",
     titleApps: "Mac アプリ",
