@@ -56,16 +56,6 @@
 .contact-copy-icon {
   opacity: 0.6;
 }
-.contact-copied {
-  margin-left: 4px;
-  padding: 1px 7px;
-  border-radius: 4px;
-  background: #e6f5ee;
-  color: #1f6a4d;
-  font-size: 12px;
-  font-weight: 600;
-  text-decoration: none;
-}
 .contact-email-panel {
   display: flex;
   flex-wrap: wrap;

@@ -161,7 +161,6 @@ export default function App() {
           <SupportLinks label={t.supportLabel} />
           <ContactEmail
             email={STUDIO_INFO.contactEmail}
-            copiedLabel={t.emailCopied}
             openMailLabel={t.openInMail}
             mailAppLabel={t.mailAppLabel}
           />

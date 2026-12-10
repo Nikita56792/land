@@ -4,14 +4,12 @@ import "./support.css";
 
 interface ContactEmailProps {
   email: string;
-  copiedLabel: string;
   openMailLabel: string;
   mailAppLabel: string;
 }
 
 export function ContactEmail({
   email,
-  copiedLabel,
   openMailLabel,
   mailAppLabel,
 }: ContactEmailProps) {
@@ -84,11 +82,6 @@ export function ContactEmail({
         )}
         <span>{email}</span>
         <Copy size={13} className="contact-copy-icon" aria-hidden="true" />
-        {copied && (
-          <span className="contact-copied" role="status">
-            {copiedLabel}
-          </span>
-        )}
       </button>
       {open && (
         <div className="contact-email-panel" aria-label={openMailLabel}>
