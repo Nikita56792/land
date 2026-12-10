@@ -4,18 +4,17 @@ import { ASIWIN_PRESENTATION } from "./data/asiwin-page";
 import { useI18n } from "./i18n";
 
 const topics = ["Wii U", "Mac", "AsiWin"] as const;
-const ports = ["minecraft", "buckshot", "slime"] as const;
+const ports = ["buckshot", "minecraft", "slime", "acnh"] as const;
 const apps = ["epidaurus", "kraken"] as const;
 // Alternate topics each turn, advancing both collections independently.
 const rotation = Array.from(
-  { length: ports.length * apps.length },
+  { length: ports.length },
   (_, round) => [
     ports[round % ports.length],
     apps[round % apps.length],
     "asiwin" as const,
   ],
 ).flat();
-const motionPreference = "(prefers-reduced-motion: reduce)";
 const intervalMs = 14_000;
 const artwork = new URL("./assets/asiwin/insider-blue.webp", import.meta.url)
   .href;
@@ -26,33 +25,26 @@ export function FeaturedProjects() {
   const { t, locale, portNote, appNote } = useI18n();
   const asiwin = ASIWIN_PRESENTATION[locale];
   const [index, setIndex] = useState(0);
-  const [allowMotion, setAllowMotion] = useState(
-    () => !window.matchMedia(motionPreference).matches,
-  );
   const [keyboardFocus, setKeyboardFocus] = useState(false);
-  const [hovered, setHovered] = useState(false);
   const [visible, setVisible] = useState(!document.hidden);
-  const [onScreen, setOnScreen] = useState(false);
+  const [onScreen, setOnScreen] = useState(true);
   const region = useRef<HTMLElement>(null);
 
   useEffect(() => {
-    const preference = window.matchMedia(motionPreference);
-    const respectMotion = () => setAllowMotion(!preference.matches);
     const syncVisibility = () => setVisible(!document.hidden);
-    const observer = new IntersectionObserver(([entry]) =>
-      setOnScreen(entry.isIntersecting),
+    const observer = new IntersectionObserver(
+      ([entry]) => setOnScreen(entry.isIntersecting),
+      { threshold: 0.05 },
     );
-    observer.observe(region.current!);
+    if (region.current) observer.observe(region.current);
     document.addEventListener("visibilitychange", syncVisibility);
-    preference.addEventListener("change", respectMotion);
     return () => {
       observer.disconnect();
       document.removeEventListener("visibilitychange", syncVisibility);
-      preference.removeEventListener("change", respectMotion);
     };
   }, []);
 
-  const rotating = allowMotion && !hovered && !keyboardFocus && visible && onScreen;
+  const rotating = !keyboardFocus && visible && onScreen;
   useEffect(() => {
     if (!rotating) return;
     const timer = window.setTimeout(
@@ -88,6 +80,7 @@ export function FeaturedProjects() {
     minecraft: port("minecraft", "Minecraft", "Wii U Edition"),
     buckshot: port("buckshot", "Buckshot", "Roulette"),
     slime: port("slime", "Slime", "Rancher"),
+    acnh: { ...port("acnh", "Animal Crossing", "New Horizons"), image: "./media/art/gallery/acnh-q10-camp.webp" },
     epidaurus: app("epidaurus", "Epidaurus", "epidaurus-icon.png"),
     kraken: app("kraken", "Kraken", "kraken-disk-map.png"),
     asiwin: {
@@ -104,11 +97,11 @@ export function FeaturedProjects() {
   const project = projects[id];
   const nextImage = projects[rotation[(index + 1) % rotation.length]].image;
   useEffect(() => {
-    if (allowMotion && onScreen && visible) {
+    if (onScreen && visible) {
       const preload = new Image();
       preload.src = nextImage;
     }
-  }, [nextImage, allowMotion, onScreen, visible]);
+  }, [nextImage, onScreen, visible]);
 
   const topic = index % topics.length;
   return (
@@ -116,8 +109,6 @@ export function FeaturedProjects() {
       className="feature"
       ref={region}
       aria-label={t.featuredProjects}
-      onPointerEnter={(event) => setHovered(event.pointerType === "mouse")}
-      onPointerLeave={() => setHovered(false)}
       onFocus={(event) => {
         setKeyboardFocus(event.target.matches(":focus-visible"));
       }}
@@ -130,6 +121,7 @@ export function FeaturedProjects() {
           <div
             className="feature-copy"
             key={key}
+            data-project={key}
             inert={key !== id}
             data-active={key === id}
           >
@@ -180,7 +172,7 @@ export function FeaturedProjects() {
           className="feature-scene"
           src={project.image}
           alt={id === "minecraft" ? t.featuredSceneAlt : ""}
-          fetchPriority={id === "minecraft" ? "high" : "auto"}
+          fetchPriority={id === "buckshot" ? "high" : "auto"}
         />
       </div>
       <span className="feature-announcement" role="status">

@@ -1,4 +1,5 @@
 import { SupportLinks } from "../shared/SupportLinks";
+import { ContactEmail } from "../shared/ContactEmail";
 import { useEffect, useRef, useState } from "react";
 import { BookOpen, AppWindowMac } from "lucide-react";
 import { MAC_APPS, WIIU_PORTS, STUDIO_INFO } from "./data/catalog";
@@ -46,11 +47,11 @@ export default function App() {
     content = (
       <>
         <FeaturedProjects />
-        <GameLibrary />
         <MacLibrary />
         <div className="asiwin-entry">
           <AsiWinHomeBanner />
         </div>
+        <GameLibrary />
         <Journal />
       </>
     );
@@ -158,9 +159,12 @@ export default function App() {
             Parhelio
           </a>
           <SupportLinks label={t.supportLabel} />
-          <a href={"mailto:" + STUDIO_INFO.contactEmail}>
-            {STUDIO_INFO.contactEmail}
-          </a>
+          <ContactEmail
+            email={STUDIO_INFO.contactEmail}
+            copiedLabel={t.emailCopied}
+            openMailLabel={t.openInMail}
+            mailAppLabel={t.mailAppLabel}
+          />
           <a href={STUDIO_INFO.githubProfileUrl}>GitHub</a>
         </div>
       </footer>

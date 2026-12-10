@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-07T20:45:00Z",
+  "updatedAt": "2026-12-10T16:00:24Z",
   "mirrors": [
     {
       "id": "ru",
@@ -124,14 +124,14 @@
       "id": "animal-crossing-nh",
       "slug": "acnh",
       "title": "Animal Crossing: New Horizons",
-      "subtitle": "Static Recomp (Switch AArch64 → Wii U PPC32) · Wave 9",
-      "version": "Wave 9",
+      "subtitle": "Switch v1.0.0 → Wii U · PowerPC32 / GX2",
+      "version": "Wave Q10.5",
       "titleId": "0005000021AC0001",
       "status": "wip",
       "statusLabel": "В разработке",
       "accentHex": "#1BB59B",
-      "coverUrl": "https://parhelio.ru/media/art/acnh-cover.webp",
-      "summary": "Статическая рекомпиляция Switch v1.0.0 (149 716 функций, 4 299 шейдеров GX2, 62 C HLE). Идёт оптимизация и тестирование.",
+      "coverUrl": "https://parhelio.ru/media/art/gallery/acnh-q10-camp.webp",
+      "summary": "Все сцены работают на Wii U, около 21–24 FPS на консоли. Идут финальные проверки. Цель оптимизации — стабильные 24–30 FPS.",
       "packages": []
     }
   ]

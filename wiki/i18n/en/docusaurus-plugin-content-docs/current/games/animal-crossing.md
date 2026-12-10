@@ -1,15 +1,17 @@
 ---
 id: animal-crossing
 title: "Animal Crossing: New Horizons (Wii U) — Static Recompilation AArch64 → PPC32"
-sidebar_label: "Animal Crossing: NH (Wave 9)"
+sidebar_label: "Animal Crossing: NH"
 sidebar_position: 4
-description: "Technical documentation of the static recompilation of Animal Crossing: New Horizons v1.0.0 from Nintendo Switch (ARM64/NVN) to Wii U (PowerPC32/GX2): 149,716 functions, 62 C HLEs, 4,299 shaders, and current Wave 9 bottlenecks."
+description: "Technical documentation of the static recompilation of Animal Crossing: New Horizons v1.0.0 from Nintendo Switch (ARM64/NVN) to Wii U (PowerPC32/GX2): 149,716 functions, 62 C HLEs, 4,299 shaders, and historical Wave 9 measurements."
 ---
 
 # Animal Crossing: New Horizons (Wii U) — Static Recompilation AArch64 → PPC32
 
-:::warning Project Status: Wave 9 (Active Development and Profiling)
-This project is an experimental port of **Animal Crossing: New Horizons v1.0.0** from Nintendo Switch (AArch64 Little-Endian, Maxwell GPU / NVN API) to Nintendo Wii U (PowerPC 750CL Big-Endian, Latte R600 GPU / GX2 API) via **static recompilation** (AArch64 → C → PPC32) paired with a native graphics and audio runtime. At the **Wave 9** milestone, the build boots reliably, passes the boot screen and airport scene, and loads a saved 3D island in Cemu 2.6, and the WUP image passes cryptographic verification; however, performance on the heavy open island remains limited by the single-threaded `AcnhMain` budget (`10–14 FPS` in Cemu), and a full telemetry run on physical Wii U hardware is the next stage.
+:::info Wave Q10.5 · 2026-12-10
+All scenes run on physical Wii U hardware at about **21–24 FPS**, according to console testing. The port currently uses game version **1.0.0**. Final checks include a populated island with 10 villagers and over 500 outdoor items. The goals are a stable **24–30 FPS** and support for the latest game update. The public image is pending.
+
+The technical sections below document Wave 9. Their Cemu measurements belong to that milestone.
 :::
 
 ## 1. Project Specification and Hardware Context

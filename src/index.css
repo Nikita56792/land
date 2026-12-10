@@ -670,10 +670,93 @@ video {
 .specs dd {
   margin: 0;
 }
-.gallery {
+.interface-section {
+  border-top: 1px solid var(--line);
+  padding-top: 26px;
+}
+.interface-gallery {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 20px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr));
+  gap: clamp(16px, 2vw, 28px);
+}
+.interface-shot {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 0;
+  border: 0;
+  text-align: start;
+  background: transparent;
+  color: inherit;
+  cursor: zoom-in;
+}
+.interface-preview {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  background: #f0f0f3;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.interface-preview img {
+  position: absolute;
+  inset: 0;
+  padding: clamp(12px, 1.5vw, 22px);
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.interface-caption {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  font-size: 15px;
+  line-height: 1.45;
+}
+.interface-caption svg {
+  flex-shrink: 0;
+  color: var(--muted);
+}
+.interface-shot:hover .interface-preview {
+  border-color: var(--violet);
+}
+.interface-dialog {
+  padding: 0;
+  max-width: 94vw;
+  max-height: 94dvh;
+  border: 0;
+  border-radius: 9px;
+  color: inherit;
+  background: white;
+}
+.interface-dialog::backdrop { background: rgb(24 23 30 / 78%); }
+.detail .interface-dialog figure { margin: 0; padding: 12px; }
+.interface-dialog img {
+  max-width: min(1250px, 86vw);
+  max-height: 76dvh;
+  margin-inline: auto;
+  object-fit: contain;
+}
+.dialog-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin-bottom: 10px;
+}
+.dialog-toolbar figcaption { margin: 0; }
+.dialog-toolbar button {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 5px;
+  background: #f0f0f3;
+  color: inherit;
+  cursor: pointer;
 }
 .detail figure {
   margin: 14px 0;
@@ -816,8 +899,7 @@ li {
   .games-grid,
   .app-list,
   .detail-hero,
-  .detail-columns,
-  .gallery {
+  .detail-columns {
     grid-template-columns: 1fr;
   }
   .games-grid {
@@ -904,6 +986,18 @@ li {
   width: 71%;
   object-fit: cover;
   object-position: center;
+  -webkit-mask-image: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(0, 0, 0, 0.45) 14%,
+    #000 32%
+  );
+  mask-image: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(0, 0, 0, 0.45) 14%,
+    #000 32%
+  );
 }
 .port-cover:after {
   content: "";
@@ -912,9 +1006,11 @@ li {
   inset: 0;
   background: linear-gradient(
     90deg,
-    var(--port-shadow) 16%,
-    color-mix(in srgb, var(--port-shadow) 94%, transparent) 32%,
-    transparent 75%
+    var(--port-shadow) 0%,
+    var(--port-shadow) 30%,
+    color-mix(in srgb, var(--port-shadow) 88%, transparent) 44%,
+    color-mix(in srgb, var(--port-shadow) 42%, transparent) 62%,
+    transparent 82%
   );
 }
 .cover-copy {
@@ -1117,13 +1213,26 @@ li {
   .port-art {
     width: 82%;
     object-position: 65%;
+    -webkit-mask-image: linear-gradient(
+      90deg,
+      transparent 0%,
+      rgba(0, 0, 0, 0.45) 16%,
+      #000 36%
+    );
+    mask-image: linear-gradient(
+      90deg,
+      transparent 0%,
+      rgba(0, 0, 0, 0.45) 16%,
+      #000 36%
+    );
   }
   .port-cover:after {
     background: linear-gradient(
       90deg,
       var(--port-shadow) 0%,
-      color-mix(in srgb, var(--port-shadow) 88%, transparent) 39%,
-      transparent 100%
+      var(--port-shadow) 22%,
+      color-mix(in srgb, var(--port-shadow) 86%, transparent) 44%,
+      transparent 96%
     );
   }
   .port-cover h1 img {
@@ -1160,13 +1269,26 @@ li {
     width: 100%;
     height: 76%;
     object-position: center top;
+    -webkit-mask-image: linear-gradient(
+      180deg,
+      #000 54%,
+      rgba(0, 0, 0, 0.55) 78%,
+      transparent 100%
+    );
+    mask-image: linear-gradient(
+      180deg,
+      #000 54%,
+      rgba(0, 0, 0, 0.55) 78%,
+      transparent 100%
+    );
   }
   .port-cover:after {
     background: linear-gradient(
       0deg,
-      var(--port-shadow) 8%,
-      color-mix(in srgb, var(--port-shadow) 95%, transparent) 30%,
-      transparent 87%
+      var(--port-shadow) 0%,
+      var(--port-shadow) 26%,
+      color-mix(in srgb, var(--port-shadow) 85%, transparent) 44%,
+      transparent 86%
     );
   }
   .cover-copy {
@@ -1186,8 +1308,47 @@ li {
   .filmstrip button {
     width: 49px;
   }
-  .foot .support-links {
+  .foot .support-links,
+  .foot .contact-email {
     order: 4;
     width: 100%;
   }
+}
+
+.port-acnh .port-gallery .screen {
+  object-fit: cover;
+  background: transparent;
+}
+.feature-media-acnh .feature-scene {
+  object-position: center top;
+}
+.feature-copy[data-project="acnh"] h1 {
+  font-size: clamp(42px, 4.5vw, 72px);
+}
+.app-overview {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  align-items: center;
+  gap: clamp(24px, 4vw, 64px);
+}
+.app-overview .still {
+  display: block;
+  max-height: 390px;
+  object-fit: contain;
+  object-position: left;
+}
+.measure-context {
+  color: var(--muted);
+  line-height: 1.55;
+  margin: 0 0 20px;
+}
+.release-status ul {
+  margin: 0;
+  padding-inline-start: 1.2em;
+}
+.release-status li + li {
+  margin-top: 8px;
+}
+@media (max-width: 760px) {
+  .app-overview { grid-template-columns: 1fr; gap: 8px; }
 }

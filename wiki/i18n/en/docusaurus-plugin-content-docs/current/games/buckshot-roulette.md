@@ -250,6 +250,6 @@ The entire build pipeline—host tests, offline compilation of all `28` `CafeGLS
 :::
 
 :::warning Known Limitations of Build 127 / v55
-- **No Online Multiplayer**: Steam P2P networking and the `Join Game` entry are removed; multiplayer runs strictly as local TV + GamePad play on a single console.
+- Local multiplayer runs on one Wii U using the TV and GamePad. In solo play the Dealer sometimes pauses before picking up certain items at the start of a round. In a local duel the item animation initially shows two items. A four-player mode is planned, with two people taking turns on each screen.
 - **Load Spike & Hardware Verification**: Synchronous transition into `mp_main.layout` can produce a single load-frame hitch of ~`1.55 s`. Host ASan/UBSan checks, Build 118–120 CPU skinning optimizations, and scripted Cemu runs all pass; `VPAD`/`WPAD` rumble, the Wii Remote speaker stream (`3 kHz` Yamaha ADPCM), and sustained `30 FPS` stability in Build 127 / v55 still require validation on physical Wii U hardware with real controllers.
 :::

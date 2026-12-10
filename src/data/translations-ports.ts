@@ -7,6 +7,8 @@ export interface PortLocaleData {
   tvRole: string;
   gamepadRole: string;
   notice?: string;
+  issues?: string[];
+  plan?: string;
   telemetry: { label: string; value: string }[];
   galleryCaptions: string[];
   faq: { q: string; a: string }[];
@@ -14,6 +16,7 @@ export interface PortLocaleData {
 }
 
 export interface AppLocaleData {
+  measurementNote?: string;
   note: string;
   specs: { label: string; value: string }[];
   screenshotCaptions?: string[];
@@ -68,14 +71,18 @@ export const PORT_TRANSLATIONS: Record<
       tvRole: "Player 1 camera (720p→1080p AMD CAS) + dedicated TVOnly audio",
       gamepadRole:
         "Independent Player 2 camera (854×480) + touchscreen + private DRCOnly audio",
+      issues: [
+        "In solo play, the Dealer sometimes pauses briefly before picking up certain items at the start of a round.",
+        "In a local duel, two items appear together at the start of the item animation.",
+      ],
+      plan: "Add four-player local play. Two players will take turns on the TV and two will share the GamePad in turn.",
       telemetry: [
         { label: "Build / Title ID", value: "Build 127 v55 · 000500001337B001" },
         { label: "Formats", value: "Aroma .wuhb (303 MB) · WUP .zip (313 MB)" },
         { label: "Graphics", value: "720p→1080p AMD CAS · 30 FPS · 28 .gsh" },
-        { label: "Languages / Mode", value: "17 languages · SP + local 2P (no online)" },
+        { label: "Languages / Mode", value: "17 languages · SP + local multiplayer (TV + GamePad)" },
       ],
-      notice:
-        "Online multiplayer (Join Game) is disabled — full single-player campaign against the Dealer and local 1v1 (TV + GamePad) are available. .wuhb saves are stored in SD:/save/openbr/.",
+      notice: "Multiplayer runs locally on one Wii U. In a duel, one player uses the TV and the other uses the GamePad. WUHB saves — SD:/save/openbr/.",
       galleryCaptions: [
         "At the table facing the Dealer",
         "12-gauge shells, shotgun, and table items",
@@ -90,7 +97,7 @@ export const PORT_TRANSLATIONS: Record<
         },
         {
           q: "How does Build 127 differ from the PC release?",
-          a: "Alongside the full single-player campaign and all 17 languages, it adds an exclusive local 1v1 mode on a single console (TV = P1, GamePad = P2 with separate cameras, private Magnifying Glass shell inspection, targeted VPAD/WPAD rumble, and split audio). Online multiplayer (Join Game) is disabled; SD:/openbr_render.cfg lets you switch between 720p+CAS, 1080p, and auto.",
+          a: "Alongside the full single-player campaign and all 17 languages, it adds an exclusive local 1v1 mode on a single console (TV = P1, GamePad = P2 with separate cameras, private Magnifying Glass shell inspection, targeted VPAD/WPAD rumble, and split audio). SD:/openbr_render.cfg lets you switch between 720p+CAS, 1080p, and auto.",
         },
         {
           q: "Which controllers are supported?",
@@ -104,17 +111,22 @@ export const PORT_TRANSLATIONS: Record<
       note: "The ranch on the TV, live interactive world map on the GamePad.",
       players: "1 player · TV + GamePad map",
       genre: "Adventure · Ranch",
-      tvRole: "Ranch world 720p→576p DRS + OnscreenTV-CAS @ 30 FPS",
+      tvRole: "Ranch world 720p→576p DRS + OnscreenTV-CAS",
       gamepadRole:
         "Independent native 854×480 MapUI (7.5–30 Hz, 1:1 touch without pausing)",
+      issues: [
+        "In some areas the frame rate drops to 20–26 FPS.",
+        "In a few isolated spots an object’s texture can disappear while its collision remains active.",
+      ],
+      plan: "Update the port from game version 1.2.2 to 1.3.0.",
       telemetry: [
         { label: "Version / Title ID", value: "v45 NoLog · 0005000021000002" },
         { label: "Format", value: "WUP Installer .zip only (918 MB)" },
-        { label: "Graphics", value: "DRS 720p→576p + OnscreenTV-CAS · 30 FPS" },
+        { label: "Graphics", value: "DRS 720p→576p + OnscreenTV-CAS" },
         { label: "Verification", value: "22 .app · AES/TMD/H0–H3/FST PASS" },
       ],
       notice:
-        "Available as WUP Installer only (no .wuhb — Unity RPX + 13 .rpl modules install as a full title). Extract to sd:/install/SlimeRancher_WiiU_NoLog/ and install via WUP Installer GX2 or NUSspli (CFW with sigpatches required). Shadows, SSAO, Bloom, and MSAA are disabled to hold 30 FPS.",
+        "Available as WUP Installer only (no .wuhb — Unity RPX + 13 .rpl modules install as a full title). Extract to sd:/install/SlimeRancher_WiiU_NoLog/ and install via WUP Installer GX2 or NUSspli (CFW with sigpatches required). Shadows, SSAO, Bloom, and MSAA are disabled to target 30 FPS.",
       galleryCaptions: [
         "Pink slimes in a corral and vacpack gameplay",
         "Helper drones and honey slimes on the ranch",
@@ -140,38 +152,30 @@ export const PORT_TRANSLATIONS: Record<
         "Original game: Monomi Park · Full-AOT Unity → Wii U GX2 port: Parhelio / Nikita56792",
     },
     acnh: {
-      note: "Static recompilation from Switch. Wave 9 boots the 3D island.",
+      note: "All scenes run on Wii U. The current build reaches about 21–24 FPS on the console.",
       players: "1 player · TV + Off-TV GamePad",
       genre: "Life simulation · Island",
-      tvRole: "3D island v1.0.0: 5-step DRS 75–100% + AMD CAS + 720p UI",
+      tvRole: "3D DRS 324–576p · AMD CAS · HUD 720p",
       gamepadRole:
         "Hardware Off-TV mirror (854×480) + 1280×720 touchscreen + gyroscope",
+      plan: "Reach a stable 24–30 FPS on Wii U and bring the latest New Horizons update to the port. The current base is version 1.0.0.",
       telemetry: [
-        { label: "Stage / Title ID", value: "Wave 9 · 0005000021AC0001 (WUP-P-ACNH)" },
-        { label: "Loading / Airport", value: "57–60 FPS (loading) · 14.5–20.7 FPS (airport)" },
-        { label: "3D Island (Cemu)", value: "10–14 FPS (peak 24.3) · MEM1 free · fb=0" },
-        { label: "WUP Package / Status", value: "3.6 GB (AES/TMD PASS) · in testing" },
+        { label: "Game version", value: "New Horizons 1.0.0" },
+        { label: "On console", value: "≈21–24 FPS" },
+        { label: "Performance target", value: "24–30 FPS" },
+        { label: "Cafe OS", value: "1 RPX + 12 RPL" },
       ],
-      notice:
-        "In active development and testing (Wave 9): single-threaded AcnhMain budget on the 3D island is being optimized alongside a calibration run of the 3.6 GB WUP package on retail Wii U hardware. The GamePad currently runs in hardware Off-TV Play mode with touchscreen and gyroscope.",
+      notice: "Final checks cover scene transitions and performance on the open island, including a save with 10 villagers and over 500 outdoor items.",
       galleryCaptions: [
-        "Actual acnh-wiiu port running in Cemu 2.6 — 3D title Ver. 1.0.0 (TitleId 0005000021AC0001)",
-        "Actual Wave 9d frame — evening plaza with Tom Nook, campfire, shadows, and dialogue",
-        "Island plaza and villagers (official ACNH screenshot)",
-        "NookPhone interface and touch controls",
-        "Island coastline and fishing",
-        "DIY workbench and item crafting",
-        "Player house and exterior layout",
+        "Celebration outside Resident Services · Official Nintendo screenshot",
+        "Checking in at the Nook Inc. counter · Wave Q10.5 · Cemu",
+        "Meeting Tom Nook in the plaza · Wave Q10.5 · Cemu",
+        "Fishing by the river · Official Nintendo screenshot",
+        "Arrival at the airport pier · Wave Q10.5 · Cemu",
+        "Talking to an island resident · Wave Q10.5 · Cemu",
       ],
       faq: [
-        {
-          q: "Is this a Switch emulator on Wii U or a native port?",
-          a: "It is a native static recompilation (AArch64 → C → PowerPC32 Big-Endian): all 149,716 functions of ACNH v1.0.0 are compiled into native Cafe OS binaries (acnh.rpx + 12 .rpl), 4,299 shaders are translated from Maxwell to Latte R600 GX2, and the 62 heaviest functions are rewritten in native C + Espresso Paired Singles SIMD.",
-        },
-        {
-          q: "What works today and why is there no public build yet?",
-          a: "The 3D island, airport (14.5–20.7 FPS), evening plaza with Tom Nook, saves, and live 48 kHz AX DSP audio all run, and the 3.6 GB WUP package passes crypto verification. Wave 9 is currently focused on speeding up single-threaded AcnhMain on the dense island (currently 10–14 FPS in Cemu) and calibrating on real Wii U hardware.",
-        },
+        { q: "How does the port run on Wii U?", a: "The Switch 1.0.0 code was recompiled for PowerPC into 13 Cafe OS modules. The Wii U GPU uses 4,299 GX2 shader pairs. On the open island distant villagers use simplified animation, while water retains sky and cliff reflections." },
         {
           q: "Is there a separate NookPhone screen on the Wii U GamePad?",
           a: "At this stage the GamePad operates in hardware-downscaled Off-TV Play mode (854×480 via Latte) with calibrated touchscreen input, 6-axis gyroscope, and rumble. A dedicated second-screen NookPhone view is not implemented yet.",
@@ -261,14 +265,18 @@ export const PORT_TRANSLATIONS: Record<
       tvRole: "Kamera für Spieler 1 (720p→1080p AMD CAS) + eigenes TVOnly-Audio",
       gamepadRole:
         "Eigene Perspektive für Spieler 2 (854×480) + Touchscreen + DRCOnly-Audio",
+      issues: [
+        "Im Einzelspiel zögert der Dealer zu Rundenbeginn manchmal kurz, bevor er bestimmte Gegenstände nimmt.",
+        "Im lokalen Duell erscheinen zu Beginn der Gegenstandsanimation zwei Gegenstände gleichzeitig.",
+      ],
+      plan: "Lokales Spiel zu viert ergänzen. Je zwei Personen sollen sich am Fernseher und am GamePad abwechseln.",
       telemetry: [
         { label: "Build / Title ID", value: "Build 127 v55 · 000500001337B001" },
         { label: "Formate", value: "Aroma .wuhb (303 MB) · WUP .zip (313 MB)" },
         { label: "Grafik", value: "720p→1080p AMD CAS · 30 FPS · 28 .gsh" },
-        { label: "Sprachen / Modus", value: "17 Sprachen · SP + lokales 2P (kein Online)" },
+        { label: "Sprachen / Modus", value: "17 Sprachen · SP + lokaler Mehrspieler (TV + GamePad)" },
       ],
-      notice:
-        "Online-Mehrspieler (Join Game) ist deaktiviert — verfügbar sind die komplette Einzelspieler-Kampagne gegen den Dealer und lokales 1v1 (TV + GamePad). .wuhb-Spielstände liegen in SD:/save/openbr/.",
+      notice: "Der Mehrspielermodus läuft lokal auf einer Wii U. Beim Duell spielt eine Person am Fernseher und die andere am GamePad. WUHB-Spielstände — SD:/save/openbr/.",
       galleryCaptions: [
         "Am Spieltisch gegenüber dem Dealer",
         "Schrotpatronen Kaliber 12, Flinte und Gegenstände auf dem Tisch",
@@ -283,7 +291,7 @@ export const PORT_TRANSLATIONS: Record<
         },
         {
           q: "Wie unterscheidet sich Build 127 von der PC-Version?",
-          a: "Zusätzlich zur vollständigen Einzelspieler-Kampagne und allen 17 Sprachen gibt es einen lokalen 1v1-Modus auf einer Konsole (TV = P1, GamePad = P2 mit getrennten Kameras, privater Patronenprüfung per Lupe, gezielter VPAD/WPAD-Vibration und getrenntem Audio). Online-Multiplayer ist deaktiviert; über SD:/openbr_render.cfg lässt sich 720p+CAS / 1080p / auto wählen.",
+          a: "Zusätzlich zur vollständigen Einzelspieler-Kampagne und allen 17 Sprachen gibt es einen lokalen 1v1-Modus auf einer Konsole (TV = P1, GamePad = P2 mit getrennten Kameras, privater Patronenprüfung per Lupe, gezielter VPAD/WPAD-Vibration und getrenntem Audio). Über SD:/openbr_render.cfg lässt sich 720p+CAS / 1080p / auto wählen.",
         },
         {
           q: "Welche Controller werden unterstützt?",
@@ -297,17 +305,22 @@ export const PORT_TRANSLATIONS: Record<
       note: "Die Ranch auf dem Fernseher, interaktive Weltkarte auf dem GamePad.",
       players: "1 Spieler · TV + GamePad-Karte",
       genre: "Abenteuer · Ranch",
-      tvRole: "Ranch-Welt 720p→576p DRS + OnscreenTV-CAS @ 30 FPS",
+      tvRole: "Ranch-Welt 720p→576p DRS + OnscreenTV-CAS",
       gamepadRole:
         "Unabhängige native 854×480 MapUI (7,5–30 Hz, 1:1-Touch ohne Spielpause)",
+      issues: [
+        "In einzelnen Bereichen sinkt die Bildrate auf 20–26 FPS.",
+        "An vereinzelten Stellen kann die Textur eines Objekts fehlen, während die Kollision weiter funktioniert.",
+      ],
+      plan: "Den Port von Spielversion 1.2.2 auf 1.3.0 aktualisieren.",
       telemetry: [
         { label: "Version / Title ID", value: "v45 NoLog · 0005000021000002" },
         { label: "Format", value: "Nur WUP Installer .zip (918 MB)" },
-        { label: "Grafik", value: "DRS 720p→576p + OnscreenTV-CAS · 30 FPS" },
+        { label: "Grafik", value: "DRS 720p→576p + OnscreenTV-CAS" },
         { label: "Prüfung", value: "22 .app · AES/TMD/H0–H3/FST PASS" },
       ],
       notice:
-        "Nur als WUP Installer verfügbar (kein .wuhb — Unity RPX + 13 .rpl werden als regulärer Titel installiert). Nach sd:/install/SlimeRancher_WiiU_NoLog/ entpacken und mit WUP Installer GX2 oder NUSspli installieren (CFW mit Sigpatches erforderlich). Schatten, SSAO, Bloom und MSAA sind für stabile 30 FPS deaktiviert.",
+        "Nur als WUP Installer verfügbar (kein .wuhb — Unity RPX + 13 .rpl werden als regulärer Titel installiert). Nach sd:/install/SlimeRancher_WiiU_NoLog/ entpacken und mit WUP Installer GX2 oder NUSspli installieren (CFW mit Sigpatches erforderlich). Schatten, SSAO, Bloom und MSAA sind für das Ziel von 30 FPS deaktiviert.",
       galleryCaptions: [
         "Pink-Slimes im Gehege und Vacpack im Einsatz",
         "Helferdrohnen und Honig-Slimes auf der Ranch",
@@ -333,38 +346,30 @@ export const PORT_TRANSLATIONS: Record<
         "Originalspiel: Monomi Park · Full-AOT Unity → Wii U GX2 Port: Parhelio / Nikita56792",
     },
     acnh: {
-      note: "Statische Rekompilierung von Switch. Wave 9 startet die 3D-Insel.",
+      note: "Alle Szenen laufen auf der Wii U. Der aktuelle Build erreicht auf der Konsole etwa 21–24 FPS.",
       players: "1 Spieler · TV + Off-TV GamePad",
       genre: "Lebenssimulation · Insel",
-      tvRole: "3D-Insel v1.0.0: 5-stufiges DRS 75–100 % + AMD CAS + 720p-UI",
+      tvRole: "3D DRS 324–576p · AMD CAS · HUD 720p",
       gamepadRole:
         "Hardware-Off-TV-Spiegel (854×480) + 1280×720-Touchscreen + Gyroskop",
+      plan: "Stabile 24–30 FPS auf der Wii U erreichen und das neueste New-Horizons-Update übernehmen. Der Port basiert derzeit auf Version 1.0.0.",
       telemetry: [
-        { label: "Stand / Title ID", value: "Wave 9 · 0005000021AC0001 (WUP-P-ACNH)" },
-        { label: "Laden / Flughafen", value: "57–60 FPS (Laden) · 14.5–20.7 FPS (Flughafen)" },
-        { label: "3D-Insel (Cemu)", value: "10–14 FPS (Peak 24.3) · MEM1 free · fb=0" },
-        { label: "WUP-Paket / Status", value: "3.6 GB (AES/TMD PASS) · im Test" },
+        { label: "Spielversion", value: "New Horizons 1.0.0" },
+        { label: "Auf der Konsole", value: "≈21–24 FPS" },
+        { label: "Leistungsziel", value: "24–30 FPS" },
+        { label: "Cafe OS", value: "1 RPX + 12 RPL" },
       ],
-      notice:
-        "In aktiver Entwicklung und Erprobung (Wave 9): Das Single-Thread-Budget von AcnhMain auf der 3D-Insel wird optimiert, parallel wird der Kalibrierungslauf des 3,6-GB-WUP-Pakets auf echter Wii U-Hardware vorbereitet. Das GamePad arbeitet aktuell im Hardware-Off-TV-Modus mit Touchscreen und Gyroskop.",
+      notice: "Die letzten Tests prüfen Szenenwechsel und die Leistung auf der Insel, auch mit einem Spielstand mit 10 Bewohnern und über 500 Gegenständen im Freien.",
       galleryCaptions: [
-        "Realer Start von acnh-wiiu in Cemu 2.6 — 3D-Titel Ver. 1.0.0 (TitleId 0005000021AC0001)",
-        "Reales Frame aus Wave 9d — Abendplatz mit Tom Nook, Lagerfeuer, Schatten und Dialog",
-        "Inselplatz und Bewohner (offizieller ACNH-Screenshot)",
-        "NookPhone-Oberfläche und Touch-Steuerung",
-        "Inselküste beim Angeln",
-        "Basteltisch und Gegenstands-Crafting",
-        "Spielerhaus und Grundstücksgestaltung",
+        "Feier vor dem Servicecenter · Offizieller Nintendo-Screenshot",
+        "Anmeldung am Schalter von Nook Inc. · Wave Q10.5 · Cemu",
+        "Treffen mit Tom Nook auf dem Festplatz · Wave Q10.5 · Cemu",
+        "Angeln am Fluss · Offizieller Nintendo-Screenshot",
+        "Ankunft am Flughafensteg · Wave Q10.5 · Cemu",
+        "Gespräch mit einer Inselbewohnerin · Wave Q10.5 · Cemu",
       ],
       faq: [
-        {
-          q: "Ist das ein Switch-Emulator auf der Wii U oder ein nativer Port?",
-          a: "Es ist eine native statische Rekompilierung (AArch64 → C → PowerPC32 Big-Endian): Alle 149.716 Funktionen von ACNH v1.0.0 werden in native Cafe-OS-Binärdateien (acnh.rpx + 12 .rpl) kompiliert, 4.299 Shader von Maxwell nach Latte R600 GX2 übersetzt und die 62 rechenintensivsten Funktionen in nativem C + Espresso Paired Singles SIMD neu umgesetzt.",
-        },
-        {
-          q: "Was funktioniert bereits und warum gibt es noch keinen öffentlichen Download?",
-          a: "3D-Insel, Flughafen (14,5–20,7 FPS), Abendplatz mit Tom Nook, Spielstände und 48-kHz-AX-DSP-Audio laufen bereits; das 3,6-GB-WUP-Paket ist kryptografisch verifiziert. In Wave 9 stehen die Beschleunigung des Single-Thread-AcnhMain auf der dichten Insel (derzeit 10–14 FPS in Cemu) und Hardware-Tests an.",
-        },
+        { q: "Wie läuft der Port auf der Wii U?", a: "Der Switch-Code von Version 1.0.0 wurde für PowerPC in 13 Cafe-OS-Module übersetzt. Die Wii U nutzt 4.299 GX2-Shaderpaare. Auf der Insel werden entfernte Bewohner vereinfacht animiert, während das Wasser Himmel und Klippen spiegelt." },
         {
           q: "Gibt es einen eigenen NookPhone-Bildschirm auf dem GamePad?",
           a: "Derzeit arbeitet das GamePad im hardwareseitig herunterskalierten Off-TV-Modus (854×480 über Latte) mit kalibriertem Touchscreen, 6-Achsen-Gyroskop und Vibration. Ein separater zweiter NookPhone-Screen ist noch nicht umgesetzt.",
@@ -454,14 +459,18 @@ export const PORT_TRANSLATIONS: Record<
       tvRole: "Caméra Joueur 1 (720p→1080p AMD CAS) + audio dédié TVOnly",
       gamepadRole:
         "Angle indépendant Joueur 2 (854×480) + tactile + audio privé DRCOnly",
+      issues: [
+        "En solo, le Dealer marque parfois une courte pause avant de prendre certains objets en début de manche.",
+        "En duel local, deux objets apparaissent ensemble au début de l’animation de distribution.",
+      ],
+      plan: "Ajouter le jeu local à quatre. Deux personnes joueront à tour de rôle sur le téléviseur et deux autres sur le GamePad.",
       telemetry: [
         { label: "Build / Title ID", value: "Build 127 v55 · 000500001337B001" },
         { label: "Formats", value: "Aroma .wuhb (303 MB) · WUP .zip (313 MB)" },
         { label: "Graphismes", value: "720p→1080p AMD CAS · 30 FPS · 28 .gsh" },
-        { label: "Langues / Mode", value: "17 langues · Solo + 2P local (hors ligne)" },
+        { label: "Langues / Mode", value: "17 langues · Solo + multijoueur local (TV + GamePad)" },
       ],
-      notice:
-        "Le multijoueur en ligne (Join Game) est désactivé — la campagne solo complète contre le Dealer et le 1v1 local (TV + GamePad) sont disponibles. Les sauvegardes .wuhb sont écrites dans SD:/save/openbr/.",
+      notice: "Le multijoueur se joue sur une seule Wii U. En duel, une personne utilise le téléviseur et l’autre le GamePad. Sauvegardes WUHB — SD:/save/openbr/.",
       galleryCaptions: [
         "À la table de jeu face au Dealer",
         "Cartouches calibre 12, fusil et objets sur la table",
@@ -476,7 +485,7 @@ export const PORT_TRANSLATIONS: Record<
         },
         {
           q: "En quoi Build 127 diffère-t-il de la version PC ?",
-          a: "En plus de la campagne solo complète et des 17 langues, il ajoute un mode PvP local 1v1 exclusif sur une seule console (TV = P1, GamePad = P2 avec caméras séparées, inspection privée de la cartouche à la Loupe, vibrations ciblées VPAD/WPAD et audio séparé). Le mode en ligne est désactivé ; SD:/openbr_render.cfg permet de basculer entre 720p+CAS, 1080p et auto.",
+          a: "En plus de la campagne solo complète et des 17 langues, il ajoute un mode PvP local 1v1 exclusif sur une seule console (TV = P1, GamePad = P2 avec caméras séparées, inspection privée de la cartouche à la Loupe, vibrations ciblées VPAD/WPAD et audio séparé). SD:/openbr_render.cfg permet de basculer entre 720p+CAS, 1080p et auto.",
         },
         {
           q: "Quelles manettes sont prises en charge ?",
@@ -490,17 +499,22 @@ export const PORT_TRANSLATIONS: Record<
       note: "Le ranch sur la TV, la carte tactile interactive sur le GamePad.",
       players: "1 joueur · TV + carte GamePad",
       genre: "Aventure · Ranch",
-      tvRole: "Monde du ranch 720p→576p DRS + OnscreenTV-CAS @ 30 FPS",
+      tvRole: "Monde du ranch 720p→576p DRS + OnscreenTV-CAS",
       gamepadRole:
         "Carte interactive MapUI native 854×480 (7,5–30 Hz, tactile 1:1 sans pause)",
+      issues: [
+        "Dans certaines zones, la fréquence descend à 20–26 images/s.",
+        "À de rares endroits, la texture d’un objet peut disparaître alors que sa collision reste active.",
+      ],
+      plan: "Faire passer le port de la version 1.2.2 du jeu à la version 1.3.0.",
       telemetry: [
         { label: "Version / Title ID", value: "v45 NoLog · 0005000021000002" },
         { label: "Format", value: "WUP Installer .zip uniquement (918 MB)" },
-        { label: "Graphismes", value: "DRS 720p→576p + OnscreenTV-CAS · 30 FPS" },
+        { label: "Graphismes", value: "DRS 720p→576p + OnscreenTV-CAS" },
         { label: "Vérification", value: "22 .app · AES/TMD/H0–H3/FST PASS" },
       ],
       notice:
-        "Disponible uniquement au format WUP Installer (pas de .wuhb — Unity RPX + 13 modules .rpl s'installent comme un titre complet). Extrayez dans sd:/install/SlimeRancher_WiiU_NoLog/ et installez via WUP Installer GX2 ou NUSspli (CFW avec sigpatches requis). Ombres, SSAO, Bloom et MSAA sont désactivés pour maintenir 30 FPS.",
+        "Disponible uniquement au format WUP Installer (pas de .wuhb — Unity RPX + 13 modules .rpl s'installent comme un titre complet). Extrayez dans sd:/install/SlimeRancher_WiiU_NoLog/ et installez via WUP Installer GX2 ou NUSspli (CFW avec sigpatches requis). Ombres, SSAO, Bloom et MSAA sont désactivés pour viser 30 FPS.",
       galleryCaptions: [
         "Slimes roses dans un enclos et utilisation du Vacpack",
         "Drones assistants et slimes miel au ranch",
@@ -526,38 +540,30 @@ export const PORT_TRANSLATIONS: Record<
         "Jeu original : Monomi Park · Portage Full-AOT Unity → Wii U GX2 : Parhelio / Nikita56792",
     },
     acnh: {
-      note: "Recompilation statique depuis Switch. Wave 9 lance l'île 3D.",
+      note: "Toutes les scènes tournent sur Wii U, à environ 21–24 images/s sur console.",
       players: "1 joueur · TV + GamePad Off-TV",
       genre: "Simulation de vie · Île",
-      tvRole: "Île 3D v1.0.0 : DRS 5 paliers 75–100 % + AMD CAS + UI 720p",
+      tvRole: "3D DRS 324–576p · AMD CAS · HUD 720p",
       gamepadRole:
         "Miroir matériel Off-TV (854×480) + tactile 1280×720 + gyroscope",
+      plan: "Stabiliser le jeu entre 24 et 30 images/s sur Wii U et intégrer la dernière mise à jour de New Horizons. Le port repose actuellement sur la version 1.0.0.",
       telemetry: [
-        { label: "Étape / Title ID", value: "Wave 9 · 0005000021AC0001 (WUP-P-ACNH)" },
-        { label: "Chargement / Aéroport", value: "57–60 FPS (chargement) · 14.5–20.7 FPS (aéroport)" },
-        { label: "Île 3D (Cemu)", value: "10–14 FPS (pic 24.3) · MEM1 free · fb=0" },
-        { label: "Paquet WUP / Statut", value: "3.6 GB (AES/TMD PASS) · en test" },
+        { label: "Version du jeu", value: "New Horizons 1.0.0" },
+        { label: "Sur console", value: "≈21–24 FPS" },
+        { label: "Objectif de performance", value: "24–30 FPS" },
+        { label: "Cafe OS", value: "1 RPX + 12 RPL" },
       ],
-      notice:
-        "En développement et tests actifs (Wave 9) : optimisation du budget mono-thread AcnhMain sur l'île 3D et préparation de l'essai de calibration du paquet WUP (3,6 Go) sur Wii U réelle. Le GamePad fonctionne actuellement en mode Off-TV matériel avec tactile et gyroscope.",
+      notice: "Les dernières vérifications portent sur les transitions et les performances de l’île, avec notamment une sauvegarde de 10 habitants et plus de 500 objets en extérieur.",
       galleryCaptions: [
-        "Lancement réel d'acnh-wiiu dans Cemu 2.6 — écran-titre 3D Ver. 1.0.0 (TitleId 0005000021AC0001)",
-        "Image réelle Wave 9d — place en soirée avec Tom Nook, feu de camp, ombres et dialogue",
-        "Place de l'île et habitants (capture officielle ACNH)",
-        "Interface NookPhone et commandes tactiles",
-        "Rivage de l'île et pêche",
-        "Établi de bricolage et fabrication d'objets",
-        "Maison du joueur et aménagement extérieur",
+        "Fête devant le bureau des résidents · Capture officielle Nintendo",
+        "Enregistrement au comptoir de Nook Inc. · Wave Q10.5 · Cemu",
+        "Rencontre avec Tom Nook sur la place · Wave Q10.5 · Cemu",
+        "Pêche au bord de la rivière · Capture officielle Nintendo",
+        "Arrivée au ponton de l’aéroport · Wave Q10.5 · Cemu",
+        "Conversation avec une habitante de l’île · Wave Q10.5 · Cemu",
       ],
       faq: [
-        {
-          q: "Est-ce un émulateur Switch sur Wii U ou un portage natif ?",
-          a: "C'est une recompilation statique native (AArch64 → C → PowerPC32 Big-Endian) : les 149 716 fonctions d'ACNH v1.0.0 sont compilées en binaires Cafe OS natifs (acnh.rpx + 12 .rpl), 4 299 shaders sont traduits de Maxwell vers Latte R600 GX2 et les 62 fonctions les plus lourdes sont réécrites en C natif + SIMD Espresso Paired Singles.",
-        },
-        {
-          q: "Qu'est-ce qui fonctionne déjà et pourquoi le build n'est-il pas encore public ?",
-          a: "L'île 3D, l'aéroport (14,5–20,7 FPS), la place du soir avec Tom Nook, les sauvegardes et l'audio AX DSP 48 kHz fonctionnent déjà, et le WUP de 3,6 Go passe la vérification cryptographique. Wave 9 vise à accélérer AcnhMain sur l'île dense (10–14 FPS actuels sous Cemu) et à calibrer sur console réelle.",
-        },
+        { q: "Comment le port fonctionne-t-il sur Wii U ?", a: "Le code Switch 1.0.0 a été recompilé pour PowerPC en 13 modules Cafe OS. Le GPU utilise 4 299 paires de shaders GX2. Sur l’île, les animations des habitants éloignés sont simplifiées et l’eau conserve les reflets du ciel et des falaises." },
         {
           q: "Y a-t-il un écran NookPhone dédié sur le Wii U GamePad ?",
           a: "À ce stade, le GamePad utilise le miroir matériel Off-TV Play (854×480 via Latte) avec tactile calibré, gyroscope 6 axes et vibrations. Un second écran NookPhone indépendant n'est pas encore implémenté.",
@@ -647,14 +653,18 @@ export const PORT_TRANSLATIONS: Record<
       tvRole: "Cámara del Jugador 1 (720p→1080p AMD CAS) + audio exclusivo TVOnly",
       gamepadRole:
         "Ángulo propio del Jugador 2 (854×480) + pantalla táctil + audio privado DRCOnly",
+      issues: [
+        "En solitario, el Crupier a veces tarda un instante en recoger ciertos objetos al principio de la ronda.",
+        "En el duelo local aparecen dos objetos a la vez al inicio de la animación de reparto.",
+      ],
+      plan: "Añadir juego local para cuatro. Dos personas se turnarán en el televisor y otras dos en el GamePad.",
       telemetry: [
         { label: "Build / Title ID", value: "Build 127 v55 · 000500001337B001" },
         { label: "Formatos", value: "Aroma .wuhb (303 MB) · WUP .zip (313 MB)" },
         { label: "Gráficos", value: "720p→1080p AMD CAS · 30 FPS · 28 .gsh" },
-        { label: "Idiomas / Modo", value: "17 idiomas · 1P + 2P local (sin online)" },
+        { label: "Idiomas / Modo", value: "17 idiomas · 1P + multijugador local (TV + GamePad)" },
       ],
-      notice:
-        "El multijugador en línea (Join Game) está desactivado — están disponibles la campaña completa contra el Crupier y el 1v1 local (TV + GamePad). Las partidas de .wuhb se guardan en SD:/save/openbr/.",
+      notice: "El multijugador es local en una sola Wii U. En un duelo, una persona usa el televisor y la otra el GamePad. Partidas WUHB — SD:/save/openbr/.",
       galleryCaptions: [
         "En la mesa frente al Crupier",
         "Cartuchos calibre 12, escopeta y objetos sobre la mesa",
@@ -669,7 +679,7 @@ export const PORT_TRANSLATIONS: Record<
         },
         {
           q: "¿En qué se diferencia Build 127 de la versión de PC?",
-          a: "Además de la campaña individual completa y los 17 idiomas, añade un modo local 1v1 exclusivo en una sola consola (TV = P1, GamePad = P2 con cámaras separadas, inspección privada del cartucho con la Lupa, vibración dirigida VPAD/WPAD y audio separado). El online está desactivado; SD:/openbr_render.cfg permite elegir 720p+CAS, 1080p o auto.",
+          a: "Además de la campaña individual completa y los 17 idiomas, añade un modo local 1v1 exclusivo en una sola consola (TV = P1, GamePad = P2 con cámaras separadas, inspección privada del cartucho con la Lupa, vibración dirigida VPAD/WPAD y audio separado). SD:/openbr_render.cfg permite elegir 720p+CAS, 1080p o auto.",
         },
         {
           q: "¿Qué mandos son compatibles?",
@@ -683,17 +693,22 @@ export const PORT_TRANSLATIONS: Record<
       note: "El rancho en la TV y un mapa táctil interactivo en el GamePad.",
       players: "1 jugador · TV + mapa en GamePad",
       genre: "Aventura · Rancho",
-      tvRole: "Mundo del rancho 720p→576p DRS + OnscreenTV-CAS @ 30 FPS",
+      tvRole: "Mundo del rancho 720p→576p DRS + OnscreenTV-CAS",
       gamepadRole:
         "Mapa interactivo MapUI nativo 854×480 (7,5–30 Hz, táctil 1:1 sin pausa)",
+      issues: [
+        "En algunas zonas la frecuencia baja a 20–26 FPS.",
+        "En puntos aislados puede desaparecer la textura de un objeto aunque se conserve su colisión.",
+      ],
+      plan: "Actualizar el port de la versión 1.2.2 del juego a la 1.3.0.",
       telemetry: [
         { label: "Versión / Title ID", value: "v45 NoLog · 0005000021000002" },
         { label: "Formato", value: "Solo WUP Installer .zip (918 MB)" },
-        { label: "Gráficos", value: "DRS 720p→576p + OnscreenTV-CAS · 30 FPS" },
+        { label: "Gráficos", value: "DRS 720p→576p + OnscreenTV-CAS" },
         { label: "Verificación", value: "22 .app · AES/TMD/H0–H3/FST PASS" },
       ],
       notice:
-        "Disponible solo en formato WUP Installer (sin .wuhb — Unity RPX + 13 módulos .rpl se instalan como título completo). Extrae en sd:/install/SlimeRancher_WiiU_NoLog/ e instala mediante WUP Installer GX2 o NUSspli (requiere CFW con sigpatches). Sombras, SSAO, Bloom y MSAA están desactivados para sostener 30 FPS.",
+        "Disponible solo en formato WUP Installer (sin .wuhb — Unity RPX + 13 módulos .rpl se instalan como título completo). Extrae en sd:/install/SlimeRancher_WiiU_NoLog/ e instala mediante WUP Installer GX2 o NUSspli (requiere CFW con sigpatches). Sombras, SSAO, Bloom y MSAA están desactivados con un objetivo de 30 FPS.",
       galleryCaptions: [
         "Slimes rosas en el corral y uso del vacpack",
         "Drones ayudantes y slimes miel en el rancho",
@@ -719,38 +734,30 @@ export const PORT_TRANSLATIONS: Record<
         "Juego original: Monomi Park · Port Full-AOT Unity → Wii U GX2: Parhelio / Nikita56792",
     },
     acnh: {
-      note: "Recompilación estática desde Switch. Wave 9 arranca la isla 3D.",
+      note: "Todas las escenas funcionan en Wii U a unos 21–24 FPS en la consola.",
       players: "1 jugador · TV + GamePad Off-TV",
       genre: "Simulación de vida · Isla",
-      tvRole: "Isla 3D v1.0.0: DRS de 5 niveles 75–100 % + AMD CAS + UI 720p",
+      tvRole: "3D DRS 324–576p · AMD CAS · HUD 720p",
       gamepadRole:
         "Espejo por hardware Off-TV (854×480) + táctil 1280×720 + giroscopio",
+      plan: "Estabilizar el juego en 24–30 FPS en Wii U e incorporar la última actualización de New Horizons. La base actual es la versión 1.0.0.",
       telemetry: [
-        { label: "Fase / Title ID", value: "Wave 9 · 0005000021AC0001 (WUP-P-ACNH)" },
-        { label: "Carga / Aeropuerto", value: "57–60 FPS (carga) · 14.5–20.7 FPS (aeropuerto)" },
-        { label: "Isla 3D (Cemu)", value: "10–14 FPS (pico 24.3) · MEM1 free · fb=0" },
-        { label: "Paquete WUP / Estado", value: "3.6 GB (AES/TMD PASS) · en pruebas" },
+        { label: "Versión del juego", value: "New Horizons 1.0.0" },
+        { label: "En consola", value: "≈21–24 FPS" },
+        { label: "Objetivo de rendimiento", value: "24–30 FPS" },
+        { label: "Cafe OS", value: "1 RPX + 12 RPL" },
       ],
-      notice:
-        "En desarrollo y pruebas activas (Wave 9): se optimiza el presupuesto monohilo de AcnhMain en la isla 3D y se prepara la prueba de calibración del paquete WUP (3.6 GB) en una Wii U física. El GamePad funciona actualmente en modo Off-TV por hardware con pantalla táctil y giroscopio.",
+      notice: "Las pruebas finales cubren las transiciones y el rendimiento en la isla, incluida una partida con 10 vecinos y más de 500 objetos al aire libre.",
       galleryCaptions: [
-        "Ejecución real de acnh-wiiu en Cemu 2.6 — pantalla de título 3D Ver. 1.0.0 (TitleId 0005000021AC0001)",
-        "Fotograma real de Wave 9d — plaza nocturna con Tom Nook, hoguera, sombras y diálogo",
-        "Plaza de la isla y vecinos (captura oficial de ACNH)",
-        "Interfaz de NookPhone y control táctil",
-        "Costa de la isla y pesca",
-        "Banco de bricolaje y fabricación de objetos",
-        "Casa del jugador y diseño exterior",
+        "Celebración frente a la oficina de gestión vecinal · Captura oficial de Nintendo",
+        "Registro en el mostrador de Nook Inc. · Wave Q10.5 · Cemu",
+        "Encuentro con Tom Nook en la plaza · Wave Q10.5 · Cemu",
+        "Pesca en el río · Captura oficial de Nintendo",
+        "Llegada al muelle del aeródromo · Wave Q10.5 · Cemu",
+        "Conversación con una vecina de la isla · Wave Q10.5 · Cemu",
       ],
       faq: [
-        {
-          q: "¿Es un emulador de Switch en Wii U o un port nativo?",
-          a: "Es una recompilación estática nativa (AArch64 → C → PowerPC32 Big-Endian): las 149 716 funciones de ACNH v1.0.0 se compilan a binarios nativos de Cafe OS (acnh.rpx + 12 .rpl), 4 299 shaders se traducen de Maxwell a Latte R600 GX2 y las 62 funciones más pesadas se reescriben en C nativo + SIMD Espresso Paired Singles.",
-        },
-        {
-          q: "¿Qué funciona ya y por qué aún no hay descarga pública?",
-          a: "Ya funcionan la isla 3D, el aeropuerto (14.5–20.7 FPS), la plaza nocturna con Tom Nook, el guardado y el audio AX DSP de 48 kHz; el paquete WUP de 3.6 GB pasa la verificación criptográfica. Wave 9 se centra en acelerar AcnhMain en la isla densa (10–14 FPS en Cemu) y calibrar en consola real.",
-        },
+        { q: "¿Cómo funciona el port en Wii U?", a: "El código de Switch 1.0.0 se recompiló para PowerPC en 13 módulos de Cafe OS. La GPU usa 4299 pares de shaders GX2. En la isla se simplifican las animaciones de vecinos lejanos y el agua conserva los reflejos del cielo y los acantilados." },
         {
           q: "¿Hay una pantalla separada de NookPhone en el Wii U GamePad?",
           a: "En esta etapa el GamePad trabaja en espejo Off-TV por hardware (854×480 mediante Latte) con pantalla táctil calibrada, giroscopio de 6 ejes y vibración. Todavía no existe una segunda pantalla independiente para NookPhone.",
@@ -840,14 +847,18 @@ export const PORT_TRANSLATIONS: Record<
       tvRole: "プレイヤー1カメラ（720p→1080p AMD CAS）+ 専用 TVOnly 音声",
       gamepadRole:
         "プレイヤー2専用視点（854×480）+ タッチ操作 + 個別 DRCOnly 音声",
+      issues: [
+        "一人プレイでは、ラウンド開始時にディーラーが一部のアイテムを取る前に少し間が空くことがあります。",
+        "ローカル対戦では、配布アニメーションの冒頭にアイテムが2個同時に表示されます。",
+      ],
+      plan: "4人ローカル対戦に対応する予定です。テレビとGamePadをそれぞれ2人が交代で使います。",
       telemetry: [
         { label: "ビルド / Title ID", value: "Build 127 v55 · 000500001337B001" },
         { label: "配布形式", value: "Aroma .wuhb (303 MB) · WUP .zip (313 MB)" },
         { label: "グラフィックス", value: "720p→1080p AMD CAS · 30 FPS · 28 .gsh" },
-        { label: "言語 / モード", value: "17言語 · 1P + ローカル2P（オンライン非対応）" },
+        { label: "言語 / モード", value: "17言語 · 1P + ローカル対戦（TV + GamePad）" },
       ],
-      notice:
-        "オンラインマルチプレイ（Join Game）は無効です。ディーラーとのシングルプレイ全編とローカル1v1（TV + GamePad）に対応しています。.wuhb のセーブは SD:/save/openbr/ に保存されます。",
+      notice: "対戦はWii U 1台で遊べます。一人はテレビ、もう一人はGamePadを使います。 WUHBセーブ先 — SD:/save/openbr/.",
       galleryCaptions: [
         "ディーラーと向かい合うゲームテーブル",
         "12ゲージ弾、ショットガン、テーブル上のアイテム",
@@ -862,7 +873,7 @@ export const PORT_TRANSLATIONS: Record<
         },
         {
           q: "Build 127 は PC 版とどう違いますか？",
-          a: "シングルプレイ全編と全17言語に加え、1台の Wii U で遊ぶローカル 1v1 対戦（TV = P1、GamePad = P2、カメラ分離・虫眼鏡の非公開確認・VPAD/WPAD 個別振動・音声分離）を追加しています。オンライン対戦は無効で、SD:/openbr_render.cfg から 720p+CAS / 1080p / auto を切り替え可能です。",
+          a: "シングルプレイ全編と全17言語に加え、1台の Wii U で遊ぶローカル 1v1 対戦（TV = P1、GamePad = P2、カメラ分離・虫眼鏡の非公開確認・VPAD/WPAD 個別振動・音声分離）を追加しています。SD:/openbr_render.cfg から 720p+CAS / 1080p / auto を切り替え可能です。",
         },
         {
           q: "どのコントローラーに対応していますか？",
@@ -876,13 +887,18 @@ export const PORT_TRANSLATIONS: Record<
       note: "テレビに牧場、GamePadにタッチ対応ワールドマップを表示。",
       players: "1人 · TV + GamePadマップ",
       genre: "アドベンチャー · 牧場",
-      tvRole: "牧場ワールド 720p→576p DRS + OnscreenTV-CAS @ 30 FPS",
+      tvRole: "牧場ワールド 720p→576p DRS + OnscreenTV-CAS",
       gamepadRole:
         "独立ネイティブ 854×480 MapUI（7.5〜30 Hz・ポーズ不要の1:1タッチ操作）",
+      issues: [
+        "一部のエリアでは20～26 FPSに低下します。",
+        "ごく一部の場所で、オブジェクトの当たり判定が残ったままテクスチャが消えることがあります。",
+      ],
+      plan: "ゲームのベースを1.2.2から1.3.0に更新する予定です。",
       telemetry: [
         { label: "バージョン / Title ID", value: "v45 NoLog · 0005000021000002" },
         { label: "配布形式", value: "WUP Installer .zip 専用 (918 MB)" },
-        { label: "グラフィックス", value: "DRS 720p→576p + OnscreenTV-CAS · 30 FPS" },
+        { label: "グラフィックス", value: "DRS 720p→576p + OnscreenTV-CAS" },
         { label: "検証", value: "22 .app · AES/TMD/H0–H3/FST PASS" },
       ],
       notice:
@@ -912,38 +928,30 @@ export const PORT_TRANSLATIONS: Record<
         "原作：Monomi Park · Full-AOT Unity → Wii U GX2 移植：Parhelio / Nikita56792",
     },
     acnh: {
-      note: "Switch版からの静的リコンパイル。Wave 9で3D島が起動。",
+      note: "Wii U 実機で全シーンが動作し、現在のフレームレートは約21～24 FPSです。",
       players: "1人 · TV + Off-TV GamePad",
       genre: "ライフシミュレーション · 島",
-      tvRole: "3D島 v1.0.0：5段階 DRS 75–100% + AMD CAS + 720p UI",
+      tvRole: "3D DRS 324–576p · AMD CAS · HUD 720p",
       gamepadRole:
         "ハードウェア Off-TV ミラー（854×480）+ 1280×720 タッチ + ジャイロ",
+      plan: "Wii U 実機で24～30 FPSを安定させ、原作の最新アップデートに対応する予定です。現在のベースはバージョン1.0.0です。",
       telemetry: [
-        { label: "段階 / Title ID", value: "Wave 9 · 0005000021AC0001 (WUP-P-ACNH)" },
-        { label: "ロード / 飛行場", value: "57–60 FPS (ロード) · 14.5–20.7 FPS (飛行場)" },
-        { label: "3D島 (Cemu)", value: "10–14 FPS (最大 24.3) · MEM1 free · fb=0" },
-        { label: "WUP / ステータス", value: "3.6 GB (AES/TMD PASS) · テスト中" },
+        { label: "ゲームバージョン", value: "New Horizons 1.0.0" },
+        { label: "実機での動作", value: "≈21–24 FPS" },
+        { label: "最適化の目標", value: "24–30 FPS" },
+        { label: "Cafe OS", value: "1 RPX + 12 RPL" },
       ],
-      notice:
-        "現在 Wave 9 を開発・検証中：3D 島における単一スレッド AcnhMain の処理負荷を最適化しつつ、実機 Wii U での 3.6 GB WUP パッケージ検証を準備しています。GamePad は現在ハードウェア Off-TV Play（タッチ・ジャイロ対応）で動作します。",
+      notice: "最終確認ではシーン切り替えと島での処理負荷を検証しています。住民10人、屋外アイテム500個以上のセーブデータも対象です。",
       galleryCaptions: [
-        "Cemu 2.6 での acnh-wiiu 実動作 — 3D タイトル画面 Ver. 1.0.0 (TitleId 0005000021AC0001)",
-        "Wave 9d 実フレーム — たぬきち・焚き火・影・会話が表示される夕方の広場",
-        "島の広場と住民たち（ACNH 公式スクリーンショット）",
-        "スマホ（NookPhone）画面とタッチ操作",
-        "島の海岸と釣り",
-        "DIY 作業台とクラフト",
-        "プレイヤーの家と周囲のレイアウト",
+        "案内所前のお祝い · 任天堂公式スクリーンショット",
+        "たぬき開発のカウンターで受付 · Wave Q10.5 · Cemu",
+        "広場でたぬきちと合流 · Wave Q10.5 · Cemu",
+        "川辺で魚釣り · 任天堂公式スクリーンショット",
+        "飛行場の桟橋に到着 · Wave Q10.5 · Cemu",
+        "島の住民と会話 · Wave Q10.5 · Cemu",
       ],
       faq: [
-        {
-          q: "Wii U 上の Switch エミュレーターですか、ネイティブ移植ですか？",
-          a: "ネイティブ静的リコンパイル（AArch64 → C → PowerPC32 Big-Endian）です。ACNH v1.0.0 の全 149,716 関数を Cafe OS ネイティブバイナリ（acnh.rpx + 12 .rpl）へ変換し、4,299 本のシェーダーを Maxwell から Latte R600 GX2 へ変換、負荷の高い 62 関数をネイティブ C + Espresso Paired Singles SIMD で実装しています。",
-        },
-        {
-          q: "現在どこまで動作していて、なぜ未公開なのですか？",
-          a: "3D の島、飛行場（14.5–20.7 FPS）、たぬきちのいる夕方の広場、セーブ、48 kHz AX DSP 音声まで動作し、3.6 GB の WUP も暗号検証を通過しています。Wave 9 では負荷の高い島での AcnhMain 高速化（現在 Cemu で 10–14 FPS）と実機キャリブレーションを進めています。",
-        },
+        { q: "Wii U への移植方法は？", a: "Switch版1.0.0のコードをPowerPC向けに再コンパイルし、Cafe OS用の13モジュールにまとめています。GPUは4,299組のGX2シェーダーを使います。島では遠くの住民の動きを簡略化し、水面には空と崖の反射を残しています。" },
         {
           q: "GamePad に独立したスマホ（NookPhone）画面はありますか？",
           a: "現段階では Latte によるハードウェア縮小ミラーの Off-TV Play（854×480、校正済みタッチ・6軸ジャイロ・振動対応）として動作します。独立した第2画面 UI は未実装です。",
@@ -996,20 +1004,27 @@ export const APP_TRANSLATIONS: Record<
   en: {
     epidaurus: {
       note: "Media player supporting H.266, HDR, and multichannel audio.",
+      measurementNote: "Epidaurus 0.2.0 on a MacBook Pro with M4 Max and 48 GB of memory. vbench measures the path from demuxing to a decoded frame. Seeking was timed separately in the player until audio and video resumed.",
+      screenshotCaptions: [
+        "Playback controls",
+        "Playlist and chapters",
+        "Audio track selection and sound settings",
+      ],
       specs: [
-        { label: "VVC / H.266 4K10", value: "302 FPS (VVdeC NEON vs 62 FPS FFmpeg)" },
-        { label: "Dolby Atmos TrueHD", value: "16-ch OAMD objects → Apple HRTF / 7.1.4" },
-        { label: "AI 3D Upmix", value: "HTDemucs 6 stems (~7× RT) + model-free 3D DSP" },
-        { label: "Torrent streaming", value: "Direct AVIOContext over libtorrent 2.1.2" },
+        { label: "4K HEVC Main 10 · HDR10", value: "473.8 FPS · VideoToolbox" },
+        { label: "4K AV1 · 10-bit", value: "418.1 FPS · VideoToolbox" },
+        { label: "4K60 VVC · 104 Mbit/s", value: "167 FPS · VVdeC" },
+        { label: "Seek in player", value: "55 ms" },
       ],
     },
     kraken: {
       note: "Transparent file compression and a visual disk-usage map.",
+      measurementNote: "Kraken 0.4.0 on a MacBook Pro with M4 Max, 48 GB of memory and a 1 TB SSD. Cold reads used one thread and data compressible by about 2.2×. Plain APFS reached 5.0–5.75 GB/s in the same test.",
       specs: [
-        { label: "Space savings", value: "2.1× – 4.09× (Office/IDEs/games)" },
-        { label: "Read speed (Tier 1/2)", value: "14 – 20 GB/s (on a 5.5 GB/s SSD) + NFS Fast Unpack" },
-        { label: "Mounting", value: "NFSv3 loopback + boot-daemon (no kext) / kext build 12" },
-        { label: "UI tools", value: "Sunburst disk map + Free Up Space + Fast Compress (APFS)" },
+        { label: "KrakenFS · kext 12", value: "6.4–6.7 GB/s" },
+        { label: "Kraken Disk · NFS", value: "3.7–4.7 GB/s" },
+        { label: "Microsoft Office · 7.09 GB", value: "4.41× · FastCDC + zstd-3" },
+        { label: "HEVC / ZIP", value: "1.00–1.05×" },
       ],
       screenshotCaptions: [
         "Sunburst volume map and space savings breakdown",
@@ -1022,20 +1037,27 @@ export const APP_TRANSLATIONS: Record<
   de: {
     epidaurus: {
       note: "Mediaplayer mit Unterstützung für H.266, HDR und Mehrkanalton.",
+      measurementNote: "Epidaurus 0.2.0 auf einem MacBook Pro mit M4 Max und 48 GB RAM. vbench misst vom Demuxing bis zum fertigen Bild. Die Suchzeit wurde separat im Player bis zur Wiederaufnahme von Bild und Ton gemessen.",
+      screenshotCaptions: [
+        "Wiedergabesteuerung",
+        "Wiedergabeliste und Kapitel",
+        "Audiospur und Klangeinstellungen",
+      ],
       specs: [
-        { label: "VVC / H.266 4K10", value: "302 FPS (VVdeC NEON vs. 62 FPS FFmpeg)" },
-        { label: "Dolby Atmos TrueHD", value: "16-Kanal OAMD-Objekte → Apple HRTF / 7.1.4" },
-        { label: "AI 3D Upmix", value: "HTDemucs 6 Stems (~7× RT) + modellfreies 3D-DSP" },
-        { label: "Torrent-Streaming", value: "Direkter AVIOContext über libtorrent 2.1.2" },
+        { label: "4K HEVC Main 10 · HDR10", value: "473.8 FPS · VideoToolbox" },
+        { label: "4K AV1 · 10-bit", value: "418.1 FPS · VideoToolbox" },
+        { label: "4K60 VVC · 104 Mbit/s", value: "167 FPS · VVdeC" },
+        { label: "Suchlauf im Player", value: "55 ms" },
       ],
     },
     kraken: {
       note: "Transparente Dateikompression und interaktive Speicherplatzkarte.",
+      measurementNote: "Kraken 0.4.0 auf einem MacBook Pro mit M4 Max, 48 GB RAM und 1-TB-SSD. Kaltes Lesen mit einem Thread bei etwa 2,2× komprimierbaren Daten. Normales APFS erreichte im selben Test 5,0–5,75 GB/s.",
       specs: [
-        { label: "Platzersparnis", value: "2.1× – 4.09× (Office/IDEs/Spiele)" },
-        { label: "Leserate (Tier 1/2)", value: "14 – 20 GB/s (bei 5.5 GB/s SSD) + NFS Fast Unpack" },
-        { label: "Einbindung", value: "NFSv3-Loopback + boot-daemon (ohne kext) / kext build 12" },
-        { label: "UI-Werkzeuge", value: "Sunburst-Karte + Free Up Space + Fast Compress (APFS)" },
+        { label: "KrakenFS · kext 12", value: "6.4–6.7 GB/s" },
+        { label: "Kraken Disk · NFS", value: "3.7–4.7 GB/s" },
+        { label: "Microsoft Office · 7.09 GB", value: "4.41× · FastCDC + zstd-3" },
+        { label: "HEVC / ZIP", value: "1.00–1.05×" },
       ],
       screenshotCaptions: [
         "Sunburst-Volumenkarte und Übersicht der Platzersparnis",
@@ -1048,20 +1070,27 @@ export const APP_TRANSLATIONS: Record<
   fr: {
     epidaurus: {
       note: "Lecteur multimédia prenant en charge H.266, HDR et audio multicanal.",
+      measurementNote: "Epidaurus 0.2.0 sur MacBook Pro M4 Max avec 48 Go de mémoire. vbench mesure le démultiplexage et le décodage jusqu’à l’image prête. Le délai de reprise du son et de l’image après déplacement a été mesuré dans le lecteur.",
+      screenshotCaptions: [
+        "Commandes de lecture",
+        "Liste de lecture et chapitres",
+        "Piste audio et réglages du son",
+      ],
       specs: [
-        { label: "VVC / H.266 4K10", value: "302 FPS (VVdeC NEON vs 62 FPS FFmpeg)" },
-        { label: "Dolby Atmos TrueHD", value: "Objets OAMD 16 canaux → Apple HRTF / 7.1.4" },
-        { label: "Upmix 3D IA", value: "HTDemucs 6 pistes (~7× RT) + DSP 3D sans modèle" },
-        { label: "Streaming torrent", value: "AVIOContext direct via libtorrent 2.1.2" },
+        { label: "4K HEVC Main 10 · HDR10", value: "473.8 FPS · VideoToolbox" },
+        { label: "4K AV1 · 10-bit", value: "418.1 FPS · VideoToolbox" },
+        { label: "4K60 VVC · 104 Mbit/s", value: "167 FPS · VVdeC" },
+        { label: "Déplacement dans le lecteur", value: "55 ms" },
       ],
     },
     kraken: {
       note: "Compression transparente des fichiers et carte d'occupation du disque.",
+      measurementNote: "Kraken 0.4.0 sur MacBook Pro M4 Max, 48 Go de mémoire et SSD de 1 To. Lecture à froid sur un fil, avec des données compressibles à environ 2,2×. Sur le même test, APFS seul atteint 5,0–5,75 Go/s.",
       specs: [
-        { label: "Gain d'espace", value: "2.1× – 4.09× (bureautique/IDE/jeux)" },
-        { label: "Lecture (Tier 1/2)", value: "14 – 20 GB/s (sur SSD 5.5 GB/s) + NFS Fast Unpack" },
-        { label: "Montage", value: "Loopback NFSv3 + boot-daemon (sans kext) / kext build 12" },
-        { label: "Outils UI", value: "Carte Sunburst + Free Up Space + Fast Compress (APFS)" },
+        { label: "KrakenFS · kext 12", value: "6.4–6.7 Go/s" },
+        { label: "Kraken Disk · NFS", value: "3.7–4.7 Go/s" },
+        { label: "Microsoft Office · 7.09 GB", value: "4.41× · FastCDC + zstd-3" },
+        { label: "HEVC / ZIP", value: "1.00–1.05×" },
       ],
       screenshotCaptions: [
         "Carte Sunburst du volume et économies d'espace",
@@ -1074,20 +1103,27 @@ export const APP_TRANSLATIONS: Record<
   es: {
     epidaurus: {
       note: "Reproductor multimedia con soporte para H.266, HDR y audio multicanal.",
+      measurementNote: "Epidaurus 0.2.0 en un MacBook Pro con M4 Max y 48 GB. vbench mide desde la demultiplexación hasta el fotograma decodificado. El salto se midió en el reproductor hasta la reanudación del audio y el vídeo.",
+      screenshotCaptions: [
+        "Controles de reproducción",
+        "Lista de reproducción y capítulos",
+        "Pista de audio y ajustes de sonido",
+      ],
       specs: [
-        { label: "VVC / H.266 4K10", value: "302 FPS (VVdeC NEON frente a 62 FPS FFmpeg)" },
-        { label: "Dolby Atmos TrueHD", value: "Objetos OAMD de 16 canales → Apple HRTF / 7.1.4" },
-        { label: "Upmix 3D IA", value: "HTDemucs 6 pistas (~7× RT) + DSP 3D sin modelos" },
-        { label: "Streaming torrent", value: "AVIOContext directo mediante libtorrent 2.1.2" },
+        { label: "4K HEVC Main 10 · HDR10", value: "473.8 FPS · VideoToolbox" },
+        { label: "4K AV1 · 10-bit", value: "418.1 FPS · VideoToolbox" },
+        { label: "4K60 VVC · 104 Mbit/s", value: "167 FPS · VVdeC" },
+        { label: "Salto en el reproductor", value: "55 ms" },
       ],
     },
     kraken: {
       note: "Compresión transparente de archivos y mapa de espacio ocupado en disco.",
+      measurementNote: "Kraken 0.4.0 en un MacBook Pro con M4 Max, 48 GB y SSD de 1 TB. Lectura en frío con un hilo y datos compresibles unas 2,2×. APFS sin compresión alcanzó 5,0–5,75 GB/s en la misma prueba.",
       specs: [
-        { label: "Ahorro de espacio", value: "2.1× – 4.09× (Office/IDEs/juegos)" },
-        { label: "Lectura (Tier 1/2)", value: "14 – 20 GB/s (en SSD de 5.5 GB/s) + NFS Fast Unpack" },
-        { label: "Montaje", value: "NFSv3 loopback + boot-daemon (sin kext) / kext build 12" },
-        { label: "Herramientas UI", value: "Mapa Sunburst + Free Up Space + Fast Compress (APFS)" },
+        { label: "KrakenFS · kext 12", value: "6.4–6.7 GB/s" },
+        { label: "Kraken Disk · NFS", value: "3.7–4.7 GB/s" },
+        { label: "Microsoft Office · 7.09 GB", value: "4.41× · FastCDC + zstd-3" },
+        { label: "HEVC / ZIP", value: "1.00–1.05×" },
       ],
       screenshotCaptions: [
         "Mapa Sunburst del volumen y ahorro de espacio",
@@ -1100,20 +1136,27 @@ export const APP_TRANSLATIONS: Record<
   ja: {
     epidaurus: {
       note: "H.266・HDR・マルチチャンネル音声対応のメディアプレーヤー。",
+      measurementNote: "M4 Max・48 GBのMacBook ProでEpidaurus 0.2.0を測定。vbenchはコンテナの分離からフレーム出力までを計測します。シークはプレーヤーで映像と音声が再開するまでの時間です。",
+      screenshotCaptions: [
+        "再生コントロール",
+        "プレイリストとチャプター",
+        "音声トラックとサウンド設定",
+      ],
       specs: [
-        { label: "VVC / H.266 4K10", value: "302 FPS（VVdeC NEON / FFmpeg は 62 FPS）" },
-        { label: "Dolby Atmos TrueHD", value: "16ch OAMD オブジェクト → Apple HRTF / 7.1.4" },
-        { label: "AI 3D アップミックス", value: "HTDemucs 6 ステム（~7× RT）+ モデルレス 3D DSP" },
-        { label: "トレントストリーミング", value: "libtorrent 2.1.2 経由の直接 AVIOContext" },
+        { label: "4K HEVC Main 10 · HDR10", value: "473.8 FPS · VideoToolbox" },
+        { label: "4K AV1 · 10-bit", value: "418.1 FPS · VideoToolbox" },
+        { label: "4K60 VVC · 104 Mbit/s", value: "167 FPS · VVdeC" },
+        { label: "プレーヤーのシーク", value: "55 ms" },
       ],
     },
     kraken: {
       note: "透過的なファイル圧縮とディスク使用量の可視化マップ。",
+      measurementNote: "M4 Max・48 GB・1 TB SSDのMacBook ProでKraken 0.4.0を測定。約2.2倍に圧縮できるデータをキャッシュが冷えた状態で1スレッドで読み込みました。同条件で通常のAPFSは5.0～5.75 GB/sでした。",
       specs: [
-        { label: "容量削減", value: "2.1× – 4.09×（Office / IDE / ゲーム）" },
-        { label: "読み込み (Tier 1/2)", value: "14 – 20 GB/s（5.5 GB/s SSD）+ NFS Fast Unpack" },
-        { label: "マウント方式", value: "NFSv3 + boot-daemon（kext 不要）/ kext build 12" },
-        { label: "UI ツール", value: "Sunburst マップ + Free Up Space + Fast Compress (APFS)" },
+        { label: "KrakenFS · kext 12", value: "6.4–6.7 GB/s" },
+        { label: "Kraken Disk · NFS", value: "3.7–4.7 GB/s" },
+        { label: "Microsoft Office · 7.09 GB", value: "4.41× · FastCDC + zstd-3" },
+        { label: "HEVC / ZIP", value: "1.00–1.05×" },
       ],
       screenshotCaptions: [
         "ボリュームの Sunburst マップと容量削減の内訳",

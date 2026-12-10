@@ -22,7 +22,7 @@
 - **Ключевые решения:**
   - **28 нативных GX2-шейдеров** (CafeGLSL 1.0.0-rc1), 3D 720p → **1080p AMD CAS** на TV (`SD:/openbr_render.cfg`), GamePad 854×480, лок **30 FPS**, tiled BC-текстуры вне render pass на Core 2.
   - Нативный **`AXAudioEngine`** + **4-bit IMA-ADPCM** (сжатие с ~1.28 ГБ до **303–313 МБ**), фоновый стриминг >512 КБ на Core 2, маршрутизация `TVOnly` / `DRCOnly` / `Both`.
-  - Полный SP + локальный PvP **1v1 (TV ↔ GamePad)** с раздельной FP/TP-видимостью предметов, личной паузой и звуком (сетевой MP отключён).
+  - Полный SP + локальный PvP **1v1 (TV ↔ GamePad)** с раздельной FP/TP-видимостью предметов, личной паузой и звуком.
   - GamePad (антидребезг 2.5 px), Pro Controller, Classic, Wii Remote + IR-указатель (3.0 px), `nn::swkbd`, 17 языков, подтверждённый чистый ProcUI-выход.
 - **Форматы:** Aroma `.wuhb` (`303 МБ`) и WUP Installer `.zip` (`313 МБ`, AES/TMD/H0–H3/FST PASS).
 
@@ -36,16 +36,21 @@
   - Интерактивная карта **`MapUI` на GamePad** (рендер 3–15 Гц, ~0.05 мс GPU, без паузы TV, тач изолирован от вакпака), Zero-GC, FastSyncLoad v42, безопасный `/$SAVE`.
 - **Формат:** **только WUP Installer `.zip`** (`902 МБ`, 23 `.app`, AES/TMD/H0–H3/FST PASS; `.wuhb` нет).
 
-### 4. Animal Crossing: New Horizons (`Wave 9` · `0005000021AC0001` · `WUP-P-ACNH`)
-- **Источник:** `/Users/nikitasyzdykov/Desktop/animal-crossing/acnh-wiiu`
-- **Статус:** Активная разработка и тестирование (внутренний WUP 3.6 ГБ собран и криптопроверен; публичная раздача после оптимизации CPU и калибровки на реальной Wii U).
-- **Стек:** Собственный **статический рекомпилятор Switch AArch64 → C → PowerPC32 Big-Endian** + WUT 1.9.1 + NVN→GX2: `acnh.rpx` + 12 `.rpl` (`149 716` функций; PGO-модуль `acnh_hot_0.rpl` `1.22 МБ` целиком в 2 МБ L2 кэше Core 1).
-- **Ключевые решения:**
-  - **62 нативных C HLE** (Tiers 1–5 с Espresso Paired Singles SIMD) + 20 `fontll` + AES-128: **`10 378 / 10 378` дифференциальных тестов Unicorn (ARM64 vs C, 0 ULP) PASS**.
-  - **NVN → Latte GX2** на Core 0 (`-90% GX2Invalidate`, zero-copy UBO), **4 299 шейдеров** Maxwell→R600 (`0` ошибок), MEM1 теневая карта `768×768 D16+HiZ`, 5-ступенчатый 3D-only DRS (`75%–100%`) + 1-pass Luma AMD CAS + нативный 720p UI.
-  - RomFS перепакована `6.3 → 3.4 ГБ`: 61 597 архивов в быстрый `WLZ4` (3–5× быстрее Zstd/Yaz0 на Espresso), ASTC/BC7 → линейный BC1–5 без GOB deswizzle, `OpeningMovie` → H.264 720p30.
-  - Полный `audren:u`/`audout:u` на `sndcore2` AX DSP 48 кГц (TV + DRC), Off-TV Play на GamePad (854×480) с калиброванным тачскрином, 6-осевым гироскопом, вибрацией и Pro Controller.
-  - Телеметрия Cemu 2.6: загрузка `57–60 FPS`, аэропорт `14.5–20.7 FPS`, 3D-остров `10–14 FPS` (пик `24.3 FPS`), `fb=0`.
+### 4. Animal Crossing: New Horizons (Wave Q10.5, 10 декабря 2026)
+
+- По наблюдениям разработчика на физической Wii U работают все сцены, частота кадров составляет около 21–24 FPS. Идут финальные проверки и оптимизация. Цель — стабильные 24–30 FPS. База порта — New Horizons 1.0.0, перенос последнего обновления игры запланирован.
+- Исходные отчёты находятся в `~/Desktop/animal-crossing/acnh-wiiu/docs/ARCHITECTURE_AND_STATUS.md` и `STATUS_2026-12-10.md` в той же папке. В сборке 13 модулей Cafe OS, 4 299 пар шейдеров GX2 и три пакета WRFX v2 с 66 793 файлами. 3D-сцена использует восемь ступеней разрешения от 324p до 576p, HUD — 720p. На плотном острове упрощена анимация дальних жителей, сохранены отражения неба и скал в воде.
+- Исходные кадры взяты из `~/Desktop/animal-crossing/acnh-wiiu/build/diagnostics/wave_q10_5_fixed/`. В `result.json` зафиксирован успешный прогон Cemu с выходом на открытый остров. Для сайта обрезаны поля окна и служебная телеметрия. Физическую консоль повторно не замеряли.
+- Образ остаётся внутренним. В опубликованном формате каталога у проекта статус `wip`, список пакетов пуст.
+
+Карточка Animal Crossing в каталоге и страница порта используют стандартную обложку `public/media/art/acnh-cover.webp`. Галерею открывает официальный кадр Nintendo у ратуши (`public/media/art/acnh-scene.webp`), в середине — рыбалка (`public/media/art/gallery/acnh-02.webp`). Остальные четыре кадра сняты в Cemu и обрезаны до 1120×630.
+
+| Исходный снимок | Сцена | Файл в `public/media/art/gallery/` |
+|---|---|---|
+| `t110s_tv.png` | Стойка регистрации | `acnh-q10-counter.webp` |
+| `t275s_tv.png` | Причал аэропорта | `acnh-q10-dock.webp` |
+| `t340s_tv.png` | Встреча на площади | `acnh-q10-camp.webp` |
+| `t460s_tv.png` | Разговор с жительницей | `acnh-q10-villager.webp` |
 
 ### 5. Subnautica (`R&D v18` · `0005000021000003` · `WUP-P-SUBN`)
 - **Источник:** `/Users/nikitasyzdykov/Downloads/subnautica-wiiu-sprint`
@@ -56,7 +61,21 @@
 
 ## Приложения для macOS (Apple Silicon)
 
-- **Epidaurus (`v0.2.0`, 31 МБ `.dmg`):** Rust + FFmpeg 9 + SwiftUI/AppKit; VVdeC H.266 4K10 (302 FPS NEON), HDR/Dolby Vision EDR, 16-канальный Dolby Atmos TrueHD → Apple HRTF, HTDemucs 3D upmix, прямой торрент-стриминг libtorrent 2.1.2.
-- **Kraken (`v0.4.0`, 9.9 МБ `.pkg`):** Прозрачное сжатие (2.1×–4.09×) и BLAKE3-дедупликация на Mac (NFSv3 loopback без отключения SIP + опция kext), чтение до 14–20 ГБ/с, Sunburst-карта и Free Up Space.
+- **Epidaurus 0.2.0.** Источники в `~/Kraken Disk/Desktop/what-to-do/realgame/`. В `SHOWCASE.md` приведены замеры vbench на M4 Max с 48 ГБ памяти: 4K HEVC Main 10 — 473,8 кадра/с, 4K AV1 10 бит — 418,1 кадра/с через VideoToolbox. Перемотка в плеере до возобновления звука и видео — 55 мс. Замер 4K60 VVC, 104 Мбит/с, 167 кадров/с через VVdeC взят из `README.md`. В разделе «Интерфейс» три снимка из `docs/screenshots/`: `06_cinema_playback_no_subs.png`, `05_playlist_chapters.png` и `09_audio_stereo_off.png`. На сайте это `public/media/apps/epidaurus-{playback,playlist,audio}.webp`.
+- **Kraken 0.4.0.** Источник `~/Kraken Disk/Desktop/kraken/docs/METRICS.md`, разделы 3 и 4. На M4 Max при холодном чтении в один поток и сжимаемости около 2,2× KrakenFS kext build 12 даёт 6,4–6,7 ГБ/с, NFS — 3,7–4,7 ГБ/с, обычный APFS — 5,0–5,75 ГБ/с. Для 7,09 ГБ файлов Office коэффициент FastCDC + zstd-3 составил 4,41×, для уже сжатых HEVC и ZIP обычно 1,00–1,05×.
 - **Real3D (`v1.2.0`, 857 МБ `.dmg`):** ScreenCaptureKit IOSurface → Core ML Depth Anything V2/V3 Split (GPU ∥ ANE @ 60 FPS) → Metal DIBR (1.9 мс/кадр) → Full SBS 3840×1080 для XREAL.
 - **Fovea (`v1.0.0`, 164 МБ `.dmg`):** Swift 6 + Core ML ANE + Metal GPU 3D eye tracking по обычной камере (60–120 Гц ProMotion, 6DoF EPnP/ESKF, Zero-Calibration с `LidAngleSensor`, MAGIC/Absolute/Dwell, жесты веками и Music Control Mode).
+
+## Передача изменений сайта от 10 декабря 2026
+
+| Что изменилось | Где продолжать |
+|---|---|
+| Четвёртый порт в цикле главной страницы, обложка в каталоге | `src/FeaturedProjects.tsx`, `src/Library.tsx`, `src/data/catalog.ts` |
+| Страницы игр и приложений, замеры, галереи, известные проблемы и планы | `src/Details.tsx`, `src/index.css`, `src/data/catalog.ts`, `src/data/editorial.ts`, `src/data/copy.ts` |
+| Переводы пяти языков и вывод выбранной локали | `src/data/translations-ports.ts`, `src/i18n.tsx` |
+| Метаданные тестовой сборки Animal Crossing для лаунчера | `public/launcher-catalog.json` |
+| Документация и сводная таблица портов | `wiki/docs/games/`, `wiki/docs/intro.md` и соответствующие файлы в `wiki/i18n/en/docusaurus-plugin-content-docs/current/` |
+
+В Buckshot Roulette текущий режим рассчитан на двух игроков на одной Wii U. Режим на четверых с двумя игроками на каждом экране запланирован. На странице перечислены задержка Дилера в одиночной игре и показ двух предметов в начале анимации в дуэли. Для Slime Rancher указаны локальные просадки до 20–26 FPS, редкие пропавшие текстуры при работающих коллизиях и план перехода с 1.2.2 на 1.3.0.
+
+Для локальной проверки из корня проекта выполните `npm run build` и `npm run preview`. Витрина открывается по адресу `http://127.0.0.1:4317/#home`. Страницы этой редакции — `#games/acnh`, `#games/buckshot`, `#games/slime`, `#apps/kraken`, `#apps/epidaurus`.

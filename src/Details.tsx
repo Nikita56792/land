@@ -2,6 +2,8 @@ import { GameMedia } from "./GameMedia";
 import {
   Download,
   MonitorDown,
+  Maximize2,
+  X,
   BookOpen,
   Code2,
   Monitor,
@@ -9,7 +11,7 @@ import {
 } from "lucide-react";
 import { type MacApp, type GamePort } from "./data/catalog";
 import { type PortUpdate, stories } from "./data/editorial";
-import { useEffect, useState, type MouseEvent } from "react";
+import { useEffect, useRef, useState, type MouseEvent } from "react";
 import {
   cachedReleaseUrl,
   defaultReleaseUrl,
@@ -137,7 +139,7 @@ export function PortDetail({ game }: { game: GamePort }) {
         </span>
       </div>
       <div className="port-spread">
-        <GameMedia game={game} />
+        <GameMedia key={game.slug} game={game} />
         <aside className="port-release">
           {packages.length ? (
             <Downloads
@@ -223,27 +225,109 @@ export function PortDetail({ game }: { game: GamePort }) {
           ))}
         </section>
       </div>
+      {detail.plan && (
+        <div className="port-spread port-reference release-status">
+          {detail.issues && (
+            <section>
+              <h2>{t.issuesHeading}</h2>
+              <ul>{detail.issues.map((issue) => <li key={issue}>{issue}</li>)}</ul>
+            </section>
+          )}
+          <section>
+            <h2>{t.planHeading}</h2>
+            <p>{detail.plan}</p>
+          </section>
+        </div>
+      )}
       <p className="port-credit">{detail.developerCredit}</p>
     </article>
+  );
+}
+
+function InterfaceGallery({ shots }: { shots: { src: string; caption: string }[] }) {
+  const { t } = useI18n();
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [selected, setSelected] = useState<number | null>(null);
+  const shot = selected === null ? undefined : shots[selected];
+
+  return (
+    <section className="interface-section">
+      <h2>{t.interfaceHeading}</h2>
+      <div className="interface-gallery">
+        {shots.map((item, index) => (
+          <button
+            key={item.src}
+            className="interface-shot"
+            type="button"
+            aria-haspopup="dialog"
+            onClick={() => {
+              setSelected(index);
+              dialog.current?.showModal();
+            }}
+          >
+            <span className="interface-preview">
+              <img src={item.src} alt="" loading="lazy" />
+            </span>
+            <span className="interface-caption">
+              {item.caption}
+              <Maximize2 size={15} aria-hidden="true" />
+            </span>
+          </button>
+        ))}
+      </div>
+      <dialog
+        ref={dialog}
+        className="interface-dialog"
+        aria-label={shot?.caption ?? t.interfaceHeading}
+        onClose={() => setSelected(null)}
+        onClick={(event) => {
+          if (event.target === event.currentTarget) dialog.current?.close();
+        }}
+      >
+        {shot && (
+          <figure>
+            <div className="dialog-toolbar">
+              <figcaption>{shot.caption}</figcaption>
+              <button type="button" aria-label={t.closeLabel} onClick={() => dialog.current?.close()}>
+                <X size={20} aria-hidden="true" />
+              </button>
+            </div>
+            <img src={shot.src} alt={shot.caption} />
+          </figure>
+        )}
+      </dialog>
+    </section>
   );
 }
 
 export function MacDetail({ app }: { app: MacApp }) {
   const { t, appDetail } = useI18n();
   const detail = appDetail(app);
+  const cover = app.id === "kraken" ? detail.screenshots[0] : undefined;
+  const gallery = cover ? detail.screenshots.slice(1) : detail.screenshots;
   return (
     <article className="detail block">
       <a className="back" href="#apps">
         {t.appsHeading}
       </a>
-      <div className="app-intro">
-        <AppIcon app={app} />
-        <div className="overline">
-          {app.platform} · {app.version}
+      <header className={cover ? "app-overview" : undefined}>
+        <div>
+          <div className="app-intro">
+            <AppIcon app={app} />
+            <div className="overline">
+              {app.platform} · {app.version}
+            </div>
+          </div>
+          <h1>{app.name}</h1>
+          <p className="lead">{detail.note}</p>
         </div>
-      </div>
-      <h1>{app.name}</h1>
-      <p className="lead">{detail.note}</p>
+        {cover && (
+          <figure>
+            <img className="still" src={cover.src} alt={cover.caption} />
+            <figcaption>{cover.caption}</figcaption>
+          </figure>
+        )}
+      </header>
       <div className="detail-columns">
         <div>
           <Downloads
@@ -267,23 +351,12 @@ export function MacDetail({ app }: { app: MacApp }) {
           </p>
         </div>
         <div>
-          <h2>{t.featuresHeading}</h2>
+          <h2>{detail.measurementNote ? t.measuresHeading : t.featuresHeading}</h2>
+          {detail.measurementNote && <p className="measure-context">{detail.measurementNote}</p>}
           <Specs rows={detail.specs} />
         </div>
       </div>
-      {detail.screenshots.length ? (
-        <section>
-          <h2>{t.interfaceHeading}</h2>
-          <div className="gallery">
-            {detail.screenshots.map((shot) => (
-              <figure key={shot.src}>
-                <img className="still" src={shot.src} alt={shot.caption} />
-                <figcaption>{shot.caption}</figcaption>
-              </figure>
-            ))}
-          </div>
-        </section>
-      ) : null}
+      {gallery.length > 0 && <InterfaceGallery key={app.id} shots={gallery} />}
     </article>
   );
 }
@@ -301,7 +374,7 @@ export function Article({ note }: { note: PortUpdate }) {
       <p className="lead">{content.intro}</p>
       <img
         className="still"
-        alt={stories[note.game].name}
+        alt={note.subjectLabel ?? (note.game ? stories[note.game].name : content.title)}
         src={note.heroImage}
       />
       {content.sections.map((s) => (
@@ -320,8 +393,8 @@ export function Article({ note }: { note: PortUpdate }) {
           </ul>
         </details>
       )}
-      <a className="text-link" href={"#games/" + note.game}>
-        {t.portPageLink}
+      <a className="text-link" href={note.href ?? "#games/" + note.game}>
+        {note.href ? t.featuredAppAction : t.portPageLink}
       </a>
     </article>
   );

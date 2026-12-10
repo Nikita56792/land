@@ -54,6 +54,14 @@ const sidebars: SidebarsConfig = {
         'infrastructure/mirrors-and-deploy',
       ],
     },
+    {
+      type: 'category',
+      label: 'История и методология',
+      collapsed: false,
+      items: [
+        'history/creation-and-ai',
+      ],
+    },
   ],
 };
 

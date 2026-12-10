@@ -163,6 +163,7 @@ const config: Config = {
           items: [
             {label: 'Parhelio Launcher', to: '/infrastructure/parhelio-launcher/'},
             {label: 'Зеркала и деплой', to: '/infrastructure/mirrors-and-deploy/'},
+            {label: 'История и ИИ-модели', to: '/history/creation-and-ai/'},
             {label: 'Главная parhelio.ru', href: 'https://parhelio.ru/#home'},
             {label: 'GitHub @Nikita56792', href: 'https://github.com/Nikita56792'},
           ],

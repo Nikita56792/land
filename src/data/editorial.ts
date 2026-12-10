@@ -134,7 +134,7 @@ export const stories: Record<string, GameStory> = {
       },
       {
         q: 'Чем порт Build 127 отличается от ПК-версии?',
-        a: 'Помимо полной одиночной кампании против Дилера и всех 17 языков добавлен эксклюзивный локальный PvP 1v1 на одной консоли (TV = P1, GamePad = P2 с раздельными ракурсами, приватным просмотром патрона Лупой, адресной вибрацией VPAD/WPAD и разведённым звуком). Сетевой мультиплеер (Join Game) отключён; через SD:/openbr_render.cfg можно переключать рендер 720p+CAS / 1080p / auto.',
+        a: 'Помимо полной одиночной кампании против Дилера и всех 17 языков добавлен эксклюзивный локальный PvP 1v1 на одной консоли (TV = P1, GamePad = P2 с раздельными ракурсами, приватным просмотром патрона Лупой, адресной вибрацией VPAD/WPAD и разведённым звуком). Через SD:/openbr_render.cfg можно переключать рендер 720p+CAS / 1080p / auto.',
       },
       {
         q: 'Какие контроллеры поддерживаются?',
@@ -251,14 +251,14 @@ export const stories: Record<string, GameStory> = {
     name: 'Animal Crossing: New Horizons',
     shortTitle: 'Animal Crossing',
     genre: 'Симулятор жизни · Остров',
-    status: 'Разработка · Wave 9',
+    status: 'Разработка · Wave Q10.5',
     players: '1 игрок · TV + Off-TV GamePad',
-    deck: 'Статическая рекомпиляция Switch v1.0.0 (AArch64 → PowerPC32) под Wii U Cafe OS: 149 716 функций, 4 299 шейдеров GX2, 62 нативных C HLE и живой 3D-остров.',
-    heroTag: 'Static Recomp · Wave 9 · Активное тестирование',
+    deck: "Код версии 1.0.0 для Switch перекомпилирован под PowerPC и собран в 13 модулей Cafe OS. Графический процессор Wii U использует 4 299 пар шейдеров GX2. На открытом острове дальние жители обрабатываются упрощённо, а вода сохраняет отражения неба и скал.",
+    heroTag: 'Static Recomp · Wave Q10.5 · Активное тестирование',
     dualTitle: 'Остров на телевизоре и Off-TV Play с тачскрином на GamePad',
     dualLead:
-      'В текущей сборке Wave 9 экран Wii U GamePad работает через аппаратный даунскейлер Latte (854×480 Off-TV Play) с калиброванной проекцией тачскрина в 1280×720 Switch, 6-осевым гироскопом, вибрацией и поддержкой Pro Controller.',
-    tvBadge: 'TV · 5-ступенчатый DRS + Luma AMD CAS → 720p + 720p UI',
+      'В текущей сборке Wave Q10.5 экран Wii U GamePad работает через аппаратный даунскейлер Latte (854×480 Off-TV Play) с калиброванной проекцией тачскрина в 1280×720 Switch, 6-осевым гироскопом, вибрацией и поддержкой Pro Controller.',
+    tvBadge: 'TV · 8 ступеней DRS 324–576p · Luma CAS · HUD 720p',
     gamepadBadge: 'GamePad · Аппаратный Off-TV Play + тачскрин + 6-осевой гироскоп',
     pillars: [
       {
@@ -268,7 +268,7 @@ export const stories: Record<string, GameStory> = {
       },
       {
         title: 'NVN → Latte GX2 и 4 299 шейдеров',
-        text: 'Офлайн-конвертация Maxwell → R600 (0 ошибок), MEM1 теневая карта 768×768 D16+HiZ, 5-ступенчатый DRS с Luma AMD CAS и нативный 720p интерфейс.',
+        text: 'Офлайн-конвертация Maxwell → R600 (0 ошибок), MEM1 теневая карта 768×768 D16+HiZ, 8 ступеней DRS с Luma AMD CAS и интерфейс 720p.',
         image: './media/art/cutouts/acnh-nookphone.webp',
       },
       {
@@ -277,23 +277,15 @@ export const stories: Record<string, GameStory> = {
       },
     ],
     gallery: [
-      { src: './media/art/gallery/acnh-port-title.webp', caption: 'Реальный запуск порта acnh-wiiu в Cemu 2.6 — 3D-титул Ver. 1.0.0 (TitleId 0005000021AC0001)' },
-      { src: './media/art/gallery/acnh-port-plaza.webp', caption: 'Реальный кадр Wave 9d — вечерняя площадь с Томом Нуком, костром, тенями и диалогом' },
-      { src: './media/art/acnh-scene.webp', caption: 'Островная площадь и жители (официальный кадр ACNH)' },
-      { src: './media/art/acnh-detail.webp', caption: 'Интерфейс NookPhone и сенсорное управление' },
-      { src: './media/art/gallery/acnh-02.webp', caption: 'Побережье острова и рыбалка' },
-      { src: './media/art/gallery/acnh-03.webp', caption: 'Верстак DIY и крафт предметов' },
-      { src: './media/art/gallery/acnh-04.webp', caption: 'Дом игрока и обустройство участка' },
+      { src: "./media/art/acnh-scene.webp", caption: "Праздник у здания ратуши · Официальный кадр Nintendo" },
+      { src: "./media/art/gallery/acnh-q10-counter.webp", caption: "Регистрация на стойке Nook Inc. · Wave Q10.5 · Cemu" },
+      { src: "./media/art/gallery/acnh-q10-camp.webp", caption: "Встреча с Томом Нуком на площади · Wave Q10.5 · Cemu" },
+      { src: "./media/art/gallery/acnh-02.webp", caption: "Рыбалка на берегу реки · Официальный кадр Nintendo" },
+      { src: "./media/art/gallery/acnh-q10-dock.webp", caption: "Прибытие на причал у аэропорта · Wave Q10.5 · Cemu" },
+      { src: "./media/art/gallery/acnh-q10-villager.webp", caption: "Разговор с жительницей острова · Wave Q10.5 · Cemu" },
     ],
     faq: [
-      {
-        q: 'Это эмулятор Switch на Wii U или нативный порт?',
-        a: 'Это нативная статическая рекомпиляция (AArch64 → C → PowerPC32 Big-Endian): оригинальные 149 716 функций ACNH v1.0.0 скомпилированы в нативные бинарники Cafe OS (acnh.rpx + 12 .rpl), 4 299 шейдеров переведены из Maxwell в Latte R600 GX2, а 62 самые тяжёлые функции переписаны на нативный C + Espresso Paired Singles SIMD.',
-      },
-      {
-        q: 'Что уже работает и почему сборка ещё не выложена в открытый доступ?',
-        a: 'Уже запускается 3D-остров, аэропорт (14.5–20.7 FPS), вечерняя площадь с Томом Нуком, сохранения и живой звук AX DSP 48 кГц; собран и криптопроверен WUP-установщик 3.6 ГБ. Сейчас идёт Wave 9: ускорение однопоточного AcnhMain на тяжёлом острове (сейчас 10–14 FPS в Cemu) и калибровочный прогон на физической Wii U.',
-      },
+      { q: "Как устроен порт?", a: "Код версии 1.0.0 для Switch перекомпилирован под PowerPC и собран в 13 модулей Cafe OS. Графический процессор Wii U использует 4 299 пар шейдеров GX2. На открытом острове дальние жители обрабатываются упрощённо, а вода сохраняет отражения неба и скал." },
       {
         q: 'Есть ли отдельный экран NookPhone на Wii U GamePad?',
         a: 'На текущем этапе GamePad работает в режиме аппаратного зеркалирования Off-TV Play (854×480 через даунскейлер Latte) с калиброванным тачскрином, 6-осевым гироскопом и вибрацией. Отдельный второй экран NookPhone пока не реализован.',
@@ -305,12 +297,14 @@ export const stories: Record<string, GameStory> = {
 
 export const appNotes: Record<string, string> = {
   epidaurus: 'Нативный медиаплеер для Apple Silicon: VVC/H.266, HDR/Dolby Vision, объектный Dolby Atmos и торрент-стриминг.',
-  kraken: 'Прозрачное сжатие файлов в фоне (~2.1×–4.0× экономии SSD) и наглядная Sunburst-карта диска на Mac.',
+  kraken: 'Прозрачное сжатие файлов в фоне и наглядная Sunburst-карта диска на Mac.',
 };
 
 export interface PortUpdate {
   slug: string;
-  game: string;
+  game?: keyof typeof stories;
+  href?: string;
+  subjectLabel?: string;
   kind: string;
   tag: string;
   date: string;
@@ -324,141 +318,173 @@ export interface PortUpdate {
 
 export const updates: PortUpdate[] = [
   {
-    slug: 'acnh-static-recomp-wave9',
+    slug: 'acnh-wave-q10-5',
     game: 'acnh',
-    kind: 'Разработка Wave 9',
+    kind: 'Разработка Wave Q10.5',
     tag: 'R&D',
-    date: '2026-11-27',
-    title: 'Animal Crossing: New Horizons на Wii U — Wave 9: живой 3D-остров и 62 C HLE',
-    summary: 'Статическая рекомпиляция Switch v1.0.0 (149 716 функций, 4 299 шейдеров GX2, 10 378 тестов Unicorn PASS) вышла на 3D-остров и криптопроверенный WUP 3.6 ГБ.',
+    date: '2026-12-10',
+    title: 'Animal Crossing — Wave Q10.5 и первый прогон на реальной Wii U (21–24 FPS)',
+    summary: 'Статическая рекомпиляция v1.0.0 (acnh.rpx + 12 .rpl, 162.18 MiB, 78 C HLE, 10/10 бинарных контрактов PASS) прошла первый прогон на физической Wii U со стабильными ~21–24 FPS во всех сценах.',
     intro:
-      'В активной разработке и тестировании порт Animal Crossing: New Horizons для Wii U на базе собственного статического рекомпилятора AArch64 → PowerPC32.',
-    heroImage: './media/art/gallery/acnh-port-title.webp',
+      'Сборка Wave Q10.5 для Animal Crossing: New Horizons прошла первый прогон на реальной консоли Wii U: все игровые сцены запускаются и держат около 21–24 FPS на железе при строгом соблюдении лимитов Cafe OS и всех бинарных контрактов.',
+    heroImage: './media/art/gallery/acnh-q10-camp.webp',
     sections: [
       {
-        heading: '149 716 функций и 62 нативных C HLE (0 ULP)',
-        body: 'Весь код ACNH v1.0.0 пересобран в 13 модулей Cafe OS с PGO-ядром acnh_hot_0.rpl (1.22 МБ в L2 кэше Core 1). 62 горячие функции (Tiers 1–5 с Paired Singles SIMD) прошли 10 378 / 10 378 дифференциальных тестов Unicorn (ARM64 vs C, 0 ULP).',
+        heading: '13 модулей Cafe OS, 78 HLE и 10/10 бинарных контрактов',
+        body: 'Рекомпилированный исполняемый образ уложен в acnh.rpx и 12 модулей .rpl общим размером 162.18 MiB — ниже потолка 164 MiB в cos.xml. Слой нативных замен вырос до 78 файлов HLE и 2 131 уникального адреса переопределения (2 074 в main + 57 в sdk). Автоматическая проверка бинарных контрактов завершилась 10/10 PASS: 0 ошибок BAD_LWARX, максимальный кадр стека — 12 784 Б.',
       },
       {
-        heading: 'Текущие замеры и ближайший шаг',
-        body: 'Загрузка острова держит 57–60 FPS, аэропорт — 14.5–20.7 FPS, 3D-остров с костром и тенями — 10–14 FPS (пик 24.3 FPS) с живым звуком AX DSP 48 кГц и нулевыми падениями. Сейчас идёт оптимизация AcnhMain (Wave 9) и подготовка прогона WUP (3.6 ГБ) на реальной Wii U.',
+        heading: 'Графика GX2, RomFS v2 и планы после 21–24 FPS',
+        body: 'Для GPU Latte подготовлены 4 299 пар шейдеров GX2 (wiiu_shaders.pak, 89 MiB, 0 ошибок компиляции). Рендер использует 8-ступенчатое динамическое разрешение 324p–576p поверх чёткого 720p HUD, упрощённую репроекцию дальних жителей npc_rigid_reproject (>12u) и сохранённые отражения неба и скал в воде (256×144). 66 793 файла RomFS упакованы в 3 архива WRFX v2 (~3.43 GiB). На реальной Wii U сейчас зафиксировано ~21–24 FPS во всех сценах; ближайшие цели — стабильные 24–30 FPS и последующий перенос на последнюю версию игры.',
       },
     ],
     changelog: [
-      '4 299 шейдеров Maxwell → Latte GX2 (0 ошибок), MEM1 теневая карта 768×768 D16+HiZ, 5-ступенчатый DRS + Luma AMD CAS',
-      'Wave 9 Tier-5 SIMD HLE (g3d, окклюзия, BCSV, ветер/листва, LiSPSM, nn::vfx) + 7 перф-хуков движка',
-      'RomFS 6.3 → 3.4 ГБ (61 597 архивов WLZ4 + линейные BC1–5) и криптопроверенный WUP 3.6 ГБ',
+      'acnh.rpx + 12 модулей .rpl: 162.18 MiB при лимите 164 MiB в cos.xml',
+      '78 файлов C HLE / 2 131 уникальный override PC (2 074 main + 57 sdk), 10/10 бинарных контрактов PASS (0 BAD_LWARX, макс. стек 12 784 Б)',
+      '4 299 пар шейдеров GX2 (wiiu_shaders.pak 89 MiB, 0 ошибок), 8 ступеней DRS (324p–576p) + 720p HUD, npc_rigid_reproject (>12u) и отражения воды 256×144',
+      '66 793 файла RomFS в 3 пакетах WRFX v2 (~3.43 GiB); первый прогон на физической Wii U показал ~21–24 FPS (цель — 24–30 FPS и апгрейд до последнего обновления)',
     ],
   },
   {
-    slug: 'buckshot-build116-release',
-    game: 'buckshot',
-    kind: 'Релиз Build 116',
+    slug: 'kraken-epidaurus-m4-benchmarks',
+    href: '#apps/kraken',
+    subjectLabel: 'Kraken & Epidaurus',
+    kind: 'Приложения Mac',
     tag: 'РЕЛИЗ',
-    date: '2026-11-27',
-    title: 'Buckshot Roulette Wii U Build 116 (v44): релиз .wuhb и WUP + локальный 1v1',
-    summary: 'Нативный C++20/GX2 порт с 28 шейдерами, AMD CAS 720p→1080p, звуком AX IMA-ADPCM (303 МБ) и дуэлью на 2 экранах уже доступен на зеркалах Parhelio.',
+    date: '2026-12-10',
+    title: 'Kraken 0.4.0 и Epidaurus 0.2.0 — замеры на M4 Max, kext build 12 и новая иконка',
+    summary: 'Kraken v0.4.0 получил kext build 12 (6.4–6.7 ГБ/с на M4 Max), новую графитово-серебряную иконку и итоги 85 дней непрерывного dogfooding, а Epidaurus v0.2.0 — 473.8 fps в 4K HEVC, 418.1 fps в 4K AV1 и 167 fps в 4K60 VVC.',
     intro:
-      'Опубликован релиз Build 116 / title_version 44 в двух форматах: Aroma .wuhb (303 МБ) и WUP Installer (313 МБ, криптопроверка AES/TMD/H0–H3 PASS).',
+      'Оба нативных приложения Parhelio для Apple Silicon получили декабрьские обновления и полный цикл аппаратных замеров на MacBook Pro с M4 Max.',
+    heroImage: './media/apps/kraken-disk-map.png',
+    sections: [
+      {
+        heading: 'Kraken 0.4.0: kext build 12, 85 дней dogfooding и 6.7 ГБ/с',
+        body: 'Установщик Kraken-0.4.0.pkg (10.2 МБ / 10 698 936 Б) получил новую векторную графитово-серебряную иконку слоёв хранилища, boot-daemon и драйвер KrakenFS.kext build 12 (attr-reply, complete-dirs, разделяемые блокировки чтения, negative cache для xattr; STATFS 0.08–0.17 мс). На M4 Max однопоточное холодное чтение через kext достигает 6.4–6.7 ГБ/с, через NFS с FastUnpack (2 GiB LRU) — 3.7–4.7 ГБ/с, а режим Fast Compress поверх APFS (LZBITMAP) разгоняется до 14.0 ГБ/с в многопотоке. За 85 дней непрерывного dogfooding на рабочем томе объём сжат с 469.17 до 180.73 ГБ (честный коэффициент 2.60× по 2 207 970 файлам: Office 4.41×, HEVC/ZIP 1.00–1.05×) при 0 ошибках на полном scrub всех 3 928 136 чанков.',
+      },
+      {
+        heading: 'Epidaurus 0.2.0: 4K HEVC/AV1/VVC на M4 Max и свежие кадры UI',
+        body: 'Медиаплеер Epidaurus v0.2.0 (31.7 МБ, 18 174 строки кода, 103/103 Rust-теста PASS) в замерах на M4 Max декодирует 4K HEVC Main 10 со скоростью 473.8 fps и 4K AV1 10-bit на 418.1 fps через VideoToolbox, а программный VVdeC выдаёт 167 fps в 4K60 VVC при живом поиске (live seek) за 55 мс. На странице приложения также опубликованы три новых кадра интерфейса — воспроизведение, плейлист и панель аудио (epidaurus-playback.webp, epidaurus-playlist.webp, epidaurus-audio.webp).',
+      },
+    ],
+    changelog: [
+      'Kraken-0.4.0.pkg (10.2 МБ / 10 698 936 Б): новая графитово-серебряная иконка и boot-daemon',
+      'KrakenFS.kext build 12 на M4 Max: 6.4–6.7 ГБ/с cold read (STATFS 0.08–0.17 мс), NFS + FastUnpack 2 GiB LRU 3.7–4.7 ГБ/с, APFS Fast Compress LZBITMAP до 14.0 ГБ/с',
+      '85 дней dogfooding Kraken: 469.17 → 180.73 ГБ (2.60×, 2 207 970 файлов, Office 4.41×, HEVC/ZIP 1.00–1.05×), 0 ошибок scrub на 3 928 136 чанках',
+      'Epidaurus v0.2.0 (31.7 МБ, 18 174 LOC, 103/103 Rust-тестов): 4K HEVC Main 10 473.8 fps, 4K AV1 10-bit 418.1 fps, 4K60 VVC 167 fps, live seek 55 мс и 3 новых кадра галереи UI',
+    ],
+  },
+  {
+    slug: 'asiwin-m2-m4-bringup',
+    href: '#asiwin',
+    subjectLabel: 'AsiWin',
+    kind: 'Релиз 1.0.0-dev.1',
+    tag: 'ASIWIN',
+    date: '2026-12-09',
+    title: 'AsiWin 1.0.0-dev.1 — нативная загрузка Windows 11 ARM64 на M2 и старт M4',
+    summary: 'Вышел публичный AsiWin Installer 1.0.0-dev.1 (3.95 MiB) и портал asiwin.parhelio.ru; на физическом MacBook Air M2 подтверждён 8-ядерный SMP и 32.7-минутный стресс-тест без BugCheck, начат bring-up Apple M4.',
+    intro:
+      'Проект нативной загрузки Windows 11 ARM64 на компьютерах Apple Silicon открыл публичную ветку 1.0.0-dev.1 с графическим установщиком и перешёл к портированию стека на поколение Apple M4.',
+    heroImage: './media/apps/asiwin-hero.webp',
+    sections: [
+      {
+        heading: 'Установщик 1.0.0-dev.1, тонкий EL2-гипервизор и EDK2',
+        body: 'Опубликован AsiWin Installer 1.0.0-dev.1 (AsiWin-Installer-Dev-arm64.dmg, 4 140 403 Б / 3.95 MiB) — SwiftUI-мастер с безопасным режимом Dry-Run, доступный также на выделенном домене asiwin.parhelio.ru. Под Windows работает тонкий EL2-гипервизор unified-m1n1-win с контроллером прерываний vGICv3 (53/53 тестов PASS), эмуляцией CRB vTPM 2.0 и изоляцией VMID=1. Загрузчик EDK2 AsiWinPkg и генератор asi-acpigen динамически формируют ACPI-таблицы для 7 профилей SoC.',
+      },
+      {
+        heading: 'Живой bare-metal M2 и старт Wave 32 на Apple M4',
+        body: 'На физическом Apple M2 (Mac14,2 / T8112) подтверждены 8-ядерный SMP, 32.7-минутный прогон под нагрузкой с 0 BugChecks, внутренний накопитель ANS2 NVMe (AppleAns), экран Retina 2560×1664, встроенные клавиатура и трекпад (AppleInput), а также контроллеры USB-C и PCIe. 8–10 декабря в рамках Wave 32 стартовал живой bring-up драйверов, ACPI и гипервизора на Apple M4 (T8132 / Mac16,13) — спецификационный валидатор verify_specs.py проходит 18/18 PASS.',
+      },
+    ],
+    changelog: [
+      'Публичный AsiWin Installer 1.0.0-dev.1 (AsiWin-Installer-Dev-arm64.dmg, 4 140 403 Б / 3.95 MiB, SwiftUI + Dry-Run) и страница asiwin.parhelio.ru',
+      'Тонкий EL2-гипервизор unified-m1n1-win: vGICv3 53/53 PASS, CRB vTPM 2.0, изоляция VMID=1; EDK2 AsiWinPkg + asi-acpigen для 7 профилей SoC',
+      'Bare-metal Apple M2 (Mac14,2 / T8112): 8-ядерный SMP, 32.7 мин soak-теста (0 BugChecks), ANS2 NVMe (AppleAns), Retina 2560×1664, AppleInput и USB-C/PCIe',
+      'Wave 32 (8–10 декабря): старт bring-up драйверов, ACPI и гипервизора на Apple M4 (T8132 / Mac16,13), verify_specs.py 18/18 PASS',
+    ],
+  },
+  {
+    slug: 'buckshot-build127-release',
+    game: 'buckshot',
+    kind: 'Релиз Build 127',
+    tag: 'РЕЛИЗ',
+    date: '2026-12-07',
+    title: 'Buckshot Roulette — Build 127 (v55): динамик Wii Remote, вибрация и оптимизация скиннинга',
+    summary: 'Релиз Build 127 (v55, 472 проверенных файла) добавил нативный динамик Wii Remote (3 кГц ADPCM), 3-уровневую вибрацию VPAD/WPAD, быстрый скиннинг на Espresso и приватность Лупы в локальной дуэли 1v1.',
+    intro:
+      'Опубликован релиз Buckshot Roulette Build 127 / title_version 55: автономный пакет Aroma .wuhb (303 МБ / 318 170 452 Б) и установщик WUP .zip (313 МБ / 328 673 320 Б, 472 верифицированных файла, исполняемый game.rpx — 4 156 605 Б / 3.96 MiB).',
     heroImage: './media/art/buckshot-scene.webp',
     sections: [
       {
-        heading: 'Собственный C++20 рантайм и 28 нативных шейдеров GX2',
-        body: 'Порт работает без Godot на консоли: GDScript транслирован в C++20-корутины (co_task.h), а 28 шейдеров скомпилированы офлайн через CafeGLSL 1.0.0-rc1. По умолчанию 3D рендерится в 720p и апскейлится до 1080p на TV через AMD CAS.',
+        heading: 'Динамик Wii Remote, 3-уровневая вибрация и точный IR',
+        body: 'Реализован нативный вывод звука в динамик Wii Remote (wii_remote_speaker.h): 3 кГц 4-bit Yamaha ADPCM кодируется через WENCGetEncodeData на Core 2 параллельно с 327 потоками IMA-ADPCM (128.7 МБ). Добавлена адресная 3-уровневая вибрация VPAD и WPAD с раздельными профилями BlankShot, LiveShot и PlayerHit; переключатель VIBRATION добавлен во все 17 языковых файлов .loc (247 ключей). Мёртвая зона IR-указателя Wii Remote сужена до 1.2 px для более точного прицеливания по предметам.',
       },
       {
-        heading: 'AX DSP + 4-bit IMA-ADPCM и локальный 1v1',
-        body: 'Перевод аудио на аппаратный AX DSP с 4-bit IMA-ADPCM уменьшил размер сборки с 1.28 ГБ до 303 МБ. В локальной дуэли 1v1 (TV = P1, GamePad = P2) разделены камеры, видимость предметов от 1-го/3-го лица и звук (TVOnly/DRCOnly), добавлена системная клавиатура nn::swkbd и все 17 языков.',
+        heading: 'Скиннинг за 0.00 мс, повторное использование VBO и дуэль на двух экранах',
+        body: 'CPU-скиннинг на Espresso переведён на версионирование трансформ Node::localTransformVersion_: статичные руки больше не пересчитываются (0.00 мс), а проход DRC переиспользует уже готовый VBO телевизора. В локальном мультиплеере на TV и GamePad исправлена приватность Лупы (inspecting_shell_fp скрывает патрон от соперника); в планах также пошаговый режим на 4 игроков на одной консоли.',
       },
     ],
     changelog: [
-      'Два готовых формата на зеркалах Parhelio: BuckshotRoulette.wuhb (303 МБ) и WUP Installer (313 МБ)',
-      '28 нативных шейдеров GX2 + апскейл 720p→1080p AMD CAS + VHS/процедурное небо MP',
-      'Нативный AX DSP + IMA-ADPCM со стримингом >512 КБ на Core 2 и разведением TVOnly/DRCOnly',
-      'Поддержка GamePad, Pro Controller, Classic, Wii Remote IR (антидребезг 2.5–3.0 px) и nn::swkbd',
+      'Build 127 / v55: game.rpx 4 156 605 Б (3.96 MiB), .wuhb 303 МБ (318 170 452 Б), WUP .zip 313 МБ (328 673 320 Б), 472 проверенных файла',
+      'Нативный динамик Wii Remote (wii_remote_speaker.h, 3 кГц 4-bit Yamaha ADPCM через WENCGetEncodeData на Core 2) + 327 потоков IMA-ADPCM (128.7 МБ)',
+      '3-уровневая вибрация VPAD/WPAD (BlankShot / LiveShot / PlayerHit), опция VIBRATION во всех 17 .loc (247 ключей) и мёртвая зона IR 1.2 px',
+      'Node::localTransformVersion_ (0.00 мс на статичных руках), переиспользование VBO TV→DRC, приватность Лупы (inspecting_shell_fp) и план пошагового режима на 4 игроков',
     ],
   },
   {
-    slug: 'slime-rancher-v42-wup',
+    slug: 'slime-rancher-v45-nolog',
     game: 'slime',
-    kind: 'Релиз v42 NoLog',
+    kind: 'Релиз v45 NoLog',
     tag: 'РЕЛИЗ',
-    date: '2026-11-27',
-    title: 'Slime Rancher Wii U v42 (NoLog): публикация WUP-сборки на 902 МБ',
-    summary: '100% Full-AOT (50 719 методов), Core 2 SIMD плагин, Dual-Volume WPVS, Luma AMD CAS и интерактивная карта на GamePad.',
+    date: '2026-12-07',
+    title: 'Slime Rancher — WUP-сборка v45 NoLog: Safe2ndSaveRAM, OnscreenTV-CAS и карта 854×480',
+    summary: 'WUP-релиз v45 NoLog (918 МБ, 50 736 AOT-методов, 4 184 шейдера GX2) ускорил загрузку, устранил искусственный Boehm-слаб через Safe2ndSaveRAM и перевёл карту GamePad в нативные 854×480.',
     intro:
-      'Выложена релизная WUP-сборка SlimeRancher_WiiU_NoLog (902 МБ, Title ID 0005000021000002) с вырезанным логированием на SD, быстрой 3-этапной загрузкой v42 FastSyncLoad и исправленной регрессией HUD из v41.',
+      'Выложена декабрьская WUP-сборка Slime Rancher v45 NoLog (SlimeRancher_WiiU_NoLog-WUP.zip, 918 МБ / 962 475 312 Б, 22 файла .app, 57 записей FST, полная криптопроверка AES/TMD/H0–H3/FST PASS) со звуковым сопровождением меню meta/bootSound.btsnd (2.91 МБ).',
     heroImage: './media/art/slime-scene.webp',
     sections: [
       {
-        heading: 'Инженерная оптимизация мира, GPU и Core 2 SIMD',
-        body: 'Статический батчинг сократил число подмешей мира с 24 434 до 2 686 (-70 436 лишних объектов), WPVS на 12 742 ячеек отсекает более 32% батчей до GPU, а нативный плагин slime_wiiu_nolog.rpl выполняет пространственный куллинг 512 акторов SIMD-инструкциями PowerPC на Core 2.',
+        heading: '50 736 Full-AOT, 4 184 шейдера и ревизия мира level3',
+        body: 'Сборка содержит 50 736 / 50 736 Full-AOT методов Assembly-CSharp (всего 54 343 метода в 4 игровых DLL) и 4 184 нативных GX2-шейдера (3 169 PS + 1 015 VS, включая 704-байтный Luma CAS). Пересобранный батчинг сцены level3 сократил число вызовов с 26 280 до 2 988 (-23 292 draw calls и -106 570 мёртвых объектов), исправлен LOD0 для Руин и Хранилищ, а окклюзия WPVS отсекает 31.5% геометрии. Аудио переведено на 3-уровневую отложенную загрузку (97 + 439 + 47 клипов).',
       },
       {
-        heading: 'Живая карта на GamePad и аппаратное аудио GCADPCM',
-        body: 'Все 583 аудиоклипа перекодированы в GCADPCM для 120 МГц AX DSP (~0% CPU) с патчем вывода одновременно на TV и GamePad. Сенсорная карта MapUI на GamePad обновляется по требованию (3–15 Гц, ~0.05 мс GPU) и не ставит игру на паузу.',
+        heading: 'FastAnimAsyncLoad v45, Safe2ndSaveRAM, карта 854×480 и честный статус',
+        body: 'Четырёхэтапный загрузчик FastAnimAsyncLoad v45 и режим Safe2ndSaveRAM убирают искусственный резервный слаб Boehm, освобождая память для повторных загрузок сохранений. На телевизоре работает OnscreenTV-CAS (WiiUCasPresentBlit), а на GamePad — нативная сенсорная карта DRC MapUI 854×480 с адаптивной частотой 7.5–30 Гц. В тяжёлых сценах на реальной Wii U всё ещё встречаются просадки до 20–26 FPS и редкие пропуски текстур; в планах — перевод порта с базы ПК v1.2.2 на v1.3.0.',
       },
     ],
     changelog: [
-      'Публичный WUP Installer пакет SlimeRancher_WiiU_NoLog-WUP.zip (902 МБ, AES/TMD/FST PASS)',
-      '100% Full-AOT (50 719 методов) + 3 786 нативных GX2-шейдеров + Luma-only AMD CAS (720p→576p)',
-      'FastSyncLoad v42, Proxy-Vista farClipPlane и исправление HUD sub-canvas после v41',
-      '100% аудио в аппаратном GCADPCM + независимая сенсорная карта на GamePad',
+      'SlimeRancher_WiiU_NoLog-WUP.zip (918 МБ / 962 475 312 Б, 22 .app, 57 FST, AES/TMD/H0–H3/FST PASS) + meta/bootSound.btsnd (2.91 МБ)',
+      '50 736 / 50 736 Full-AOT Assembly-CSharp (54 343 в 4 DLL), 4 184 GX2-шейдера (3 169 PS + 1 015 VS, 704 B Luma CAS)',
+      'level3: 26 280 → 2 988 батчей (-23 292 draw calls, -106 570 мёртвых объектов), фикс LOD0 Ruins/Vaults, WPVS 31.5%, 3-tier deferred audio (97 + 439 + 47)',
+      '4-этапный FastAnimAsyncLoad v45, Safe2ndSaveRAM (без искусственного Boehm-слаба), OnscreenTV-CAS (WiiUCasPresentBlit), DRC MapUI 854×480 (7.5–30 Гц); в планах апгрейд PC 1.2.2 → 1.3.0',
     ],
   },
   {
-    slug: 'minecraft-dualscreen-1-0',
+    slug: 'minecraft-dec7-dualscreen',
     game: 'minecraft',
     kind: 'Релиз v688',
     tag: 'РЕЛИЗ',
-    date: '2026-11-27',
-    title: 'Minecraft: Wii U Edition v688 — .wuhb + WUP Installer и 1080p AMD CAS',
-    summary: 'C++-реконструкция RedHills с двумя независимыми экранами, раздельным аудио на Core 2 и апскейлом 720p→1080p CAS.',
+    date: '2026-12-07',
+    title: 'Minecraft: Wii U Edition — декабрьская сборка v688: SeparateGamePad по умолчанию и фоновый DLC',
+    summary: 'Обновление v688 включает SeparateGamePad по умолчанию для новых профилей, бесшовный вход P2 даже из Off-TV и асинхронную фоновую предзагрузку DLC.',
     intro:
-      'Обновлённая сборка Minecraft: Wii U Edition доступна на зеркалах Parhelio сразу в двух форматах — автономный .wuhb для Aroma (1.41 ГБ) и полноценный WUP Installer (1.44 ГБ).',
+      'Вышла декабрьская сборка C++-реконструкции Minecraft: Wii U Edition v688 (Minecraft.Client.rpx — 8.95 МБ / 9 380 635 Б, собран из 3 753 .cpp, 3 873 .hpp и 143 .h компилятором RedHills Clang 19 + LLVM 22 + WUT) в форматах Aroma .wuhb (1.41 ГБ / 1 510 064 148 Б) и WUP .zip (1.44 ГБ / 1 541 515 992 Б).',
     heroImage: './media/art/minecraft-scene.webp',
     sections: [
       {
-        heading: 'Полный 1080p TV + независимый 854×480 GamePad',
-        body: 'Режим SeparateGamePad выделяет игроку 1 весь телевизор с fused-шейдером AMD FidelityFX CAS (sharpness 0.38) + Gamma, а игроку 2 — отдельный рендер на GamePad с масштабированными меню (1.14×–1.35×) и точным ремаппингом касаний.',
+        heading: 'SeparateGamePad по умолчанию и бесшовный вход P2 из Off-TV',
+        body: 'Для всех новых профилей режим двух независимых экранов SeparateGamePad теперь активируется сразу по умолчанию (биты 17/6 в GameSettings.cpp). Второй игрок может подключиться в любой момент без перезапуска мира — даже если сессия начиналась в режиме Off-TV Play: функции IsDrcPreventingSplitscreen() и ShowGamePadMirrorWhileJoining() корректно переводят GamePad в самостоятельный экран.',
       },
       {
-        heading: 'Раздельный звук на Core 2 и два формата установки',
-        body: 'Реконструированный Miles Sound System + BinkA работает на Core 2 (128 голосов AX) с двумя 3D-слушателями и двумя музыкальными потоками. Выбирайте .wuhb для запуска с SD под Aroma или WUP Installer для установки в NAND/USB.',
+        heading: 'Фоновая предзагрузка DLC, 1080p CAS и квота сохранений 512 МБ',
+        body: 'Монтирование установленных наборов контента вынесено в фоновый поток CStorage::MountInstalledDLC_thread() с асинхронным чтением блоками по 64 КБ (до 16 MiB), что ускоряет старт и устраняет паузы в меню. На телевизоре сохраняется фирменный апскейл 720p→1080p AMD CAS (sharpness=0.38), а подсистема nn::save использует квоту 512 МБ (рабочий лимит 480 МБ, до 99 миров).',
       },
     ],
     changelog: [
-      'Два формата: Minecraft.WiiU.wuhb (1.41 ГБ) и Minecraft_WiiU-WUP.zip (1.44 ГБ, v688)',
-      'Fused-шейдер AMD FidelityFX CAS (0.38) + Gamma для 720p→1080p на TV в бюджете 22 МБ MEM1',
-      'Масштабируемый DualScreenUI (1.14× / 1.35×) с точным тач-ремаппингом VPAD',
-      'Два независимых 3D-слушателя и два потока музыки (HDMI vs GamePad 3.5 мм)',
-    ],
-  },
-  {
-    slug: 'subnautica-hardware',
-    game: 'subnautica',
-    kind: 'R&D отчёт v18',
-    tag: 'R&D',
-    date: '2026-11-24',
-    title: 'Subnautica R&D v18: 45 582 AOT-методов, Single-RT WBOIT и 5 600 шейдеров GX2',
-    summary: 'Стабильный профиль памяти 554–563 МБ, 432p→720p AMD CAS, 24–30 FPS в Cemu и план ускорения открытого океана на реальной Wii U.',
-    intro:
-      'Экспериментальная сборка v18 (Title ID 0005000021000003) достигла 100% Full-AOT компиляции, уложила RenderTexture в 23–29 МБ MEM1 и перенесла FMOD Studio на Core 2.',
-    heroImage: './media/art/subnautica-scene.webp',
-    sections: [
-      {
-        heading: 'Инженерная база v18',
-        body: 'Провалидировано 5 600 GX2-шейдеров, реализован Single-RT WBOIT и апскейл 768×432→1280×720 AMD CAS (sharp=0.80) при чётком нативном 720p UI. Память стабильно держится в пределах 554–563 МБ.',
-      },
-      {
-        heading: 'Производительность и следующий шаг',
-        body: 'В Cemu подводный мир держит 24–30 FPS; на реальной Wii U меню и звук стабильны, а в 3D-океане пока ~10 FPS. В работе — оптимизация потоковой подгрузки чанков и проработка формата чистого адаптера поверх ПК-копии.',
-      },
-    ],
-    changelog: [
-      '100% Full-AOT (45 582 метода) и 5 600 GX2-шейдеров + Single-RT WBOIT',
-      '432p→720p AMD FidelityFX CAS (0.80) + RT 23–29 МБ внутри 32 МБ MEM1',
-      'Нативный fmodstudio.rpl (486 экспортов) на Core 2 + поддержка GamePad и Pro Controller',
+      'Minecraft.Client.rpx (8.95 МБ / 9 380 635 Б, 3 753 .cpp, 3 873 .hpp, 143 .h, RedHills Clang 19 + LLVM 22 + WUT)',
+      'Два пакета: .wuhb 1.41 ГБ (1 510 064 148 Б) и WUP .zip 1.44 ГБ (1 541 515 992 Б)',
+      'SeparateGamePad по умолчанию для новых профилей (GameSettings.cpp bit 17/6) и бесшовный вход P2 из Off-TV (IsDrcPreventingSplitscreen / ShowGamePadMirrorWhileJoining)',
+      'Асинхронная предзагрузка DLC в CStorage::MountInstalledDLC_thread() (чанки 64 КБ до 16 MiB), 1080p AMD CAS (0.38) и nn::save 512 МБ (лимит 480 МБ, до 99 миров)',
     ],
   },
 ];

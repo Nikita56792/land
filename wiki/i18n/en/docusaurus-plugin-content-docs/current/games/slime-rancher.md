@@ -255,3 +255,7 @@ Real-time shadows (`Shadows = NONE`), `SSAOPro`, `Bloom` / `SENaturalBloomAndDir
 :::note Installation and Usage Requirements
 Installing the WUP package requires CFW with active `sigpatches` (Aroma `01_sigpatches.rpx` or Tiramisu/Mocha) and roughly `930–950 MB` of free space on NAND or USB storage. When copying from macOS to a FAT32 SD card, always strip AppleDouble metadata files `._*` (`dot_clean -m`) to prevent read errors in WUP Installer GX2.
 :::
+
+## Known issues and plans
+
+In some areas the frame rate drops to **20–26 FPS**. In rare spots an object’s texture can disappear while collision remains active. An update from game version 1.2.2 to **1.3.0** is planned.

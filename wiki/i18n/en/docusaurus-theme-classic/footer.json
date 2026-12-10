@@ -17,6 +17,9 @@
   "link.item.label.Зеркала и деплой": {
     "message": "Mirrors and deployment"
   },
+  "link.item.label.История и ИИ-модели": {
+    "message": "History & AI models"
+  },
   "link.item.label.Главная parhelio.ru": {
     "message": "Parhelio home"
   }

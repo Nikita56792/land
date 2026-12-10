@@ -83,6 +83,9 @@ export interface UiStrings {
   launcher: string;
   languageLabel: string;
   supportLabel: string;
+  emailCopied: string;
+  openInMail: string;
+  mailAppLabel: string;
   titleHome: string;
   titleGames: string;
   titleApps: string;
@@ -118,7 +121,11 @@ export interface UiStrings {
   documentationLink: string;
   sourceCodeLink: string;
   featuresHeading: string;
+  measuresHeading: string;
+  issuesHeading: string;
+  planHeading: string;
   interfaceHeading: string;
+  closeLabel: string;
   buildChangesSummary: string;
   portPageLink: string;
   launcherLead: string;
@@ -144,6 +151,9 @@ const UI_STRINGS: Record<Locale, UiStrings> = {
     launcher: "Лаунчер",
     languageLabel: "Язык",
     supportLabel: "На кофе и нейросети",
+    emailCopied: "Скопировано",
+    openInMail: "Открыть в почте",
+    mailAppLabel: "Почтовое приложение",
     titleHome: "Порты для Wii U и приложения для Mac",
     titleGames: "Каталог портов",
     titleApps: "Приложения для Mac",
@@ -180,7 +190,11 @@ const UI_STRINGS: Record<Locale, UiStrings> = {
     documentationLink: "Документация",
     sourceCodeLink: "Исходный код",
     featuresHeading: "Возможности",
+    measuresHeading: "Результаты измерений",
+    issuesHeading: "Известные проблемы",
+    planHeading: "Планы",
     interfaceHeading: "Интерфейс",
+    closeLabel: "Закрыть",
     buildChangesSummary: "Изменения в сборке",
     portPageLink: "Страница порта",
     launcherLead:
@@ -205,6 +219,9 @@ const UI_STRINGS: Record<Locale, UiStrings> = {
     launcher: "Launcher",
     languageLabel: "Language",
     supportLabel: "Support",
+    emailCopied: "Copied",
+    openInMail: "Open in mail",
+    mailAppLabel: "Mail app",
     titleHome: "Wii U ports and Mac apps",
     titleGames: "Port catalog",
     titleApps: "Mac apps",
@@ -241,7 +258,11 @@ const UI_STRINGS: Record<Locale, UiStrings> = {
     documentationLink: "Documentation",
     sourceCodeLink: "Source code",
     featuresHeading: "Specifications",
+    measuresHeading: "Benchmark results",
+    issuesHeading: "Known issues",
+    planHeading: "Planned changes",
     interfaceHeading: "Interface",
+    closeLabel: "Close",
     buildChangesSummary: "Build changelog",
     portPageLink: "Port page",
     launcherLead:
@@ -266,6 +287,9 @@ const UI_STRINGS: Record<Locale, UiStrings> = {
     launcher: "Launcher",
     languageLabel: "Sprache",
     supportLabel: "Unterstützen",
+    emailCopied: "Kopiert",
+    openInMail: "Im Mailprogramm öffnen",
+    mailAppLabel: "Mail-App",
     titleHome: "Wii U-Ports und Mac-Apps",
     titleGames: "Port-Katalog",
     titleApps: "Mac-Apps",
@@ -302,7 +326,11 @@ const UI_STRINGS: Record<Locale, UiStrings> = {
     documentationLink: "Dokumentation",
     sourceCodeLink: "Quellcode",
     featuresHeading: "Funktionen",
+    measuresHeading: "Messergebnisse",
+    issuesHeading: "Bekannte Probleme",
+    planHeading: "Geplante Änderungen",
     interfaceHeading: "Oberfläche",
+    closeLabel: "Schließen",
     buildChangesSummary: "Änderungen im Build",
     portPageLink: "Port-Seite",
     launcherLead:
@@ -327,6 +355,9 @@ const UI_STRINGS: Record<Locale, UiStrings> = {
     launcher: "Lanceur",
     languageLabel: "Langue",
     supportLabel: "Soutenir",
+    emailCopied: "Copié",
+    openInMail: "Ouvrir dans la messagerie",
+    mailAppLabel: "Application Mail",
     titleHome: "Portages Wii U et apps Mac",
     titleGames: "Catalogue des ports",
     titleApps: "Apps Mac",
@@ -364,7 +395,11 @@ const UI_STRINGS: Record<Locale, UiStrings> = {
     documentationLink: "Documentation",
     sourceCodeLink: "Code source",
     featuresHeading: "Spécifications",
+    measuresHeading: "Résultats des mesures",
+    issuesHeading: "Problèmes connus",
+    planHeading: "Évolutions prévues",
     interfaceHeading: "Interface",
+    closeLabel: "Fermer",
     buildChangesSummary: "Journal des modifications",
     portPageLink: "Page du port",
     launcherLead:
@@ -389,6 +424,9 @@ const UI_STRINGS: Record<Locale, UiStrings> = {
     launcher: "Launcher",
     languageLabel: "Idioma",
     supportLabel: "Apoyar",
+    emailCopied: "Copiado",
+    openInMail: "Abrir en el correo",
+    mailAppLabel: "App de correo",
     titleHome: "Ports para Wii U y apps para Mac",
     titleGames: "Catálogo de ports",
     titleApps: "Apps para Mac",
@@ -426,7 +464,11 @@ const UI_STRINGS: Record<Locale, UiStrings> = {
     documentationLink: "Documentación",
     sourceCodeLink: "Código fuente",
     featuresHeading: "Especificaciones",
+    measuresHeading: "Resultados de las pruebas",
+    issuesHeading: "Problemas conocidos",
+    planHeading: "Próximos cambios",
     interfaceHeading: "Interfaz",
+    closeLabel: "Cerrar",
     buildChangesSummary: "Cambios en la compilación",
     portPageLink: "Página del port",
     launcherLead:
@@ -451,6 +493,9 @@ const UI_STRINGS: Record<Locale, UiStrings> = {
     launcher: "ランチャー",
     languageLabel: "言語",
     supportLabel: "支援する",
+    emailCopied: "コピーしました",
+    openInMail: "メールで開く",
+    mailAppLabel: "メールアプリ",
     titleHome: "Wii U ポートと Mac アプリ",
     titleGames: "ポート一覧",
     titleApps: "Mac アプリ",
@@ -487,7 +532,11 @@ const UI_STRINGS: Record<Locale, UiStrings> = {
     documentationLink: "ドキュメント",
     sourceCodeLink: "ソースコード",
     featuresHeading: "主な仕様",
+    measuresHeading: "測定結果",
+    issuesHeading: "既知の問題",
+    planHeading: "今後の予定",
     interfaceHeading: "インターフェース",
+    closeLabel: "閉じる",
     buildChangesSummary: "ビルドの変更点",
     portPageLink: "ポートページ",
     launcherLead:
@@ -518,6 +567,8 @@ export interface I18nContextValue {
     tvRole: string;
     gamepadRole: string;
     notice?: string;
+    issues?: string[];
+    plan?: string;
     telemetry: { label: string; value: string }[];
     gallery: { src: string; caption: string }[];
     faq: { q: string; a: string }[];
@@ -526,6 +577,7 @@ export interface I18nContextValue {
   appNote: (id: string) => string;
   appDetail: (app: MacApp) => {
     note: string;
+    measurementNote?: string;
     specs: { label: string; value: string }[];
     screenshots: { src: string; caption: string }[];
   };
@@ -578,6 +630,8 @@ export function I18nProvider({ children }: { children: ReactNode }) {
           tvRole: game.tvRole,
           gamepadRole: game.gamepadRole,
           notice: game.notice,
+          issues: game.issues,
+          plan: game.plan,
           telemetry: game.telemetry,
           gallery: story.gallery,
           faq: story.faq,
@@ -592,6 +646,8 @@ export function I18nProvider({ children }: { children: ReactNode }) {
         tvRole: tr?.tvRole ?? game.tvRole,
         gamepadRole: tr?.gamepadRole ?? game.gamepadRole,
         notice: tr?.notice ?? game.notice,
+        issues: tr?.issues,
+        plan: tr?.plan,
         telemetry: tr?.telemetry ?? game.telemetry,
         gallery: story.gallery.map((shot, idx) => ({
           src: shot.src,
@@ -612,6 +668,7 @@ export function I18nProvider({ children }: { children: ReactNode }) {
       if (locale === "ru") {
         return {
           note: appNotes[app.id] ?? "",
+          measurementNote: app.measurementNote,
           specs: app.specs,
           screenshots: baseShots,
         };
@@ -619,6 +676,7 @@ export function I18nProvider({ children }: { children: ReactNode }) {
       const tr = APP_TRANSLATIONS[locale][app.id];
       return {
         note: tr?.note ?? appNotes[app.id] ?? "",
+        measurementNote: tr?.measurementNote,
         specs: tr?.specs ?? app.specs,
         screenshots: baseShots.map((shot, idx) => ({
           src: shot.src,

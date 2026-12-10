@@ -50,6 +50,8 @@ export interface GamePort {
   techSolutions: TechSolution[];
   telemetry: { label: string; value: string }[];
   notice?: string;
+  issues?: string[];
+  plan?: string;
   mirrors: MirrorLinks;
 }
 
@@ -83,6 +85,7 @@ export interface MacApp {
   accentHex: string;
   description: string;
   architectureNote: string;
+  measurementNote?: string;
   specs: { label: string; value: string }[];
   highlights: string[];
   screenshots?: { src: string; caption: string }[];
@@ -116,7 +119,7 @@ export const WIIU_PORTS: GamePort[] = [
     installPath: 'sd:/wiiu/apps/Minecraft.WiiU.wuhb',
     secondaryInstallPath: 'sd:/install/Minecraft_WiiU/',
     secondaryInstallLabel: 'Путь для WUP Installer GX2',
-    videoUrl: './media/games/minecraft-dualscreen.mp4',
+    videoUrl: '',
     accentHex: '#34D399',
     summary:
       'Полная C++-реконструкция Minecraft: Wii U Edition (Update v688, 3 753 .cpp без исходного бинарника) с настоящим двухэкранным кооперативом без split-screen, апскейлом 720p→1080p AMD FidelityFX CAS, сенсорным DualScreenUI и аппаратно разделённым звуком.',
@@ -237,14 +240,18 @@ export const WIIU_PORTS: GamePort[] = [
           'GamePad, Pro Controller, Classic и Wii Remote с IR-указателем (1.2 px), динамиком Wii Remote (3 кГц ADPCM) и адресной вибрацией VPAD/WPAD в 1v1; системная клавиатура nn::swkbd, 17 языков и проверенный выход ProcUI в Wii U Menu.',
       },
     ],
+    issues: [
+      "В одиночной игре Дилер в начале раунда иногда ненадолго замирает перед тем, как взять предмет.",
+      "В локальной дуэли в начале анимации выдачи видны сразу два предмета.",
+    ],
+    plan: "Добавить локальную игру вчетвером. Два игрока будут по очереди пользоваться телевизором, ещё два — GamePad.",
     telemetry: [
       { label: 'Сборка / Title ID', value: 'Build 127 v55 · 000500001337B001' },
       { label: 'Форматы', value: 'Aroma .wuhb (303 МБ) · WUP .zip (313 МБ)' },
       { label: 'Графика', value: '720p→1080p AMD CAS · 30 FPS · 28 .gsh' },
-      { label: 'Языки / Режим', value: '17 языков · SP + локальный 2P (без онлайна)' },
+      { label: 'Языки / Режим', value: '17 языков · SP + локальный мультиплеер (TV + GamePad)' },
     ],
-    notice:
-      'Сетевой мультиплеер (Join Game) отключён — доступны полная одиночная кампания против Дилера и локальный 1v1 (TV + GamePad). Сохранения .wuhb пишутся в SD:/save/openbr/.',
+    notice: "Мультиплеер адаптирован для одной Wii U. В дуэли один игрок видит свой стол на телевизоре, второй — на GamePad. Сохранения .wuhb — SD:/save/openbr/.",
     mirrors: {
       serverPath: './downloads/BuckshotRoulette.wuhb',
       serverFileName: 'BuckshotRoulette.wuhb',
@@ -292,9 +299,9 @@ export const WIIU_PORTS: GamePort[] = [
     statusTone: 'playable',
     engineStack: 'Unity 5.6.5p4 RPX · 100% Full-AOT · Core 2 SIMD RPL',
     dualScreenMode: 'TV Далёкое Запределье (DRS + OnscreenTV-CAS) + GamePad живая карта 854×480',
-    tvRole: 'Мир ранчо 720p→576p DRS + OnscreenTV-CAS @ 30 FPS',
+    tvRole: 'Мир ранчо 720p→576p DRS + OnscreenTV-CAS',
     gamepadRole: 'Независимая интерактивная карта MapUI 854×480 (7.5–30 Гц, тач 1:1 без паузы)',
-    fpsTarget: '30 FPS lock · ~28–30 FPS на ранчо · только WUP',
+    fpsTarget: 'Цель 30 FPS, в отдельных местах 20–26 FPS',
     installPath: 'sd:/install/SlimeRancher_WiiU_NoLog/',
     videoUrl: './media/games/slime-rancher.mp4',
     accentHex: '#FB7185',
@@ -332,10 +339,15 @@ export const WIIU_PORTS: GamePort[] = [
           'Нативная карта 854×480 на GamePad (7.5–30 Гц по требованию, тач изолирован от вакпака). Zero-GC, 4-этапная загрузка FastAnimAsyncLoad v45, Safe2ndSaveRAM, Proxy-Vista farClip и безопасные сохранения /$SAVE.',
       },
     ],
+    issues: [
+      "На отдельных участках частота кадров снижается до 20–26 FPS.",
+      "В единичных местах текстура объекта может исчезнуть, хотя столкновения с ним продолжают работать.",
+    ],
+    plan: "Обновить порт с версии игры 1.2.2 до 1.3.0.",
     telemetry: [
       { label: 'Версия / Title ID', value: 'v45 NoLog · 0005000021000002' },
       { label: 'Формат', value: 'Только WUP Installer .zip (918 МБ)' },
-      { label: 'Графика', value: 'DRS 720p→576p + OnscreenTV-CAS · 30 FPS' },
+      { label: 'Графика', value: 'DRS 720p→576p + OnscreenTV-CAS' },
       { label: 'Верификация', value: '22 .app · AES/TMD/H0–H3/FST PASS' },
     ],
     notice:
@@ -364,64 +376,38 @@ export const WIIU_PORTS: GamePort[] = [
     id: 'animal-crossing-nh',
     slug: 'acnh',
     title: 'Animal Crossing: New Horizons',
-    subtitle: 'Static Recomp (Switch AArch64 → Wii U PPC32) · Wave 9',
-    badge: 'Активная разработка · Wave 9',
+    subtitle: 'Static Recomp (Switch AArch64 → Wii U PPC32) · Wave Q10.5',
+    badge: 'Активная разработка · Wave Q10.5',
     statusTone: 'wip',
     engineStack: 'AArch64 → C → PowerPC32 Recomp · WUT · NVN → GX2',
-    dualScreenMode: 'TV 720p (DRS + Luma CAS) + GamePad Off-TV Play & Touch',
-    tvRole: '3D-остров v1.0.0: 5-ступенчатый DRS 75–100% + AMD CAS + 720p UI',
+    dualScreenMode: 'TV 576p · HUD 720p · GamePad Off-TV Play',
+    tvRole: '3D DRS 324–576p · AMD CAS · HUD 720p',
     gamepadRole: 'Аппаратное зеркало Off-TV (854×480) + тачскрин 1280×720 + гироскоп',
-    fpsTarget: 'Загрузка 57–60 · Аэропорт 15–21 · Остров 10–14 FPS (Cemu)',
+    fpsTarget: "Около 21–24 FPS на Wii U. Цель — стабильные 24–30 FPS.",
     installPath: 'sd:/install/ACNH_WiiU_WUP/ (тестирование)',
     videoUrl: '',
     accentHex: '#1BB59B',
-    summary:
-      'Нативная статическая рекомпиляция оригинального кода Animal Crossing: New Horizons v1.0.0 с Nintendo Switch (AArch64 / NVN) в нативный PowerPC32 Big-Endian для Wii U Cafe OS: 149 716 рекомпилированных функций в 13 модулях, 4 299 шейдеров Maxwell→Latte GX2, 62 нативных C HLE и полный звук AX DSP.',
+    summary: "Код версии 1.0.0 для Switch перекомпилирован под PowerPC и собран в 13 модулей Cafe OS. Графический процессор Wii U использует 4 299 пар шейдеров GX2. На открытом острове дальние жители обрабатываются упрощённо, а вода сохраняет отражения неба и скал.",
     highlights: [
-      'Собственный статический рекомпилятор AArch64 → C → PPC32: 149 716 функций (acnh.rpx + 12 .rpl) и PGO-модуль acnh_hot_0.rpl (1.22 МБ целиком в 2 МБ L2 кэше Core 1)',
-      '62 нативных C HLE (Tiers 1–5 с Espresso Paired Singles SIMD) + 20 перехватов fontll и AES-128: 10 378 / 10 378 дифференциальных тестов Unicorn (0 ULP) PASS',
-      'Транслятор NVN → Latte GX2 на Core 0: 4 299 шейдеров (0 ошибок), MEM1 теневая карта 768×768 D16+HiZ, 5-ступенчатый 3D-only DRS + Luma AMD CAS и нативный 720p UI',
-      'Полный audren:u/audout:u на sndcore2 AX DSP 48 кГц (TV + DRC), 66 793 файла RomFS перепакованы в быстрый WLZ4/BC1–5 (6.3 → 3.4 ГБ) и WUP 3.6 ГБ (AES/TMD PASS)',
+      "13 модулей Cafe OS и 4 299 пар шейдеров GX2",
+      "66 793 файла RomFS в трёх пакетах WRFX v2",
     ],
     techSolutions: [
-      {
-        tag: 'AARCH64 → PPC32 RECOMP',
-        title: '149 716 функций в 13 .rpl + 1.22 МБ горячий L2-блок',
-        detail:
-          'Прямая статическая рекомпиляция Switch v1.0.0 без эмуляции: 10/18 регистров PPC32 (-68.3% spills), 51 357 байпасов и PGO-упорядоченный acnh_hot_0.rpl (1 403 функции), полностью помещающийся в 2 МБ L2 Core 1.',
-      },
-      {
-        tag: '62 NATIVE C HLE · 0 ULP',
-        title: 'Tiers 1–5 + Espresso Paired Singles SIMD',
-        detail:
-          'Критические циклы g3d-скелетов, окклюзии, BCSV, ветра/листвы, LiSPSM и nn::vfx переписаны на нативный C + SIMD PPC750CL. Верифицировано 10 378 / 10 378 тестами Unicorn ARM64 vs C с точностью 0 ULP.',
-      },
-      {
-        tag: 'NVN → LATTE GX2 + CAS',
-        title: '4 299 шейдеров Maxwell→R600, MEM1 тени и 3D DRS',
-        detail:
-          'Асинхронная очередь GX2 на Core 0 (-90% GX2Invalidate), zero-copy UBO, теневая карта 768×768 D16+HiZ в MEM1, 5-ступенчатый DRS (432p–576p) + Luma AMD CAS до 720p и нативный 720p UI.',
-      },
-      {
-        tag: 'ROMFS WLZ4 + AX DSP',
-        title: 'Сжатие 6.3 → 3.4 ГБ, BC1–5 без GOB и живой звук',
-        detail:
-          '61 597 архивов перепакованы из Zstd/Yaz0 в WLZ4 (3–5× быстрее на Espresso), ASTC/BC7 переведены в нативный BC1–5, OpeningMovie — в H.264 720p30. Аудио audren:u работает на AX DSP 48 кГц + Off-TV Play и тачскрин.',
-      },
+      { tag: 'GX2', title: 'Отражения на открытом острове', detail: 'Вода сохраняет отражения неба и скал. На плотном острове реже обновляются карты окружения и окклюзии.' },
     ],
+    plan: "Добиться стабильных 24–30 FPS на Wii U и перенести изменения из последнего обновления New Horizons. Сейчас порт основан на версии 1.0.0.",
     telemetry: [
-      { label: 'Стадия / Title ID', value: 'Wave 9 · 0005000021AC0001 (WUP-P-ACNH)' },
-      { label: 'Загрузка / Аэропорт', value: '57–60 FPS (загрузка) · 14.5–20.7 FPS (аэропорт)' },
-      { label: '3D-остров (Cemu)', value: '10–14 FPS (пик 24.3) · MEM1 free · fb=0' },
-      { label: 'Пакет WUP / Статус', value: '3.6 ГБ (AES/TMD PASS) · тестирование' },
+      { label: "Версия игры", value: "New Horizons 1.0.0" },
+      { label: "На консоли", value: "≈21–24 FPS" },
+      { label: "Цель оптимизации", value: "24–30 FPS" },
+      { label: "Cafe OS", value: "1 RPX + 12 RPL" },
     ],
-    notice:
-      'Идёт активная разработка и тестирование (Wave 9): оптимизируется однопоточный бюджет AcnhMain на 3D-острове и готовится калибровочный прогон WUP-пакета (3.6 ГБ) на физической Wii U. GamePad сейчас работает в режиме аппаратного Off-TV Play с тачскрином и гироскопом.',
+    notice: "Идут финальные проверки сцен и оптимизация открытого острова, в том числе на сохранении с 10 жителями и более чем 500 предметами на улице.",
     mirrors: {
       serverPath: './downloads/ACNH_WiiU_WUP.zip',
       serverFileName: 'ACNH_WiiU_WUP.zip',
-      sizeLabel: 'Wave 9 (тестирование)',
-      releaseTag: 'wave-9',
+      sizeLabel: 'Q10.5 (тестирование)',
+      releaseTag: 'Q10.5',
       githubRepoUrl: 'https://github.com/Nikita56792/acnh-wiiu-recomp',
     },
   },
@@ -509,7 +495,7 @@ export const PORTING_PIPELINE = [
     code: 'AARCH64 → PPC32',
     title: 'Статический рекомпилятор Switch → Wii U (ACNH)',
     detail:
-      'Статическая рекомпиляция ARM64 в PowerPC32 (149 716 функций), трансляция NVN → Latte GX2 (4 299 шейдеров), 62 нативных C HLE (0 ULP) и WLZ4 RomFS.',
+      'Статическая рекомпиляция ARM64 в PowerPC32 (149 716 функций), трансляция NVN → Latte GX2 (4 299 пар шейдеров), 13 модулей Cafe OS и три пакета WRFX v2.',
   },
 ];
 
@@ -529,11 +515,17 @@ export const MAC_APPS: MacApp[] = [
       'Медиаядро на Rust поверх FFmpeg 9 с нативным интерфейсом на SwiftUI/AppKit. Спроектирован для тяжёлых 4K/8K-ремуксов без задержек, с аппаратным VideoToolbox, многопоточным Fraunhofer VVdeC (H.266) и точной аудиосинхронизацией по часам вывода.',
     architectureNote:
       'Rust crates (demux · videodec · audiodec · truehd · libtorrent 2.1) → C ABI (ffi/realplayer.h) → AVSampleBufferDisplayLayer + AVAudioEngine',
+    measurementNote: "Epidaurus 0.2.0 на MacBook Pro с M4 Max и 48 ГБ памяти. vbench измеряет путь от чтения контейнера до готового кадра. Перемотка измерена отдельно в плеере до возобновления звука и видео.",
     specs: [
-      { label: 'VVC / H.266 4K10', value: '302 FPS (VVdeC NEON vs 62 FPS FFmpeg)' },
-      { label: 'Dolby Atmos TrueHD', value: '16-канал. OAMD объекты → Apple HRTF / 7.1.4' },
-      { label: 'AI 3D Upmix', value: 'HTDemucs 6 стемов (~7× RT) + 3D DSP без моделей' },
-      { label: 'Торрент-стриминг', value: 'Прямой AVIOContext через libtorrent 2.1.2' },
+      { label: "4K HEVC Main 10 · HDR10", value: "473,8 кадра/с · VideoToolbox" },
+      { label: "4K AV1 · 10-bit", value: "418,1 кадра/с · VideoToolbox" },
+      { label: "4K60 VVC · 104 Мбит/с", value: "167 кадров/с · VVdeC" },
+      { label: "Перемотка в плеере", value: "55 мс" },
+    ],
+    screenshots: [
+      { src: "./media/apps/epidaurus-playback.webp", caption: "Управление воспроизведением" },
+      { src: "./media/apps/epidaurus-playlist.webp", caption: "Плейлист и главы фильма" },
+      { src: "./media/apps/epidaurus-audio.webp", caption: "Выбор аудиодорожки и настройки звука" },
     ],
     highlights: [
       'Аппаратное декодирование H.264, HEVC 10-bit, AV1, ProRes + ProMotion VRR (23.976 → 119.88 Гц)',
@@ -556,20 +548,21 @@ export const MAC_APPS: MacApp[] = [
     previousName: 'KrakenFS / Kraken Disk',
     version: 'v0.4.0',
     tagline:
-      'Прозрачное сжатие и BLAKE3-дедупликация на Mac (~2.1×–4.0× экономии SSD) на скорости чтения до 14–20 ГБ/с',
+      'Прозрачное сжатие и дедупликация файлов на Mac',
     platform: 'macOS · Apple Silicon',
     license: 'Apache-2.0',
-    iconUrl: '',
+    iconUrl: './media/apps/kraken-icon.png',
     accentHex: '#34D399',
     description:
       'Виртуальный том «Kraken Disk» в Finder на базе NFSv3-loopback (с теневым кешем Fast Unpack и опциональным boot-daemon до входа в систему, без отключения SIP), мгновенное in-place сжатие APFS (Fast Compress) и опциональный нативный KrakenFS kext (build 12) с побайтовой проверкой BLAKE3.',
     architectureNote:
       'Горячий слой записи → фоновый sealer (CDC + LZ4/Zstd + BLAKE3) → NFSv3 loopback (+ Fast Unpack 2 ГБ LRU) / APFS Fast Compress / KrakenFS kext build 12',
+    measurementNote: "Kraken 0.4.0 на MacBook Pro с M4 Max, 48 ГБ памяти и SSD на 1 ТБ. Чтение измерено без прогрева кэша, в один поток, на данных со сжимаемостью около 2,2×. На том же тесте обычный APFS показал 5,0–5,75 ГБ/с.",
     specs: [
-      { label: 'Экономия места', value: '2.1× – 4.09× (Office/IDE/игры)' },
-      { label: 'Чтение (Tier 1/2)', value: '14 – 20 ГБ/с (при SSD 5.5 ГБ/с) + Fast Unpack NFS' },
-      { label: 'Монтирование', value: 'NFSv3 loopback + boot-daemon (без kext) / kext build 12' },
-      { label: 'Инструменты UI', value: 'Sunburst-карта + Free Up Space + Fast Compress (APFS)' },
+      { label: "KrakenFS · kext 12", value: "6,4–6,7 ГБ/с" },
+      { label: "Kraken Disk · NFS", value: "3,7–4,7 ГБ/с" },
+      { label: "Microsoft Office · 7,09 ГБ", value: "4,41× · FastCDC + zstd-3" },
+      { label: "HEVC / ZIP", value: "1,00–1,05×" },
     ],
     highlights: [
       'Обычный диск в Finder: перетаскивайте программы, ассеты и игры — сжатие в фоне за 0.1–1 с + теневой кеш Fast Unpack ускоряет горячие бинарники в режиме NFS',
@@ -587,7 +580,7 @@ export const MAC_APPS: MacApp[] = [
       serverPath: './downloads/Kraken-0.4.0.pkg',
       serverFileName: 'Kraken-0.4.0.pkg',
       cloudFileName: 'Kraken-0.4.0.pkg',
-      sizeLabel: '11.6 МБ (.pkg)',
+      sizeLabel: '10.2 МБ (.pkg)',
       releaseTag: 'v0.4.0',
       githubRepoUrl: 'https://github.com/Nikita56792/kraken',
     },
