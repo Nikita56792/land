@@ -90,7 +90,7 @@ export const stories: Record<string, GameStory> = {
         a: 'Это полноценная сборка из C++-декомпиляции (3 753 .cpp и 4 016 .hpp/.h, RedHills Clang 19 + WUT): исполняемый файл Minecraft.Client.rpx (8.95 МБ) не содержит кода оригинального бинарника, но полностью совместим с форматом сохранений nn::save (квота 512 МБ / лимит 480 МБ, до 99 миров).',
       },
     ],
-    developerCredit: 'Оригинальная игра: Mojang / 4J Studios · C++ DualScreenUI & CAS: Parhelio / Nikita56792',
+    developerCredit: 'Оригинальная игра: Mojang / 4J Studios',
   },
 
   buckshot: {
@@ -104,7 +104,7 @@ export const stories: Record<string, GameStory> = {
     dualTitle: 'Две стороны стола. Скрытый экран GamePad.',
     dualLead:
       'В локальной дуэли на одной Wii U каждый игрок видит стол со своей стороны: Игрок 1 на 1080p-телевизоре (AMD CAS), Игрок 2 — на экране GamePad (854×480) со скрытым просмотром патрона Лупой, сенсорным выбором, адресной вибрацией VPAD/WPAD и персональным звуком.',
-    tvBadge: 'Игрок 1 · TV 720p→1080p CAS + звук TVOnly',
+    tvBadge: 'Игрок 1 · TV 720p→1080p CAS',
     gamepadBadge: 'Игрок 2 · GamePad 480p + тачскрин + звук DRCOnly',
     pillars: [
       {
@@ -141,7 +141,7 @@ export const stories: Record<string, GameStory> = {
         a: 'Wii U GamePad (стики, кнопки, вибрация VPAD и тачскрин с фильтрацией дрожания 2.5 px), Wii U Pro Controller, Classic Controller и Wii Remote (+ Nunchuk, IR-указатель с фильтрацией 1.2 px, динамик Wii Remote 3 кГц ADPCM и вибрация WPAD).',
       },
     ],
-    developerCredit: 'Оригинальная игра: Mike Klubnika / CRITICAL REFLEX · Нативный C++20 порт Wii U: Parhelio / Nikita56792',
+    developerCredit: 'Оригинальная игра: Mike Klubnika / CRITICAL REFLEX',
   },
 
   slime: {
@@ -183,10 +183,6 @@ export const stories: Record<string, GameStory> = {
     ],
     faq: [
       {
-        q: 'Почему только WUP Installer и нет файла .wuhb?',
-        a: 'Порт использует консольный движок Unity-master.rpx с 13 динамическими модулями .rpl и системным хранилищем сохранений /$SAVE, поэтому собирается только как полноценный WUP-тайтл (Title ID 0005000021000002, Region Free). Распакуйте архив в sd:/install/SlimeRancher_WiiU_NoLog/ и установите через WUP Installer GX2 или NUSspli (требуется CFW с sigpatches).',
-      },
-      {
         q: 'Как включить карту на втором экране Wii U GamePad?',
         a: 'Откройте меню настроек (Options) в игре и активируйте вывод карты на GamePad. Нативная карта 854×480 рендерится по требованию (7.5–30 Гц), не ставит игру на телевизоре на паузу, а касания по экрану изолированы от вакпака и камеры.',
       },
@@ -195,7 +191,7 @@ export const stories: Record<string, GameStory> = {
         a: 'Отключены тени, SSAO, Bloom, MSAA и HDR; вода работает в режиме LOW, а динамическое разрешение при нагрузке снижается до 576p с резкостью OnscreenTV-CAS (меню всегда в нативных 720p). Safe2ndSaveRAM и 4-этапная загрузка FastAnimAsyncLoad v45 удерживают память в лимите ~849 МБ RAM на поздних сохранениях (100% ранчо, загонов и гордо сохраняется).',
       },
     ],
-    developerCredit: 'Оригинальная игра: Monomi Park · Full-AOT Unity → Wii U GX2 порт: Parhelio / Nikita56792',
+    developerCredit: 'Оригинальная игра: Monomi Park',
   },
 
   subnautica: {
@@ -239,12 +235,8 @@ export const stories: Record<string, GameStory> = {
         q: 'Можно ли уже пройти игру на реальной Wii U?',
         a: 'Пока нет — это R&D-сборка v18 (Title ID 0005000021000003). В Cemu игра держит 24–30 FPS, а на реальной консоли при стабильной памяти 554–563 МБ открытый океан упирается примерно в 10 FPS — сейчас оптимизируется стриминг чанков.',
       },
-      {
-        q: 'Почему рассматривается формат адаптера?',
-        a: 'Полный WUP-пакет занимает 9.2 ГБ, поэтому рассматривается выпуск в виде чистого инструмента-адаптера поверх легальной ПК-копии Subnautica.',
-      },
     ],
-    developerCredit: 'Оригинальная игра: Unknown Worlds Entertainment · R&D v18 порт: Parhelio / Nikita56792',
+    developerCredit: 'Оригинальная игра: Unknown Worlds Entertainment',
   },
 
   acnh: {
@@ -286,12 +278,8 @@ export const stories: Record<string, GameStory> = {
     ],
     faq: [
       { q: "Как устроен порт?", a: "Код версии 1.0.0 для Switch перекомпилирован под PowerPC и собран в 13 модулей Cafe OS. Графический процессор Wii U использует 4 299 пар шейдеров GX2. На открытом острове дальние жители обрабатываются упрощённо, а вода сохраняет отражения неба и скал." },
-      {
-        q: 'Есть ли отдельный экран NookPhone на Wii U GamePad?',
-        a: 'На текущем этапе GamePad работает в режиме аппаратного зеркалирования Off-TV Play (854×480 через даунскейлер Latte) с калиброванным тачскрином, 6-осевым гироскопом и вибрацией. Отдельный второй экран NookPhone пока не реализован.',
-      },
     ],
-    developerCredit: 'Оригинальная игра: Nintendo EPD · Статическая рекомпиляция Switch → Wii U: Parhelio / Nikita56792',
+    developerCredit: 'Оригинальная игра: Nintendo EPD',
   },
 };
 

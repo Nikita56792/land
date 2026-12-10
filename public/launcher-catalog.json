@@ -116,7 +116,7 @@
           "sizeLabel": "918 МБ",
           "defaultSubdir": "install",
           "wupFolderName": "SlimeRancher_WiiU_NoLog",
-          "installHint": "Распаковывается в sd:/install/SlimeRancher_WiiU_NoLog/ (только WUP, нужен CFW с sigpatches)"
+          "installHint": "Распаковывается в sd:/install/SlimeRancher_WiiU_NoLog/ для WUP Installer GX2 (нужен CFW с sigpatches)"
         }
       ]
     },

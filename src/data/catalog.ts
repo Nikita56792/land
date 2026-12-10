@@ -198,7 +198,7 @@ export const WIIU_PORTS: GamePort[] = [
     statusTone: 'ready',
     engineStack: 'GDScript → C++20 Coroutines · WUT GX2 · AX DSP',
     dualScreenMode: 'Локальный 1v1: Игрок 1 (TV 1080p CAS) ↔ Игрок 2 (GamePad DRC)',
-    tvRole: 'Камера Игрока 1 (720p→1080p AMD CAS) + отдельный звук TVOnly',
+    tvRole: 'Камера Игрока 1 (720p→1080p AMD CAS)',
     gamepadRole: 'Свой ракурс Игрока 2 (854×480) + тачскрин + личный звук DRCOnly',
     fpsTarget: '30 FPS lock · 28 нативных GX2-шейдеров',
     installPath: 'sd:/wiiu/apps/BuckshotRoulette.wuhb',
@@ -346,12 +346,12 @@ export const WIIU_PORTS: GamePort[] = [
     plan: "Обновить порт с версии игры 1.2.2 до 1.3.0.",
     telemetry: [
       { label: 'Версия / Title ID', value: 'v45 NoLog · 0005000021000002' },
-      { label: 'Формат', value: 'Только WUP Installer .zip (918 МБ)' },
+      { label: 'Формат', value: 'WUP Installer .zip (918 МБ)' },
       { label: 'Графика', value: 'DRS 720p→576p + OnscreenTV-CAS' },
       { label: 'Верификация', value: '22 .app · AES/TMD/H0–H3/FST PASS' },
     ],
     notice:
-      'Доступно только в формате WUP Installer (без .wuhb — Unity RPX + 13 .rpl устанавливаются как полноценный тайтл). Распакуйте в sd:/install/SlimeRancher_WiiU_NoLog/ и установите через WUP Installer GX2 или NUSspli (нужен CFW с sigpatches). Тени, SSAO, Bloom и MSAA отключены ради 30 FPS.',
+      'Распакуйте в sd:/install/SlimeRancher_WiiU_NoLog/ и установите через WUP Installer GX2 или NUSspli (нужен CFW с sigpatches).',
     mirrors: {
       serverPath: './downloads/SlimeRancher_WiiU_NoLog-WUP.zip',
       serverFileName: 'SlimeRancher_WiiU_NoLog-WUP.zip',
@@ -420,7 +420,7 @@ export const WIIU_PORTS: GamePort[] = [
     statusTone: 'wip',
     engineStack: 'Unity 5.6.5p4 RPX · Full-AOT (45 582) · WBOIT + CAS',
     dualScreenMode: 'TV Подводный мир (432p→720p CAS) + GamePad Alterra PDA',
-    tvRole: 'Океан 4546B с Single-RT WBOIT и нативным 720p HUD',
+    tvRole: 'Океан 4546B',
     gamepadRole: 'Планируемый вынос КПК Alterra (PDA), чертежей и сонара',
     fpsTarget: 'Cemu 24–30 FPS · Wii U консоль ~10 FPS',
     installPath: 'sd:/install/Subnautica_WiiU/ (R&D)',
@@ -461,7 +461,7 @@ export const WIIU_PORTS: GamePort[] = [
       { label: 'Размер / Статус', value: '9.2 ГБ WUP · активная оптимизация' },
     ],
     notice:
-      'Промежуточная R&D-сборка v18: публичная раздача ещё не открыта — идёт оптимизация стриминга чанков океана под железо Wii U и проработка формата чистого адаптера.',
+      'Промежуточная R&D-сборка v18: публичная раздача ещё не открыта — идёт оптимизация стриминга чанков океана под железо Wii U.',
     mirrors: {
       serverPath: './downloads/Subnautica-WiiU-Adapter.zip',
       serverFileName: 'Subnautica-WiiU-Adapter.zip',
