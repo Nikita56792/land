@@ -130,7 +130,7 @@
       "status": "wip",
       "statusLabel": "В разработке",
       "accentHex": "#1BB59B",
-      "coverUrl": "https://parhelio.ru/media/art/gallery/acnh-q10-camp.webp",
+      "coverUrl": "https://parhelio.ru/media/art/acnh-cover.webp",
       "summary": "Все сцены работают на Wii U, около 21–24 FPS на консоли. Идут финальные проверки. Цель оптимизации — стабильные 24–30 FPS.",
       "packages": []
     }

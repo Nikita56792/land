@@ -80,7 +80,7 @@ export function FeaturedProjects() {
     minecraft: port("minecraft", "Minecraft", "Wii U Edition"),
     buckshot: port("buckshot", "Buckshot", "Roulette"),
     slime: port("slime", "Slime", "Rancher"),
-    acnh: { ...port("acnh", "Animal Crossing", "New Horizons"), image: "./media/art/gallery/acnh-q10-camp.webp" },
+    acnh: { ...port("acnh", "Animal Crossing", "New Horizons"), image: "./media/art/acnh-cover.webp" },
     epidaurus: app("epidaurus", "Epidaurus", "epidaurus-icon.png"),
     kraken: app("kraken", "Kraken", "kraken-disk-map.png"),
     asiwin: {
