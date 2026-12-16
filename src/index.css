@@ -432,24 +432,12 @@ time,
 .status {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
   color: #316754;
   font-family: inherit;
   font-weight: 570;
 }
-.status::before {
-  content: "";
-  display: block;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: #438068;
-}
 .wip {
   color: #7a5c39;
-}
-.wip::before {
-  background: #ab8459;
 }
 .game p,
 .app-row p {

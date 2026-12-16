@@ -243,10 +243,10 @@ export const stories: Record<string, GameStory> = {
     name: 'Animal Crossing: New Horizons',
     shortTitle: 'Animal Crossing',
     genre: 'Симулятор жизни · Остров',
-    status: 'Разработка · Wave Q10.5',
+    status: 'Релиз Wave W.10.3-safe (WUP)',
     players: '1 игрок · TV + Off-TV GamePad',
-    deck: "Код версии 1.0.0 для Switch перекомпилирован под PowerPC и собран в 13 модулей Cafe OS. Графический процессор Wii U использует 4 299 пар шейдеров GX2. На открытом острове дальние жители обрабатываются упрощённо, а вода сохраняет отражения неба и скал.",
-    heroTag: 'Static Recomp · Wave Q10.5 · Активное тестирование',
+    deck: "Код версии 1.0.0 для Switch перекомпилирован под PowerPC в 13 модулей Cafe OS (3-ядерный Espresso SMP, 2 278 C HLE, 7 459 шейдеров GX2 с FXAA 3.11). Проверено на физической Wii U: 18.7–21.8 FPS, 37 мин без вылетов.",
+    heroTag: 'Static Recomp · Wave W.10.3-safe · WUP (3.54 ГБ)',
     dualTitle: 'Остров на телевизоре и Off-TV Play с тачскрином на GamePad',
     dualLead:
       'В текущей сборке Wave Q10.5 экран Wii U GamePad работает через аппаратный даунскейлер Latte (854×480 Off-TV Play) с калиброванной проекцией тачскрина в 1280×720 Switch, вибрацией и поддержкой Pro Controller.',
@@ -277,7 +277,7 @@ export const stories: Record<string, GameStory> = {
       { src: "./media/art/gallery/acnh-q10-villager.webp", caption: "Разговор с жительницей острова · Wave Q10.5 · Cemu" },
     ],
     faq: [
-      { q: "Как устроен порт?", a: "Код версии 1.0.0 для Switch перекомпилирован под PowerPC и собран в 13 модулей Cafe OS. Графический процессор Wii U использует 4 299 пар шейдеров GX2. На открытом острове дальние жители обрабатываются упрощённо, а вода сохраняет отражения неба и скал." },
+      { q: "Как устроен порт?", a: "Код версии 1.0.0 для Switch статически перекомпилирован под PowerPC (13 модулей Cafe OS, 3-ядерный Espresso SMP, 2 278 нативных C HLE и 7 459 шейдеров GX2 с FXAA 3.11). Инструментарий рекомпиляции вынесен в отдельный репозиторий switch-wiiu-recomp." },
     ],
     developerCredit: 'Оригинальная игра: Nintendo EPD',
   },

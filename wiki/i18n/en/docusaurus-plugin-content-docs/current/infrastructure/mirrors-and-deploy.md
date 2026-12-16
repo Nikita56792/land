@@ -171,7 +171,7 @@ All files below are replicated with identical names across both mirrors (`https:
 | **Buckshot Roulette** | `Build 127 / v55` · `000500001337B001` | `BuckshotRoulette.wuhb` | `303 MB` (`318,170,452 B`) | Aroma `.wuhb` → `sd:/wiiu/apps/` |
 | **Buckshot Roulette** | `Build 127 / v55` · `000500001337B001` | `BuckshotRoulette_WiiU-WUP.zip` | `313 MB` (`328,673,320 B`) | WUP Store `.zip` → `sd:/install/BuckshotRoulette_WiiU/` |
 | **Slime Rancher** | `v45 NoLog` · `0005000021000002` | `SlimeRancher_WiiU_NoLog-WUP.zip` | `918 MB` (`962,475,312 B`) | WUP Store `.zip` only → `sd:/install/SlimeRancher_WiiU_NoLog/` |
-| **Animal Crossing: NH** | `Wave 9` · `0005000021AC0001` | *(unpublished)* | `3.6 GB` (internal WUP) | Active CPU optimization and testing |
+| **Animal Crossing: NH** | `Wave W.10.3-safe` · `0005000021AC0001` | `ACNH_WiiU_NoLog-WUP.zip` | `3.54 GB` (`3,802,936,766 B`) | WUP Store `.zip` → `sd:/install/ACNH_WiiU_WUP_NoLog/` |
 | **Subnautica** | `R&D v18` · `0005000021000003` | *(unpublished)* | `9.2 GB` (internal WUP) | R&D, adapter format in development |
 
 ### macOS Applications (Apple Silicon)
