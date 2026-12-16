@@ -29,7 +29,7 @@ flowchart TD
     E1["Phase 1: Sep 2025 – Apr 2026\nTooling Foundation (Codex CLI, Cursor, Droid, Gemini CLI, Antigravity, Claude Code)"]
     E2["Phase 2: Apr – Jul 2026\nFirst Wii U Port: Buckshot Roulette (GDScript → C++20, 60 FPS in Cemu, first .wuhb)"]
     E3["Phase 3: Aug – Oct 2026\nNative macOS Apple Silicon Era: Kraken (Sep 14, 85-day live run) & Epidaurus (Oct 20)"]
-    E4["Phase 4: Nov – Dec 10, 2026\nWii U Porting Sprint (Slime Rancher, Subnautica, Minecraft, ACNH) + AsiWin + Parhelio Launch"]
+    E4["Phase 4: Nov – Dec 2026\nWii U Porting Sprint (Slime Rancher, Subnautica, Minecraft, ACNH) + Parhelio Launch"]
 
     E1 --> E2
     E2 --> E3
@@ -37,8 +37,7 @@ flowchart TD
 
     E4 --> W1["Wii U Releases: Minecraft v688, Buckshot Build 127/v55, Slime Rancher v45 NoLog"]
     E4 --> W2["Wii U R&D: ACNH Wave Q10.5 (~21–24 FPS on Wii U) & Subnautica v18"]
-    E4 --> W3["Apple Silicon R&D: AsiWin Wave 32 (M2 Air + live M4 T8132)"]
-    E4 --> W4["Infrastructure: parhelio.ru, Docusaurus Wiki, Parhelio Launcher v1.0.0"]
+    E4 --> W4["Infrastructure: parhelio.ru, Docusaurus Wiki, Parhelio Launcher v1.2.4"]
 ```
 
 ### Phase 1. Tooling Foundation (September 2025 – April 2026)
@@ -78,7 +77,6 @@ Stronger code-generation models (`gpt-6-luna`, `gpt-6.1-sol`, `gpt-6.1-terra`, `
 - **Buckshot Roulette final release push (November 18–28 → `Build 116` Nov 27 → `Build 127 / v55` Dec 7):** completed with **OpenAI Codex** (`gpt-6-luna`, `gpt-6.1-sol`, `gpt-6.2-sol`), adding local `1v1` multiplayer, VPAD/WPAD rumble, and `3 kHz` ADPCM audio playback through the Wii Remote speaker.
 - **Parhelio Site, Wiki & Launcher (November 22–27):** initially launched as **REAL // LAB** and rebranded to **Parhelio** on **November 27, 2026**; built the Rust + Tauri v2 Launcher, dual-circuit `SmartMirror` delivery (Cloudflare R2 + Cloud.ru), and Docusaurus documentation using **OpenAI Codex** (`gpt-6.2-sol`, `gpt-6.2-astra`) and **Antigravity**.
 - **Animal Crossing: New Horizons Wii U (November 25 → Wave 9 `Nov 27` → Wave Q10.5 `Dec 10`):** static `AArch64 → PPC32` recompilation of Switch `v1.0.0` built with **OpenAI Codex** (`gpt-6.1-sol`, `gpt-6.2-astra`), **Claude**, and **Antigravity**. By **Wave Q10.5**, the runtime comprises `78` HLE files and `2,131` override PCs, reaching **~21–24 FPS observed on real Wii U hardware**.
-- **AsiWin / `w11` (November 25 → `1.0.0-dev.1` Dec 3 → Wave 32 M2 & live M4 `T8132` bring-up Dec 8–10):** native Windows 11 ARM64 boot stack for Apple Silicon (thin EL2 hypervisor `unified-m1n1-win`, EDK2 `AsiWinPkg`, and ARM64 WDK drivers) built under a Spec-Driven Development (SDD) workflow gated by `verify_specs.py` (`18/18` checks).
 
 ---
 
@@ -92,23 +90,22 @@ Stronger code-generation models (`gpt-6-luna`, `gpt-6.1-sol`, `gpt-6.1-terra`, `
 | **[Slime Rancher](/games/slime-rancher/)** | Nov 11–28 → `v42` (Nov 27) → `v45 NoLog` (Dec 7) | Unity `2017.1 → 5.6.5p4` Full-AOT (`50,736` methods), `4,184` GX2 shaders, `slime_wiiu.rpl` (Paired Singles Core 2) | Agent-assisted asset migration, GX2 shader pipeline, and native `.rpl` offloading | 100% Full-AOT verification (zero JIT fallback), WUP crypto validation (`AES` / `TMD` / `H0–H3`), console MEM1/MEM2 profiling |
 | **[Subnautica](/games/subnautica/)** | Nov 13–24, 2026 (`R&D v18`) | Unity `5.6.5p4` Full-AOT (`45,582` methods), `5,600` GX2 shaders, Single-RT WBOIT, `fmodstudio.rpl` | OpenAI Codex (`gpt-6-luna`, `gpt-6.1-sol`, `gpt-6.1-terra`) | Full-AOT build validation, `.rpl` link & WUP crypto checks (`AES` / `TMD` / `H0–H3`), separate Cemu and Wii U benchmarks |
 | **[Minecraft: Wii U Edition](/games/minecraft/)** | Nov 18–22 → Dec 7 update (`Update v688`) | RedHills (Clang 19 / Green Hills ABI), LLVM 22, WUT; TV `720p→1080p` AMD CAS + DRC `480p`, 2P Miles/AX | Upstream (per `docs/overview.md`): **Claude Opus 5.5** coordinator/workers and earlier **Sol / Fable / Luna / Opus 5**; Parhelio: OpenAI Codex (`gpt-6-luna`, `gpt-6.2-sol`) | Static `crscan.py` scanner (Cemu JIT condition-register safety), WUP crypto verification (`AES` / `TMD` / `H0–H3`), `.wuhb` and WUP console tests |
-| **[Parhelio Site, Wiki & Launcher](/infrastructure/parhelio-launcher/)** | Nov 22–27, 2026 (launched as REAL // LAB → rebranded Parhelio Nov 27) | React/Vite, Docusaurus (RU/EN), Rust + Tauri v2 (`v1.0.0`), `SmartMirror` (Cloudflare R2 + Cloud.ru + Yandex OS) | OpenAI Codex (`gpt-6.2-sol`, `gpt-6.2-astra`) + Antigravity | `tsc -b && vite build && docusaurus build`, broken-link and locale checks, CI build matrix (`macOS` / `Windows` / `Linux`), CORS & mirror `HEAD` probes |
+| **[Parhelio Site, Wiki & Launcher](/infrastructure/parhelio-launcher/)** | Nov 22–27 → `v1.2.4` (Dec 16, 2026; launched as REAL // LAB → rebranded Parhelio Nov 27) | React/Vite, Docusaurus (RU/EN), Rust + Tauri v2 (`v1.2.4` + WUP decryption), `SmartMirror` (Cloudflare R2 + Cloud.ru + Yandex OS) | OpenAI Codex (`gpt-6.2-sol`, `gpt-6.2-astra`) + Antigravity | `tsc --noEmit && vite build && docusaurus build`, `decrypt.rs` staged-release tests, broken-link & locale checks, CORS & mirror `HEAD` probes |
 | **[Animal Crossing: NH](/games/animal-crossing/)** | Nov 25 → Wave 9 (Nov 27) → **Wave Q10.5** (Dec 10) | Switch `v1.0.0` `AArch64 → PPC32` static recompilation, `13` Cafe OS modules, `78` HLE files (`2,131` override PCs) | OpenAI Codex (`gpt-6.1-sol`, `gpt-6.2-astra`) + Claude + Antigravity | `Unicorn` `0-ULP` differential tests for HLE, `10/10` binary contracts, WUP crypto checks, physical Wii U benchmarks (`~21–24 FPS`) |
-| **[AsiWin (`w11`)](/macwin/architecture/)** | Nov 25 → `1.0.0-dev.1` (Dec 3) → Wave 32 M2 & live M4 `T8132` (Dec 8–10) | EL2 hypervisor `unified-m1n1-win`, EDK2 `AsiWinPkg`, `asi-acpigen` (7 SoCs), `7` ARM64 WDK drivers | Spec-Driven Development (SDD) multi-agent workflow separating specification from implementation | `verify_specs.py` (`18/18` checks), AST guard, `iasl -d` roundtrip across `7/7` SoC profiles, `AppleVgicSelfTestDxe` (`53/53`), live MacBook Air M2 & M4 `T8132` bring-up |
 
 ---
 
 ## 3. Why Multi-Agent AI Engineering Worked on Bare-Metal Targets
 
-Applying language models directly to low-level code (32-bit PowerPC, ARM64 EL2, kernel extensions, WDK drivers, static recompilers) typically fails through silent memory corruption, ABI mismatches, and regressions. Across Parhelio, these failure modes were controlled not through "prompt engineering," but through **explicit division of labor between human architecture, agentic implementation workers, and deterministic automated verification gates**.
+Applying language models directly to low-level code (32-bit PowerPC, macOS kernel extensions, static recompilers) typically fails through silent memory corruption, ABI mismatches, and regressions. Across Parhelio, these failure modes were controlled not through "prompt engineering," but through **explicit division of labor between human architecture, agentic implementation workers, and deterministic automated verification gates**.
 
 ```mermaid
 flowchart LR
     Human["Human Engineer\nArchitecture, RAM/eDRAM budgets,\nhardware captures, and invariant design"]
-    Spec["Specification & Constraints\n(Session.md, SDD specs, ABI contracts)"]
-    Agents["AI Implementation Workers\n(Codex / Claude Code / Antigravity:\nporting, HLE generation, shaders, drivers)"]
-    Gates["Automated Verification Gates\n(Unicorn 0-ULP, 10/10 contracts, crscan.py,\nASan/UBSan, verify_specs.py 18/18, WUP crypto, 303+79 tests)"]
-    HW["Real Hardware Test\n(Nintendo Wii U, MacBook Air M2,\nMacBook Pro M4 / M4 Max)"]
+    Spec["Specification & Constraints\n(Session.md, ABI contracts)"]
+    Agents["AI Implementation Workers\n(Codex / Claude Code / Antigravity:\nporting, HLE generation, shaders, kext)"]
+    Gates["Automated Verification Gates\n(Unicorn 0-ULP, 10/10 contracts, crscan.py,\nASan/UBSan, WUP crypto, 303+79 tests)"]
+    HW["Real Hardware Test\n(Nintendo Wii U,\nApple Silicon Mac)"]
 
     Human --> Spec
     Spec --> Agents
@@ -121,19 +118,18 @@ flowchart LR
 ### Core Engineering Mechanisms in the Loop
 
 1. **Human ownership of architecture, hardware budgets, and bench validation.**
-   Selecting the porting strategy (C++20 transpilation vs. Full-AOT vs. static recompilation), enforcing MEM1 (`32 MB`) and MEM2 (`1 GB`) budgets, defining the EL2 ↔ EL1 boundary in AsiWin, and capturing real failure traces on physical Wii U, MacBook Air M2, and M4 hardware remain strictly human responsibilities. Agents do not guess console or silicon behavior — they operate on captured exception dumps, exact address tables, and testable invariants.
+   Selecting the porting strategy (C++20 transpilation vs. Full-AOT vs. static recompilation), enforcing MEM1 (`32 MB`) and MEM2 (`1 GB`) budgets, and capturing real failure traces on physical Wii U and Apple Silicon hardware remain strictly human responsibilities. Agents do not guess console or silicon behavior — they operate on captured exception dumps, exact address tables, and testable invariants.
 2. **Deterministic automated verification gates instead of manual line-by-line review.**
    Every high-risk codebase carries its own machine-checkable correctness oracle:
    - **Animal Crossing: NH:** differential HLE testing against the `Unicorn` CPU emulator at `0-ULP` tolerance plus `10/10` binary contracts that catch `AArch64` ↔ `PPC32` ABI drift before console deployment.
    - **Minecraft: Wii U Edition:** `crscan.py` static scanning to catch PowerPC condition-register (`CR`) patterns that trigger Cemu JIT miscompilation, combined with WUP cryptographic verification.
    - **Buckshot Roulette:** host-side `ASan` / `UBSan` runs and `693` curve reference samples checked against the original engine to eliminate timing and animation drift.
    - **WUP packaging across all Wii U ports:** independent verification of `AES-CBC` encryption, `TMD` metadata, and `H0–H3` hash trees prior to console install or mirror upload.
-   - **AsiWin (`w11`):** Spec-Driven Development enforced by `verify_specs.py` (`18/18` structural checks) and an AST guard preventing invariant drift between the EL2 hypervisor, generated ACPI tables, and ARM64 WDK drivers.
    - **Kraken:** `303` unit tests and `79` crash tests validating `redb` and segment durability, backed by `85` consecutive days of live scrubbing on a production workstation volume (`0` lost files).
 3. **Scoped wave execution and model handoffs over persisted state.**
-   Large changes are broken into bounded waves (Wave cycles in ACNH and AsiWin, numbered kext builds in Kraken) with explicit state recorded in repository specs (`Session.md`, SDD files, binary contracts). When one model hits a context or accuracy ceiling, another model picks up cleanly against the same automated test suite without losing verified progress.
+   Large changes are broken into bounded waves (Wave cycles in ACNH, numbered kext builds in Kraken) with explicit state recorded in repository specs (`Session.md` and binary contracts). When one model hits a context or accuracy ceiling, another model picks up cleanly against the same automated test suite without losing verified progress.
 4. **Mandatory closure on real hardware.**
-   Host tests and emulators (Cemu, QEMU) serve strictly as pre-flight gates, never as final proof. Every milestone — such as `~21–24 FPS` in ACNH Wave Q10.5 on Wii U, `0 BugChecks` in AsiWin on MacBook Air M2, or `KrakenFS.kext` builds `1–11` on Apple Silicon — is recorded only after verification on physical hardware.
+   Host tests and emulators (Cemu) serve strictly as pre-flight gates, never as final proof. Every milestone — such as `~21–24 FPS` in ACNH Wave Q10.5 on Wii U or `KrakenFS.kext` builds `1–12` on Apple Silicon — is recorded only after verification on physical hardware.
 
 ---
 

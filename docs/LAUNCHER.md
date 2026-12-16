@@ -2,7 +2,7 @@
 
 **Parhelio Launcher** — кроссплатформенный нативный лаунчер и установщик игр Nintendo Wii U на **Rust + Tauri v2** (macOS Apple Silicon, Windows x64, Linux x64).
 
-Лаунчер спроектирован по принципу **«3 шага без регистрации»** (в духе Apple + balenaEtcher + RPCS3):
+## Установка игры
 1. **Выбор игры** из динамического каталога `launcher-catalog.json` (`.wuhb` для Aroma и/или `WUP Installer .zip`).
 2. **Выбор SD-карты Wii U** (автоопределение съёмного накопителя) или любой локальной папки вручную.
 3. **Загрузка и установка** в 8 параллельных потоков с автопереключением между зеркалами **Cloud.ru (РФ / СНГ)** и **Cloudflare R2 (Мир)**, автоматической раскладкой по путям Wii U и безопасным извлечением SD-карты.
@@ -20,7 +20,7 @@
 Конфигурация приложения (`launcher/src-tauri/tauri.conf.json`):
 - `productName`: `Parhelio Launcher`
 - `identifier`: `ru.parhelio.launcher`
-- `version`: `1.0.0`
+- `version`: `1.2.4`
 - Release-профиль Rust (`Cargo.toml`): `opt-level = 3`, `lto = "thin"`, `codegen-units = 1`, `strip = true` — компактный и быстрый нативный бинарник.
 
 ---
@@ -66,14 +66,39 @@
 
 | ОС | Обнаружение SD-карты | Безопасное извлечение |
 | :--- | :--- | :--- |
-| **macOS** | Съёмные тома в `/Volumes/*` (проверка флага removable + эвристика наличия `wiiu/` или `install/`) | `diskutil eject <mount_point>` |
+| **macOS** | Физические диски из `diskutil list -plist physical`. Встроенный кардридер может отмечать карту как `Internal`. Для такого устройства проверяются шина SD и признак съёмного носителя. | `diskutil eject <mount_point>` |
 | **Windows** | Съёмные диски (`DRIVE_REMOVABLE`, `D:\`, `E:\`, …) + проверка маркеров Wii U и свободного места | PowerShell `Shell.Application` / безопасное извлечение тома |
 | **Linux** | Съёмные точки монтирования в `/media/*`, `/run/media/*`, `/mnt/*` (`sysinfo` + `/sys/block/*/removable`) | `udisksctl unmount` + `udisksctl power-off` (фолбэк `umount`) |
 
-### Правила раскладки на целевом носителе
+### Логотип в версии 1.2.3
+
+В шапке лаунчера используется белый знак 03 «Складка» без подложки из `launcher/public/mark.svg`. Иконка вкладки `launcher/public/favicon.svg` меняет цвет в зависимости от темы системы. Для Dock, панели задач и установщиков используется `launcher/app-icon.svg` с сине-фиолетовой подложкой. Команда `npm --prefix launcher run icons` обновляет набор `launcher/src-tauri/icons/` и добавляет поля для macOS. После этого пересоберите приложение. Привязка в `launcher/src-tauri/build.rs` обновляет встроенные значки при изменении файлов.
+
+### Очередь загрузок в версии 1.2.2
+
+Статус «Загружено» относится к выбранному формату и месту сохранения в текущем сеансе. У каждой готовой строки есть кнопка открытия папки. При загрузке настройки сворачиваются, а список прокручивается до текущего пакета. Для нескольких пакетов итоговое окно показывает общую папку. Сообщения обновлены на шести языках в `launcher/src/i18n.ts`, логика и стили находятся в `launcher/src/App.tsx` и `launcher/src/styles.css`.
+
+### Куда сохранить файлы
+
+Вкладка **SD-карта** показывает съёмные носители и пути для обоих форматов. Пока окно видно и загрузка не идёт, лаунчер повторяет поиск каждые пять секунд и при возвращении в окно. Для SD-карты лаунчер создаёт недостающие папки автоматически.
+
 - **Aroma (`.wuhb`):** копируется напрямую в `<target>/wiiu/apps/<FileName>.wuhb`.
 - **WUP Installer (`.zip`):** архив (упакованный в store-режиме без сжатия) распаковывается в `<target>/install/<wupFolderName>/` с защитой от zip-slip и созданием промежуточных директорий.
-- **Ручной режим:** пользователь может выбрать любую папку через системный диалог (`tauri-plugin-dialog`) — например, локальную папку на диске или сетевую шару.
+
+Во вкладке **Выбрать путь** пользователь указывает папку через системный диалог. Лаунчер сохраняет файлы `.wuhb` прямо в неё, а пакеты WUP распаковывает по папкам игр. Выбранный путь сохраняется при включении и отключении расшифровки.
+
+### Расшифровка содержимого в версии 1.2.4
+
+Во вкладке **Выбрать путь** укажите папку и включите **Расшифровать содержимое**. Для каждой игры в очереди выбирается один пакет WUP. Снятие галочки или возврат на SD восстанавливает исходные форматы ожидающих пакетов. Лаунчер скачает обычный WUP из каталога, проверит Title ID и контрольные суммы, затем создаст `<название>-Decrypted/{code,content,meta}`. Папки из предыдущих версий сохраняют свои имена. При ошибке или отмене временная папка удаляется. Готовая папка игры защищена от перезаписи.
+
+Режим рассчитан на сборки Parhelio со стандартным ключом содержимого NUSPacker. При подготовке новых релизов сохраняйте этот формат. Файлы консоли `otp.bin` и `seeprom.bin` для этого режима не нужны. Не включайте их в репозиторий, приложение или раздачу.
+
+Обработка WUP находится в `launcher/src-tauri/src/decrypt.rs`, вызов и прогресс в `installer.rs`, выбор режима и очередь в `launcher/src/App.tsx`. Для проверки из корня проекта положите ZIP из каталога в `downloads/staged-zips/`. Команда оставит распакованные игры в указанной временной папке.
+
+```bash
+export WUP_TEST_DIR="$(mktemp -d)"
+cargo test --release --manifest-path launcher/src-tauri/Cargo.toml --lib staged_releases -- --ignored --nocapture
+```
 
 ---
 
@@ -103,9 +128,9 @@ npm run tauri build
 ```
 
 Готовые установщики появляются в `launcher/src-tauri/target/release/bundle/`:
-- macOS: `dmg/Parhelio Launcher_1.0.0_aarch64.dmg`
-- Windows: `nsis/Parhelio Launcher_1.0.0_x64-setup.exe`
-- Linux: `appimage/Parhelio Launcher_1.0.0_amd64.AppImage`
+- macOS: `dmg/Parhelio Launcher_1.2.4_aarch64.dmg`
+- Windows: `nsis/Parhelio Launcher_1.2.4_x64-setup.exe`
+- Linux: `appimage/Parhelio Launcher_1.2.4_amd64.AppImage`
 
 ---
 
@@ -115,24 +140,28 @@ npm run tauri build
 Workflow [`.github/workflows/build-launcher.yml`](../.github/workflows/build-launcher.yml) запускается при пуше в `main` с изменениями в `launcher/**` или вручную через `workflow_dispatch`.
 
 Матрица собирает и нормализует три артефакта (+ файлы `.sha256`):
-- `Parhelio-Launcher-1.0.0-macos-arm64.dmg` (`macos-latest`, `aarch64-apple-darwin`)
-- `Parhelio-Launcher-1.0.0-windows-x64.exe` (`windows-latest`, `x86_64-pc-windows-msvc`)
-- `Parhelio-Launcher-1.0.0-linux-x64.AppImage` (`ubuntu-latest`, `x86_64-unknown-linux-gnu`)
+- `Parhelio-Launcher-1.2.4-macos-arm64.dmg` (`macos-latest`, `aarch64-apple-darwin`)
+- `Parhelio-Launcher-1.2.4-windows-x64.exe` (`windows-latest`, `x86_64-pc-windows-msvc`)
+- `Parhelio-Launcher-1.2.4-linux-x64.AppImage` (`ubuntu-latest`, `x86_64-unknown-linux-gnu`)
 
 > **Важно:** GitHub Actions используется **только как сборочный конвейер** (артефакты для скачивания разработчиком). На сайте `parhelio.ru` и `global.parhelio.ru` ссылки на скачивание лаунчера ведут **исключительно на Cloud.ru и Cloudflare R2** через `useSmartMirror().getReleaseUrl(...)`.
 
+### Локальные сборки 1.2.4
+
+Установщики и контрольные суммы лежат в `launcher/dist-release/`. DMG для Apple Silicon подписан локальной подписью ad hoc. Windows x64 собран на Mac через MinGW и NSIS с включённым `WebView2Loader.dll`. Linux x64 собран в Docker на Debian 12. Публикация выполняется отдельно.
+
 ### Публикация собранных установщиков на зеркала Parhelio
 
-1. Скачайте 3 артефакта из запуска `Build Parhelio Launcher` (или возьмите локально собранный `.dmg` на Mac) в локальную папку, например `~/Downloads/parhelio-launcher-1.0.0/`.
+1. Скачайте 3 артефакта из запуска `Build Parhelio Launcher` (или возьмите локально собранный `.dmg` на Mac) в локальную папку, например `~/Downloads/parhelio-launcher-1.2.4/`.
 2. Загрузите файлы на оба зеркала через настроенный `rclone` (см. [DEPLOYMENT.md](./DEPLOYMENT.md)):
 
 ```bash
-RELEASE_DIR="$HOME/Downloads/parhelio-launcher-1.0.0"
+RELEASE_DIR="$HOME/Downloads/parhelio-launcher-1.2.4"
 
 for FILE in \
-  Parhelio-Launcher-1.0.0-macos-arm64.dmg \
-  Parhelio-Launcher-1.0.0-windows-x64.exe \
-  Parhelio-Launcher-1.0.0-linux-x64.AppImage
+  Parhelio-Launcher-1.2.4-macos-arm64.dmg \
+  Parhelio-Launcher-1.2.4-windows-x64.exe \
+  Parhelio-Launcher-1.2.4-linux-x64.AppImage
 do
   rclone copyto "$RELEASE_DIR/$FILE" "cloudru:parhelio-ru-storage/releases/$FILE" \
     --s3-no-check-bucket --s3-chunk-size 16M --s3-upload-concurrency 4 \
@@ -147,16 +176,16 @@ done
 3. Проверьте доступность с обоих зеркал:
 ```bash
 for FILE in \
-  Parhelio-Launcher-1.0.0-macos-arm64.dmg \
-  Parhelio-Launcher-1.0.0-windows-x64.exe \
-  Parhelio-Launcher-1.0.0-linux-x64.AppImage
+  Parhelio-Launcher-1.2.4-macos-arm64.dmg \
+  Parhelio-Launcher-1.2.4-windows-x64.exe \
+  Parhelio-Launcher-1.2.4-linux-x64.AppImage
 do
   curl -sI "https://parhelio-dl.s3.cloud.ru/releases/$FILE" | head -n 1
   curl -sI "https://dl.parhelio.ru/releases/$FILE" | head -n 1
 done
 ```
 
-4. При выпуске новой версии (например, `1.1.0`):
-   - Обновите версию в `launcher/package.json`, `launcher/src-tauri/tauri.conf.json`, `launcher/src-tauri/Cargo.toml`.
-   - Обновите имена файлов в `.github/workflows/build-launcher.yml` и в массиве `LAUNCHER_DOWNLOADS` внутри `src/components/HomePage.tsx`.
+4. При выпуске новой версии
+   - Обновите версию в `launcher/package.json`, `launcher/src/App.tsx`, `launcher/src-tauri/tauri.conf.json`, `launcher/src-tauri/Cargo.toml` и файлах блокировки зависимостей.
+   - Обновите имена файлов в `.github/workflows/build-launcher.yml`. После загрузки на оба зеркала обновите ссылки в `src/Details.tsx` и заголовки версий в `src/i18n.tsx`.
    - Залейте новые артефакты на Cloud.ru и Cloudflare R2 и выложите сайт командой `./scripts/deploy-site.sh`.

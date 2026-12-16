@@ -4,7 +4,7 @@ export type PackageFormat = 'wuhb' | 'wup';
 
 export type GameStatus = 'ready' | 'playable' | 'wip';
 
-export type TargetMode = 'sd_auto' | 'custom_apps' | 'custom_install';
+export type TargetMode = 'sd_auto' | 'folder' | 'decrypt';
 
 export type ThemeMode = 'light' | 'dark';
 
@@ -67,6 +67,7 @@ export interface DriveInfo {
 export interface InstallRequest {
   gameId: string;
   gameTitle: string;
+  titleId: string;
   packageId: string;
   format: PackageFormat;
   fileName: string;
@@ -89,6 +90,7 @@ export interface InstallResult {
 export type InstallPhase =
   | 'connecting'
   | 'downloading'
+  | 'decrypting'
   | 'extracting'
   | 'copying'
   | 'verifying'
@@ -117,8 +119,10 @@ export interface InstallProgress {
 export interface QueueItem {
   gameId: string;
   gameTitle: string;
+  titleId: string;
   gameAccent: string;
   pkg: GamePackage;
+  originalPackages?: GamePackage[];
   state: 'queued' | 'installing' | 'done' | 'error' | 'cancelled';
   destinationPath?: string;
   errorMessage?: string;

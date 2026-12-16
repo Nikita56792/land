@@ -3,12 +3,12 @@ id: parhelio-launcher
 title: "Parhelio Launcher: нативное ядро Rust + Tauri v2, HTTP Range и запись на SD"
 sidebar_label: "Parhelio Launcher"
 sidebar_position: 1
-description: "Архитектура кроссплатформенного лаунчера Parhelio v1.0.0: 8-поточный загрузчик с failover, автодетектор SD/USB, потоковая распаковка WUP, подпись macOS и CI-матрица."
+description: "Архитектура кроссплатформенного лаунчера Parhelio v1.2.4: 8-поточный загрузчик с failover, автодетектор SD/USB, потоковая распаковка и расшифровка WUP, подпись macOS и CI-матрица."
 ---
 
 # Parhelio Launcher: нативное ядро Rust + Tauri v2, HTTP Range и запись на SD
 
-**Parhelio Launcher** (`v1.0.0`, идентификатор пакета `ru.parhelio.launcher`) — нативное кроссплатформенное настольное приложение для автоматизированной загрузки портов Nintendo Wii U с зеркал Parhelio и их корректной раскладки на SD-карту или локальный каталог.
+**Parhelio Launcher** (`v1.2.4`, идентификатор пакета `ru.parhelio.launcher`) — нативное кроссплатформенное настольное приложение для автоматизированной загрузки портов Nintendo Wii U с зеркал Parhelio, их раскладки на SD-карту и опциональной расшифровки WUP в локальную папку.
 
 Лаунчер устраняет типовые ошибки ручной установки (выбор неверного каталога `wiiu/apps` vs `install`, двойную вложенность `install/install/`, недозаписанные кэши SD-карты, мусорные метафайлы macOS) и заменяет однопоточную загрузку браузера на 8-поточный HTTP Range клиент с автоматическим переключением зеркал.
 
@@ -25,15 +25,15 @@ description: "Архитектура кроссплатформенного ла
 | **Окно и бандл** | `launcher/src-tauri/tauri.conf.json` | `productName: "Parhelio Launcher"`, `identifier: "ru.parhelio.launcher"`, `1180×760` (`minWidth: 940`, `minHeight: 620`) |
 | **Профиль сборки** | `launcher/src-tauri/Cargo.toml` | `[profile.release]`: `opt-level = 3`, `lto = "thin"`, `codegen-units = 1`, `strip = true` |
 
-### Размеры релизных сборок (`v1.0.0`)
+### Размеры релизных сборок (`v1.2.4`)
 
 Использование системного WebView (WKWebView на macOS, WebView2 на Windows) вместо встроенного Chromium позволило удержать размер нативных установщиков в единицах мегабайт:
 
 | Платформа | Архитектура и формат | Имя файла в `/releases/` | Точный размер | Примечание |
 | :--- | :--- | :--- | :--- | :--- |
-| **macOS** | `aarch64` `.dmg` (UDZO) | `Parhelio-Launcher-1.0.0-macos-arm64.dmg` | `4.40 МБ` (`4 613 819 Б`) | Системный WKWebView, ad-hoc `codesign --deep` |
-| **Windows** | `x86_64` NSIS `.exe` | `Parhelio-Launcher-1.0.0-windows-x64.exe` | `3.11 МБ` (`3 266 052 Б`) | Системный WebView2 |
-| **Linux** | `x86_64` `.AppImage` | `Parhelio-Launcher-1.0.0-linux-x64.AppImage` | `84.1 МБ` (`88 185 336 Б`) | Автономный контейнер со вложенными библиотеками WebKitGTK / GTK |
+| **macOS** | `aarch64` `.dmg` (UDZO) | `Parhelio-Launcher-1.2.4-macos-arm64.dmg` | `4.65 МБ` (`4 872 662 Б`) | Системный WKWebView, ad-hoc `codesign --deep` |
+| **Windows** | `x86_64` NSIS `.exe` | `Parhelio-Launcher-1.2.4-windows-x64.exe` | `3.56 МБ` (`3 733 887 Б`) | Системный WebView2 |
+| **Linux** | `x86_64` `.AppImage` | `Parhelio-Launcher-1.2.4-linux-x64.AppImage` | `96.9 МБ` (`101 579 256 Б`) | Автономный контейнер со вложенными библиотеками WebKitGTK / GTK |
 
 ### Структура модулей и IPC-интерфейс
 
@@ -46,7 +46,8 @@ description: "Архитектура кроссплатформенного ла
 | `mirrors.rs` | Параллельный пинг `/ping.txt`, 512 КиБ тест скорости и сортировка зеркал |
 | `drives.rs` | Кроссплатформенный скан дисков (`sysinfo`), эвристика Wii U SD, расчёт свободного места и `eject` |
 | `downloader.rs` | 8-поточный HTTP Range загрузчик, `PositionedFile`, failover и телеметрия прогресса |
-| `installer.rs` | Pre-flight проверки, копирование `.wuhb`, потоковая распаковка WUP с защитой от Zip-Slip |
+| `installer.rs` | Pre-flight проверки, копирование `.wuhb`, потоковая распаковка WUP с защитой от Zip-Slip и вызов расшифровки |
+| `decrypt.rs` | Встроенная расшифровка WUP-пакетов Parhelio в `<Title>-Decrypted/{code,content,meta}` с проверкой Title ID и контрольных сумм (без `otp.bin`/`seeprom.bin`) |
 
 Зарегистрированные IPC-команды Tauri (`invoke`):
 
@@ -176,6 +177,12 @@ let _ = active_mirror_idx.compare_exchange(
   - **Оборачивание «голых» файлов:** если архив содержит файлы WUP прямо в корне без папки тайтла, они автоматически помещаются в подпапку `wup_folder_name` из каталога.
   - На втором проходе файлы извлекаются буфером `4 МиБ`, и после каждого файла вызывается `out_file.sync_all()`.
 
+### Расшифровка содержимого и улучшения `v1.2.2–1.2.4`
+
+- **Расшифровка WUP (`v1.2.4`, `decrypt.rs`):** во вкладке **Выбрать путь** можно включить **Расшифровать содержимое** — лаунчер скачивает стандартный WUP-архив из каталога, проверяет Title ID и контрольные суммы и раскладывает расшифрованный контент в `<название>-Decrypted/{code,content,meta}` (удобно для Cemu). Файлы консоли `otp.bin` и `seeprom.bin` не требуются; готовые папки защищены от перезаписи, а при отмене временный каталог удаляется.
+- **Новый фирменный знак (`v1.2.3`):** в шапке лаунчера используется знак 03 «Складка» (`mark.svg`), адаптивный `favicon.svg` и обновлённый набор иконок приложения (`app-icon.svg` → `icon.icns` / `icon.ico`).
+- **Очередь загрузок и SD-детект (`v1.2.2`):** на macOS физические SD-карты (включая встроенный кардридер) определяются через `diskutil list -plist physical`; у готовых строк появилась кнопка открытия папки, а при запуске очереди настройки сворачиваются с автопрокруткой к активному пакету (6 языков).
+
 ---
 
 ## 5. Динамический каталог и цепочка fallback
@@ -195,9 +202,9 @@ let _ = active_mirror_idx.compare_exchange(
 
 | Раннер GitHub Actions | Таргет Rust | Бандл Tauri | Нормализованный артефакт |
 | :--- | :--- | :--- | :--- |
-| `macos-latest` | `aarch64-apple-darwin` | `app` → `hdiutil create -format UDZO` | `Parhelio-Launcher-1.0.0-macos-arm64.dmg` + `.sha256` |
-| `windows-latest` | `x86_64-pc-windows-msvc` | `nsis` | `Parhelio-Launcher-1.0.0-windows-x64.exe` + `.sha256` |
-| `ubuntu-latest` | `x86_64-unknown-linux-gnu` | `appimage` (`APPIMAGE_EXTRACT_AND_RUN=1`, `NO_STRIP=true`) | `Parhelio-Launcher-1.0.0-linux-x64.AppImage` + `.sha256` |
+| `macos-latest` | `aarch64-apple-darwin` | `app` → `hdiutil create -format UDZO` | `Parhelio-Launcher-1.2.4-macos-arm64.dmg` + `.sha256` |
+| `windows-latest` | `x86_64-pc-windows-msvc` | `nsis` | `Parhelio-Launcher-1.2.4-windows-x64.exe` + `.sha256` |
+| `ubuntu-latest` | `x86_64-unknown-linux-gnu` | `appimage` (`APPIMAGE_EXTRACT_AND_RUN=1`, `NO_STRIP=true`) | `Parhelio-Launcher-1.2.4-linux-x64.AppImage` + `.sha256` |
 
 :::info Роль GitHub Actions
 GitHub Actions используется **только как сборочная ферма** (артефакты хранятся 30 дней для разработчика). После сборки установщики загружаются на облачные зеркала Cloud.ru и Cloudflare R2 через `rclone`; ссылки на скачивание на сайте ведут исключительно на зеркала Parhelio.

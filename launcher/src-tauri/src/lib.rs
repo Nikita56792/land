@@ -1,3 +1,4 @@
+mod decrypt;
 pub mod catalog;
 pub mod downloader;
 pub mod drives;

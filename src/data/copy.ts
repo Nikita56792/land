@@ -19,8 +19,6 @@ export const noteTitles: Record<string, string> = {
     "Animal Crossing — Wave Q10.5 и первый прогон на реальной Wii U (21–24 FPS)",
   "kraken-epidaurus-m4-benchmarks":
     "Kraken 0.4.0 и Epidaurus 0.2.0 — замеры на M4 Max, kext build 12 и новая иконка",
-  "asiwin-m2-m4-bringup":
-    "AsiWin 1.0.0-dev.1 — нативная загрузка Windows 11 ARM64 на M2 и старт M4",
   "buckshot-build127-release":
     "Buckshot Roulette — Build 127 (v55): динамик Wii Remote, вибрация и оптимизация скиннинга",
   "slime-rancher-v45-nolog":

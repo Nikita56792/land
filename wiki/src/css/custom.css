@@ -52,6 +52,10 @@
   height: 30px;
 }
 
+[data-theme='dark'] .navbar__logo img {
+  filter: brightness(0) invert(1);
+}
+
 .markdown h1:first-child {
   font-size: 2.15rem;
   letter-spacing: -0.025em;

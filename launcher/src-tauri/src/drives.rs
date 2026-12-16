@@ -151,7 +151,7 @@ fn json_as_nonempty_str(val: Option<&Value>) -> Option<String> {
         .map(ToString::to_string)
 }
 
-/// Extracts candidate partition/volume device identifiers from `diskutil list -plist external physical`
+/// Extracts candidate partition/volume device identifiers from `diskutil list -plist physical`
 /// converted to JSON via `plutil -convert json -o - -`.
 #[cfg(any(target_os = "macos", test))]
 pub(crate) fn extract_macos_candidate_devices(list_json: &Value) -> Vec<String> {
@@ -213,7 +213,7 @@ pub(crate) fn extract_macos_candidate_devices(list_json: &Value) -> Vec<String> 
 }
 
 /// Evaluates the JSON output of `diskutil info -plist <dev>` (converted by `plutil`) and returns
-/// a `ParsedDriveCandidate` only if the volume is a mounted, writable, external physical device
+/// a `ParsedDriveCandidate` only if the volume is a mounted, writable, external device or removable SD card
 /// with a non-virtual, non-network filesystem.
 #[cfg(any(target_os = "macos", test))]
 pub(crate) fn evaluate_macos_diskutil_info(info: &Value) -> Option<ParsedDriveCandidate> {
@@ -222,8 +222,14 @@ pub(crate) fn evaluate_macos_diskutil_info(info: &Value) -> Option<ParsedDriveCa
         return None;
     }
 
-    // Must explicitly be non-internal.
-    if json_as_bool(info.get("Internal")) != Some(false) {
+    // macOS labels cards in the built-in SD slot as Internal. Never
+    // extend this exception to a fixed disk, even one formatted FAT32.
+    let bus_protocol = json_as_nonempty_str(info.get("BusProtocol")).unwrap_or_default();
+    let removable_sd = is_sd_bus_protocol(&bus_protocol)
+        && json_as_bool(info.get("RemovableMedia"))
+            .or_else(|| json_as_bool(info.get("Removable")))
+            .or_else(|| json_as_bool(info.get("Ejectable"))) == Some(true);
+    if json_as_bool(info.get("Internal")) != Some(false) && !removable_sd {
         return None;
     }
 
@@ -247,7 +253,6 @@ pub(crate) fn evaluate_macos_diskutil_info(info: &Value) -> Option<ParsedDriveCa
     }
 
     // Reject Disk Image / Virtual bus protocols.
-    let bus_protocol = json_as_nonempty_str(info.get("BusProtocol")).unwrap_or_default();
     let bus_lower = bus_protocol.to_ascii_lowercase();
     if bus_lower.contains("disk image") || bus_lower.contains("virtual") {
         return None;
@@ -667,7 +672,7 @@ fn discover_platform_drives() -> Vec<ParsedDriveCandidate> {
     use std::process::Command;
 
     let Ok(list_out) = Command::new("diskutil")
-        .args(["list", "-plist", "external", "physical"])
+        .args(["list", "-plist", "physical"])
         .output()
     else {
         return Vec::new();
@@ -1220,6 +1225,32 @@ mod tests {
         assert_eq!(parsed.fs_type, "msdos");
         assert!(parsed.is_removable);
         assert!(parsed.is_sd_bus);
+    }
+
+    #[test]
+    fn macos_builtin_reader_accepts_removable_sd_only() {
+        let mut info = json!({
+            "MountPoint": "/Volumes/SD", "Internal": true, "OSInternalMedia": false,
+            "BusProtocol": "Secure Digital", "RemovableMedia": true, "Ejectable": true,
+            "WritableVolume": true, "WritableMedia": true, "FilesystemType": "msdos",
+            "TotalSize": 8010141696u64, "FreeSpace": 2187350016u64
+        });
+        let card = evaluate_macos_diskutil_info(&info).unwrap();
+        assert!(card.is_sd_bus && card.is_removable);
+        assert_eq!(card.mount_path, "/Volumes/SD");
+        for (key, value) in [
+            ("RemovableMedia", json!(false)),
+            ("BusProtocol", json!("Apple Fabric")),
+            ("WritableVolume", json!(false)),
+            ("WritableMedia", json!(false)),
+            ("OSInternalMedia", json!(true)),
+            ("VirtualOrPhysical", json!("Virtual")),
+        ] {
+            let old = info[key].take();
+            info[key] = value;
+            assert!(evaluate_macos_diskutil_info(&info).is_none(), "{key}");
+            info[key] = old;
+        }
     }
 
     #[test]

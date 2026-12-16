@@ -31,7 +31,6 @@ flowchart LR
     Root["Документация Parhelio"] --> WiiU["Платформа Wii U"]
     Root --> Games["5 портов игр Wii U"]
     Root --> Mac["2 приложения macOS"]
-    Root --> AsiWin["AsiWin (Windows 11 ARM64)"]
     Root --> Infra["Инфраструктура"]
     Root --> Hist["История и методология"]
 
@@ -46,8 +45,6 @@ flowchart LR
 
     Mac --> EP["Epidaurus (Rust + FFmpeg)"]
     Mac --> KR["Kraken (NFSv3 + BLAKE3)"]
-
-    AsiWin --> AW["EL2 m1n1 + EDK2 + 7 драйверов"]
 
     Infra --> LN["Parhelio Launcher (Rust + Tauri v2)"]
     Infra --> MR["Зеркала, SmartMirror и деплой"]
@@ -95,21 +92,13 @@ flowchart LR
 
 ---
 
-## AsiWin — нативная загрузка Windows 11 ARM64 на Apple Silicon (R&D)
-
-| Документ | Охват и ключевые компоненты |
-| :--- | :--- |
-| [Архитектура AsiWin](/macwin/architecture/) | Bare-metal стек запуска немодифицированной Windows 11 ARM64 на Apple Silicon (M1–M4 Max): тонкий EL2-гипервизор `unified-m1n1-win` (`vGICv3`, PSCI SMP, `VMID=1`, 30-бит blitter `0xc15`), прошивка EDK2 `AsiWinPkg` + генератор ACPI `asi-acpigen` (7 профилей SoC), 7 драйверов ARM64 WDK (`AppleAns`, `AppleInput`, `AppleAgx` + `AppleAgxVkIcd`, `AppleAudio`, `ApplePower`, `AppleWlanBt`, `AppleCamera`) и подтверждённые стендовые результаты на Apple M2 Air (`Mac14,2`, 8 ядер, 32.7 мин soak, 0 BugChecks). |
-
----
-
 ## Инфраструктура, доставка релизов, лаунчер и история
 
 | Документ | Охват и ключевые компоненты |
 | :--- | :--- |
-| [Parhelio Launcher](/infrastructure/parhelio-launcher/) | Нативное настольное приложение на **Rust + Tauri v2** (`v1.0.0`): IPC-команды, 8-поточный HTTP Range загрузчик с живым failover между зеркалами, кроссплатформенный детектор SD/USB, потоковая распаковка WUP с защитой от Zip-Slip и `install/install/`, `sync_all()`, ad-hoc подпись macOS и матрица сборок CI. |
+| [Parhelio Launcher](/infrastructure/parhelio-launcher/) | Нативное настольное приложение на **Rust + Tauri v2** (`v1.2.4`): IPC-команды, 8-поточный HTTP Range загрузчик с живым failover между зеркалами, кроссплатформенный детектор SD/USB (`diskutil` на macOS), потоковая распаковка WUP с защитой от Zip-Slip и `install/install/`, встроенная расшифровка WUP (`decrypt.rs` без `otp.bin`/`seeprom.bin`), `sync_all()` и CI-сборка под 3 ОС. |
 | [Зеркала и деплой](/infrastructure/mirrors-and-deploy/) | Топология двух независимых контуров (`parhelio.ru` на Yandex Object Storage + Cloud.ru `parhelio-dl.s3.cloud.ru` против `global.parhelio.ru` на Cloudflare Workers + R2 `dl.parhelio.ru`), алгоритм `SmartMirror`, политика `Cache-Control` и CORS, упаковка WUP в режиме Store (`zip -0 -r`) и прямой деплой без зависимости от GitHub. |
-| [История создания и ИИ-модели](/history/creation-and-ai/) | Фактическая хронология Parhelio (сентябрь 2025 — 10 декабря 2026), применяемые ИИ-модели и агентные среды по каждому проекту, а также детерминированные автоматические гейты верификации (`Unicorn` 0-ULP, `crscan.py`, `ASan`/`UBSan`, `verify_specs.py`, WUP crypto, `303+79` тестов Kraken). |
+| [История создания и ИИ-модели](/history/creation-and-ai/) | Фактическая хронология Parhelio (сентябрь 2025 — декабрь 2026), применяемые ИИ-модели и агентные среды по каждому проекту, а также детерминированные автоматические гейты верификации (`Unicorn` 0-ULP, `crscan.py`, `ASan`/`UBSan`, WUP crypto, `303+79` тестов Kraken). |
 
 :::tip Поиск по техническим терминам
 В шапке документации встроен локальный полнотекстовый индекс (`@easyops-cn/docusaurus-search-local`), поддерживающий русский и английский языки: можно искать напрямую по Title ID, именам `.rpl`, заголовкам HTTP, IPC-командам и флагам компиляции.

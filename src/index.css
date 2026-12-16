@@ -75,7 +75,7 @@ main:focus {
 .brand {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
+  gap: 7px;
   font-size: 25px;
   font-weight: 740;
   letter-spacing: -1.5px;

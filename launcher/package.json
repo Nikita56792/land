@@ -1,11 +1,12 @@
 {
   "name": "parhelio-launcher",
   "private": true,
-  "version": "1.2.0",
+  "version": "1.2.4",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
+    "icons": "node scripts/icons.mjs",
     "tauri": "tauri"
   },
   "dependencies": {

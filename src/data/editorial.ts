@@ -363,35 +363,6 @@ export const updates: PortUpdate[] = [
     ],
   },
   {
-    slug: 'asiwin-m2-m4-bringup',
-    href: '#asiwin',
-    subjectLabel: 'AsiWin',
-    kind: 'Релиз 1.0.0-dev.1',
-    tag: 'ASIWIN',
-    date: '2026-12-09',
-    title: 'AsiWin 1.0.0-dev.1 — нативная загрузка Windows 11 ARM64 на M2 и старт M4',
-    summary: 'Вышел публичный AsiWin Installer 1.0.0-dev.1 (3.95 MiB) и портал asiwin.parhelio.ru; на физическом MacBook Air M2 подтверждён 8-ядерный SMP и 32.7-минутный стресс-тест без BugCheck, начат bring-up Apple M4.',
-    intro:
-      'Проект нативной загрузки Windows 11 ARM64 на компьютерах Apple Silicon открыл публичную ветку 1.0.0-dev.1 с графическим установщиком и перешёл к портированию стека на поколение Apple M4.',
-    heroImage: './media/apps/asiwin-hero.webp',
-    sections: [
-      {
-        heading: 'Установщик 1.0.0-dev.1, тонкий EL2-гипервизор и EDK2',
-        body: 'Опубликован AsiWin Installer 1.0.0-dev.1 (AsiWin-Installer-Dev-arm64.dmg, 4 140 403 Б / 3.95 MiB) — SwiftUI-мастер с безопасным режимом Dry-Run, доступный также на выделенном домене asiwin.parhelio.ru. Под Windows работает тонкий EL2-гипервизор unified-m1n1-win с контроллером прерываний vGICv3 (53/53 тестов PASS), эмуляцией CRB vTPM 2.0 и изоляцией VMID=1. Загрузчик EDK2 AsiWinPkg и генератор asi-acpigen динамически формируют ACPI-таблицы для 7 профилей SoC.',
-      },
-      {
-        heading: 'Живой bare-metal M2 и старт Wave 32 на Apple M4',
-        body: 'На физическом Apple M2 (Mac14,2 / T8112) подтверждены 8-ядерный SMP, 32.7-минутный прогон под нагрузкой с 0 BugChecks, внутренний накопитель ANS2 NVMe (AppleAns), экран Retina 2560×1664, встроенные клавиатура и трекпад (AppleInput), а также контроллеры USB-C и PCIe. 8–10 декабря в рамках Wave 32 стартовал живой bring-up драйверов, ACPI и гипервизора на Apple M4 (T8132 / Mac16,13) — спецификационный валидатор verify_specs.py проходит 18/18 PASS.',
-      },
-    ],
-    changelog: [
-      'Публичный AsiWin Installer 1.0.0-dev.1 (AsiWin-Installer-Dev-arm64.dmg, 4 140 403 Б / 3.95 MiB, SwiftUI + Dry-Run) и страница asiwin.parhelio.ru',
-      'Тонкий EL2-гипервизор unified-m1n1-win: vGICv3 53/53 PASS, CRB vTPM 2.0, изоляция VMID=1; EDK2 AsiWinPkg + asi-acpigen для 7 профилей SoC',
-      'Bare-metal Apple M2 (Mac14,2 / T8112): 8-ядерный SMP, 32.7 мин soak-теста (0 BugChecks), ANS2 NVMe (AppleAns), Retina 2560×1664, AppleInput и USB-C/PCIe',
-      'Wave 32 (8–10 декабря): старт bring-up драйверов, ACPI и гипервизора на Apple M4 (T8132 / Mac16,13), verify_specs.py 18/18 PASS',
-    ],
-  },
-  {
     slug: 'buckshot-build127-release',
     game: 'buckshot',
     kind: 'Релиз Build 127',

@@ -20,13 +20,15 @@ const SAFETY_SPACE_MARGIN_BYTES: u64 = 32 * 1024 * 1024; // 32 MiB
 pub struct InstallRequest {
     pub game_id: String,
     pub game_title: String,
+    #[serde(default)]
+    pub title_id: String,
     pub package_id: String,
     pub format: String, // "wuhb" | "wup"
     pub file_name: String,
     pub size_bytes: u64,
     #[serde(default)]
     pub wup_folder_name: Option<String>,
-    pub target_mode: String, // "sd_auto" | "custom_apps" | "custom_install" | "custom_wuhb_dir" | "custom_wup_dir"
+    pub target_mode: String, // "decrypt" | "sd_auto" | "folder"
     pub target_path: String,
 }
 
@@ -50,7 +52,7 @@ pub struct InstallResult {
 pub struct InstallProgress {
     pub game_id: String,
     pub package_id: String,
-    pub phase: String, // "connecting" | "downloading" | "copying" | "extracting" | "verifying" | "done" | "cancelled" | "error"
+    pub phase: String, // "decrypting" | "connecting" | "downloading" | "copying" | "extracting" | "verifying" | "done" | "cancelled" | "error"
     pub percent: f64,
     pub downloaded_bytes: u64,
     pub total_bytes: u64,
@@ -82,6 +84,7 @@ pub fn validate_file_name(file_name: &str) -> Result<&str, String> {
         || trimmed == ".."
         || trimmed.contains('/')
         || trimmed.contains('\\')
+        || trimmed.contains(':')
         || trimmed.contains('\0')
     {
         return Err(format!("Некорректное имя файла пакета: {file_name}"));
@@ -101,12 +104,14 @@ pub fn resolve_destination(
 
     match (target_mode, fmt.as_str()) {
         ("sd_auto", "wuhb") => Ok(target_path.join("wiiu").join("apps").join(clean_file)),
+        ("decrypt", "wup") => {
+            let stem = clean_file.strip_suffix(".zip").unwrap_or(clean_file);
+            let name = stem.strip_suffix("-WUP").unwrap_or(stem);
+            Ok(target_path.join(format!("{name}-Decrypted")))
+        }
         ("sd_auto", "wup") => Ok(target_path.join("install")),
-        ("custom_wuhb_dir" | "custom_apps", "wuhb") => Ok(target_path.join(clean_file)),
-        ("custom_wup_dir" | "custom_install", "wup") => Ok(target_path.to_path_buf()),
-        // Allow explicit custom folder override even if format differs from default hint
-        ("custom_apps", "wup") => Ok(target_path.to_path_buf()),
-        ("custom_install", "wuhb") => Ok(target_path.join(clean_file)),
+        ("folder", "wuhb") => Ok(target_path.join(clean_file)),
+        ("folder", "wup") => Ok(target_path.to_path_buf()),
         _ => Err(format!(
             "Несовместимый режим назначения '{target_mode}' для формата '{format}'"
         )),
@@ -235,6 +240,15 @@ pub async fn install_package(
         &request.file_name,
     )?;
     let dest_display = destination.to_string_lossy().to_string();
+    if request.target_mode == "decrypt" {
+        if request.title_id.len() != 16 || !request.title_id.bytes().all(|b| b.is_ascii_hexdigit())
+        {
+            return Err("Неверный Title ID пакета WUP".into());
+        }
+        if destination.try_exists().map_err(|e| e.to_string())? {
+            return Err(format!("Папка игры уже существует: {dest_display}. Выберите другую папку или переместите прежнюю копию."));
+        }
+    }
 
     // Prepare fast local temp directory
     let temp_dir = std::env::temp_dir().join("parhelio-launcher");
@@ -337,8 +351,35 @@ pub async fn install_package(
         return Err("Установка отменена пользователем (cancelled)".to_string());
     }
 
-    // Step 2: Copy (.wuhb) or extract (.zip WUP) sequentially to destination SD card
-    let install_outcome = if request.format.eq_ignore_ascii_case("wuhb") {
+    // Step 2: Decrypt WUP contents, copy Aroma or extract WUP to the destination.
+    let install_outcome = if request.target_mode == "decrypt" {
+        let handle = app.clone();
+        let job = request.clone();
+        let stop = Arc::clone(&cancel_flag);
+        let mirror = dl.mirror_id.clone();
+        let path = dest_display.clone();
+        tokio::task::spawn_blocking(move || {
+            let start = Instant::now();
+            let mut last_emit = start - PROGRESS_EMIT_INTERVAL;
+            crate::decrypt::prepare(
+                &temp_file_path,
+                &destination,
+                &job.title_id,
+                &stop,
+                |done, total, file| {
+                    if last_emit.elapsed() >= PROGRESS_EMIT_INTERVAL || done == total {
+                        last_emit = Instant::now();
+                        emit_extract_progress(
+                            &handle, &job, &mirror, "", &path, start, done, total, 0, 0, file,
+                        );
+                    }
+                },
+            )
+            .map_err(|error| format!("{error:#}"))
+        })
+        .await
+        .map_err(|e| format!("Ошибка расшифровки WUP: {e}"))?
+    } else if request.format.eq_ignore_ascii_case("wuhb") {
         copy_wuhb_to_destination(
             app.clone(),
             request.clone(),
@@ -575,11 +616,12 @@ async fn extract_wup_zip_to_destination(
             )
         })?;
 
-        let dest_ends_with_install = extract_root
-            .file_name()
-            .and_then(|n| n.to_str())
-            .map(|s| s.eq_ignore_ascii_case("install"))
-            .unwrap_or(false);
+        let strip_install_prefix = request.target_mode == "folder"
+            || extract_root
+                .file_name()
+                .and_then(|n| n.to_str())
+                .map(|s| s.eq_ignore_ascii_case("install"))
+                .unwrap_or(false);
 
         let zip_file = File::open(&zip_temp)
             .map_err(|e| format!("Не удалось открыть загруженный ZIP-архив: {e}"))?;
@@ -598,7 +640,7 @@ async fn extract_wup_zip_to_destination(
             if entry.is_dir() {
                 continue;
             }
-            let Some(rel_path) = sanitize_zip_entry_path(entry.name(), dest_ends_with_install)?
+            let Some(rel_path) = sanitize_zip_entry_path(entry.name(), strip_install_prefix)?
             else {
                 continue;
             };
@@ -779,7 +821,12 @@ fn emit_extract_progress(
         InstallProgress {
             game_id: request.game_id.clone(),
             package_id: request.package_id.clone(),
-            phase: "extracting".to_string(),
+            phase: if request.target_mode == "decrypt" {
+                "decrypting"
+            } else {
+                "extracting"
+            }
+            .to_string(),
             percent,
             downloaded_bytes: extracted_bytes,
             total_bytes: total_uncompressed,
@@ -813,6 +860,10 @@ pub fn scan_installed_packages(target_path: &Path, target_mode: &str) -> Vec<Str
                 resolve_destination(target_mode, "wuhb", target_path, &pkg.file_name)
                     .map(|p| p.is_file())
                     .unwrap_or(false)
+            } else if target_mode == "decrypt" && pkg.format.eq_ignore_ascii_case("wup") {
+                resolve_destination(target_mode, "wup", target_path, &pkg.file_name).is_ok_and(
+                    |dir| dir.join("code/app.xml").is_file() && dir.join("meta/meta.xml").is_file(),
+                )
             } else if pkg.format.eq_ignore_ascii_case("wup") {
                 resolve_destination(target_mode, "wup", target_path, &pkg.file_name)
                     .ok()
@@ -850,53 +901,23 @@ mod tests {
             PathBuf::from("/Volumes/WIIU_SD/install")
         );
 
+        let folder = Path::new("/tmp/my_games");
         assert_eq!(
-            resolve_destination(
-                "custom_wuhb_dir",
-                "wuhb",
-                Path::new("/tmp/my_apps"),
-                "BuckshotRoulette.wuhb"
-            )
-            .unwrap(),
-            PathBuf::from("/tmp/my_apps/BuckshotRoulette.wuhb")
+            resolve_destination("folder", "wuhb", folder, "Game.wuhb").unwrap(),
+            folder.join("Game.wuhb")
+        );
+        assert_eq!(
+            resolve_destination("folder", "wup", folder, "Game-WUP.zip").unwrap(),
+            folder
         );
 
         assert_eq!(
-            resolve_destination(
-                "custom_apps",
-                "wuhb",
-                Path::new("/tmp/my_apps"),
-                "BuckshotRoulette.wuhb"
-            )
-            .unwrap(),
-            PathBuf::from("/tmp/my_apps/BuckshotRoulette.wuhb")
+            resolve_destination("decrypt", "wup", sd, "Example-WUP.zip").unwrap(),
+            sd.join("Example-Decrypted")
         );
+        assert!(resolve_destination("decrypt", "wuhb", sd, "game.wuhb").is_err());
 
-        assert_eq!(
-            resolve_destination(
-                "custom_wup_dir",
-                "wup",
-                Path::new("/tmp/my_wup"),
-                "SlimeRancher_WiiU_NoLog-WUP.zip"
-            )
-            .unwrap(),
-            PathBuf::from("/tmp/my_wup")
-        );
-
-        assert_eq!(
-            resolve_destination(
-                "custom_install",
-                "wup",
-                Path::new("/tmp/my_wup"),
-                "SlimeRancher_WiiU_NoLog-WUP.zip"
-            )
-            .unwrap(),
-            PathBuf::from("/tmp/my_wup")
-        );
-
-        // Mismatched strict mode/format fails cleanly
-        assert!(resolve_destination("custom_wuhb_dir", "wup", sd, "a.zip").is_err());
-        assert!(resolve_destination("custom_wup_dir", "wuhb", sd, "a.wuhb").is_err());
+        assert!(resolve_destination("folder", "unknown", sd, "a.zip").is_err());
 
         // Path traversal in file_name fails cleanly
         assert!(resolve_destination("sd_auto", "wuhb", sd, "../evil.wuhb").is_err());

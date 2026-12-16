@@ -39,14 +39,6 @@ const sidebars: SidebarsConfig = {
     },
     {
       type: 'category',
-      label: 'AsiWin (Windows 11 ARM64)',
-      collapsed: false,
-      items: [
-        'macwin/architecture',
-      ],
-    },
-    {
-      type: 'category',
       label: 'Инфраструктура и лаунчер',
       collapsed: false,
       items: [

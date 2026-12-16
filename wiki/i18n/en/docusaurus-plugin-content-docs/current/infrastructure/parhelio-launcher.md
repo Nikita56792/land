@@ -3,12 +3,12 @@ id: parhelio-launcher
 title: "Parhelio Launcher: Native Rust + Tauri v2 Core, HTTP Range, and SD Writing"
 sidebar_label: "Parhelio Launcher"
 sidebar_position: 1
-description: "Architecture of the cross-platform Parhelio Launcher v1.0.0: 8-stream downloader with failover, SD/USB auto-detection, streaming WUP extraction, macOS signing, and CI matrix."
+description: "Architecture of the cross-platform Parhelio Launcher v1.2.4: 8-stream downloader with failover, SD/USB auto-detection, streaming WUP extraction and decryption, macOS signing, and CI matrix."
 ---
 
 # Parhelio Launcher: Native Rust + Tauri v2 Core, HTTP Range, and SD Writing
 
-**Parhelio Launcher** (`v1.0.0`, bundle identifier `ru.parhelio.launcher`) is a native cross-platform desktop application for downloading Nintendo Wii U ports from Parhelio mirrors and laying them out cleanly onto an SD card or local directory.
+**Parhelio Launcher** (`v1.2.4`, bundle identifier `ru.parhelio.launcher`) is a native cross-platform desktop application for downloading Nintendo Wii U ports from Parhelio mirrors, laying them out cleanly onto an SD card, or optionally decrypting WUP packages into a local directory.
 
 The launcher eliminates common manual installation mistakes (picking the wrong directory `wiiu/apps` vs. `install`, nested `install/install/` paths, unflushed SD write caches, macOS junk metadata files) and replaces single-stream browser downloads with an 8-stream HTTP Range client featuring automatic mirror failover.
 
@@ -25,15 +25,15 @@ The application is split between a thin user interface rendered in the OS WebVie
 | **Window & Bundle** | `launcher/src-tauri/tauri.conf.json` | `productName: "Parhelio Launcher"`, `identifier: "ru.parhelio.launcher"`, `1180×760` (`minWidth: 940`, `minHeight: 620`) |
 | **Build Profile** | `launcher/src-tauri/Cargo.toml` | `[profile.release]`: `opt-level = 3`, `lto = "thin"`, `codegen-units = 1`, `strip = true` |
 
-### Release Artifact Sizes (`v1.0.0`)
+### Release Artifact Sizes (`v1.2.4`)
 
 Using the system WebView (WKWebView on macOS, WebView2 on Windows) instead of bundling Chromium keeps native installers in the single-digit megabyte range:
 
 | Platform | Architecture & Format | Filename in `/releases/` | Exact Size | Notes |
 | :--- | :--- | :--- | :--- | :--- |
-| **macOS** | `aarch64` `.dmg` (UDZO) | `Parhelio-Launcher-1.0.0-macos-arm64.dmg` | `4.40 MB` (`4,613,819 B`) | System WKWebView, ad-hoc `codesign --deep` |
-| **Windows** | `x86_64` NSIS `.exe` | `Parhelio-Launcher-1.0.0-windows-x64.exe` | `3.11 MB` (`3,266,052 B`) | System WebView2 |
-| **Linux** | `x86_64` `.AppImage` | `Parhelio-Launcher-1.0.0-linux-x64.AppImage` | `84.1 MB` (`88,185,336 B`) | Self-contained bundle with embedded WebKitGTK / GTK libraries |
+| **macOS** | `aarch64` `.dmg` (UDZO) | `Parhelio-Launcher-1.2.4-macos-arm64.dmg` | `4.65 MB` (`4,872,662 B`) | System WKWebView, ad-hoc `codesign --deep` |
+| **Windows** | `x86_64` NSIS `.exe` | `Parhelio-Launcher-1.2.4-windows-x64.exe` | `3.56 MB` (`3,733,887 B`) | System WebView2 |
+| **Linux** | `x86_64` `.AppImage` | `Parhelio-Launcher-1.2.4-linux-x64.AppImage` | `96.9 MB` (`101,579,256 B`) | Self-contained bundle with embedded WebKitGTK / GTK libraries |
 
 ### Module Layout and IPC Interface
 
@@ -46,7 +46,8 @@ Backend state (`AppState` in `launcher/src-tauri/src/lib.rs`) holds an atomic ca
 | `mirrors.rs` | Parallel `/ping.txt` probe, 512 KiB speed test, and mirror ranking |
 | `drives.rs` | Cross-platform drive enumeration (`sysinfo`), Wii U SD heuristic, free-space calculation, and `eject` |
 | `downloader.rs` | 8-stream HTTP Range downloader, `PositionedFile`, failover, and progress telemetry |
-| `installer.rs` | Pre-flight checks, `.wuhb` copy, and streaming WUP extraction with Zip-Slip protection |
+| `installer.rs` | Pre-flight checks, `.wuhb` copy, streaming WUP extraction with Zip-Slip protection, and decryption dispatch |
+| `decrypt.rs` | Built-in decryption of Parhelio WUP packages into `<Title>-Decrypted/{code,content,meta}` with Title ID and hash verification (no `otp.bin`/`seeprom.bin` needed) |
 
 Registered Tauri IPC commands (`invoke`):
 
@@ -176,6 +177,12 @@ Because SD cards (especially under FAT32) suffer severe throughput degradation u
   - **Bare-file wrapping:** if an archive places WUP files directly at the root without a title folder, they are automatically wrapped in the catalog's `wup_folder_name` subdirectory.
   - On pass 2, files are extracted using a `4 MiB` buffer, calling `out_file.sync_all()` after each file.
 
+### Built-In WUP Decryption and `v1.2.2–1.2.4` Updates
+
+- **WUP decryption (`v1.2.4`, `decrypt.rs`):** under **Choose path**, users can enable **Decrypt contents** — the launcher downloads the standard WUP archive from the catalog, verifies Title ID and checksums, and outputs `<Name>-Decrypted/{code,content,meta}` (ready for Cemu). Console `otp.bin` and `seeprom.bin` dumps are not needed; existing output folders are protected against overwrite, and temporary folders are cleaned up on cancellation or error.
+- **Updated brand mark (`v1.2.3`):** the header adopts the 03 Fold brand mark (`mark.svg`), theme-adaptive `favicon.svg`, and updated desktop icons (`app-icon.svg` → `icon.icns` / `icon.ico`).
+- **Queue UX and SD detection (`v1.2.2`):** on macOS, physical SD cards (including built-in card readers) are detected via `diskutil list -plist physical`; completed items include a direct open-folder action, and active downloads collapse settings and auto-scroll to the active item across all 6 UI languages.
+
 ---
 
 ## 5. Dynamic Catalog and Fallback Chain
@@ -195,9 +202,9 @@ The build pipeline is defined in `.github/workflows/build-launcher.yml` (trigger
 
 | GitHub Actions Runner | Rust Target | Tauri Bundle | Normalized Artifact |
 | :--- | :--- | :--- | :--- |
-| `macos-latest` | `aarch64-apple-darwin` | `app` → `hdiutil create -format UDZO` | `Parhelio-Launcher-1.0.0-macos-arm64.dmg` + `.sha256` |
-| `windows-latest` | `x86_64-pc-windows-msvc` | `nsis` | `Parhelio-Launcher-1.0.0-windows-x64.exe` + `.sha256` |
-| `ubuntu-latest` | `x86_64-unknown-linux-gnu` | `appimage` (`APPIMAGE_EXTRACT_AND_RUN=1`, `NO_STRIP=true`) | `Parhelio-Launcher-1.0.0-linux-x64.AppImage` + `.sha256` |
+| `macos-latest` | `aarch64-apple-darwin` | `app` → `hdiutil create -format UDZO` | `Parhelio-Launcher-1.2.4-macos-arm64.dmg` + `.sha256` |
+| `windows-latest` | `x86_64-pc-windows-msvc` | `nsis` | `Parhelio-Launcher-1.2.4-windows-x64.exe` + `.sha256` |
+| `ubuntu-latest` | `x86_64-unknown-linux-gnu` | `appimage` (`APPIMAGE_EXTRACT_AND_RUN=1`, `NO_STRIP=true`) | `Parhelio-Launcher-1.2.4-linux-x64.AppImage` + `.sha256` |
 
 :::info Role of GitHub Actions
 GitHub Actions is used **solely as a build farm** (artifacts are retained for 30 days for maintainer retrieval). After compilation, installers are uploaded to Cloud.ru and Cloudflare R2 mirrors via `rclone`; all download links on the website point exclusively to Parhelio mirrors.

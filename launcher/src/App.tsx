@@ -78,7 +78,7 @@ interface CompletionModalState {
   canEject: boolean;
 }
 
-const APP_VERSION = "1.2.0";
+const APP_VERSION = "1.2.4";
 const bundledCovers = new Set(["minecraft", "buckshot", "slime", "acnh"]);
 
 function joinDisplayPath(base: string, suffix: string): string {
@@ -96,6 +96,8 @@ function phaseLabel(progress: InstallProgress, t: LauncherStrings): string {
       return progress.activeStreams > 1
         ? t.phaseDownloadingStreams(progress.activeStreams)
         : t.phaseDownloadingSingle;
+    case "decrypting":
+      return t.phaseDecrypting;
     case "extracting":
       return t.phaseExtracting;
     case "copying":
@@ -157,8 +159,8 @@ export default function App() {
   const [loadingDrives, setLoadingDrives] = useState<boolean>(false);
   const [targetMode, setTargetMode] = useState<TargetMode>("sd_auto");
   const [selectedDriveId, setSelectedDriveId] = useState<string>("");
-  const [customAppsPath, setCustomAppsPath] = useState<string>("");
-  const [customInstallPath, setCustomInstallPath] = useState<string>("");
+  const [folderPath, setFolderPath] = useState("");
+  const scanningDrives = useRef(false);
 
   const [filter, setFilter] = useState<CatalogFilter>("all");
   const [searchQuery, setSearchQuery] = useState<string>("");
@@ -169,7 +171,7 @@ export default function App() {
   const [copiedTitleId, setCopiedTitleId] = useState<string | null>(null);
 
   const [queue, setQueue] = useState<QueueItem[]>([]);
-  const [installedPkgIds, setInstalledPkgIds] = useState<
+  const [downloadedPkgIds, setDownloadedPkgIds] = useState<
     Record<string, string>
   >({});
 
@@ -177,18 +179,18 @@ export default function App() {
   const [activeProgress, setActiveProgress] = useState<InstallProgress | null>(
     null,
   );
-  const [lastCompletedPath, setLastCompletedPath] = useState<string | null>(
-    null,
-  );
-  const [lastRunSummary, setLastRunSummary] = useState<{
-    tone: "done" | "cancelled" | "error";
-    text: string;
-  } | null>(null);
   const [completionModal, setCompletionModal] =
     useState<CompletionModalState | null>(null);
 
   const [ejectingDrive, setEjectingDrive] = useState<boolean>(false);
   const [toast, setToast] = useState<ToastMessage | null>(null);
+
+  const queueListRef = useRef<HTMLDivElement>(null);
+  const currentPackage = activeProgress?.packageId;
+  useEffect(() => {
+    if (!currentPackage) return;
+    queueListRef.current?.querySelector(".is-installing")?.scrollIntoView({ block: "nearest" });
+  }, [currentPackage]);
 
   const cancelRequestedRef = useRef<boolean>(false);
   const toastTimerRef = useRef<number | null>(null);
@@ -249,6 +251,7 @@ export default function App() {
   const getSelectedPackage = useCallback(
     (game: GameEntry): GamePackage | null => {
       if (game.packages.length === 0) return null;
+      if (targetMode === "decrypt") return game.packages.find((p) => p.format === "wup") ?? null;
       const chosenFmt = selectedFormatByGame[game.id];
       if (chosenFmt) {
         const match = game.packages.find((p) => p.format === chosenFmt);
@@ -256,7 +259,7 @@ export default function App() {
       }
       return game.packages[0];
     },
-    [selectedFormatByGame],
+    [selectedFormatByGame, targetMode],
   );
 
   const loadCatalog = useCallback(async () => {
@@ -302,7 +305,9 @@ export default function App() {
   // Refresh drives
   const refreshDrives = useCallback(
     async (silent = false) => {
-      setLoadingDrives(true);
+      if (scanningDrives.current) return;
+      scanningDrives.current = true;
+      if (!silent) setLoadingDrives(true);
       try {
         if (inTauri) {
           const list = await invoke<DriveInfo[]>("list_drives");
@@ -324,16 +329,29 @@ export default function App() {
           showToast(t.toastDrivesFailed, "warning");
         }
       } finally {
+        scanningDrives.current = false;
         setLoadingDrives(false);
       }
     },
     [inTauri, showToast, t.toastDrivesFailed],
   );
 
-  // Boot effects
+  // Detect cards inserted or removed while the window is open.
   useEffect(() => {
-    void refreshDrives(true);
-  }, [refreshDrives]);
+    if (!inTauri || targetMode !== "sd_auto" || isInstalling || ejectingDrive) return;
+    const scan = () => {
+      if (!document.hidden) void refreshDrives(true);
+    };
+    scan();
+    const timer = window.setInterval(scan, 5000);
+    window.addEventListener("focus", scan);
+    document.addEventListener("visibilitychange", scan);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("focus", scan);
+      document.removeEventListener("visibilitychange", scan);
+    };
+  }, [inTauri, targetMode, isInstalling, ejectingDrive, refreshDrives]);
 
   // Listen to Tauri live install-progress events
   useEffect(() => {
@@ -343,11 +361,10 @@ export default function App() {
 
     listen<InstallProgress>("install-progress", (event) => {
       if (!active) return;
-      const payload = event.payload;
-      setActiveProgress(payload);
-      if (payload.destinationPath && payload.phase === "done") {
-        setLastCompletedPath(payload.destinationPath);
-      }
+      const progress = event.payload;
+      setActiveProgress((current) =>
+        current?.packageId === progress.packageId ? progress : current,
+      );
     })
       .then((fn) => {
         if (active) {
@@ -372,18 +389,59 @@ export default function App() {
     [drives, selectedDriveId],
   );
 
-  const resolvedTargetPath = useMemo(() => {
-    if (targetMode === "sd_auto") return selectedDrive?.mountPath ?? "";
-    if (targetMode === "custom_apps") return customAppsPath;
-    return customInstallPath;
-  }, [targetMode, selectedDrive, customAppsPath, customInstallPath]);
+  const resolvedTargetPath =
+    targetMode === "sd_auto" ? selectedDrive?.mountPath ?? "" : folderPath;
+
+  useEffect(() => {
+    // Completed rows belong to the folder or card that received the download.
+    setQueue((items) => items.some((item) => item.state === "done")
+      ? items.filter((item) => item.state !== "done")
+      : items);
+  }, [resolvedTargetPath]);
+
+  function selectTarget(mode: TargetMode) {
+    if (mode === targetMode) return;
+    setTargetMode(mode);
+    setActiveProgress(null);
+    // Decryption requires WUP. Keep the original queue so switching back to
+    // SD or clearing the checkbox restores even a mixed WUHB + WUP selection.
+    setQueue((items) => {
+      const pending = items.filter((item) => item.state !== "done");
+      if (mode !== "decrypt") {
+        return pending.flatMap(({ originalPackages, ...item }) =>
+          (originalPackages ?? [item.pkg]).map((pkg) => ({
+            ...item, pkg, state: "queued" as const, errorMessage: undefined,
+          })),
+        );
+      }
+      const converted = new Map<string, QueueItem>();
+      for (const item of pending) {
+        const game = catalog.games.find((entry) => entry.id === item.gameId);
+        const wup = game?.packages.find((pkg) => pkg.format === "wup");
+        if (game && wup && game.status !== "wip") {
+          const previous = converted.get(wup.id)?.originalPackages ?? [];
+          converted.set(wup.id, {
+            ...item,
+            titleId: game.titleId,
+            pkg: wup,
+            originalPackages: [...previous, item.pkg],
+            state: "queued",
+            errorMessage: undefined,
+          });
+        } else {
+          converted.set(item.pkg.id, item);
+        }
+      }
+      return [...converted.values()];
+    });
+  }
 
   const hasTarget = resolvedTargetPath.trim().length > 0;
 
   const pendingQueueItems = useMemo(
     () =>
       queue.filter(
-        (item) => item.state === "queued" || item.state === "installing",
+        (item) => item.state !== "done",
       ),
     [queue],
   );
@@ -414,22 +472,7 @@ export default function App() {
     return "ok";
   }, [targetMode, selectedDrive, totalQueueBytes, hasWupInQueue]);
 
-  // Format mismatch warning for custom folder modes
-  const folderModeWarning = useMemo(() => {
-    if (targetMode === "custom_apps" && hasWupInQueue) {
-      return t.warnWupInApps;
-    }
-    if (targetMode === "custom_install" && hasWuhbInQueue) {
-      return t.warnWuhbInInstall;
-    }
-    return null;
-  }, [
-    targetMode,
-    hasWupInQueue,
-    hasWuhbInQueue,
-    t.warnWupInApps,
-    t.warnWuhbInInstall,
-  ]);
+  const folderModeWarning = targetMode === "decrypt" && hasWuhbInQueue ? t.decryptWupOnly : null;
 
   // Filtered games
   const catalogCounts = useMemo(() => {
@@ -472,28 +515,20 @@ export default function App() {
   );
 
   const handlePickFolder = useCallback(
-    async (mode: "custom_apps" | "custom_install") => {
+    async () => {
       if (!inTauri) {
         showToast(t.toastFolderPickerDesktopOnly, "info");
         return;
       }
       try {
-        const title =
-          mode === "custom_apps"
-            ? t.pickAppsDialogTitle
-            : t.pickInstallDialogTitle;
         const picked = await openDialog({
           directory: true,
           multiple: false,
-          title,
+          title: t.folderTitle,
         });
         if (typeof picked === "string" && picked.trim()) {
-          if (mode === "custom_apps") {
-            setCustomAppsPath(picked);
-          } else {
-            setCustomInstallPath(picked);
-          }
-          showToast(t.toastFolderSelected, "success");
+          setFolderPath(picked);
+          setActiveProgress(null);
         }
       } catch (err) {
         showToast(t.toastFolderPickerFailed(String(err)), "error");
@@ -547,13 +582,13 @@ export default function App() {
         {
           gameId: game.id,
           gameTitle: game.title,
+          titleId: game.titleId,
           gameAccent: game.accentHex,
           pkg,
           state: "queued",
         },
       ];
     });
-    setLastRunSummary(null);
   }, []);
 
   const removeQueueItem = useCallback((packageId: string) => {
@@ -568,7 +603,6 @@ export default function App() {
     if (isInstalling) return;
     setQueue([]);
     setActiveProgress(null);
-    setLastRunSummary(null);
   }, [isInstalling]);
 
   // Execute installation for an explicit list of QueueItems
@@ -586,6 +620,10 @@ export default function App() {
         return;
       }
 
+      if (targetMode === "decrypt" && itemsToInstall.some((item) => item.pkg.format !== "wup")) {
+        showToast(t.decryptWupOnly, "warning");
+        return;
+      }
       if (freeSpaceStatus === "insufficient") {
         showToast(t.toastInsufficientSpace, "error");
         return;
@@ -593,8 +631,6 @@ export default function App() {
 
       cancelRequestedRef.current = false;
       setIsInstalling(true);
-      setLastRunSummary(null);
-      setLastCompletedPath(null);
       setCompletionModal(null);
 
       let completedCount = 0;
@@ -639,6 +675,7 @@ export default function App() {
         const request: InstallRequest = {
           gameId: item.gameId,
           gameTitle: item.gameTitle,
+          titleId: item.titleId,
           packageId: item.pkg.id,
           format: item.pkg.format,
           fileName: item.pkg.fileName,
@@ -654,10 +691,9 @@ export default function App() {
           });
           completedCount += 1;
           lastPath = result.destinationPath;
-          setLastCompletedPath(result.destinationPath);
-          setInstalledPkgIds((prev) => ({
+          setDownloadedPkgIds((prev) => ({
             ...prev,
-            [item.pkg.id]: result.destinationPath,
+            [JSON.stringify([targetMode, resolvedTargetPath, item.pkg.id])]: result.destinationPath,
           }));
           setQueue((prev) =>
             prev.map((q) =>
@@ -670,22 +706,6 @@ export default function App() {
                 : q,
             ),
           );
-          setActiveProgress({
-            packageId: item.pkg.id,
-            phase: "done",
-            mirrorId: "",
-            mirrorName: "",
-            downloadedBytes: result.bytesWritten || item.pkg.sizeBytes,
-            totalBytes: result.bytesWritten || item.pkg.sizeBytes,
-            speedBytesPerSec: 0,
-            etaSeconds: 0,
-            activeStreams: 0,
-            extractCurrent: result.filesExtracted,
-            extractTotal: result.filesExtracted,
-            currentFile: item.pkg.fileName,
-            destinationPath: result.destinationPath,
-            message: "",
-          });
         } catch (err) {
           const msg = String(err);
           const wasCancelled =
@@ -698,15 +718,6 @@ export default function App() {
                 q.pkg.id === item.pkg.id ? { ...q, state: "cancelled" } : q,
               ),
             );
-            setActiveProgress((prev) =>
-              prev
-                ? {
-                    ...prev,
-                    phase: "cancelled",
-                    message: "",
-                  }
-                : null,
-            );
             break;
           } else {
             encounteredError = msg;
@@ -717,32 +728,20 @@ export default function App() {
                   : q,
               ),
             );
-            setActiveProgress((prev) =>
-              prev ? { ...prev, phase: "error", message: msg } : null,
-            );
             break;
           }
         }
       }
 
+      setActiveProgress(null);
       setIsInstalling(false);
-      await refreshDrives(true);
 
       if (cancelRequestedRef.current) {
-        setLastRunSummary({ tone: "cancelled", text: t.summaryCancelled });
         showToast(t.toastInstallCancelled, "warning");
       } else if (encounteredError) {
-        setLastRunSummary({ tone: "error", text: encounteredError });
         showToast(t.toastInstallError, "error");
       } else if (completedCount > 0) {
-        const label =
-          completedCount === 1
-            ? t.summaryDoneSingle
-            : t.summaryDoneMulti(completedCount);
-        setLastRunSummary({ tone: "done", text: label });
-        const finalPath = lastPath || resolvedTargetPath;
-        if (lastPath) setLastCompletedPath(lastPath);
-        showToast(label, "success");
+        const finalPath = completedCount > 1 ? resolvedTargetPath : lastPath || resolvedTargetPath;
         setCompletionModal({
           count: completedCount,
           path: finalPath,
@@ -758,7 +757,6 @@ export default function App() {
       resolvedTargetPath,
       targetMode,
       selectedDrive,
-      refreshDrives,
       showToast,
       t,
     ],
@@ -782,14 +780,12 @@ export default function App() {
 
   const handleQuickInstall = useCallback(
     (game: GameEntry, pkg: GamePackage) => {
-      if (isInstalling) {
-        toggleQueueItem(game, pkg);
-        return;
-      }
+      if (isInstalling) return;
 
       const item: QueueItem = {
         gameId: game.id,
         gameTitle: game.title,
+        titleId: game.titleId,
         gameAccent: game.accentHex,
         pkg,
         state: "queued",
@@ -814,7 +810,6 @@ export default function App() {
     },
     [
       isInstalling,
-      toggleQueueItem,
       inTauri,
       hasTarget,
       runInstallBatch,
@@ -853,6 +848,7 @@ export default function App() {
         q.state === "queued" || q.state === "error" || q.state === "cancelled",
     ) &&
     hasTarget &&
+    !(targetMode === "decrypt" && hasWuhbInQueue) &&
     freeSpaceStatus !== "insufficient";
 
   const activePercent = activeProgress ? progressPercent(activeProgress) : 0;
@@ -864,7 +860,7 @@ export default function App() {
         <div className="topbar-brand">
           <img
             src="./mark.svg"
-            alt="Parhelio"
+            alt=""
             className="brand-mark"
             width={30}
             height={30}
@@ -1014,8 +1010,8 @@ export default function App() {
                         (q) => q.pkg.id === activePkg.id && q.state !== "done",
                       )
                     : false;
-                  const isInstalled = activePkg
-                    ? Boolean(installedPkgIds[activePkg.id])
+                  const isDownloaded = activePkg
+                    ? Boolean(downloadedPkgIds[JSON.stringify([targetMode, resolvedTargetPath, activePkg.id])])
                     : false;
                   const localCover = bundledCovers.has(game.slug)
                     ? "./covers/" + game.slug + "-cover.webp"
@@ -1084,7 +1080,7 @@ export default function App() {
                         {!isWip && activePkg ? (
                           <div className="game-footer">
                             <div className="format-col">
-                              {game.packages.length > 1 ? (
+                              {game.packages.length > 1 && targetMode !== "decrypt" ? (
                                 <div
                                   className="format-switcher"
                                   role="group"
@@ -1127,7 +1123,7 @@ export default function App() {
                                     <span>
                                       {activePkg.format === "wuhb"
                                         ? t.formatWuhb
-                                        : t.formatWup}
+                                        : targetMode === "decrypt" ? "WUP" : t.formatWup}
                                     </span>
                                     <span className="fmt-size mono">
                                       {activePkg.sizeBytes > 0
@@ -1135,9 +1131,9 @@ export default function App() {
                                         : activePkg.sizeLabel}
                                     </span>
                                   </span>
-                                  <span className="cfw-note">
-                                    {t.wupOnlyCfwNote}
-                                  </span>
+                                  {targetMode !== "decrypt" && activePkg.format === "wup" && (
+                                    <span className="cfw-note">{t.wupOnlyCfwNote}</span>
+                                  )}
                                 </div>
                               )}
 
@@ -1152,20 +1148,14 @@ export default function App() {
                             <div className="game-actions">
                               <button
                                 type="button"
-                                className={`queue-toggle-btn ${inQueue ? "is-in-queue" : ""} ${
-                                  isInstalled && !inQueue ? "is-installed" : ""
-                                }`}
+                                className={`queue-toggle-btn ${inQueue ? "is-in-queue" : ""}`}
+                                disabled={isInstalling}
                                 onClick={() => toggleQueueItem(game, activePkg)}
                               >
                                 {inQueue ? (
                                   <>
                                     <Check size={14} />
                                     <span>{t.inQueue}</span>
-                                  </>
-                                ) : isInstalled ? (
-                                  <>
-                                    <CheckCircle2 size={14} />
-                                    <span>{t.installed}</span>
                                   </>
                                 ) : (
                                   <>
@@ -1189,11 +1179,17 @@ export default function App() {
                                   <span>{t.installNow}</span>
                                 </button>
                               )}
+                              {isDownloaded && !inQueue && (
+                                <span className="downloaded-label">
+                                  <CheckCircle2 size={14} />
+                                  {t.downloaded}
+                                </span>
+                              )}
                             </div>
                           </div>
                         ) : (
                           <span className="development-label">
-                            {t.wipNoFiles}
+                            {!isWip && targetMode === "decrypt" ? t.decryptWupOnly : t.wipNoFiles}
                           </span>
                         )}
                       </div>
@@ -1208,273 +1204,277 @@ export default function App() {
         {/* RIGHT/SIDEBAR COLUMN: Target + Queue/Transfer */}
         <aside className="sidebar">
           {/* Card 1: Target SD / Folder */}
-          <section className="panel target-panel">
-            <div className="panel-header">
-              <div className="panel-title">
-                <HardDrive size={15} />
-                <span>{t.targetPanelTitle}</span>
+          {isInstalling ? (
+            <section className="panel active-target">
+              <HardDrive size={15} />
+              <span className="mono truncate" title={resolvedTargetPath}>{resolvedTargetPath}</span>
+            </section>
+          ) : (
+            <section className="panel target-panel">
+              <div className="panel-header">
+                <div className="panel-title">
+                  <HardDrive size={15} />
+                  <span>{t.targetPanelTitle}</span>
+                </div>
+                {targetMode === "sd_auto" && (
+                  <button
+                    type="button"
+                    className="ghost-mini-btn"
+                    onClick={() => void refreshDrives()}
+                    disabled={!inTauri || loadingDrives || isInstalling}
+                    title={t.refreshDrivesHint}
+                  >
+                    <RefreshCw
+                      size={12}
+                      className={loadingDrives ? "spin" : ""}
+                    />
+                    <span>{t.refreshDrives}</span>
+                  </button>
+                )}
               </div>
-              {targetMode === "sd_auto" && (
+
+              {/* Segmented Mode Tabs */}
+              <div className="segmented-tabs" role="tablist" aria-label={t.targetPanelTitle}>
                 <button
                   type="button"
-                  className="ghost-mini-btn"
-                  onClick={() => void refreshDrives()}
-                  disabled={!inTauri || loadingDrives || isInstalling}
-                  title={t.refreshDrivesHint}
+                  role="tab"
+                  aria-selected={targetMode === "sd_auto"}
+                  className={`seg-tab ${targetMode === "sd_auto" ? "is-active" : ""}`}
+                  onClick={() => selectTarget("sd_auto")}
+                  disabled={isInstalling}
                 >
-                  <RefreshCw
-                    size={12}
-                    className={loadingDrives ? "spin" : ""}
-                  />
-                  <span>{t.refreshDrives}</span>
+                  {t.tabSdAuto}
                 </button>
-              )}
-            </div>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={targetMode !== "sd_auto"}
+                  className={`seg-tab ${targetMode !== "sd_auto" ? "is-active" : ""}`}
+                  onClick={() => targetMode === "sd_auto" && selectTarget("folder")}
+                  disabled={isInstalling}
+                >
+                  {t.tabFolder}
+                </button>
+              </div>
 
-            {/* Segmented Mode Tabs */}
-            <div className="segmented-tabs" role="tablist">
-              <button
-                type="button"
-                role="tab"
-                aria-selected={targetMode === "sd_auto"}
-                className={`seg-tab ${targetMode === "sd_auto" ? "is-active" : ""}`}
-                onClick={() => setTargetMode("sd_auto")}
-                disabled={isInstalling}
-              >
-                {t.tabSdAuto}
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={targetMode === "custom_apps"}
-                className={`seg-tab ${targetMode === "custom_apps" ? "is-active" : ""}`}
-                onClick={() => setTargetMode("custom_apps")}
-                disabled={isInstalling}
-              >
-                wiiu/apps
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={targetMode === "custom_install"}
-                className={`seg-tab ${targetMode === "custom_install" ? "is-active" : ""}`}
-                onClick={() => setTargetMode("custom_install")}
-                disabled={isInstalling}
-              >
-                install
-              </button>
-            </div>
-
-            {targetMode === "sd_auto" ? (
-              <div className="sd-section">
-                {drives.length === 0 ? (
-                  <div className="empty-drives">
-                    <div className="empty-drives-icon">
-                      <HardDrive size={18} />
-                    </div>
-                    <div className="empty-drives-text">
-                      <div className="empty-drives-title">
-                        {inTauri
-                          ? t.emptyDrivesTitleTauri
-                          : t.emptyDrivesTitleBrowser}
+              {targetMode === "sd_auto" ? (
+                <div className="sd-section">
+                  {drives.length === 0 ? (
+                    <div className="empty-drives">
+                      <div className="empty-drives-icon">
+                        <HardDrive size={18} />
                       </div>
-                      <div className="empty-drives-sub">
-                        {inTauri
-                          ? t.emptyDrivesSubTauri
-                          : t.emptyDrivesSubBrowser}
+                      <div className="empty-drives-text">
+                        <div className="empty-drives-title">
+                          {inTauri
+                            ? t.emptyDrivesTitleTauri
+                            : t.emptyDrivesTitleBrowser}
+                        </div>
+                        <div className="empty-drives-sub">
+                          {inTauri
+                            ? t.emptyDrivesSubTauri
+                            : t.emptyDrivesSubBrowser}
+                        </div>
                       </div>
                     </div>
-                  </div>
-                ) : (
-                  <div className="drive-list">
-                    {drives.map((drive) => {
-                      const isSelected = drive.id === selectedDriveId;
-                      const usedBytes = Math.max(
-                        0,
-                        drive.totalBytes - drive.freeBytes,
-                      );
-                      const usedPct =
-                        drive.totalBytes > 0
-                          ? Math.min(
-                              100,
-                              Math.round((usedBytes / drive.totalBytes) * 100),
-                            )
-                          : 0;
+                  ) : (
+                    <div className="drive-list">
+                      {drives.map((drive) => {
+                        const isSelected = drive.id === selectedDriveId;
+                        const usedBytes = Math.max(
+                          0,
+                          drive.totalBytes - drive.freeBytes,
+                        );
+                        const usedPct =
+                          drive.totalBytes > 0
+                            ? Math.min(
+                                100,
+                                Math.round((usedBytes / drive.totalBytes) * 100),
+                              )
+                            : 0;
 
-                      return (
-                        <button
-                          key={drive.id}
-                          type="button"
-                          className={`drive-card ${isSelected ? "is-selected" : ""}`}
-                          onClick={() => setSelectedDriveId(drive.id)}
-                          disabled={isInstalling}
-                        >
-                          <div className="drive-row-top">
-                            <div className="drive-name-wrap">
-                              <span
-                                className={`drive-radio ${isSelected ? "is-checked" : ""}`}
+                        return (
+                          <button
+                            key={drive.id}
+                            type="button"
+                            className={`drive-card ${isSelected ? "is-selected" : ""}`}
+                            onClick={() => setSelectedDriveId(drive.id)}
+                            disabled={isInstalling}
+                          >
+                            <div className="drive-row-top">
+                              <div className="drive-name-wrap">
+                                <span
+                                  className={`drive-radio ${isSelected ? "is-checked" : ""}`}
+                                />
+                                <span className="drive-name" title={drive.name}>
+                                  {drive.name}
+                                </span>
+                              </div>
+                              <div className="drive-badges">
+                                {drive.isLikelyWiiuSd && (
+                                  <span className="badge-wiiu-sd">
+                                    <ShieldCheck size={11} />
+                                    {t.wiiuSdBadge}
+                                  </span>
+                                )}
+                                {drive.fsType && (
+                                  <span className="badge-fs">{drive.fsType}</span>
+                                )}
+                              </div>
+                            </div>
+
+                            <div
+                              className="drive-mount mono"
+                              title={drive.mountPath}
+                            >
+                              {drive.mountPath}
+                            </div>
+
+                            <div className="drive-bar-track">
+                              <div
+                                className={`drive-bar-fill ${usedPct > 88 ? "is-high" : ""}`}
+                                style={{ width: `${usedPct}%` }}
                               />
-                              <span className="drive-name" title={drive.name}>
-                                {drive.name}
+                            </div>
+
+                            <div className="drive-space-row">
+                              <span className="mono">
+                                {t.freeLabel(formatBytes(drive.freeBytes, t))}
+                              </span>
+                              <span className="mono muted">
+                                {t.ofTotalLabel(formatBytes(drive.totalBytes, t))}
                               </span>
                             </div>
-                            <div className="drive-badges">
-                              {drive.isLikelyWiiuSd && (
-                                <span className="badge-wiiu-sd">
-                                  <ShieldCheck size={11} />
-                                  {t.wiiuSdBadge}
-                                </span>
-                              )}
-                              {drive.fsType && (
-                                <span className="badge-fs">{drive.fsType}</span>
-                              )}
-                            </div>
-                          </div>
-
-                          <div
-                            className="drive-mount mono"
-                            title={drive.mountPath}
-                          >
-                            {drive.mountPath}
-                          </div>
-
-                          <div className="drive-bar-track">
-                            <div
-                              className={`drive-bar-fill ${usedPct > 88 ? "is-high" : ""}`}
-                              style={{ width: `${usedPct}%` }}
-                            />
-                          </div>
-
-                          <div className="drive-space-row">
-                            <span className="mono">
-                              {t.freeLabel(formatBytes(drive.freeBytes, t))}
-                            </span>
-                            <span className="mono muted">
-                              {t.ofTotalLabel(formatBytes(drive.totalBytes, t))}
-                            </span>
-                          </div>
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
-
-                {selectedDrive && (
-                  <>
-                    <div className="resolved-paths">
-                      <div className="resolved-path-row">
-                        <span className="path-tag is-wuhb">.wuhb</span>
-                        <span
-                          className="mono path-val"
-                          title={joinDisplayPath(
-                            selectedDrive.mountPath,
-                            "wiiu/apps/",
-                          )}
-                        >
-                          {joinDisplayPath(
-                            selectedDrive.mountPath,
-                            "wiiu/apps/",
-                          )}
-                        </span>
-                      </div>
-                      <div className="resolved-path-row">
-                        <span className="path-tag is-wup">WUP</span>
-                        <span
-                          className="mono path-val"
-                          title={joinDisplayPath(
-                            selectedDrive.mountPath,
-                            t.installGamePlaceholder,
-                          )}
-                        >
-                          {joinDisplayPath(
-                            selectedDrive.mountPath,
-                            t.installGamePlaceholder,
-                          )}
-                        </span>
-                      </div>
+                          </button>
+                        );
+                      })}
                     </div>
+                  )}
 
-                    <div className="drive-actions-row">
+                  {selectedDrive && (
+                    <>
+                      <div className="resolved-paths">
+                        <div className="resolved-path-row">
+                          <span className="path-tag is-wuhb">.wuhb</span>
+                          <span
+                            className="mono path-val"
+                            title={joinDisplayPath(
+                              selectedDrive.mountPath,
+                              "wiiu/apps/",
+                            )}
+                          >
+                            {joinDisplayPath(
+                              selectedDrive.mountPath,
+                              "wiiu/apps/",
+                            )}
+                          </span>
+                        </div>
+                        <div className="resolved-path-row">
+                          <span className="path-tag is-wup">WUP</span>
+                          <span
+                            className="mono path-val"
+                            title={joinDisplayPath(
+                              selectedDrive.mountPath,
+                              t.installGamePlaceholder,
+                            )}
+                          >
+                            {joinDisplayPath(
+                              selectedDrive.mountPath,
+                              t.installGamePlaceholder,
+                            )}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="drive-actions-row">
+                        <button
+                          type="button"
+                          className="secondary-btn"
+                          onClick={() =>
+                            void handleOpenFolder(selectedDrive.mountPath)
+                          }
+                          disabled={isInstalling}
+                        >
+                          <FolderOpen size={13} />
+                          <span>{t.openSd}</span>
+                        </button>
+                        <button
+                          type="button"
+                          className="secondary-btn"
+                          onClick={() => void handleEjectDrive(selectedDrive)}
+                          disabled={
+                            isInstalling ||
+                            ejectingDrive ||
+                            !selectedDrive.isRemovable
+                          }
+                          title={
+                            selectedDrive.isRemovable
+                              ? t.ejectSdHint
+                              : t.ejectNotRemovableHint
+                          }
+                        >
+                          {ejectingDrive ? (
+                            <Loader2 size={13} className="spin" />
+                          ) : (
+                            <Unplug size={13} />
+                          )}
+                          <span>{t.ejectSd}</span>
+                        </button>
+                      </div>
+                    </>
+                  )}
+                </div>
+              ) : (
+                <div className="folder-section">
+                  <button
+                    type="button"
+                    className="folder-picker-btn"
+                    onClick={() => void handlePickFolder()}
+                    disabled={!inTauri || isInstalling}
+                  >
+                    <Folder size={15} />
+                    <span>
+                      {resolvedTargetPath ? t.changeFolder : t.chooseFolder}
+                    </span>
+                  </button>
+
+                  {resolvedTargetPath ? (
+                    <div className="selected-folder-box">
+                      <span
+                        className="mono selected-folder-path"
+                        title={resolvedTargetPath}
+                      >
+                        {resolvedTargetPath}
+                      </span>
                       <button
                         type="button"
-                        className="secondary-btn"
-                        onClick={() =>
-                          void handleOpenFolder(selectedDrive.mountPath)
-                        }
-                        disabled={isInstalling}
+                        className="icon-mini-btn"
+                        onClick={() => void handleOpenFolder(resolvedTargetPath)}
+                        title={t.openInFileManager}
                       >
                         <FolderOpen size={13} />
-                        <span>{t.openSd}</span>
-                      </button>
-                      <button
-                        type="button"
-                        className="secondary-btn"
-                        onClick={() => void handleEjectDrive(selectedDrive)}
-                        disabled={
-                          isInstalling ||
-                          ejectingDrive ||
-                          !selectedDrive.isRemovable
-                        }
-                        title={
-                          selectedDrive.isRemovable
-                            ? t.ejectSdHint
-                            : t.ejectNotRemovableHint
-                        }
-                      >
-                        {ejectingDrive ? (
-                          <Loader2 size={13} className="spin" />
-                        ) : (
-                          <Unplug size={13} />
-                        )}
-                        <span>{t.ejectSd}</span>
                       </button>
                     </div>
-                  </>
-                )}
-              </div>
-            ) : (
-              <div className="folder-section">
-                <p className="folder-explain">
-                  {targetMode === "custom_apps"
-                    ? t.customAppsExplain
-                    : t.customInstallExplain}
-                </p>
-
-                <button
-                  type="button"
-                  className="folder-picker-btn"
-                  onClick={() => void handlePickFolder(targetMode)}
-                  disabled={!inTauri || isInstalling}
-                >
-                  <Folder size={15} />
-                  <span>
-                    {resolvedTargetPath ? t.changeFolder : t.chooseFolder}
-                  </span>
-                </button>
-
-                {resolvedTargetPath ? (
-                  <div className="selected-folder-box">
-                    <span
-                      className="mono selected-folder-path"
-                      title={resolvedTargetPath}
-                    >
-                      {resolvedTargetPath}
-                    </span>
-                    <button
-                      type="button"
-                      className="icon-mini-btn"
-                      onClick={() => void handleOpenFolder(resolvedTargetPath)}
-                      title={t.openInFileManager}
-                    >
-                      <FolderOpen size={13} />
-                    </button>
-                  </div>
-                ) : (
-                  <div className="folder-empty-hint">{t.folderNotSelected}</div>
-                )}
-              </div>
-            )}
-          </section>
+                  ) : (
+                    <div className="folder-empty-hint">{t.folderNotSelected}</div>
+                  )}
+                  <label className="decrypt-option">
+                    <input
+                      type="checkbox"
+                      checked={targetMode === "decrypt"}
+                      disabled={isInstalling}
+                      aria-describedby="folder-output"
+                      onChange={(event) => selectTarget(event.target.checked ? "decrypt" : "folder")}
+                    />
+                    {t.decryptOption}
+                  </label>
+                  <p className="folder-explain" id="folder-output">
+                    {targetMode === "decrypt" ? t.decryptExplain : t.folderExplain}
+                  </p>
+                </div>
+              )}
+            </section>
+          )}
 
           {/* Card 2: Download Queue & Active Transfer */}
           <section className="panel queue-panel">
@@ -1504,8 +1504,9 @@ export default function App() {
                 <strong>{t.emptyQueueAction}</strong>
               </div>
             ) : (
-              <div className="queue-list">
+              <div className="queue-list" ref={queueListRef}>
                 {queue.map((item) => {
+                  const destination = item.destinationPath;
                   const sizeText =
                     item.pkg.sizeBytes > 0
                       ? formatBytes(item.pkg.sizeBytes, t)
@@ -1527,7 +1528,7 @@ export default function App() {
                           <span className={`fmt-chip is-${item.pkg.format}`}>
                             {item.pkg.format === "wuhb"
                               ? ".wuhb Aroma"
-                              : "WUP GX2"}
+                              : targetMode === "decrypt" ? "WUP" : "WUP GX2"}
                           </span>
                           <span className="mono">{sizeText}</span>
                         </div>
@@ -1546,12 +1547,23 @@ export default function App() {
                           <Loader2 size={14} className="spin accent-icon" />
                         )}
                         {item.state === "done" && (
-                          <CheckCircle2 size={15} className="ok-icon" />
+                          <CheckCircle2 size={15} className="ok-icon" aria-label={t.downloaded} />
+                        )}
+                        {item.state === "done" && destination && (
+                          <button
+                            type="button"
+                            className="icon-mini-btn"
+                            title={t.openFolder}
+                            aria-label={t.openFolder}
+                            onClick={() => void handleOpenFolder(destination)}
+                          >
+                            <FolderOpen size={15} />
+                          </button>
                         )}
                         {item.state === "error" && (
                           <AlertTriangle size={15} className="err-icon" />
                         )}
-                        {item.state !== "installing" && (
+                        {!isInstalling && (
                           <button
                             type="button"
                             className="icon-mini-btn"
@@ -1568,14 +1580,8 @@ export default function App() {
               </div>
             )}
 
-            {lastRunSummary && (
-              <p role="status" className="run-summary">
-                {lastRunSummary.text}
-              </p>
-            )}
-
             {/* Space summary & warnings */}
-            {pendingQueueItems.length > 0 && (
+            {!isInstalling && pendingQueueItems.length > 0 && (
               <div className="queue-summary">
                 <div className="summary-row">
                   <span>{t.totalSize}</span>
@@ -1583,14 +1589,6 @@ export default function App() {
                     {formatBytes(totalQueueBytes, t)}
                   </strong>
                 </div>
-                {targetMode === "sd_auto" && selectedDrive && (
-                  <div className={`summary-row is-${freeSpaceStatus}`}>
-                    <span>{t.freeOnSd}</span>
-                    <strong className="mono">
-                      {formatBytes(selectedDrive.freeBytes, t)}
-                    </strong>
-                  </div>
-                )}
               </div>
             )}
 
@@ -1601,7 +1599,7 @@ export default function App() {
               </div>
             )}
 
-            {freeSpaceStatus === "tight" && (
+            {!isInstalling && freeSpaceStatus === "tight" && (
               <div className="inline-alert is-warn">
                 <AlertTriangle size={14} />
                 <span>{t.tightSpaceAlert}</span>
@@ -1615,8 +1613,8 @@ export default function App() {
               </div>
             )}
 
-            {/* Active / Completed Transfer Telemetry */}
-            {activeProgress && (
+            {/* Current transfer */}
+            {isInstalling && activeProgress && (
               <div className={`transfer-box is-${activeProgress.phase}`}>
                 <div className="transfer-top">
                   <span className={`phase-pill is-${activeProgress.phase}`}>
@@ -1685,35 +1683,6 @@ export default function App() {
                       </span>
                     )}
                 </div>
-
-                {!isInstalling &&
-                  (lastCompletedPath || activeProgress.phase === "done") && (
-                    <div className="post-install-actions">
-                      <button
-                        type="button"
-                        className="secondary-btn"
-                        onClick={() =>
-                          void handleOpenFolder(
-                            lastCompletedPath || resolvedTargetPath,
-                          )
-                        }
-                      >
-                        <FolderOpen size={13} />
-                        <span>{t.openFolder}</span>
-                      </button>
-                      {targetMode === "sd_auto" && selectedDrive && (
-                        <button
-                          type="button"
-                          className="secondary-btn is-emerald"
-                          onClick={() => void handleEjectDrive(selectedDrive)}
-                          disabled={ejectingDrive || !selectedDrive.isRemovable}
-                        >
-                          <Unplug size={13} />
-                          <span>{t.safeEjectSd}</span>
-                        </button>
-                      )}
-                    </div>
-                  )}
               </div>
             )}
 
@@ -1727,7 +1696,7 @@ export default function App() {
                 <X size={16} />
                 <span>{t.cancelInstall}</span>
               </button>
-            ) : (
+            ) : pendingQueueItems.length > 0 || !queue.length ? (
               <button
                 type="button"
                 className="primary-action-btn"
@@ -1736,10 +1705,10 @@ export default function App() {
               >
                 <ArrowDownToLine size={16} />
                 <span>
-                  {targetMode === "sd_auto" ? t.installToSd : t.installToFolder}
+                  {targetMode === "decrypt" ? t.downloadAndDecrypt : targetMode === "sd_auto" ? t.installToSd : t.installToFolder}
                 </span>
               </button>
-            )}
+            ) : null}
           </section>
         </aside>
       </main>
@@ -1784,6 +1753,7 @@ export default function App() {
 
             <p className="modal-summary">
               {t.modalSummary(completionModal.count)}
+              {targetMode === "decrypt" && ` ${t.decryptComplete}`}
             </p>
             <div className="modal-path mono" title={completionModal.path}>
               {completionModal.path}

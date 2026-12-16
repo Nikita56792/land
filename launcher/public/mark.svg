@@ -1,18 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none">
-  <defs>
-    <linearGradient id="p-bg" x1="4" y1="4" x2="44" y2="44" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#5850ff"/>
-      <stop offset="1" stop-color="#3128b8"/>
-    </linearGradient>
-    <radialGradient id="p-core" cx="50%" cy="50%" r="50%">
-      <stop stop-color="#ffffff"/>
-      <stop offset="1" stop-color="#bae6fd"/>
-    </radialGradient>
-  </defs>
-  <rect width="48" height="48" rx="13" fill="url(#p-bg)"/>
-  <circle cx="24" cy="24" r="13.5" stroke="#ffffff" stroke-opacity="0.72" stroke-width="2.1"/>
-  <path d="M6.5 24H41.5" stroke="#ffffff" stroke-opacity="0.4" stroke-width="1.6" stroke-linecap="round"/>
-  <circle cx="10.5" cy="24" r="3" fill="#7dd3fc"/>
-  <circle cx="37.5" cy="24" r="3" fill="#7dd3fc"/>
-  <circle cx="24" cy="24" r="5.6" fill="url(#p-core)"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128"><g transform="translate(64 64) scale(1.07) translate(-64 -64)"><path fill="#FFFFFF" d="M20 41L44 55V118L20 104Z"/><path fill="#FFFFFF" d="M20 33L60 10Q64 7.7 68 10L104 31Q108 33 108 38V67Q108 72 104 74L52 104V77L85 58V46L64 34L43 46Z"/></g></svg>

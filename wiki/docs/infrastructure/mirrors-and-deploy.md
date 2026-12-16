@@ -181,10 +181,10 @@ Workflow `.github/workflows/deploy-pages.yml` оставлен как вспом
 | **Epidaurus** | `v0.2.0` | `Epidaurus-0.2.0.dmg` | `31.7 МБ` (`33 247 351 Б`) | Образ `.dmg` |
 | **Kraken** | `v0.4.0` | `Kraken-0.4.0.pkg` | `10.2 МБ` (`10 698 936 Б`) | Установщик `.pkg` |
 
-### Parhelio Launcher (`v1.0.0`)
+### Parhelio Launcher (`v1.2.4`)
 
 | Платформа | Файл в `/releases/` | Размер | Формат и архитектура |
 | :--- | :--- | :--- | :--- |
-| **macOS** | `Parhelio-Launcher-1.0.0-macos-arm64.dmg` | `4.40 МБ` (`4 613 819 Б`) | `arm64` `.dmg` (ad-hoc `codesign --deep`) |
-| **Windows** | `Parhelio-Launcher-1.0.0-windows-x64.exe` | `3.11 МБ` (`3 266 052 Б`) | `x86_64` NSIS Installer `.exe` |
-| **Linux** | `Parhelio-Launcher-1.0.0-linux-x64.AppImage` | `84.1 МБ` (`88 185 336 Б`) | `x86_64` portable `.AppImage` |
+| **macOS** | `Parhelio-Launcher-1.2.4-macos-arm64.dmg` | `4.65 МБ` (`4 872 662 Б`) | `arm64` `.dmg` (ad-hoc `codesign --deep`) |
+| **Windows** | `Parhelio-Launcher-1.2.4-windows-x64.exe` | `3.56 МБ` (`3 733 887 Б`) | `x86_64` NSIS Installer `.exe` |
+| **Linux** | `Parhelio-Launcher-1.2.4-linux-x64.AppImage` | `96.9 МБ` (`101 579 256 Б`) | `x86_64` portable `.AppImage` |

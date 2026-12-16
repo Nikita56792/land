@@ -7,14 +7,10 @@ import { updates } from "./data/editorial";
 import { FeaturedProjects } from "./FeaturedProjects";
 import { GameLibrary, MacLibrary, Journal } from "./Library";
 import { PortDetail, MacDetail, Article, LauncherPage } from "./Details";
-import { AsiWinHomeBanner, AsiWinPage, asiwinIcon } from "./AsiWinPage";
-import { ASIWIN_PRESENTATION } from "./data/asiwin-page";
 import { LOCALE_OPTIONS, useI18n, type Locale } from "./i18n";
 
-const defaultRoute = () =>
-  location.hostname === "asiwin.parhelio.ru" ? "asiwin" : "home";
 const route = () =>
-  location.hash.slice(1).replace(/^\/+|\/+$/g, "") || defaultRoute();
+  location.hash.slice(1).replace(/^\/+|\/+$/g, "") || "home";
 
 export default function App() {
   const { locale, setLocale, t, articleTitle } = useI18n();
@@ -28,7 +24,6 @@ export default function App() {
   const sections: readonly [string, string][] = [
     ["games", t.navGames],
     ["apps", t.navApps],
-    ["asiwin", "AsiWin"],
     ["updates", t.navUpdates],
   ];
 
@@ -48,9 +43,6 @@ export default function App() {
       <>
         <FeaturedProjects />
         <MacLibrary />
-        <div className="asiwin-entry">
-          <AsiWinHomeBanner />
-        </div>
         <GameLibrary />
         <Journal />
       </>
@@ -62,9 +54,6 @@ export default function App() {
   } else if (path === "apps") {
     content = <MacLibrary standalone />;
     title = t.titleApps;
-  } else if (path === "asiwin") {
-    content = <AsiWinPage />;
-    title = ASIWIN_PRESENTATION[locale].title;
   } else if (path === "updates") {
     content = <Journal standalone />;
     title = t.titleUpdates;
@@ -95,8 +84,8 @@ export default function App() {
   useEffect(() => {
     document.title = title + " — Parhelio";
     const favicon = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
-    if (favicon) favicon.href = path === "asiwin" ? asiwinIcon : "./mark.svg";
-  }, [path, title]);
+    if (favicon) favicon.href = "./favicon.svg";
+  }, [title]);
 
   return (
     <>
@@ -113,7 +102,7 @@ export default function App() {
       <header className="mast">
         <div className="wrap bar">
           <a href="#home" className="brand">
-            <img src="./mark.svg" alt="" />
+            <img src="./mark.svg?v=03" alt="" />
             Parhelio
           </a>
           <nav aria-label={t.navAria}>
@@ -155,7 +144,7 @@ export default function App() {
       <footer>
         <div className="wrap foot">
           <a className="brand" href="#home">
-            <img src="./mark.svg" alt="" />
+            <img src="./mark.svg?v=03" alt="" />
             Parhelio
           </a>
           <SupportLinks label={t.supportLabel} />

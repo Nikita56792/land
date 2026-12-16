@@ -419,7 +419,7 @@ export function LauncherPage() {
         files={systems.map(([name, arch, ext, suffix]) => ({
           name: name + " · " + arch,
           meta: ext,
-          file: "Parhelio-Launcher-1.2.0-" + suffix,
+          file: "Parhelio-Launcher-1.2.4-" + suffix,
         }))}
       />
       <a className="text-link" href="./docs/infrastructure/parhelio-launcher/">

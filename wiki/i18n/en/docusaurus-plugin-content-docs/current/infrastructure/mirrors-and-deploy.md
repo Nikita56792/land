@@ -181,10 +181,10 @@ All files below are replicated with identical names across both mirrors (`https:
 | **Epidaurus** | `v0.2.0` | `Epidaurus-0.2.0.dmg` | `31.7 MB` (`33,247,351 B`) | `.dmg` disk image |
 | **Kraken** | `v0.4.0` | `Kraken-0.4.0.pkg` | `10.2 MB` (`10,698,936 B`) | `.pkg` installer |
 
-### Parhelio Launcher (`v1.0.0`)
+### Parhelio Launcher (`v1.2.4`)
 
 | Platform | File in `/releases/` | Size | Format & Architecture |
 | :--- | :--- | :--- | :--- |
-| **macOS** | `Parhelio-Launcher-1.0.0-macos-arm64.dmg` | `4.40 MB` (`4,613,819 B`) | `arm64` `.dmg` (ad-hoc `codesign --deep`) |
-| **Windows** | `Parhelio-Launcher-1.0.0-windows-x64.exe` | `3.11 MB` (`3,266,052 B`) | `x86_64` NSIS Installer `.exe` |
-| **Linux** | `Parhelio-Launcher-1.0.0-linux-x64.AppImage` | `84.1 MB` (`88,185,336 B`) | `x86_64` portable `.AppImage` |
+| **macOS** | `Parhelio-Launcher-1.2.4-macos-arm64.dmg` | `4.65 MB` (`4,872,662 B`) | `arm64` `.dmg` (ad-hoc `codesign --deep`) |
+| **Windows** | `Parhelio-Launcher-1.2.4-windows-x64.exe` | `3.56 MB` (`3,733,887 B`) | `x86_64` NSIS Installer `.exe` |
+| **Linux** | `Parhelio-Launcher-1.2.4-linux-x64.AppImage` | `96.9 MB` (`101,579,256 B`) | `x86_64` portable `.AppImage` |

@@ -18,7 +18,7 @@ const english = process.env.DOCUSAURUS_CURRENT_LOCALE === 'en';
 const config: Config = {
   title: english ? 'Parhelio — Technical documentation' : 'Parhelio — Техническая документация',
   tagline: english ? 'Engineering documentation for Nintendo Wii U ports and native Apple Silicon software' : 'Инженерная база знаний по портам Nintendo Wii U (Cafe OS / GX2) и нативному ПО для Apple Silicon',
-  favicon: 'img/mark.svg',
+  favicon: 'img/favicon.svg',
 
   url: 'https://parhelio.ru',
   baseUrl: '/docs/',
@@ -61,6 +61,7 @@ const config: Config = {
         docs: {
           routeBasePath: '/',
           sidebarPath: './sidebars.ts',
+          exclude: ['macwin/**'],
           showLastUpdateTime: false,
           showLastUpdateAuthor: false,
         },
@@ -92,7 +93,7 @@ const config: Config = {
       title: 'PARHELIO',
       logo: {
         alt: '',
-        src: 'img/mark.svg',
+        src: 'img/mark.svg?v=03',
         href: '/#home',
       },
       items: [
@@ -110,11 +111,6 @@ const config: Config = {
           type: 'html',
           position: 'left',
           value: `<a class="navbar__link" href="/#apps">${english ? 'Mac apps' : 'Приложения Mac'}</a>`,
-        },
-        {
-          type: 'html',
-          position: 'left',
-          value: '<a class="navbar__link" href="/#asiwin">AsiWin</a>',
         },
         {
           type: 'docSidebar',
@@ -151,11 +147,10 @@ const config: Config = {
           ],
         },
         {
-          title: 'Приложения macOS и AsiWin',
+          title: 'Приложения macOS',
           items: [
             {label: 'Epidaurus', to: '/mac/epidaurus/'},
             {label: 'Kraken', to: '/mac/kraken/'},
-            {label: 'AsiWin (Windows 11 ARM64)', to: '/macwin/architecture/'},
           ],
         },
         {
