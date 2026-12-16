@@ -209,7 +209,7 @@ export const WIIU_PORTS: GamePort[] = [
     summary:
       'Собственный нативный C++20 / PowerPC / WUT рантайм (без движка Godot на консоли): трансляция GDScript в C++20-корутины, 28 нативных GX2-шейдеров с AMD CAS 720p→1080p, аппаратный звук AX DSP с IMA-ADPCM, вибрация VPAD/WPAD, динамик Wii Remote и локальный 1v1 на двух экранах.',
     highlights: [
-      'Собственный транслятор GDScript → C++20 с корутинами (co_task.h) и бинарными сценами .blayout / OBPK (game.rpx 4.16 МБ)',
+      'Собственный транслятор GDScript → C++20 с корутинами (co_task.h) и бинарными сценами .blayout / OBPK (game.rpx 3.96 MiB)',
       'Асимметричная дуэль 1v1 на одной консоли: раздельные камеры, приватный просмотр патрона Лупой (Magnifying Glass), адресная вибрация VPAD/WPAD и разведённый звук TVOnly/DRCOnly',
       'Нативное аудио AX DSP + 4-bit IMA-ADPCM сжало сборку с ~1.28 ГБ до 303–313 МБ со стримингом длинных треков на Core 2',
       'GamePad (антидребезг тачскрина 2.5 px), Pro Controller, Classic Controller, Wii Remote + IR-указатель (1.2 px), динамик Wii Remote (3 кГц ADPCM), вибрация VPAD/WPAD, nn::swkbd и все 17 языков',
@@ -219,7 +219,7 @@ export const WIIU_PORTS: GamePort[] = [
         tag: 'GD → C++20 RUNTIME',
         title: 'Без Godot на консоли: корутины и OBPK-пакеты',
         detail:
-          'Скрипты SP и MP транслированы в C++20 (co_task.h для await, timer_queue, сигналы). Сцены, анимации и скелеты собраны в .blayout и пакеты OBPK; единый game.rpx весит 4.16 МБ.',
+          'Скрипты SP и MP транслированы в C++20 (co_task.h для await, timer_queue, сигналы). Сцены, анимации и скелеты собраны в .blayout и пакеты OBPK; единый game.rpx весит 3.96 MiB.',
       },
       {
         tag: '28 GX2 SHADERS + CAS',
@@ -433,10 +433,10 @@ export const WIIU_PORTS: GamePort[] = [
     id: 'subnautica',
     slug: 'subnautica',
     title: 'Subnautica',
-    subtitle: 'R&D v18 · Full-AOT Unity 5.6 + Single-RT WBOIT + CAS',
+    subtitle: 'R&D v18 · Full-AOT Unity 5.6 + AMD CAS',
     badge: 'В разработке · R&D v18',
     statusTone: 'wip',
-    engineStack: 'Unity 5.6.5p4 RPX · Full-AOT (45 582) · WBOIT + CAS',
+    engineStack: 'Unity 5.6.5p4 RPX · Full-AOT (45 582) · GX2 + CAS',
     dualScreenMode: 'TV Подводный мир (432p→720p CAS) + GamePad Alterra PDA',
     tvRole: 'Океан 4546B',
     gamepadRole: 'Планируемый вынос КПК Alterra (PDA), чертежей и сонара',
@@ -445,12 +445,12 @@ export const WIIU_PORTS: GamePort[] = [
     videoUrl: './media/games/subnautica.mp4',
     accentHex: '#38BDF8',
     summary:
-      'Экспериментальный порт-адаптер Subnautica (сборка v18, Title ID 0005000021000003): 100% Full-AOT (45 582 метода), 5 600 GX2-шейдеров, Single-RT WBOIT и апскейл 432p→720p AMD CAS. В Cemu держит 24–30 FPS; на реальной Wii U работают меню, звук и океан (~10 FPS, идёт оптимизация потоковой подгрузки).',
+      'Экспериментальный порт Subnautica (сборка v18, Title ID 0005000021000003): 100% Full-AOT (45 582 метода), 5 600 GX2-шейдеров и апскейл 432p→720p AMD CAS. В Cemu держит 24–30 FPS; на реальной Wii U работают меню, звук и океан (~10 FPS, идёт оптимизация потоковой подгрузки).',
     highlights: [
       '100% Full-AOT компиляция (45 582 / 45 582 методов Assembly-CSharp) и 5 600 провалидированных GX2-шейдеров',
-      'Single-RT WBOIT + 768×432→1280×720 AMD FidelityFX CAS (sharp=0.80) с нативным 720p UI и бюджетом RT 23–29 МБ внутри 32 МБ MEM1',
+      '3D-рендер 768×432→1280×720 AMD FidelityFX CAS (sharp=0.80) с нативным 720p UI и бюджетом RT 23–29 МБ внутри 32 МБ MEM1',
       'Стабильное потребление памяти 554–563 МБ + нативный fmodstudio.rpl (486 экспортов) на Core 2 и AX DSP',
-      'Рассматривается выпуск в формате чистого адаптера поверх легальной ПК-копии (полный образ WUP весит 9.2 ГБ)',
+      'Внутренний R&D-образ WUP весит 9.2 ГБ; публичная раздача откроется после оптимизации стриминга чанков на железе',
     ],
     techSolutions: [
       {
@@ -460,10 +460,10 @@ export const WIIU_PORTS: GamePort[] = [
           'Все 45 582 метода Assembly-CSharp скомпилированы под PowerPC; стабильный профиль памяти 554–563 МБ в рамках ограничений Wii U MEM2.',
       },
       {
-        tag: 'SINGLE-RT WBOIT + CAS',
+        tag: 'GX2 + AMD CAS',
         title: '5 600 шейдеров GX2 в бюджете 32 МБ MEM1',
         detail:
-          'Прозрачность воды и стекла через Single-RT WBOIT, 3D-рендер 768×432 с AMD FidelityFX CAS (0.80) до 1280×720 и нативный чёткий 720p интерфейс (RT ~23–29 МБ).',
+          '5 600 валидированных GX2-шейдеров, 3D-рендер 768×432 с AMD FidelityFX CAS (0.80) до 1280×720 и нативный чёткий 720p интерфейс (RT ~23–29 МБ).',
       },
       {
         tag: 'FMOD STUDIO RPL',
@@ -481,8 +481,8 @@ export const WIIU_PORTS: GamePort[] = [
     notice:
       'Промежуточная R&D-сборка v18: публичная раздача ещё не открыта — идёт оптимизация стриминга чанков океана под железо Wii U.',
     mirrors: {
-      serverPath: './downloads/Subnautica-WiiU-Adapter.zip',
-      serverFileName: 'Subnautica-WiiU-Adapter.zip',
+      serverPath: '',
+      serverFileName: '',
       sizeLabel: 'R&D v18 (в работе)',
       releaseTag: 'v18-rd',
       githubRepoUrl: null,
@@ -513,7 +513,7 @@ export const PORTING_PIPELINE = [
     code: 'AARCH64 → PPC32',
     title: 'Статический рекомпилятор Switch → Wii U (ACNH)',
     detail:
-      'Статическая рекомпиляция ARM64 в PowerPC32 (149 716 функций), трансляция NVN → Latte GX2 (4 299 пар шейдеров), 13 модулей Cafe OS и три пакета WRFX v2.',
+      'Статическая рекомпиляция ARM64 в PowerPC32 (149 716 функций), трансляция NVN → Latte GX2 (7 459 шейдеров GX2), 13 модулей Cafe OS и три пакета WRFX v2.',
   },
 ];
 
@@ -530,15 +530,17 @@ export const MAC_APPS: MacApp[] = [
     iconUrl: './media/apps/epidaurus-icon.png',
     accentHex: '#E2A856',
     description:
-      'Медиаядро на Rust поверх FFmpeg 9 с нативным интерфейсом на SwiftUI/AppKit. Спроектирован для тяжёлых 4K/8K-ремуксов без задержек, с аппаратным VideoToolbox, многопоточным Fraunhofer VVdeC (H.266) и точной аудиосинхронизацией по часам вывода.',
+      'Медиаядро на Rust поверх чистого LGPL-3.0-or-later FFmpeg 9.0.2 (96 dylib, 0 GPL) с нативным интерфейсом на SwiftUI/AppKit. Спроектирован для 4K/8K-ремуксов: аппаратный VideoToolbox, многопоточный Fraunhofer VVdeC (H.266), Dolby Vision Profile 5 (IPTPQc2) через Metal GPU compute shader и точная аудиосинхронизация (0.0 мс дрейф, 4 мс CoreAudio).',
     architectureNote:
-      'Rust crates (demux · videodec · audiodec · truehd · libtorrent 2.1) → C ABI (ffi/realplayer.h) → AVSampleBufferDisplayLayer + AVAudioEngine',
-    measurementNote: "Epidaurus 0.2.0 на MacBook Pro с M4 Max и 48 ГБ памяти. vbench измеряет путь от чтения контейнера до готового кадра. Перемотка измерена отдельно в плеере до возобновления звука и видео.",
+      'Rust (~10.5K LOC: demux · videodec · audiodec · truehd · libtorrent 2.1) + FFmpeg 9.0.2 LGPL-3.0 (0 GPL dylib) → C ABI + Metal compute (DV P5 IPTPQc2) → SwiftUI/AppKit (~6.1K LOC)',
+    measurementNote: "Epidaurus 0.2.0 на MacBook Pro с M4 Max и 48 ГБ памяти (103/103 тестов PASS). vbench измеряет путь от чтения контейнера до готового кадра; ядро перемотки — 1–4 мс.",
     specs: [
       { label: "4K HEVC Main 10 · HDR10", value: "473,8 кадра/с · VideoToolbox" },
-      { label: "4K AV1 · 10-bit", value: "418,1 кадра/с · VideoToolbox" },
+      { label: "4K AV1 · 10-bit", value: "418,1 кадра/с · VideoToolbox (dav1d 216,7)" },
       { label: "4K60 VVC · 104 Мбит/с", value: "167 кадров/с · VVdeC" },
-      { label: "Перемотка в плеере", value: "55 мс" },
+      { label: "HDR / Dolby Vision", value: "Profile 5 (Metal IPTPQc2), 8.x/7 · HDR10/HDR10+/HLG" },
+      { label: "Звук и синхронизация", value: "TrueHD Atmos 16 obj · 0,0 мс дрейф · 4 мс CoreAudio" },
+      { label: "Перемотка / FFmpeg", value: "1–4 мс ядро · FFmpeg 9.0.2 LGPL (0 GPL) · 103/103" },
     ],
     screenshots: [
       { src: "./media/apps/epidaurus-playback.webp", caption: "Управление воспроизведением" },
@@ -546,16 +548,16 @@ export const MAC_APPS: MacApp[] = [
       { src: "./media/apps/epidaurus-audio.webp", caption: "Выбор аудиодорожки и настройки звука" },
     ],
     highlights: [
-      'Аппаратное декодирование H.264, HEVC 10-bit, AV1, ProRes + ProMotion VRR (23.976 → 119.88 Гц)',
-      'Вывод HDR10, HDR10+, HLG и Dolby Vision (профили 8.x/7) с полными метаданными в EDR',
-      'Потоковый просмотр magnet-ссылок и .torrent с перемоткой без ожидания полной загрузки',
-      'Оптимизированные профили АЧХ (AutoEQ Harman) для Sony WH-1000XM6 (Bluetooth и кабель)',
+      'Аппаратное декодирование H.264, HEVC 10-bit (473.8 fps), AV1 (418.1 fps HW / 216.7 fps dav1d SW), ProRes + 4K60 VVC (167 fps) и ProMotion VRR',
+      'Dolby Vision Profile 5 (IPTPQc2 → LMS → BT.2020 PQ через Metal compute shader с RPU AVDOVIMetadata), профили 8.x/7, HDR10, HDR10+ и HLG',
+      '16-объектный TrueHD Atmos → Apple HRTF HQ / 7.1.4 + 3D DSP (12 obj) + HTDemucs 6-stem AI (14 obj, ~7.3× реалтайм), дрейф 0.0 мс, CoreAudio 4 мс',
+      'Портативный DMG 26.9 МБ (28 236 673 Б) с чистым LGPL-3.0-or-later FFmpeg 9.0.2 (96 dylib, 0 GPL), стриминг торрентов и 103/103 тестов PASS',
     ],
     mirrors: {
       serverPath: './downloads/Epidaurus-0.2.0.dmg',
       serverFileName: 'Epidaurus-0.2.0.dmg',
       cloudFileName: 'Epidaurus-0.2.0.dmg',
-      sizeLabel: '31.7 МБ (.dmg)',
+      sizeLabel: '26.9 МБ (.dmg)',
       releaseTag: 'v0.2.0',
       githubRepoUrl: 'https://github.com/Nikita56792/epidaurus',
     },

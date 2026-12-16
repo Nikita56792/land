@@ -3,12 +3,12 @@ id: creation-and-ai
 title: "Parhelio Creation History and AI Model Usage"
 sidebar_label: "History & AI Models"
 sidebar_position: 1
-description: "Factual engineering timeline of Parhelio (September 2025 – December 10, 2026), the role of AI models and coding agents across Nintendo Wii U ports and native Apple Silicon software, and deterministic verification gates."
+description: "Factual engineering timeline of Parhelio (September 2025 – December 17, 2026), the role of AI models and coding agents across Nintendo Wii U ports and native Apple Silicon software, and deterministic verification gates."
 ---
 
 # Parhelio Creation History and AI Model Usage
 
-This document records the factual engineering timeline of the **Parhelio** projects from **September 2025 through December 10, 2026**, the AI models and agentic coding environments used at each stage, and the structural reasons why multi-agent development worked on bare-metal and kernel-level targets (PowerPC 750CL / Cafe OS, Apple Silicon EL2, macOS kexts, ARM64 WDK drivers, and static recompilation).
+This document records the factual engineering timeline of the **Parhelio** projects from **September 2025 through December 17, 2026**, the AI models and agentic coding environments used at each stage, and the structural reasons why multi-agent development worked on bare-metal and kernel-level targets (PowerPC 750CL / Cafe OS, macOS kexts, static binary recompilation, and GPU/media compute pipelines).
 
 :::note Evidence Boundary and Editorial Rigor
 This record explicitly separates two categories of information:
@@ -35,8 +35,8 @@ flowchart TD
     E2 --> E3
     E3 --> E4
 
-    E4 --> W1["Wii U Releases: Minecraft v688, Buckshot Build 127/v55, Slime Rancher v45 NoLog"]
-    E4 --> W2["Wii U R&D: ACNH Wave Q10.5 (~21–24 FPS on Wii U) & Subnautica v18"]
+    E4 --> W1["Wii U Releases: Minecraft v688, Buckshot Build 127/v55, Slime Rancher v45 NoLog, ACNH Wave W.10.3-safe (18.7–21.8 FPS, WUP)"]
+    E4 --> W2["Wii U R&D: Subnautica v18"]
     E4 --> W4["Infrastructure: parhelio.ru, Docusaurus Wiki, Parhelio Launcher v1.2.4"]
 ```
 
@@ -62,10 +62,10 @@ After validating low-level C++20 and WUT workflows on Wii U, development shifted
 
 - **Kraken (started September 14, 2026):** user-space transparent compression and BLAKE3 deduplication daemon (`kraken-core`, NFSv3 loopback, and optional `KrakenFS.kext`).
   - Live daily dogfooding on the primary workstation began on **September 16, 2026**: through **December 10, 2026**, the volume ran **85 consecutive days**, compressing live data from `469.17 GB` down to `180.73 GB` (`2.60×` ratio) with **`0` lost or corrupted files**.
-  - **September 26–29, 2026:** kernel bring-up and iteration of `KrakenFS.kext` (`arm64e`, builds `1–11`) strictly against public macOS KPIs.
-- **Epidaurus (formerly RealPlayer, started October 20, 2026):** native macOS 15+ media player pairing a Rust media core (`FFmpeg`, C ABI) and SwiftUI/AppKit UI with `VVdeC` (H.266), spatial Dolby Atmos TrueHD rendering, and direct `libtorrent` streaming. Release **`v0.2.0`** shipped on **November 22, 2026**.
+  - **September 26–29, 2026:** kernel bring-up and iteration of `KrakenFS.kext` (`arm64e`, builds `1–12`) strictly against public macOS KPIs.
+- **Epidaurus (formerly RealPlayer, started October 20, 2026):** native macOS 15+ media player pairing a Rust media core (`FFmpeg`, C ABI) and SwiftUI/AppKit UI with `VVdeC` (H.266), spatial Dolby Atmos TrueHD rendering, and direct `libtorrent` streaming. Initial release **`v0.2.0`** shipped on **November 22, 2026**, followed by the **December 17, 2026** `0.2.0` update (Dolby Vision Profile 5 Metal compute pipeline + clean LGPL-3.0-or-later FFmpeg `9.0.2`, `26.9 MB` DMG).
 
-### Phase 4. November–December Porting Sprint & Platform Launch (November – December 10, 2026)
+### Phase 4. November–December Porting Sprint & Platform Launch (November – December 17, 2026)
 
 Stronger code-generation models (`gpt-6-luna`, `gpt-6.1-sol`, `gpt-6.1-terra`, `gpt-6.2-sol`, `gpt-6.2-astra`, **Claude Opus 5.5**) combined with reusable in-house Wii U tooling (WUP packaging, GX2 shader pipelines, Cemu and console test harnesses) enabled parallel execution across multiple low-level targets:
 
@@ -76,7 +76,8 @@ Stronger code-generation models (`gpt-6-luna`, `gpt-6.1-sol`, `gpt-6.1-terra`, `
   - Parhelio's platform additions — `SeparateGamePad` DualScreen mode, `720p → 1080p` AMD CAS upscaling, and independent 2P Miles/AX audio — were built with **OpenAI Codex** (`gpt-6-luna`, `gpt-6.2-sol`).
 - **Buckshot Roulette final release push (November 18–28 → `Build 116` Nov 27 → `Build 127 / v55` Dec 7):** completed with **OpenAI Codex** (`gpt-6-luna`, `gpt-6.1-sol`, `gpt-6.2-sol`), adding local `1v1` multiplayer, VPAD/WPAD rumble, and `3 kHz` ADPCM audio playback through the Wii Remote speaker.
 - **Parhelio Site, Wiki & Launcher (November 22–27):** initially launched as **REAL // LAB** and rebranded to **Parhelio** on **November 27, 2026**; built the Rust + Tauri v2 Launcher, dual-circuit `SmartMirror` delivery (Cloudflare R2 + Cloud.ru), and Docusaurus documentation using **OpenAI Codex** (`gpt-6.2-sol`, `gpt-6.2-astra`) and **Antigravity**.
-- **Animal Crossing: New Horizons Wii U (November 25 → Wave 9 `Nov 27` → Wave Q10.5 `Dec 10`):** static `AArch64 → PPC32` recompilation of Switch `v1.0.0` built with **OpenAI Codex** (`gpt-6.1-sol`, `gpt-6.2-astra`), **Claude**, and **Antigravity**. By **Wave Q10.5**, the runtime comprises `78` HLE files and `2,131` override PCs, reaching **~21–24 FPS observed on real Wii U hardware**.
+- **Animal Crossing: New Horizons Wii U (November 25 → Wave 9 `Nov 27` → Wave Q10.5 `Dec 10` → `Wave W.10.3-safe` WUP release `Dec 16`):** static `AArch64 → PPC32` recompilation of Switch `v1.0.0` built with **OpenAI Codex** (`gpt-6.1-sol`, `gpt-6.2-astra`), **Claude**, and **Antigravity**. The published **`Wave W.10.3-safe`** WUP release (`3.54 GB`) ships `2,278` unique native C HLEs and `7,459` GX2 shaders, sustaining **`18.7–21.8 FPS`** on retail Wii U hardware (37-minute continuous run, `0` crashes), alongside the standalone open-source recompilation toolkit (`switch-wiiu-recomp`).
+- **Epidaurus `0.2.0` update (December 17, 2026):** added the Metal GPU compute pipeline for Dolby Vision Profile 5 (`IPTPQc2`), migrated to a clean LGPL-3.0-or-later FFmpeg `9.0.2` build (`0` GPL dylibs), hardened audio/playback behavior, and reduced the portable DMG to **`26.9 MB`** (`103 / 103` `cargo test --release`).
 
 ---
 
@@ -85,13 +86,13 @@ Stronger code-generation models (`gpt-6-luna`, `gpt-6.1-sol`, `gpt-6.1-terra`, `
 | Project | Timeline & Key Milestones | Technical Stack | AI Models & Agentic Tools | Automated Verification Gates |
 | :--- | :--- | :--- | :--- | :--- |
 | **[Buckshot Roulette](/games/buckshot-roulette/)** | Apr 8 – Jul 18, 2026 (60 FPS runtime); Nov 18–28 → `Build 116` (Nov 27) → `Build 127 / v55` (Dec 7) | `gd2cpp-wiiu`, C++20 coroutines (`379` managers), `28` GX2 shaders, `AXAudioEngine`, IMA-ADPCM, Wii Remote `3 kHz` ADPCM | Apr–Jul: Gemini CLI, ChatGPT/Codex, Claude Code (`claude-sonnet-4-5`, `Session.md` "1:1 Prod, No MVP"); Nov–Dec: OpenAI Codex (`gpt-6-luna`, `gpt-6.1-sol`, `gpt-6.2-sol`) | Host `ASan` / `UBSan` runs, `693` animation/physics curve reference samples, WUP crypto verification (`AES` / `TMD` / `H0–H3`), Cemu + physical Wii U tests |
-| **[Kraken](/mac/kraken/)** | Sep 14, 2026 – present (live since Sep 16: `85` days; kext builds 1–11: Sep 26–29) | Rust (`kraken-core`, `redb`, FastCDC, BLAKE3, LZ4/Zstd, Reed-Solomon), NFSv3 loopback, `KrakenFS.kext` (`arm64e`), SwiftUI | Multi-agent CLI/IDE sessions (Codex, Claude Code, Antigravity) with strict kernel-transport / storage-engine isolation | `303` unit tests, `79` crash tests, `85`-day live volume scrub (`469.17 GB → 180.73 GB`, `2.60×`, `0` lost files) |
-| **[Epidaurus](/mac/epidaurus/)** | Oct 20 – Nov 22, 2026 (`v0.2.0`) | Rust + FFmpeg 9 + C ABI, SwiftUI / AppKit, VVdeC (H.266), Dolby Atmos TrueHD → HRTF, `libtorrent 2.1.2` | CLI/IDE agents for C ABI bridging, decode pipeline, and SwiftUI client | C ABI verification, NEON decode profiling (`302 FPS` 4K10), HDR10 / EDR and torrent streaming checks on Apple Silicon |
+| **[Kraken](/mac/kraken/)** | Sep 14, 2026 – present (live since Sep 16: `85` days; kext builds 1–12: Sep 26–29) | Rust (`kraken-core`, `redb`, FastCDC, BLAKE3, LZ4/Zstd, Reed-Solomon), NFSv3 loopback, `KrakenFS.kext` (`arm64e`), SwiftUI | Multi-agent CLI/IDE sessions (Codex, Claude Code, Antigravity) with strict kernel-transport / storage-engine isolation | `303` unit tests, `79` crash tests, `85`-day live volume scrub (`469.17 GB → 180.73 GB`, `2.60×`, `0` lost files) |
+| **[Epidaurus](/mac/epidaurus/)** | Oct 20 – Nov 22, 2026 (`v0.2.0`) → Dec 17, 2026 (`0.2.0` update: DoVi P5 Metal + LGPL FFmpeg 9.0.2, `26.9 MB`) | Rust + LGPL FFmpeg 9.0.2 + C ABI, SwiftUI / AppKit, VVdeC (H.266), Metal DoVi P5, Dolby Atmos TrueHD → HRTF, `libtorrent 2.1.2` | CLI/IDE agents for C ABI bridging, decode/Metal pipelines, and SwiftUI client | `103 / 103` `cargo test --release`, `codesign --verify --deep --strict`, `0` GPL dylibs, NEON/VT profiling (`473.8 fps` HEVC, `418.1 fps` AV1, `302 fps` 4K10 VVC), `0.0 ms` A/V drift |
 | **[Slime Rancher](/games/slime-rancher/)** | Nov 11–28 → `v42` (Nov 27) → `v45 NoLog` (Dec 7) | Unity `2017.1 → 5.6.5p4` Full-AOT (`50,736` methods), `4,184` GX2 shaders, `slime_wiiu.rpl` (Paired Singles Core 2) | Agent-assisted asset migration, GX2 shader pipeline, and native `.rpl` offloading | 100% Full-AOT verification (zero JIT fallback), WUP crypto validation (`AES` / `TMD` / `H0–H3`), console MEM1/MEM2 profiling |
 | **[Subnautica](/games/subnautica/)** | Nov 13–24, 2026 (`R&D v18`) | Unity `5.6.5p4` Full-AOT (`45,582` methods), `5,600` GX2 shaders, Single-RT WBOIT, `fmodstudio.rpl` | OpenAI Codex (`gpt-6-luna`, `gpt-6.1-sol`, `gpt-6.1-terra`) | Full-AOT build validation, `.rpl` link & WUP crypto checks (`AES` / `TMD` / `H0–H3`), separate Cemu and Wii U benchmarks |
 | **[Minecraft: Wii U Edition](/games/minecraft/)** | Nov 18–22 → Dec 7 update (`Update v688`) | RedHills (Clang 19 / Green Hills ABI), LLVM 22, WUT; TV `720p→1080p` AMD CAS + DRC `480p`, 2P Miles/AX | Upstream (per `docs/overview.md`): **Claude Opus 5.5** coordinator/workers and earlier **Sol / Fable / Luna / Opus 5**; Parhelio: OpenAI Codex (`gpt-6-luna`, `gpt-6.2-sol`) | Static `crscan.py` scanner (Cemu JIT condition-register safety), WUP crypto verification (`AES` / `TMD` / `H0–H3`), `.wuhb` and WUP console tests |
 | **[Parhelio Site, Wiki & Launcher](/infrastructure/parhelio-launcher/)** | Nov 22–27 → `v1.2.4` (Dec 16, 2026; launched as REAL // LAB → rebranded Parhelio Nov 27) | React/Vite, Docusaurus (RU/EN), Rust + Tauri v2 (`v1.2.4` + WUP decryption), `SmartMirror` (Cloudflare R2 + Cloud.ru + Yandex OS) | OpenAI Codex (`gpt-6.2-sol`, `gpt-6.2-astra`) + Antigravity | `tsc --noEmit && vite build && docusaurus build`, `decrypt.rs` staged-release tests, broken-link & locale checks, CORS & mirror `HEAD` probes |
-| **[Animal Crossing: NH](/games/animal-crossing/)** | Nov 25 → Wave 9 (Nov 27) → **Wave Q10.5** (Dec 10) | Switch `v1.0.0` `AArch64 → PPC32` static recompilation, `13` Cafe OS modules, `78` HLE files (`2,131` override PCs) | OpenAI Codex (`gpt-6.1-sol`, `gpt-6.2-astra`) + Claude + Antigravity | `Unicorn` `0-ULP` differential tests for HLE, `10/10` binary contracts, WUP crypto checks, physical Wii U benchmarks (`~21–24 FPS`) |
+| **[Animal Crossing: NH](/games/animal-crossing/)** | Nov 25 → Wave 9 (Nov 27) → Wave Q10.5 (Dec 10) → **`Wave W.10.3-safe`** WUP release (`3.54 GB`, Dec 16, 2026) | Switch `v1.0.0` `AArch64 → PPC32` static recompilation (`switch-wiiu-recomp`), `13` Cafe OS modules, `2,278` C HLEs, `7,459` GX2 shaders | OpenAI Codex (`gpt-6.1-sol`, `gpt-6.2-astra`) + Claude + Antigravity | `Unicorn` `0-ULP` differential tests for HLE, `10/10` binary contracts, WUP crypto checks, 37-min retail Wii U run (`18.7–21.8 FPS`, `0` crashes) |
 
 ---
 
@@ -129,10 +130,10 @@ flowchart LR
 3. **Scoped wave execution and model handoffs over persisted state.**
    Large changes are broken into bounded waves (Wave cycles in ACNH, numbered kext builds in Kraken) with explicit state recorded in repository specs (`Session.md` and binary contracts). When one model hits a context or accuracy ceiling, another model picks up cleanly against the same automated test suite without losing verified progress.
 4. **Mandatory closure on real hardware.**
-   Host tests and emulators (Cemu) serve strictly as pre-flight gates, never as final proof. Every milestone — such as `~21–24 FPS` in ACNH Wave Q10.5 on Wii U or `KrakenFS.kext` builds `1–12` on Apple Silicon — is recorded only after verification on physical hardware.
+   Host tests and emulators (Cemu) serve strictly as pre-flight gates, never as final proof. Every milestone — such as `18.7–21.8 FPS` over a 37-minute crash-free run in ACNH `Wave W.10.3-safe` on retail Wii U or `KrakenFS.kext` builds `1–12` on Apple Silicon — is recorded only after verification on physical hardware.
 
 ---
 
 ## 4. Takeaways and Practical Boundaries
 
-Fifteen months of development across Parhelio demonstrate that multi-agent coding workflows allow a single engineer to sustain parallel bare-metal, hypervisor, and console porting tracks — **provided that every generation step is bounded by fast, deterministic verification oracles**. Where no automated oracle exists yet (such as initial bring-up of an undocumented SoC or a rare hardware race in a driver), progress remains bounded by physical bench instrumentation, trace capture, and manual root-cause analysis.
+Fifteen months of development across Parhelio demonstrate that multi-agent coding workflows allow a single engineer to sustain parallel bare-metal, native macOS system software, and console porting tracks — **provided that every generation step is bounded by fast, deterministic verification oracles**. Where no automated oracle exists yet (such as a rare hardware timing race in a kernel extension or undocumented console GPU behavior), progress remains bounded by physical bench instrumentation, trace capture, and manual root-cause analysis.

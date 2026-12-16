@@ -19,7 +19,7 @@ description: "Центральная техническая база знани�
 
 1. **Привязка к исходному коду и артефактам сборки.** Все указанные имена модулей, флаги компилятора, IPC-команды, конфигурации DNS/CORS и размеры бинарников верифицированы напрямую по репозиториям, `Cargo.toml`, скриптам развёртывания и манифесту `public/launcher-catalog.json`.
 2. **Отсутствие маркетинговых формулировок.** Вместо оценочных характеристик приводятся измеримые параметры: целевое и внутреннее разрешение рендера, бюджеты eDRAM MEM1 (`32 МБ`) и игровой MEM2 (`1 ГБ`), число AOT-методов и шейдеров, задержки проходов GPU/ANE и реальные показатели кадровой частоты.
-3. **Разделение замеров Cemu и физической Wii U.** Для проектов в стадии R&D (`Animal Crossing: New Horizons`, `Subnautica`) показатели на эмуляторе Cemu и на физическом оборудовании Wii U фиксируются отдельно с явным описанием текущих узких мест.
+3. **Разделение замеров Cemu и физической Wii U.** Для проектов в стадии R&D (`Subnautica`) показатели на эмуляторе Cemu и на физическом оборудовании Wii U фиксируются отдельно с явным описанием текущих узких мест.
 4. **Независимая доставка бинарников.** Все пользовательские установочные пакеты распространяются исключительно через облачные зеркала Parhelio (`parhelio-dl.s3.cloud.ru` для РФ/СНГ и `dl.parhelio.ru` для остального мира) с клиентским выбором маршрута `SmartMirror`. Ссылки на загрузку через GitHub Releases не используются.
 
 ---
@@ -71,7 +71,7 @@ flowchart LR
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | [Minecraft](/games/minecraft/) | C++-реконструкция под оригинальный ABI | RedHills (Clang 19 / Green Hills ABI), LLVM 22, WUT; TV `720p→1080p` AMD CAS + DRC `480p` (`SeparateGamePad` по умолчанию), 2P аудио Miles/AX, предзагрузка DLC | [minecraft-wiiu-dualscreen](https://github.com/Nikita56792/minecraft-wiiu-dualscreen) | `.wuhb` (`1.41 ГБ`), WUP `.zip` (`1.44 ГБ`) | Релиз (`Update v688`) |
 | [Buckshot Roulette](/games/buckshot-roulette/) | Трансляция скриптов в нативный C++20-рантайм | `gd2cpp-wiiu` (`co_task.h`), `.blayout` / `OBPK`, `28` шейдеров GX2 (`CafeGLSL`), `AXAudioEngine` + IMA-ADPCM + динамик Wii Remote, вибрация, 1v1 | [buckshot-roulette-wiiu](https://github.com/Nikita56792/buckshot-roulette-wiiu) · [cafe-gd-runtime](https://github.com/Nikita56792/cafe-gd-runtime) · [gd2cpp-wiiu](https://github.com/Nikita56792/gd2cpp-wiiu) | `.wuhb` (`303 МБ`), WUP `.zip` (`313 МБ`) | Релиз (`Build 127 / v55`) |
-| [Slime Rancher](/games/slime-rancher/) | Full-AOT Unity `5.6.5p4` + нативный SIMD `.rpl` | `Unity-master.rpx`, 100% Full-AOT (`50 736` методов), `4 184` шейдера GX2, `slime_wiiu.rpl` (Paired Singles Core 2), WPVS, GCADPCM | [slime-rancher-wiiu-port](https://github.com/Nikita56792/slime-rancher-wiiu-port) | Только WUP `.zip` (`918 МБ`) | Релиз WUP (`v45 NoLog`) |
+| [Slime Rancher](/games/slime-rancher/) | Full-AOT Unity `5.6.5p4` + нативный SIMD `.rpl` | `Unity-master.rpx`, 100% Full-AOT (`50 736` методов), `4 184` шейдера GX2, `slime_wiiu.rpl` (Paired Singles Core 2), WPVS, GCADPCM | [slime-rancher-wiiu-port](https://github.com/Nikita56792/slime-rancher-wiiu-port) | WUP `.zip` (`918 МБ`) | Релиз WUP (`v45 NoLog`) |
 | [Animal Crossing: NH](/games/animal-crossing/) | Switch v1.0.0 → Wii U | 13 модулей Cafe OS, 3-ядерный SMP, 2 278 C HLE, 7 459 шейдеров GX2 + FXAA 3.11 | [acnh-wiiu-recomp](https://github.com/Nikita56792/acnh-wiiu-recomp) · [switch-wiiu-recomp](https://github.com/Nikita56792/switch-wiiu-recomp) | WUP `.zip` (`3.54 ГБ`) | Релиз WUP (`Wave W.10.3-safe`, 18.7–21.8 FPS на Wii U) |
 | [Subnautica](/games/subnautica/) | Full-AOT Unity `5.6.5p4` + нативный `.rpl` | `Unity-master.rpx`, 100% Full-AOT (`45 582` метода), `5 600` шейдеров GX2, Single-RT WBOIT, `fmodstudio.rpl` | *(внутренний R&D)* | Внутренний WUP (`9.2 ГБ`) | R&D (`v18`) |
 
@@ -83,11 +83,11 @@ flowchart LR
 
 ## Сводная матрица приложений macOS (Apple Silicon)
 
-Все приложения собираются под `arm64` macOS с прямым использованием системных подсистем (VideoToolbox, Metal, Core ML ANE, ScreenCaptureKit, NFSv3 loopback) без встраивания тяжёлых кроссплатформенных сред исполнения.
+Все приложения собираются под `arm64` macOS на Rust и Swift с прямым использованием системных подсистем (VideoToolbox, Metal, CoreAudio, NFSv3 loopback) без встраивания тяжёлых кроссплатформенных сред исполнения.
 
 | Приложение | Версия и ОС | Стек | Ключевые подсистемы и метрики | Дистрибутив |
 | :--- | :--- | :--- | :--- | :--- |
-| [Epidaurus](/mac/epidaurus/) | `v0.2.0` · macOS 15+ | Rust + FFmpeg 9 + C ABI + SwiftUI / AppKit | Многопоточный декодер VVdeC H.266 (`302 FPS` NEON на 4K10), HDR10 / Dolby Vision в EDR, 16-канальный объектный Dolby Atmos TrueHD → Apple HRTF, HTDemucs 6-stem 3D upmix, прямой торрент-стриминг `libtorrent 2.1.2` | `Epidaurus-0.2.0.dmg` (`31 МБ`) |
+| [Epidaurus](/mac/epidaurus/) | `v0.2.0` · macOS 15+ | Rust + LGPL FFmpeg 9.0.2 + C ABI + SwiftUI / AppKit | Многопоточный декодер VVdeC H.266 (`302 FPS` NEON на 4K10), HDR10 и Dolby Vision Profile 5 (Metal GPU compute) в EDR, 16-канальный объектный Dolby Atmos TrueHD → Apple HRTF / 7.1.4, HTDemucs 6-stem 3D upmix, прямой торрент-стриминг `libtorrent 2.1.2` | `Epidaurus-0.2.0.dmg` (`26.9 МБ`) |
 | [Kraken](/mac/kraken/) | `v0.4.0` · macOS arm64 | Пользовательский демон хранения + NFSv3 loopback (+ опция kext build 12) + SwiftUI | Прозрачное сжатие (`2.1×–4.09×`) и BLAKE3-дедупликация без отключения SIP, Fast Compress (APFS), NFS `fast-unpack`, `boot-daemon`, чтение до `14–20 ГБ/с` за счёт распаковки в ОЗУ, побайтовая проверка целостности, Sunburst-карта тома и миграция «Free Up Space» | `Kraken-0.4.0.pkg` (`10.2 МБ`) |
 
 ---

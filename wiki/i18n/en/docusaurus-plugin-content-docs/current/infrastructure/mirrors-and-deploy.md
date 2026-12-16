@@ -22,8 +22,8 @@ The web application (including the built Docusaurus documentation under `/docs/`
 
 | Circuit | Web Static & Wiki | File Mirror (`/releases/`) | Budget / Free Tier | Current Usage |
 | :--- | :--- | :--- | :--- | :--- |
-| **RU / CIS** | `https://parhelio.ru` — Yandex Object Storage (bucket `parhelio.ru`, `213.180.193.247`) | `https://parhelio-dl.s3.cloud.ru` — Cloud.ru Evolution (bucket `parhelio-ru-storage`, domain `parhelio-dl`) | Yandex: ~2–5 RUB/month; Cloud.ru: `15 GB` storage, `10 TB/month` traffic | Static `~15 MB`, releases `~4.47 GB` (`30%`) |
-| **Global** | `https://global.parhelio.ru` — Cloudflare Workers Static Assets (`parhelio`, `wrangler.jsonc`) | `https://dl.parhelio.ru` — Cloudflare R2 (bucket `parhelio-wstorage`, region EEUR) | Workers: Free Plan (`100k` requests/day); R2: `10 GB` storage, unlimited egress (`0` egress fees) | Static `~15 MB`, releases `~4.47 GB` (`45%`) |
+| **RU / CIS** | `https://parhelio.ru` — Yandex Object Storage (bucket `parhelio.ru`, `213.180.193.247`) | `https://parhelio-dl.s3.cloud.ru` — Cloud.ru Evolution (bucket `parhelio-ru-storage`, domain `parhelio-dl`) | Yandex: ~2–5 RUB/month; Cloud.ru: `15 GB` storage, `10 TB/month` traffic | Static `~15 MB`, 11 releases `8.02 GiB` / `8.61 GB` (`~57%`, `~6.39 GB` free) |
+| **Global** | `https://global.parhelio.ru` — Cloudflare Workers Static Assets (`parhelio`, `wrangler.jsonc`) | `https://dl.parhelio.ru` — Cloudflare R2 (bucket `parhelio-wstorage`, region EEUR) | Workers: Free Plan (`100k` requests/day); R2: `10 GB` storage, unlimited egress (`0` egress fees) | Static `~15 MB`, 11 releases `8.02 GiB` / `8.61 GB` (`~86%`, `~1.39 GB` free) |
 
 ### DNS and TLS Map for `parhelio.ru`
 
@@ -160,7 +160,7 @@ The `.github/workflows/deploy-pages.yml` workflow is kept only as a secondary mi
 
 ## 5. Published Release Registry (`/releases/`)
 
-All files below are replicated with identical names across both mirrors (`https://parhelio-dl.s3.cloud.ru/releases/<file>` and `https://dl.parhelio.ru/releases/<file>`).
+All 11 published release objects below are replicated with identical names across both mirrors (`https://parhelio-dl.s3.cloud.ru/releases/<file>` and `https://dl.parhelio.ru/releases/<file>`), totaling **`8.02 GiB`** (`8.61 GB` / `8,612,957,404 B`).
 
 ### Nintendo Wii U Ports
 
@@ -170,7 +170,7 @@ All files below are replicated with identical names across both mirrors (`https:
 | **Minecraft: Wii U Edition** | `Update v688` · `00050000101D7500` | `Minecraft_WiiU-WUP.zip` | `1.44 GB` (`1,541,515,992 B`) | WUP Store `.zip` → `sd:/install/Minecraft_WiiU/` |
 | **Buckshot Roulette** | `Build 127 / v55` · `000500001337B001` | `BuckshotRoulette.wuhb` | `303 MB` (`318,170,452 B`) | Aroma `.wuhb` → `sd:/wiiu/apps/` |
 | **Buckshot Roulette** | `Build 127 / v55` · `000500001337B001` | `BuckshotRoulette_WiiU-WUP.zip` | `313 MB` (`328,673,320 B`) | WUP Store `.zip` → `sd:/install/BuckshotRoulette_WiiU/` |
-| **Slime Rancher** | `v45 NoLog` · `0005000021000002` | `SlimeRancher_WiiU_NoLog-WUP.zip` | `918 MB` (`962,475,312 B`) | WUP Store `.zip` only → `sd:/install/SlimeRancher_WiiU_NoLog/` |
+| **Slime Rancher** | `v45 NoLog` · `0005000021000002` | `SlimeRancher_WiiU_NoLog-WUP.zip` | `918 MB` (`962,475,312 B`) | WUP Store `.zip` → `sd:/install/SlimeRancher_WiiU_NoLog/` |
 | **Animal Crossing: NH** | `Wave W.10.3-safe` · `0005000021AC0001` | `ACNH_WiiU_NoLog-WUP.zip` | `3.54 GB` (`3,802,936,766 B`) | WUP Store `.zip` → `sd:/install/ACNH_WiiU_WUP_NoLog/` |
 | **Subnautica** | `R&D v18` · `0005000021000003` | *(unpublished)* | `9.2 GB` (internal WUP) | R&D, adapter format in development |
 
@@ -178,7 +178,7 @@ All files below are replicated with identical names across both mirrors (`https:
 
 | Application | Version | File in `/releases/` | Size | Format |
 | :--- | :--- | :--- | :--- | :--- |
-| **Epidaurus** | `v0.2.0` | `Epidaurus-0.2.0.dmg` | `31.7 MB` (`33,247,351 B`) | `.dmg` disk image |
+| **Epidaurus** | `v0.2.0` | `Epidaurus-0.2.0.dmg` | `26.9 MB` (`28,236,673 B`) | `.dmg` disk image (SHA-256 `1056c304...`) |
 | **Kraken** | `v0.4.0` | `Kraken-0.4.0.pkg` | `10.2 MB` (`10,698,936 B`) | `.pkg` installer |
 
 ### Parhelio Launcher (`v1.2.4`)

@@ -145,7 +145,7 @@ export const PORT_TRANSLATIONS: Record<
       developerCredit: "Original game: Monomi Park",
     },
     acnh: {
-      note: "All scenes run on Wii U. The current build reaches about 21–24 FPS on the console.",
+      note: "Wave W.10.3-safe WUP release. Runs at 18.7–21.8 FPS on retail Wii U (37 min, 0 crashes).",
       players: "1 player · TV + Off-TV GamePad",
       genre: "Life simulation · Island",
       tvRole: "3D DRS 324–576p · FXAA 3.11 · HUD 720p",
@@ -161,14 +161,14 @@ export const PORT_TRANSLATIONS: Record<
         "Extract to sd:/install/ACNH_WiiU_WUP_NoLog/ and install via WUP Installer GX2 or NUSspli (CFW with sigpatches required).",
       galleryCaptions: [
         "Celebration outside Resident Services · Official Nintendo screenshot",
-        "Checking in at the Nook Inc. counter · Wave Q10.5 · Cemu",
-        "Meeting Tom Nook in the plaza · Wave Q10.5 · Cemu",
+        "Checking in at the Nook Inc. counter",
+        "Meeting Tom Nook in the plaza",
         "Fishing by the river · Official Nintendo screenshot",
-        "Arrival at the airport pier · Wave Q10.5 · Cemu",
-        "Talking to an island resident · Wave Q10.5 · Cemu",
+        "Arrival at the airport pier",
+        "Talking to an island resident",
       ],
       faq: [
-        { q: "How does the port run on Wii U?", a: "The Switch 1.0.0 code was recompiled for PowerPC into 13 Cafe OS modules. The Wii U GPU uses 4,299 GX2 shader pairs. On the open island distant villagers use simplified animation, while water retains sky and cliff reflections." },
+        { q: "How does the port work?", a: "Switch 1.0.0 code is statically recompiled to PowerPC across 13 Cafe OS modules with 3-core Espresso SMP, 2,278 native C HLEs (0-ULP Unicorn-verified), and 7,459 GX2 shaders with 1-pass Luma-FXAA 3.11. Wave W.10.3-safe ran for 37 min with 0 crashes on retail Wii U. The static recompilation toolkit lives in switch-wiiu-recomp." },
       ],
       developerCredit: "Original game: Nintendo EPD",
     },
@@ -322,7 +322,7 @@ export const PORT_TRANSLATIONS: Record<
       developerCredit: "Originalspiel: Monomi Park",
     },
     acnh: {
-      note: "Alle Szenen laufen auf der Wii U. Der aktuelle Build erreicht auf der Konsole etwa 21–24 FPS.",
+      note: "WUP-Release Wave W.10.3-safe. Läuft auf echter Wii U mit 18,7–21,8 FPS (37 Min., 0 Abstürze).",
       players: "1 Spieler · TV + Off-TV GamePad",
       genre: "Lebenssimulation · Insel",
       tvRole: "3D DRS 324–576p · FXAA 3.11 · HUD 720p",
@@ -338,14 +338,14 @@ export const PORT_TRANSLATIONS: Record<
         "Nach sd:/install/ACNH_WiiU_WUP_NoLog/ entpacken und mit WUP Installer GX2 oder NUSspli installieren (CFW mit Sigpatches erforderlich).",
       galleryCaptions: [
         "Feier vor dem Servicecenter · Offizieller Nintendo-Screenshot",
-        "Anmeldung am Schalter von Nook Inc. · Wave Q10.5 · Cemu",
-        "Treffen mit Tom Nook auf dem Festplatz · Wave Q10.5 · Cemu",
+        "Anmeldung am Schalter von Nook Inc.",
+        "Treffen mit Tom Nook auf dem Festplatz",
         "Angeln am Fluss · Offizieller Nintendo-Screenshot",
-        "Ankunft am Flughafensteg · Wave Q10.5 · Cemu",
-        "Gespräch mit einer Inselbewohnerin · Wave Q10.5 · Cemu",
+        "Ankunft am Flughafensteg",
+        "Gespräch mit einer Inselbewohnerin",
       ],
       faq: [
-        { q: "Wie läuft der Port auf der Wii U?", a: "Der Switch-Code von Version 1.0.0 wurde für PowerPC in 13 Cafe-OS-Module übersetzt. Die Wii U nutzt 4.299 GX2-Shaderpaare. Auf der Insel werden entfernte Bewohner vereinfacht animiert, während das Wasser Himmel und Klippen spiegelt." },
+        { q: "Wie ist der Port aufgebaut?", a: "Der Switch-1.0.0-Code wurde statisch für PowerPC in 13 Cafe-OS-Module mit 3-Kern-Espresso-SMP, 2.278 nativen C-HLEs (0-ULP per Unicorn verifiziert) und 7.459 GX2-Shadern mit Luma-FXAA 3.11 rekompiliert. Wave W.10.3-safe lief 37 Min. ohne Absturz auf echter Wii U; das Toolkit liegt im Repository switch-wiiu-recomp." },
       ],
       developerCredit: "Originalspiel: Nintendo EPD",
     },
@@ -499,7 +499,7 @@ export const PORT_TRANSLATIONS: Record<
       developerCredit: "Jeu original : Monomi Park",
     },
     acnh: {
-      note: "Toutes les scènes tournent sur Wii U, à environ 21–24 images/s sur console.",
+      note: "Version WUP Wave W.10.3-safe. Tourne à 18,7–21,8 FPS sur Wii U réelle (37 min, 0 crash).",
       players: "1 joueur · TV + GamePad Off-TV",
       genre: "Simulation de vie · Île",
       tvRole: "3D DRS 324–576p · FXAA 3.11 · HUD 720p",
@@ -515,14 +515,14 @@ export const PORT_TRANSLATIONS: Record<
         "Extrayez dans sd:/install/ACNH_WiiU_WUP_NoLog/ et installez via WUP Installer GX2 ou NUSspli (CFW avec sigpatches requis).",
       galleryCaptions: [
         "Fête devant le bureau des résidents · Capture officielle Nintendo",
-        "Enregistrement au comptoir de Nook Inc. · Wave Q10.5 · Cemu",
-        "Rencontre avec Tom Nook sur la place · Wave Q10.5 · Cemu",
+        "Enregistrement au comptoir de Nook Inc.",
+        "Rencontre avec Tom Nook sur la place",
         "Pêche au bord de la rivière · Capture officielle Nintendo",
-        "Arrivée au ponton de l’aéroport · Wave Q10.5 · Cemu",
-        "Conversation avec une habitante de l’île · Wave Q10.5 · Cemu",
+        "Arrivée au ponton de l’aéroport",
+        "Conversation avec une habitante de l’île",
       ],
       faq: [
-        { q: "Comment le port fonctionne-t-il sur Wii U ?", a: "Le code Switch 1.0.0 a été recompilé pour PowerPC en 13 modules Cafe OS. Le GPU utilise 4 299 paires de shaders GX2. Sur l’île, les animations des habitants éloignés sont simplifiées et l’eau conserve les reflets du ciel et des falaises." },
+        { q: "Comment le port est-il conçu ?", a: "Le code Switch 1.0.0 est recompilé statiquement pour PowerPC en 13 modules Cafe OS avec SMP Espresso 3 cœurs, 2 278 HLE C natifs (vérifiés 0-ULP sous Unicorn) et 7 459 shaders GX2 avec Luma-FXAA 3.11. Wave W.10.3-safe a tenu 37 min sans crash sur Wii U réelle ; la boîte à outils est publiée dans switch-wiiu-recomp." },
       ],
       developerCredit: "Jeu original : Nintendo EPD",
     },
@@ -676,7 +676,7 @@ export const PORT_TRANSLATIONS: Record<
       developerCredit: "Juego original: Monomi Park",
     },
     acnh: {
-      note: "Todas las escenas funcionan en Wii U a unos 21–24 FPS en la consola.",
+      note: "Lanzamiento WUP Wave W.10.3-safe. Funciona a 18,7–21,8 FPS en Wii U real (37 min, 0 cierres).",
       players: "1 jugador · TV + GamePad Off-TV",
       genre: "Simulación de vida · Isla",
       tvRole: "3D DRS 324–576p · FXAA 3.11 · HUD 720p",
@@ -692,14 +692,14 @@ export const PORT_TRANSLATIONS: Record<
         "Extrae en sd:/install/ACNH_WiiU_WUP_NoLog/ e instala mediante WUP Installer GX2 o NUSspli (requiere CFW con sigpatches).",
       galleryCaptions: [
         "Celebración frente a la oficina de gestión vecinal · Captura oficial de Nintendo",
-        "Registro en el mostrador de Nook Inc. · Wave Q10.5 · Cemu",
-        "Encuentro con Tom Nook en la plaza · Wave Q10.5 · Cemu",
+        "Registro en el mostrador de Nook Inc.",
+        "Encuentro con Tom Nook en la plaza",
         "Pesca en el río · Captura oficial de Nintendo",
-        "Llegada al muelle del aeródromo · Wave Q10.5 · Cemu",
-        "Conversación con una vecina de la isla · Wave Q10.5 · Cemu",
+        "Llegada al muelle del aeródromo",
+        "Conversación con una vecina de la isla",
       ],
       faq: [
-        { q: "¿Cómo funciona el port en Wii U?", a: "El código de Switch 1.0.0 se recompiló para PowerPC en 13 módulos de Cafe OS. La GPU usa 4299 pares de shaders GX2. En la isla se simplifican las animaciones de vecinos lejanos y el agua conserva los reflejos del cielo y los acantilados." },
+        { q: "¿Cómo está construido el port?", a: "El código de Switch 1.0.0 se recompiló estáticamente para PowerPC en 13 módulos de Cafe OS con SMP Espresso de 3 núcleos, 2 278 HLE nativos en C (verificados a 0-ULP con Unicorn) y 7 459 shaders GX2 con Luma-FXAA 3.11. Wave W.10.3-safe superó 37 min sin cierres en Wii U real; las herramientas están en switch-wiiu-recomp." },
       ],
       developerCredit: "Juego original: Nintendo EPD",
     },
@@ -789,7 +789,7 @@ export const PORT_TRANSLATIONS: Record<
         { label: "グラフィックス", value: "720p→1080p AMD CAS · 30 FPS · 28 .gsh" },
         { label: "言語 / モード", value: "17言語 · 1P + ローカル対戦（TV + GamePad）" },
       ],
-      notice: "対戦はWii U 1台で遊べます。一人はテレビ、もう一人はGamePadを使います。 WUHBセーブ先 — SD:/save/openbr/.",
+      notice: "対戦はWii U 1台で遊べます。一人はテレビ、もう一人はGamePadを使います。WUHBセーブ先 — SD:/save/openbr/",
       galleryCaptions: [
         "ディーラーと向かい合うゲームテーブル",
         "12ゲージ弾、ショットガン、テーブル上のアイテム",
@@ -853,7 +853,7 @@ export const PORT_TRANSLATIONS: Record<
       developerCredit: "原作：Monomi Park",
     },
     acnh: {
-      note: "Wii U 実機で全シーンが動作し、現在のフレームレートは約21～24 FPSです。",
+      note: "Wave W.10.3-safe WUPリリース。Wii U 実機で18.7–21.8 FPS（37分連続・クラッシュ0）。",
       players: "1人 · TV + Off-TV GamePad",
       genre: "ライフシミュレーション · 島",
       tvRole: "3D DRS 324–576p · FXAA 3.11 · HUD 720p",
@@ -869,14 +869,14 @@ export const PORT_TRANSLATIONS: Record<
         "sd:/install/ACNH_WiiU_WUP_NoLog/ に展開し、WUP Installer GX2 または NUSspli で導入してください（sigpatches 対応 CFW が必要）。",
       galleryCaptions: [
         "案内所前のお祝い · 任天堂公式スクリーンショット",
-        "たぬき開発のカウンターで受付 · Wave Q10.5 · Cemu",
-        "広場でたぬきちと合流 · Wave Q10.5 · Cemu",
+        "たぬき開発のカウンターで受付",
+        "広場でたぬきちと合流",
         "川辺で魚釣り · 任天堂公式スクリーンショット",
-        "飛行場の桟橋に到着 · Wave Q10.5 · Cemu",
-        "島の住民と会話 · Wave Q10.5 · Cemu",
+        "飛行場の桟橋に到着",
+        "島の住民と会話",
       ],
       faq: [
-        { q: "Wii U への移植方法は？", a: "Switch版1.0.0のコードをPowerPC向けに再コンパイルし、Cafe OS用の13モジュールにまとめています。GPUは4,299組のGX2シェーダーを使います。島では遠くの住民の動きを簡略化し、水面には空と崖の反射を残しています。" },
+        { q: "移植の仕組みは？", a: "Switch版1.0.0のコードをPowerPC向けに静的リコンパイルし、13個のCafe OSモジュール、3コアEspresso SMP、2,278個のネイティブC HLE（Unicornで0-ULP検証済み）、Luma-FXAA 3.11付き7,459本のGX2シェーダーで構成しています。Wave W.10.3-safeはWii U実機で37分連続クラッシュ0を確認済みで、リコンパイルツール群は switch-wiiu-recomp に分離公開しています。" },
       ],
       developerCredit: "原作：Nintendo EPD",
     },
@@ -918,8 +918,8 @@ export const APP_TRANSLATIONS: Record<
 > = {
   en: {
     epidaurus: {
-      note: "Media player supporting H.266, HDR, and multichannel audio.",
-      measurementNote: "Epidaurus 0.2.0 on a MacBook Pro with M4 Max and 48 GB of memory. vbench measures the path from demuxing to a decoded frame. Seeking was timed separately in the player until audio and video resumed.",
+      note: "Media player supporting H.266, HDR/Dolby Vision (including Profile 5 via Metal), and multichannel audio.",
+      measurementNote: "Epidaurus 0.2.0 (26.9 MB portable DMG, 103/103 tests PASS) on a MacBook Pro with M4 Max and 48 GB of memory. vbench measures demuxing through decoded frames; core seek is 1–4 ms.",
       screenshotCaptions: [
         "Playback controls",
         "Playlist and chapters",
@@ -927,9 +927,11 @@ export const APP_TRANSLATIONS: Record<
       ],
       specs: [
         { label: "4K HEVC Main 10 · HDR10", value: "473.8 FPS · VideoToolbox" },
-        { label: "4K AV1 · 10-bit", value: "418.1 FPS · VideoToolbox" },
+        { label: "4K AV1 · 10-bit", value: "418.1 FPS · VideoToolbox (dav1d 216.7)" },
         { label: "4K60 VVC · 104 Mbit/s", value: "167 FPS · VVdeC" },
-        { label: "Seek in player", value: "55 ms" },
+        { label: "HDR / Dolby Vision", value: "Profile 5 (Metal IPTPQc2), 8.x/7 · HDR10/HDR10+/HLG" },
+        { label: "Audio & Sync", value: "TrueHD Atmos 16 obj · 0.0 ms drift · 4 ms CoreAudio" },
+        { label: "Seek / FFmpeg", value: "1–4 ms core · FFmpeg 9.0.2 LGPL (0 GPL) · 103/103" },
       ],
     },
     kraken: {
@@ -951,18 +953,20 @@ export const APP_TRANSLATIONS: Record<
   },
   de: {
     epidaurus: {
-      note: "Mediaplayer mit Unterstützung für H.266, HDR und Mehrkanalton.",
-      measurementNote: "Epidaurus 0.2.0 auf einem MacBook Pro mit M4 Max und 48 GB RAM. vbench misst vom Demuxing bis zum fertigen Bild. Die Suchzeit wurde separat im Player bis zur Wiederaufnahme von Bild und Ton gemessen.",
+      note: "Mediaplayer mit H.266, HDR/Dolby Vision (inkl. Profile 5 per Metal) und Mehrkanalton.",
+      measurementNote: "Epidaurus 0.2.0 (26,9 MB portables DMG, 103/103 Tests PASS) auf einem MacBook Pro mit M4 Max und 48 GB RAM. vbench misst vom Demuxing bis zum fertigen Bild; Core-Seek liegt bei 1–4 ms.",
       screenshotCaptions: [
         "Wiedergabesteuerung",
         "Wiedergabeliste und Kapitel",
         "Audiospur und Klangeinstellungen",
       ],
       specs: [
-        { label: "4K HEVC Main 10 · HDR10", value: "473.8 FPS · VideoToolbox" },
-        { label: "4K AV1 · 10-bit", value: "418.1 FPS · VideoToolbox" },
+        { label: "4K HEVC Main 10 · HDR10", value: "473,8 FPS · VideoToolbox" },
+        { label: "4K AV1 · 10-bit", value: "418,1 FPS · VideoToolbox (dav1d 216,7)" },
         { label: "4K60 VVC · 104 Mbit/s", value: "167 FPS · VVdeC" },
-        { label: "Suchlauf im Player", value: "55 ms" },
+        { label: "HDR / Dolby Vision", value: "Profile 5 (Metal IPTPQc2), 8.x/7 · HDR10/HDR10+/HLG" },
+        { label: "Audio & Sync", value: "TrueHD Atmos 16 Obj. · 0,0 ms Drift · 4 ms CoreAudio" },
+        { label: "Seek / FFmpeg", value: "1–4 ms Core · FFmpeg 9.0.2 LGPL (0 GPL) · 103/103" },
       ],
     },
     kraken: {
@@ -984,18 +988,20 @@ export const APP_TRANSLATIONS: Record<
   },
   fr: {
     epidaurus: {
-      note: "Lecteur multimédia prenant en charge H.266, HDR et audio multicanal.",
-      measurementNote: "Epidaurus 0.2.0 sur MacBook Pro M4 Max avec 48 Go de mémoire. vbench mesure le démultiplexage et le décodage jusqu’à l’image prête. Le délai de reprise du son et de l’image après déplacement a été mesuré dans le lecteur.",
+      note: "Lecteur multimédia prenant en charge H.266, HDR/Dolby Vision (dont Profile 5 via Metal) et audio multicanal.",
+      measurementNote: "Epidaurus 0.2.0 (DMG portable 26,9 Mo, 103/103 tests PASS) sur MacBook Pro M4 Max avec 48 Go de mémoire. vbench mesure du démultiplexage à l’image prête ; le seek moteur prend 1–4 ms.",
       screenshotCaptions: [
         "Commandes de lecture",
         "Liste de lecture et chapitres",
         "Piste audio et réglages du son",
       ],
       specs: [
-        { label: "4K HEVC Main 10 · HDR10", value: "473.8 FPS · VideoToolbox" },
-        { label: "4K AV1 · 10-bit", value: "418.1 FPS · VideoToolbox" },
+        { label: "4K HEVC Main 10 · HDR10", value: "473,8 FPS · VideoToolbox" },
+        { label: "4K AV1 · 10-bit", value: "418,1 FPS · VideoToolbox (dav1d 216,7)" },
         { label: "4K60 VVC · 104 Mbit/s", value: "167 FPS · VVdeC" },
-        { label: "Déplacement dans le lecteur", value: "55 ms" },
+        { label: "HDR / Dolby Vision", value: "Profile 5 (Metal IPTPQc2), 8.x/7 · HDR10/HDR10+/HLG" },
+        { label: "Audio & Synchro", value: "TrueHD Atmos 16 obj. · dérive 0,0 ms · CoreAudio 4 ms" },
+        { label: "Seek / FFmpeg", value: "1–4 ms moteur · FFmpeg 9.0.2 LGPL (0 GPL) · 103/103" },
       ],
     },
     kraken: {
@@ -1004,7 +1010,7 @@ export const APP_TRANSLATIONS: Record<
       specs: [
         { label: "KrakenFS · kext 12", value: "6.4–6.7 Go/s" },
         { label: "Kraken Disk · NFS", value: "3.7–4.7 Go/s" },
-        { label: "Microsoft Office · 7.09 GB", value: "4.41× · FastCDC + zstd-3" },
+        { label: "Microsoft Office · 7,09 Go", value: "4.41× · FastCDC + zstd-3" },
         { label: "HEVC / ZIP", value: "1.00–1.05×" },
       ],
       screenshotCaptions: [
@@ -1017,8 +1023,8 @@ export const APP_TRANSLATIONS: Record<
   },
   es: {
     epidaurus: {
-      note: "Reproductor multimedia con soporte para H.266, HDR y audio multicanal.",
-      measurementNote: "Epidaurus 0.2.0 en un MacBook Pro con M4 Max y 48 GB. vbench mide desde la demultiplexación hasta el fotograma decodificado. El salto se midió en el reproductor hasta la reanudación del audio y el vídeo.",
+      note: "Reproductor multimedia con H.266, HDR/Dolby Vision (incluido Profile 5 por Metal) y audio multicanal.",
+      measurementNote: "Epidaurus 0.2.0 (DMG portable 26.9 MB, 103/103 pruebas PASS) en un MacBook Pro con M4 Max y 48 GB. vbench mide desde la demultiplexación hasta el fotograma listo; el salto de núcleo es de 1–4 ms.",
       screenshotCaptions: [
         "Controles de reproducción",
         "Lista de reproducción y capítulos",
@@ -1026,9 +1032,11 @@ export const APP_TRANSLATIONS: Record<
       ],
       specs: [
         { label: "4K HEVC Main 10 · HDR10", value: "473.8 FPS · VideoToolbox" },
-        { label: "4K AV1 · 10-bit", value: "418.1 FPS · VideoToolbox" },
+        { label: "4K AV1 · 10-bit", value: "418.1 FPS · VideoToolbox (dav1d 216.7)" },
         { label: "4K60 VVC · 104 Mbit/s", value: "167 FPS · VVdeC" },
-        { label: "Salto en el reproductor", value: "55 ms" },
+        { label: "HDR / Dolby Vision", value: "Profile 5 (Metal IPTPQc2), 8.x/7 · HDR10/HDR10+/HLG" },
+        { label: "Audio y sincronización", value: "TrueHD Atmos 16 obj · deriva 0.0 ms · CoreAudio 4 ms" },
+        { label: "Salto / FFmpeg", value: "1–4 ms núcleo · FFmpeg 9.0.2 LGPL (0 GPL) · 103/103" },
       ],
     },
     kraken: {
@@ -1050,8 +1058,8 @@ export const APP_TRANSLATIONS: Record<
   },
   ja: {
     epidaurus: {
-      note: "H.266・HDR・マルチチャンネル音声対応のメディアプレーヤー。",
-      measurementNote: "M4 Max・48 GBのMacBook ProでEpidaurus 0.2.0を測定。vbenchはコンテナの分離からフレーム出力までを計測します。シークはプレーヤーで映像と音声が再開するまでの時間です。",
+      note: "H.266・HDR/Dolby Vision（Metal による Profile 5 対応）・マルチチャンネル音声対応のメディアプレーヤー。",
+      measurementNote: "M4 Max・48 GBのMacBook ProでEpidaurus 0.2.0（26.9 MB ポータブルDMG、103/103 テスト PASS）を測定。vbenchはコンテナ分離からフレーム出力までを計測し、コアシークは1–4 msです。",
       screenshotCaptions: [
         "再生コントロール",
         "プレイリストとチャプター",
@@ -1059,9 +1067,11 @@ export const APP_TRANSLATIONS: Record<
       ],
       specs: [
         { label: "4K HEVC Main 10 · HDR10", value: "473.8 FPS · VideoToolbox" },
-        { label: "4K AV1 · 10-bit", value: "418.1 FPS · VideoToolbox" },
+        { label: "4K AV1 · 10-bit", value: "418.1 FPS · VideoToolbox (dav1d 216.7)" },
         { label: "4K60 VVC · 104 Mbit/s", value: "167 FPS · VVdeC" },
-        { label: "プレーヤーのシーク", value: "55 ms" },
+        { label: "HDR / Dolby Vision", value: "Profile 5 (Metal IPTPQc2), 8.x/7 · HDR10/HDR10+/HLG" },
+        { label: "音声・同期", value: "TrueHD Atmos 16 obj · ドリフト 0.0 ms · CoreAudio 4 ms" },
+        { label: "シーク / FFmpeg", value: "コア 1–4 ms · FFmpeg 9.0.2 LGPL (0 GPL) · 103/103" },
       ],
     },
     kraken: {

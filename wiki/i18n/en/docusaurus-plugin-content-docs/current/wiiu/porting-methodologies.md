@@ -54,7 +54,7 @@ Rather than porting the full original engine (Godot Engine 4), whose memory foot
 
 - `gd_to_cpp_transpiler.py` translates GDScript game logic into statically typed C++20; asynchronous `await` expressions, timers, and signals map onto native stackless coroutines (`co_task.h`, `timer_queue`).
 - Godot resources (scenes, node hierarchies, skeletons, animations) are compiled offline into compact `.blayout` binary files and `OBPK` archives.
-- All executable code compiles down to a single `game.rpx` binary of `3.96 MB` (`4,156,605` B).
+- All executable code compiles down to a single `game.rpx` binary of `3.96 MiB` (`4,156,605 B`).
 
 ### Graphics and Audio
 
@@ -95,24 +95,24 @@ The core difficulty of Unity ports is fitting thousands of PC shaders (DX11/HLSL
 
 ## Approach 4. Static Binary Recompilation AArch64 → C → PPC32 + HLE + NVN→GX2
 
-**Parhelio implementation:** [Animal Crossing: New Horizons](/games/animal-crossing/) (`Wave 9`, `0005000021AC0001`).
+**Parhelio implementation:** [Animal Crossing: New Horizons](/games/animal-crossing/) (`Wave W.10.3-safe`, `0005000021AC0001`; reusable toolkit: [switch-wiiu-recomp](https://github.com/Nikita56792/switch-wiiu-recomp)).
 
 ### Pipeline Architecture
 
 When neither source code nor a matching Wii U engine exists (Nintendo's proprietary Switch engine), Nintendo Switch machine code (`AArch64` Little-Endian) is statically recompiled into portable C and then compiled to native Big-Endian PowerPC32 (`WUT 1.9.1`):
 
-- **Translation scale:** `149,716` functions from v1.0.0 are partitioned across the main `acnh.rpx` binary and `12` `.rpl` dynamic libraries.
+- **Translation scale:** `149,716` functions from v1.0.0 are partitioned across `13` Cafe OS modules (the main `acnh.rpx` binary and `12` `.rpl` dynamic libraries).
 - **Register and L2 cache optimization:** static allocation of `10/18` PPC32 registers reduced stack spills by `68.3%`; `51,357` direct call bypasses were implemented; PGO clustering packed the `1,403` hottest functions into a single `1.22 MB` `acnh_hot_0.rpl` module that fits entirely inside Core 1's `2 MB` L2 cache.
 
 ### HLE Layer and Switch → Cafe OS API Translation
 
-1. **Bit-verified native C HLE:** `62` critical functions (Tiers 1–5: `g3d` skeletal animation, occlusion, BCSV, wind/foliage physics, LiSPSM, `nn::vfx`) plus `20` `fontll` and AES-128 hooks are reimplemented in native C with Paired Singles SIMD. Correctness is verified by `10,378 / 10,378` differential tests under the Unicorn emulator (`ARM64 vs C`, `0 ULP` tolerance).
-2. **NVN → Latte GX2 translation:** NVN command buffers are translated into an asynchronous GX2 queue on Core 0 (`-90%` `GX2Invalidate` calls, zero-copy UBOs). All `4,299` Maxwell (Switch) shaders are translated to R600 (Latte) with `0` compilation errors; the `768×768 D16+HiZ` shadow map resides in MEM1; a 5-step 3D-only DRS (`75%–100%`) + Luma AMD CAS pipeline drives a native 720p UI.
-3. **Audio and RomFS repacking:** Switch `audren:u` / `audout:u` services map onto native 48 kHz `sndcore2` AX DSP output (TV + DRC). `61,597` RomFS archives are repacked from Zstd/Yaz0 into fast `WLZ4` (`3–5×` faster on Espresso), ASTC/BC7 textures are converted to linear BC1–5 to avoid expensive GOB deswizzling, and `OpeningMovie` is transcoded to H.264 720p30 — reducing RomFS from `6.3 GB` to `3.4 GB` (`3.6 GB` WUP).
+1. **Bit-verified native C HLE:** `2,278` unique native C HLEs (`5,655+` Paired-Singles SIMD instructions, `0-ULP` Unicorn-verified) across `149,716` functions and `13` Cafe OS modules cover hot game and SDK loops (`g3d` skeletal animation, occlusion, BCSV, wind/foliage physics, LiSPSM, `nn::vfx`, `fontll`, AES-128, rumble, and NFC/amiibo).
+2. **NVN → Latte GX2 translation:** NVN command buffers are translated into an asynchronous GX2 queue on Core 0 (`-90%` `GX2Invalidate` calls, zero-copy UBOs). All `7,459` GX2 shaders are translated from Maxwell to R600 with `0` R600 errors; the render pipeline runs an 8-step 3D-only DRS (`324–576p`), 1-pass `Luma-FXAA 3.11`, `Direct 576p HW Scanout`, and a native `720p` HUD.
+3. **Audio and RomFS repacking:** Switch `audren:u` / `audout:u` services map onto native 48 kHz `sndcore2` AX DSP output (TV + DRC) with `582/582` `.bars` banks converted to hardware IMA-ADPCM (`stale=0`). `66,793` RomFS files are packed into 3 `WRFX v2` archives (`3,352.8 MiB`, `WLZ4` + linear BC1–5 textures), producing a final WUP package of `3.54 GB` (`3,802,936,766 B`).
 
-### Limitations
+### Measured Performance and Limitations
 
-This is the most CPU-intensive approach in single-threaded overhead: emulating a 64-bit address space, byte-swapping endianness, and translating AArch64 semantics onto 32-bit Espresso create heavy load in complex 3D scenes. Wave 9 measurements in Cemu 2.6 show `57–60 FPS` during loading, `14.5–20.7 FPS` in the airport, and `10–14 FPS` on the 3D island (`24.3 FPS` peak, `fb=0`). Moving additional hot functions to HLE and calibrating on physical hardware remain ongoing.
+This is the most CPU-intensive approach in single-threaded overhead: emulating a 64-bit address space, byte-swapping endianness, and translating AArch64 semantics onto 32-bit Espresso create heavy load in complex 3D scenes. In a 37-minute continuous run on retail Wii U hardware (**Wave W.10.3-safe**), the published release achieved `18.70 FPS` average outdoors (`MainField`, up to `20.55 FPS`), `21.75 FPS` indoors/tent, and `21.10 FPS` on the title screen, with `0` crashes, `23 MiB` free MEM2, asynchronous saves in `0.33–0.43 s`, and `Hardware-Twin RMSE = 0.611 FPS`.
 
 ---
 
@@ -122,11 +122,11 @@ This is the most CPU-intensive approach in single-threaded overhead: emulating a
 | :--- | :--- | :--- | :--- | :--- |
 | **Parhelio Projects** | Minecraft | Buckshot Roulette | Slime Rancher, Subnautica | Animal Crossing: NH |
 | **CPU Overhead** | Minimal (native PPC32 C++) | Minimal (static C++20, no VM) | Medium (Unity 5.6 runtime + Mono AOT; mitigated via SIMD `.rpl`) | High (64-bit LE → 32-bit BE translation; mitigated via C HLE and PGO L2) |
-| **RAM / MEM1 Profile** | Full control: custom MEM2 arena, manual `22 MB` MEM1 aliasing | Minimal: compact `game.rpx` (`3.96 MB`), predictable budget | Heavy: Unity and asset overhead (`554–849 MB` MEM2, strict RT packing in `32 MB` MEM1) | High: translated Switch memory pool + GX2 caches; requires `WLZ4` RomFS compression and RT trimming |
-| **Shader Complexity** | Low (direct editing of native GX2 / CafeGLSL shaders) | Low–medium (hand-authoring `~28` specialized GFD shaders) | High (automated conversion of `4,184–5,600` DX11 shaders, `GrabPass` removal, Early-Z restoration) | Very high (binary Maxwell → R600 translation of `4,299` programs, NVN state emulation) |
-| **Audio Subsystem** | Native Miles/BinkA → `AXInit` on Core 2 (`128` voices @ 32 kHz, dual output) | Custom `AXAudioEngine` + 4-bit IMA-ADPCM + Core 2 streaming | Hardware `GCADPCM` on AX DSP (`~0%` CPU) or `fmodstudio.rpl` on Core 2 | HLE `audren:u`/`audout:u` → `sndcore2` AX DSP 48 kHz (TV + DRC) |
-| **Packaging** | `.wuhb` (Aroma) and WUP Installer | `.wuhb` (Aroma) and WUP Installer | **WUP Installer only** (`.rpx` + dozens of `.rpl` files) | **WUP Installer only** (`.rpx` + 12 `.rpl` files, large RomFS) |
-| **Code / Asset Separation** | Clean rebuilt code (`0%` original); game assets bundled in container | Clean C++20 code + rebuilt `.blayout`/`OBPK` assets | Requires `Unity-master.rpx` + repacked assets (adapter model over user's PC copy in development for Subnautica) | Recompiled original binary and repacked RomFS (strictly R&D / adapter over a legitimate dump) |
+| **RAM / MEM1 Profile** | Full control: custom MEM2 arena, manual `22 MB` MEM1 aliasing | Minimal: compact `game.rpx` (`3.96 MiB`), predictable budget | Heavy: Unity and asset overhead (`554–849 MB` MEM2, strict RT packing in `32 MB` MEM1) | High: translated Switch memory pool + GX2 caches; requires `WRFX v2` / `WLZ4` RomFS compression and RT trimming (`23 MiB` free MEM2) |
+| **Shader Complexity** | Low (direct editing of native GX2 / CafeGLSL shaders) | Low–medium (hand-authoring `~28` specialized GFD shaders) | High (automated conversion of `4,184–5,600` DX11 shaders, `GrabPass` removal, Early-Z restoration) | Very high (binary Maxwell → R600 translation of `7,459` GX2 shader programs, NVN state emulation) |
+| **Audio Subsystem** | Native Miles/BinkA → `AXInit` on Core 2 (`128` voices @ 32 kHz, dual output) | Custom `AXAudioEngine` + 4-bit IMA-ADPCM + Core 2 streaming | Hardware `GCADPCM` on AX DSP (`~0%` CPU) or `fmodstudio.rpl` on Core 2 | HLE `audren:u`/`audout:u` → `sndcore2` AX DSP 48 kHz (TV + DRC) + `582/582` `.bars` IMA-ADPCM |
+| **Packaging** | `.wuhb` (Aroma) and WUP Installer | `.wuhb` (Aroma) and WUP Installer | **WUP Installer** (`.rpx` + dozens of `.rpl` files) | **WUP Installer** (`.rpx` + 12 `.rpl` files, `WRFX v2` RomFS) |
+| **Code / Asset Separation** | Clean rebuilt code (`0%` original); game assets bundled in container | Clean C++20 code + rebuilt `.blayout`/`OBPK` assets | Requires `Unity-master.rpx` + repacked assets (adapter model over user's PC copy in development for Subnautica) | Published WUP release (`Wave W.10.3-safe`) + open-source recompilation toolkit (`acnh-wiiu-recomp` + `switch-wiiu-recomp`, no Switch dumps in Git) |
 
 ---
 
@@ -146,8 +146,8 @@ flowchart TD
 
     Method1 --> Pack1["Packaging: .wuhb (Aroma) + WUP Installer"]
     Method2 --> Pack2["Packaging: .wuhb (Aroma) + WUP Installer"]
-    Method3 --> Pack3["Packaging: WUP Installer only (CFW + sigpatches)"]
-    Method4 --> Pack4["Packaging: WUP Installer only + RomFS repack (WLZ4 / BC1-5)"]
+    Method3 --> Pack3["Packaging: WUP Installer (CFW + sigpatches)"]
+    Method4 --> Pack4["Packaging: WUP Installer + RomFS repack (WRFX v2 / WLZ4 / BC1-5)"]
 ```
 
 ---

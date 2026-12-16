@@ -3,7 +3,7 @@ id: epidaurus
 title: "Epidaurus: Rust Media Core Architecture, VVC/H.266, HDR/EDR, and Dolby Atmos"
 sidebar_label: "Epidaurus (Media Player)"
 sidebar_position: 1
-description: "Technical documentation for the Epidaurus v0.2.0 media player on Apple Silicon: Rust crates + FFmpeg 9, C ABI, Fraunhofer VVdeC NEON, VideoToolbox, ProMotion VRR, TrueHD Atmos OAMD, and libtorrent AVIO."
+description: "Technical documentation for the Epidaurus v0.2.0 media player on Apple Silicon: Rust crates + LGPL FFmpeg 9.0.2, C ABI, Fraunhofer VVdeC NEON, VideoToolbox, Dolby Vision Profile 5 Metal, ProMotion VRR, TrueHD Atmos OAMD, and libtorrent AVIO."
 ---
 
 # Epidaurus: Media Core Architecture
@@ -12,13 +12,16 @@ description: "Technical documentation for the Epidaurus v0.2.0 media player on A
 
 | Parameter | Value |
 |---|---|
-| Version | `0.2.0` |
+| Version | `0.2.0` (Dec 17, 2026 update) |
 | Target Platform | macOS 15.0+ (`arm64-apple-macosx15.0`), Apple Silicon |
-| License | `GPL-3.0-or-later` |
+| License | `GPL-3.0-or-later` (bundled FFmpeg `9.0.2` and all `96` packaged dylibs are LGPL-3.0-or-later / permissive, `0` GPL dylibs) |
 | Source Code | `github.com/Nikita56792/epidaurus` |
-| Media Core | Rust (edition 2021, `librealplayer.a`, `opt-level = 3`, `lto = "thin"`) + FFmpeg 9 |
-| Host Application | Swift 5 (`SwiftUI` / `AppKit`), AVFoundation, CoreMedia, Metal |
+| Media Core | Rust (edition 2021, `librealplayer.a`, `opt-level = 3`, `lto = "thin"`) + LGPL-3.0-or-later FFmpeg `9.0.2` |
+| Host Application | Swift 5 (`SwiftUI` / `AppKit`), AVFoundation, CoreMedia, Metal (physical ANSI keycodes identical across RU & EN keyboard layouts) |
 | Module Boundary | C ABI (`ffi/realplayer.h`, opaque handle `rp_player`) |
+| Own Codebase | `~18,176` LOC (Rust `~10,489`, Swift `6,130`, C++/ObjC++/Metal `1,557`) |
+| Portable Package | `Epidaurus-0.2.0.dmg` — **`26.9 MB`** (`28,236,673 B`, SHA-256 `1056c304...`), `73 MB` unpacked `.app`, `96` LGPL/permissive dylibs, `0` leaked `/opt/homebrew` paths, `codesign --verify --deep --strict` |
+| Automated Tests | **`103 / 103`** `cargo test --release` |
 
 Epidaurus strictly separates the **decoded-data producer** (the Rust core) from the **consumer that owns the playback clock and output** (the Swift host). In-process, the core compiles into the static library `librealplayer.a` (crate `realgame-core`) and links into Swift via a bridging header over `ffi/realplayer.h`.
 
@@ -94,7 +97,7 @@ The `Cargo.toml` workspace consists of seven internal crates:
 | Crate | Purpose and Key Dependencies |
 |---|---|
 | `realgame-types` | Shared types: `VideoFrame`, `AudioChunk`, `HdrKind`, `Speaker`, `LAYOUT_7_1_4`, `SourcePos`, `ObjectSnapshot`, `MediaError` |
-| `realgame-ffmpeg` | FFI bindings to system FFmpeg 9 (`libavformat`, `libavcodec`, `libavutil`, `libswscale`, `libswresample`) |
+| `realgame-ffmpeg` | FFI bindings and clean LGPL-3.0-or-later FFmpeg `9.0.2` build (`crates/ffmpeg/third_party/build-ffmpeg.sh`: `libavformat`, `libavcodec`, `libavutil`, `libswscale`, `libswresample`) |
 | `realgame-demux` | Wrapper over `AVFormatContext`, stream classification, subtitle decoder, and custom `AVIOContext` (`src/io.rs`) |
 | `realgame-videodec` | Zero-copy VideoToolbox (`cvutil.rs`), Fraunhofer VVdeC (`vvdec.rs`), Metal reshaping for Dolby Vision Profile 5 (`dovi.rs`, `metal/dovi_metal.mm`) |
 | `realgame-audiodec` | FFmpeg decoding (`ffdec.rs`), vendored `truehd` + `oamd 0.1.0` (`truehd_obj.rs`, `render.rs`), 3D DSP (`upmix_dsp.rs`), ONNX Runtime HTDemucs (`upmix_ai.rs`, `ort/rp_ort.cpp`) |
@@ -129,7 +132,7 @@ In `crates/videodec/src/lib.rs`, hardware support is checked via `hw_decode_supp
 
 - Zero-copy hardware decoding (`CVPixelBufferRef` via `AV_HWDEVICE_TYPE_VIDEOTOOLBOX`) covers H.264 (`avc1`), HEVC 8/10-bit (`hvc1`), AV1 (`av01`), VP9 (`vp09`), ProRes (`apcn`), MPEG-2 (`mp2v`), MPEG-4 (`mp4v`), and H.263 (`h263`).
 - AV1 requires explicit decoder selection: FFmpeg prioritizes `libdav1d` ahead of its built-in `av1` decoder, whereas hardware VideoToolbox only attaches to the native `av1` decoder. Accordingly, `av1` is requested when `hw_possible == true`, and `libdav1d` is selected for the software path.
-- The `get_format` callback selects `AV_PIX_FMT_VIDEOTOOLBOX` when `hwdec` is enabled. If VideoToolbox rejects a stream mid-decode (for example, due to an unsupported profile or bit depth), the core transparently falls back to multi-threaded FFmpeg software decoding via a refresh seek and notifies the host with `RP_EVENT_VIDEO_DECODER`.
+- The `get_format` callback selects `AV_PIX_FMT_VIDEOTOOLBOX` when `hwdec` is enabled. If VideoToolbox rejects a stream or hits persistent decode errors mid-stream (for example, due to an unsupported profile or bit depth), the core automatically falls back to multi-threaded FFmpeg software decoding via a refresh seek and notifies the host with `RP_EVENT_VIDEO_DECODER`.
 
 ### VVC / H.266 on Fraunhofer VVdeC (ARM64 NEON)
 
@@ -140,26 +143,28 @@ Apple Silicon does not include a dedicated hardware VVC/H.266 decoder block. For
 - **CoreVideo plane copy and memory:** Plane transfers from VVdeC buffers into `CVPixelBuffer` (4:2:0 8/10-bit) are parallelized across 4 threads — at 8K resolution a single frame is roughly 150 MB. VVdeC pipeline depth is chosen automatically up to 4K and capped at 4 frames from 6K upward to reduce peak memory without losing throughput.
 - **Fallback:** If `libvvdec` is not linked, the stream uses 4:2:2/4:4:4 chroma, or `RP_VVC_DECODER=ffmpeg` is set, decoding falls back to FFmpeg's built-in `vvc` decoder.
 
-End-to-end pipeline benchmarks (demux + decode + `CVPixelBuffer` conversion via `vbench`) on Apple M4 Max (16 cores):
+End-to-end pipeline benchmarks (demux + decode + `CVPixelBuffer` conversion via `vbench` and in-app telemetry) on Apple M4 Max (16 cores):
 
-| Test Stream (10-bit, HDR10) | Fraunhofer VVdeC (NEON) | FFmpeg `vvc` | Speedup |
-|---|---:|---:|---:|
-| 4K, 8 Mbps | 302 fps (first frame 68 ms) | 62 fps (first frame 334 ms) | 4.87× |
-| 4K60, 104 Mbps | 167 fps | 58 fps | 2.88× |
-| 8K, 6 Mbps | 101 fps (4.9 GB RAM) | 16 fps | 6.31× |
+| Test Stream (10-bit, HDR10) | Primary Path | Software / Reference Path | Notes |
+|---|---:|---:|---|
+| 4K 10-bit HEVC HDR10 | `473.8 fps` (VideoToolbox) | — | Zero-copy `CVPixelBuffer` |
+| 4K 10-bit AV1 | `418.1 fps` (VideoToolbox) | `216.7 fps` (`libdav1d` SW) | Explicit `av1` vs `libdav1d` selection |
+| 4K VVC, 8 Mbps | `302 fps` (VVdeC NEON, first frame `68 ms`) | `62 fps` (FFmpeg `vvc`, first frame `334 ms`) | `4.87×` speedup |
+| 4K60 VVC, 104 Mbps | `167 fps` (VVdeC NEON) | `58 fps` (FFmpeg `vvc`) | `2.88×` speedup |
+| 8K VVC, 6 Mbps | `101 fps` (VVdeC NEON, `4.9 GB` RAM) | `16 fps` (FFmpeg `vvc`) | `6.31×` speedup |
 
-During live playback in the application, 4K60 VVC loads roughly 4 of 16 cores and 8K24 loads 5 to 9 cores with zero dropped frames.
+Measured runtime timing on Apple M4 Max: `0.0 ms` A/V drift, `4 ms` CoreAudio latency, `1–4 ms` core seek (`55 ms` in-app seek), and `~7.3×` real-time HTDemucs 6-stem inference. During live playback in the application, 4K60 VVC loads roughly 4 of 16 cores and 8K24 loads 5 to 9 cores with zero dropped frames.
 
 ### Frame Presentation, ProMotion VRR, and HDR/Dolby Vision to EDR
 
 `VideoFeeder` runs on a dedicated `rp.video.feed` queue (`qos: .userInteractive`) with a 4 ms timer and a lookahead window of `lookahead = 0.25 s` for frames at least 3000 pixels wide (0.4 s for lower resolutions). When falling behind the clock, a frame is dropped only if `rp_peek_video` confirms a newer decoded frame is already ready.
 
-On variable-refresh-rate displays (ProMotion and external Adaptive-Sync monitors), `RefreshMatcher` computes the display's `[minHz, maxHz]` interval from `minimumRefreshInterval` / `maximumRefreshInterval`, selects the highest integer multiple `target = fps * k` within range (e.g., `23.976 fps → 119.88 Hz`, `25 fps → 100 Hz`), and locks it via `CADisplayLink` using `CAFrameRateRange(minimum: target, maximum: target, preferred: target)`. Every video frame is held for an exact, uniform number of refresh cycles.
+On variable-refresh-rate displays (ProMotion and external Adaptive-Sync monitors), `RefreshMatcher` computes the display's `[minHz, maxHz]` interval from `minimumRefreshInterval` / `maximumRefreshInterval`, selects the highest integer multiple `target = fps * k` within range (e.g., `24 fps → 120 Hz`, `23.976 fps → 119.88 Hz`, `25 fps → 100 Hz`), and locks it via `CADisplayLink` using `CAFrameRateRange(minimum: target, maximum: target, preferred: target)`. Every video frame is held for an exact, uniform number of refresh cycles.
 
 HDR handling and output to macOS Extended Dynamic Range (EDR):
 
 - **HDR10, HDR10+, HLG, and Dolby Vision Profiles 7 / 8.x:** Each `CVPixelBuffer` is tagged with full color attachments (primaries, transfer function, YCbCr matrix, chroma location) along with `MasteringDisplayColorVolume` and `ContentLightLevelInfo` (MaxCLL/MaxFALL) extracted from the container, VUI, or SEI. Profiles 7 and 8.x decode via their backward-compatible HDR10/HLG base layer; tone mapping and adaptation to display headroom are handled by the macOS compositor.
-- **Dolby Vision Profile 5 (IPTPQc2):** Lacks a BT.2020-compatible base layer. `crates/videodec/src/dovi.rs` parses per-frame `AVDOVIMetadata` (polynomial and MMR reshaping curves `RpDoviCurve`, 1056 bytes per component, packed into a 3312-byte `RpDoviParams` struct alongside offsets and the `ycc_to_rgb_matrix` and `rgb_to_lms_matrix` matrices), multiplies the crosstalk-removal matrix by the pure Hunt–Pointer–Estevez matrix (`HPE_LMS_TO_BT2020`, derived from BT.2020 D65 primaries), and dispatches a Metal compute shader (`rp_dovi_mtl_process` in `crates/videodec/metal/dovi_metal.mm`). The shader converts 10-bit IPTPQc2 in real time into a native BT.2020 PQ `CVPixelBuffer` (`x420`), while 12-bit RPU luminance values (L6) are mapped to cd/m² via `pq12_to_nits` for mastering-display metadata tagging.
+- **Dolby Vision Profile 5 (`IPTPQc2`) Metal GPU Compute Pipeline:** Lacks a BT.2020-compatible base layer. `crates/videodec/src/dovi.rs` parses per-frame `AVDOVIMetadata` RPU reshaping parameters (polynomial and MMR curves `RpDoviCurve`, 1056 bytes per component, packed into a 3312-byte `RpDoviParams` struct alongside offsets and `ycc_to_rgb_matrix` / `rgb_to_lms_matrix`), multiplies the crosstalk-removal matrix by the pure Hunt–Pointer–Estevez matrix (`HPE_LMS_TO_BT2020`, derived from BT.2020 D65 primaries), and dispatches a Metal compute shader (`rp_dovi_mtl_process` in `crates/videodec/metal/dovi_metal.mm`). The GPU pipeline converts 10-bit `IPTPQc2 → LMS → BT.2020 PQ` in real time into a native 10-bit `x420` `CVPixelBuffer`, while synthesizing Mastering Display and Content Light Level (CLL) metadata from 12-bit RPU luminance values (L6 via `pq12_to_nits`).
 
 ---
 
@@ -172,7 +177,7 @@ For Dolby TrueHD streams carrying Atmos metadata, `crates/audiodec/src/truehd_ob
 For each Access Unit (40 TrueHD samples), `ObjectAudioMetadataPayload` (OAMD) structures are extracted. In `ObjectRenderer` (`crates/audiodec/src/render.rs`), object coordinates in the normalized room cube (`x` from −1 left to +1 right, `y` from −1 back to +1 front, `z` from 0 ear level to 1 ceiling) and gains are linearly ramped with sample accuracy. Two rendering modes are implemented:
 
 1. **Headphones (`RenderMode::Objects`, 480-sample chunks / ~10 ms):** Each active element remains an isolated mono stream routed into its own `AVAudioSourceNode` inside `AVAudioEnvironmentNode` (Apple HRTF HQ) with live 3D coordinates from `rp_get_sources`, bypassing any intermediate virtual-speaker grid. The chain applies measured Apple HRTF HQ diffuse-field compensation (`hrtfCompensation`: +1.2 dB peak at 1.25 kHz Q 1.4, +2.0 dB peak at 10 kHz Q 2.5, +1.0 dB high-shelf at 13 kHz) and an adjustable early-reflection room model.
-2. **Multichannel speakers (`RenderMode::Speakers714`, 1024-sample chunks):** `pan(x, y, z)` performs power-preserving trigonometric panning (`cos`/`sin`) across horizontal speaker rows (L/C/R, LS/RS, LB/RB) and the height plane (LTF/RTF, LTR/RTR) into the 12-channel `LAYOUT_7_1_4` layout.
+2. **Multichannel speakers (`RenderMode::Speakers714`, 1024-sample chunks):** `pan(x, y, z)` performs power-preserving trigonometric panning (`cos`/`sin`) across horizontal speaker rows (L/C/R, LS/RS, LB/RB) and the height plane (LTF/RTF, LTR/RTR) into the 12-channel `LAYOUT_7_1_4` layout with discrete 7.1.4 passthrough on multichannel outputs.
 
 :::note Proprietary Object Format Limitations
 No open object decoders exist for E-AC-3 JOC (streaming Atmos) or DTS:X. Epidaurus plays their channel-based core (5.1/7.1) through the same HRTF renderer or direct multichannel output path.
@@ -185,7 +190,7 @@ Any stereo stream can be upmixed into 3D objects (or 7.1.4) without restarting o
 | Mode | Processing Pipeline | Output | Latency & Resources |
 |---|---|---|---|
 | **3D DSP** (`upmix_dsp.rs`) | STFT Direct/Diffuse separation via inter-channel coherence (ICC) + smoothed azimuth tracking + `Lr4Split` crossover (Linkwitz–Riley 24 dB/oct, LFE below 100 Hz) + 6 orthogonal Interleaved Velvet Noise decorrelators (above 220 Hz) | 12 3D objects or 7.1.4 | ~40 ms, under 1% CPU, pure Rust with no external weights |
-| **AI Cinema / AI Music** (`upmix_ai.rs`, `rp_ort.cpp`) | `libswresample` (44.1 kHz) → ONNX Runtime HTDemucs 6-stem (`htdemucs_6s_fp16weights.onnx`, ~130 MB, MIT: vocals, drums, bass, guitar, piano, other) → residual `Mix − Σ Stems` for strict energy conservation + LFE LR4 + Velvet Noise | 14 3D objects (~92 Hz coordinate updates, 480-sample chunks) | ~7× faster than real time on Apple Silicon NEON/AMX |
+| **AI Cinema / AI Music** (`upmix_ai.rs`, `rp_ort.cpp`) | `libswresample` (44.1 kHz) → ONNX Runtime HTDemucs 6-stem (`htdemucs_6s_fp16weights.onnx`, ~130 MB, MIT: vocals, drums, bass, guitar, piano, other) → phase-coherent LR4 drum split & mono LFE extraction + residual `Mix − Σ Stems` for strict energy conservation + Velvet Noise | 14 3D objects (~92 Hz coordinate updates, 480-sample chunks) | `~7.3×` faster than real time on Apple Silicon NEON/AMX |
 
 Implementation note in `upmix_ai.rs`: HTDemucs inference defaults to the CPU Execution Provider (NEON/AMX) rather than the CoreML EP. Profiling showed that CoreML EP splits the model's STFT operations and Transformer blocks into dozens of subgraphs with continuous tensor copies, running roughly 35× slower than the CPU EP. CoreML remains available only as a debug override via `RP_ORT_COREML=1`. If ONNX Runtime is not compiled in or the weights file is missing from `~/Library/Application Support/Epidaurus/Models/`, the decoder automatically falls back to `DspUpmixDecoder`.
 
@@ -210,7 +215,7 @@ Without the `sin(w0) / w0` factor, wide bands near Nyquist would deviate by up t
 | Sony WH-1000XM6 · Cable (AUX) | `xm6-aux` | Remembered for the 3.5 mm output | 10-band AutoEQ (analog cable, power on) + `defaultBass: +4 dB` + HRTF HQ |
 | Headphones (generic) | `headphones` | Built-in 3.5 mm, Bluetooth/USB stereo | HRTF HQ + `hrtfCompensation`, no model EQ |
 | Mac Speakers | `builtin` | Built-in MacBook speakers | Apple built-in speaker spatial renderer |
-| Speakers / Receiver | `speakers` | Multichannel outputs, HDMI / DisplayPort | Direct channels without HRTF; TrueHD Atmos renders to 7.1.4 |
+| Speakers / Receiver | `speakers` | Multichannel outputs, HDMI / DisplayPort | Direct channels without HRTF; discrete 7.1.4 passthrough (TrueHD Atmos renders to 7.1.4) |
 
 ---
 
@@ -227,6 +232,7 @@ Piece-scheduling strategy for streaming playback and rapid seeking:
 - The selected file downloads sequentially. Immediately ahead of the current read offset, a sliding window of `WINDOW_BYTES = 32 MiB` is maintained with tight `set_piece_deadline` (`rplt_deadline`) timers so `libtorrent` requests pieces from the fastest peers and re-requests stalled blocks.
 - On open, critical priority is also assigned to the final `TAIL_BYTES = 4 MiB`, where containers store seek indices (`moov` in MP4, `idx1` in AVI, `Cues` in MKV).
 - On `rp_seek()`, the core sets the atomic `Shared.skip` flag. Any blocking wait on a missing piece inside `read_cb` checks `stop || skip` and exits immediately with `AVERROR_EXIT`, clearing stale deadlines (`rplt_clear_deadlines`) and refocusing (`rplt_focus`) onto the new byte offset.
+- While a torrent session is active, the host asserts a macOS `ProcessInfo` activity to prevent **App Nap** from throttling background libtorrent piece transfers and peer I/O.
 
 ---
 
@@ -238,21 +244,26 @@ Piece-scheduling strategy for streaming playback and rapid seeking:
 - **ASS/SSA subtitles:** Styling is reduced to italics, bold, and basic numpad alignment; full `libass` positioning, embedded fonts, and animations are not rendered.
 - **Torrents:** Magnet links require peers supporting metadata exchange (web seeds do not serve metadata — use a `.torrent` file in that case); external audio tracks inside a torrent (`.mka`/`.ac3`) are not auto-attached yet; without port forwarding behind NAT/VPN, transfers rely solely on outbound connections.
 
-### Building and Diagnostic Tools
+### Building, Clean LGPL FFmpeg, and Diagnostic Tools
 
-Dependencies are installed via Homebrew (`vvdec` and `onnxruntime` are optional — omitting them disables only VVdeC and neural upmixing while 3D DSP remains active). Full Xcode (not just Command Line Tools) is required to compile SwiftUI macros.
+For portable distribution, Epidaurus builds a clean **LGPL-3.0-or-later FFmpeg `9.0.2`** via `crates/ffmpeg/third_party/build-ffmpeg.sh` configured with `--disable-gpl --disable-nonfree --enable-version3 --enable-shared`, enabling ARM64 NEON, VideoToolbox, AudioToolbox, `dav1d` (BSD-2), `opus` (BSD-3), and OpenSSL TLS 1.3 (Apache-2.0). The packaged `Epidaurus-0.2.0.dmg` is **`26.9 MB`** (`28,236,673 B`), unpacking to a `73 MB` `.app` bundle containing `96` LGPL/permissive dylibs (`0` GPL dylibs, `0` leaked `/opt/homebrew` paths) passing `codesign --verify --deep --strict`.
+
+For local development, dependencies can be installed via Homebrew (`vvdec` and `onnxruntime` are optional — omitting them disables only VVdeC and neural upmixing while 3D DSP remains active). Full Xcode (not just Command Line Tools) is required to compile SwiftUI macros. Keyboard shortcuts bind to physical ANSI keycodes so playback controls behave identically on both Russian and English layouts.
 
 ```bash
-brew install ffmpeg vvdec onnxruntime cmake ninja boost openssl@4
+# Clean LGPL-3.0-or-later FFmpeg 9.0.2 build (NEON, VT, AT, dav1d, opus, OpenSSL TLS 1.3)
+crates/ffmpeg/third_party/build-ffmpeg.sh
+
+brew install vvdec onnxruntime cmake ninja boost openssl@4
 
 # Standard build and run (app/build/Epidaurus.app)
 app/build.sh --run
 
-# Relocatable bundle: repackages FFmpeg, OpenSSL, VVdeC, and ORT dylibs into Contents/Frameworks
+# Relocatable bundle: repackages LGPL FFmpeg 9.0.2, OpenSSL, VVdeC, and ORT dylibs into Contents/Frameworks
 app/build.sh --bundle
 ```
 
-Headless benchmarks, harnesses, and runtime debug flags for profiling and automated regression tests:
+Headless benchmarks, harnesses, and runtime debug flags for profiling and automated regression tests (`103 / 103` unit/integration tests passing in `cargo test --release`):
 
 ```bash
 cargo test --release

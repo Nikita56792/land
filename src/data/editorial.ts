@@ -109,7 +109,7 @@ export const stories: Record<string, GameStory> = {
     pillars: [
       {
         title: 'Собственный C++20 рантайм',
-        text: 'Без движка Godot на консоли: GDScript транслирован в C++20-корутины, 28 нативных шейдеров CafeGLSL и бинарные OBPK-пакеты (game.rpx 4.16 МБ).',
+        text: 'Без движка Godot на консоли: GDScript транслирован в C++20-корутины, 28 нативных шейдеров CafeGLSL и бинарные OBPK-пакеты (game.rpx 3.96 MiB).',
       },
       {
         title: 'Честная дуэль 1v1 + 4 типа ввода',
@@ -200,12 +200,12 @@ export const stories: Record<string, GameStory> = {
     genre: 'Выживание · Океан 4546B',
     status: 'В разработке · R&D v18',
     players: '1 игрок · TV + КПК (PDA) на GamePad',
-    deck: 'Экспериментальный Full-AOT порт-адаптер (v18): 45 582 метода, 5 600 GX2-шейдеров, Single-RT WBOIT и 432p→720p AMD CAS на архитектуре Wii U.',
-    heroTag: 'R&D v18 · 5 600 GX2 Shaders · WBOIT + CAS',
+    deck: 'Экспериментальный Full-AOT порт (v18): 45 582 метода, 5 600 GX2-шейдеров и 432p→720p AMD CAS на архитектуре Wii U.',
+    heroTag: 'R&D v18 · 5 600 GX2 Shaders · AMD CAS',
     dualTitle: 'Океан на ТВ. Живой терминал Alterra PDA на GamePad.',
     dualLead:
       'Wii U GamePad идеально подходит на роль наручного КПК Alterra: чертежи, инвентарь, сканер и сонар проектируются для сенсорного экрана, не перекрывая обзор глубин планеты 4546B на телевизоре.',
-    tvBadge: 'TV · 432p→720p AMD CAS + Single-RT WBOIT + 720p HUD',
+    tvBadge: 'TV · 432p→720p AMD CAS + 720p HUD',
     gamepadBadge: 'GamePad · Сенсорный Alterra PDA (в разработке)',
     pillars: [
       {
@@ -214,13 +214,13 @@ export const stories: Record<string, GameStory> = {
         image: './media/art/cutouts/sub-peeper.webp',
       },
       {
-        title: 'Single-RT WBOIT в 32 МБ MEM1',
+        title: 'Бюджет рендера в 32 МБ MEM1',
         text: 'RenderTexture уложен в ~23–29 МБ MEM1; 768×432 апскейлится до 720p через AMD CAS (sharp=0.80) поверх чёткого нативного 720p интерфейса.',
         image: './media/art/cutouts/sub-seamoth.webp',
       },
       {
         title: 'Cemu 24–30 FPS · Wii U ~10 FPS',
-        text: 'В Cemu подводный мир уже играбелен; на реальной консоли оптимизируется потоковая подгрузка чанков и прорабатывается формат чистого адаптера.',
+        text: 'В Cemu подводный мир уже играбелен; на реальной консоли оптимизируется потоковая подгрузка чанков океана.',
       },
     ],
     gallery: [
@@ -249,32 +249,32 @@ export const stories: Record<string, GameStory> = {
     heroTag: 'Static Recomp · Wave W.10.3-safe · WUP (3.54 ГБ)',
     dualTitle: 'Остров на телевизоре и Off-TV Play с тачскрином на GamePad',
     dualLead:
-      'В текущей сборке Wave Q10.5 экран Wii U GamePad работает через аппаратный даунскейлер Latte (854×480 Off-TV Play) с калиброванной проекцией тачскрина в 1280×720 Switch, вибрацией и поддержкой Pro Controller.',
-    tvBadge: 'TV · 8 ступеней DRS 324–576p · Luma CAS · HUD 720p',
+      'В релизе Wave W.10.3-safe экран Wii U GamePad работает через аппаратный даунскейлер Latte (854×480 Off-TV Play) с калиброванной проекцией тачскрина в 1280×720 Switch, вибрацией и поддержкой Pro Controller.',
+    tvBadge: 'TV · 8 ступеней DRS 324–576p · Luma-FXAA 3.11 · HUD 720p',
     gamepadBadge: 'GamePad · Аппаратный Off-TV Play + тачскрин',
     pillars: [
       {
         title: 'Статическая рекомпиляция ARM64 → PPC32',
-        text: 'Оригинальный код Switch v1.0.0 переведён в 13 нативных модулей .rpx/.rpl (149 716 функций) без эмуляции — горячий модуль 1.22 МБ целиком живёт в L2 Core 1.',
+        text: 'Оригинальный код Switch v1.0.0 переведён в 13 нативных модулей .rpx/.rpl (149 716 функций) и 2 278 C HLE (0-ULP Unicorn, 5 655+ Paired-Singles SIMD) с 3-ядерным Espresso SMP. Инструментарий вынесен в switch-wiiu-recomp.',
         image: './media/art/cutouts/acnh-tomnook.webp',
       },
       {
-        title: 'NVN → Latte GX2 и 4 299 шейдеров',
-        text: 'Офлайн-конвертация Maxwell → R600 (0 ошибок), MEM1 теневая карта 768×768 D16+HiZ, 8 ступеней DRS с Luma AMD CAS и интерфейс 720p.',
+        title: 'NVN → Latte GX2 и 7 459 шейдеров',
+        text: 'Офлайн-конвертация Maxwell → R600 (0 ошибок), однопроходной Luma-FXAA 3.11 + Direct 576p HW Scanout, 8 ступеней 3D DRS (324–576p) и нативный 720p HUD.',
         image: './media/art/cutouts/acnh-nookphone.webp',
       },
       {
-        title: 'Живой остров, звук и WUP 3.6 ГБ',
-        text: 'Работают загрузка сохранений, 3D-титул, площадь с Томом Нуком, аэропорт и звук AX DSP 48 кГц. Идёт активная оптимизация CPU под 24–30 FPS и тест на железе.',
+        title: 'Опубликованный WUP 3.54 ГБ и тест на Wii U',
+        text: '37 минут непрерывной игры на реальной Wii U без вылетов: 18.70 FPS в среднем на острове (до 20.55 FPS), 21.75 FPS в палатке, 21.10 FPS на титуле, 23 MiB свободной MEM2, асинхронные сохранения (0.33–0.43 с), 582/582 .bars IMA-ADPCM и 66 793 файла в 3 пакетах WRFX v2.',
       },
     ],
     gallery: [
       { src: "./media/art/acnh-scene.webp", caption: "Праздник у здания ратуши · Официальный кадр Nintendo" },
-      { src: "./media/art/gallery/acnh-q10-counter.webp", caption: "Регистрация на стойке Nook Inc. · Wave Q10.5 · Cemu" },
-      { src: "./media/art/gallery/acnh-q10-camp.webp", caption: "Встреча с Томом Нуком на площади · Wave Q10.5 · Cemu" },
+      { src: "./media/art/gallery/acnh-q10-counter.webp", caption: "Регистрация на стойке Nook Inc." },
+      { src: "./media/art/gallery/acnh-q10-camp.webp", caption: "Встреча с Томом Нуком на площади" },
       { src: "./media/art/gallery/acnh-02.webp", caption: "Рыбалка на берегу реки · Официальный кадр Nintendo" },
-      { src: "./media/art/gallery/acnh-q10-dock.webp", caption: "Прибытие на причал у аэропорта · Wave Q10.5 · Cemu" },
-      { src: "./media/art/gallery/acnh-q10-villager.webp", caption: "Разговор с жительницей острова · Wave Q10.5 · Cemu" },
+      { src: "./media/art/gallery/acnh-q10-dock.webp", caption: "Прибытие на причал у аэропорта" },
+      { src: "./media/art/gallery/acnh-q10-villager.webp", caption: "Разговор с жительницей острова" },
     ],
     faq: [
       { q: "Как устроен порт?", a: "Код версии 1.0.0 для Switch статически перекомпилирован под PowerPC (13 модулей Cafe OS, 3-ядерный Espresso SMP, 2 278 нативных C HLE и 7 459 шейдеров GX2 с FXAA 3.11). Инструментарий рекомпиляции вынесен в отдельный репозиторий switch-wiiu-recomp." },
@@ -284,7 +284,7 @@ export const stories: Record<string, GameStory> = {
 };
 
 export const appNotes: Record<string, string> = {
-  epidaurus: 'Нативный медиаплеер для Apple Silicon: VVC/H.266, HDR/Dolby Vision, объектный Dolby Atmos и торрент-стриминг.',
+  epidaurus: 'Нативный медиаплеер для Apple Silicon: VVC/H.266, HDR/Dolby Vision (включая Profile 5 через Metal), 16-объектный TrueHD Atmos и торрент-стриминг.',
   kraken: 'Прозрачное сжатие файлов в фоне и наглядная Sunburst-карта диска на Mac.',
 };
 
@@ -308,29 +308,29 @@ export const updates: PortUpdate[] = [
   {
     slug: 'acnh-wave-q10-5',
     game: 'acnh',
-    kind: 'Разработка Wave Q10.5',
-    tag: 'R&D',
-    date: '2026-12-10',
-    title: 'Animal Crossing — Wave Q10.5 и первый прогон на реальной Wii U (21–24 FPS)',
-    summary: 'Статическая рекомпиляция v1.0.0 (acnh.rpx + 12 .rpl, 162.18 MiB, 78 C HLE, 10/10 бинарных контрактов PASS) прошла первый прогон на физической Wii U со стабильными ~21–24 FPS во всех сценах.',
+    kind: 'Релиз Wave W.10.3-safe',
+    tag: 'РЕЛИЗ',
+    date: '2026-12-16',
+    title: 'Animal Crossing — релиз Wave W.10.3-safe (WUP): 18.7–21.8 FPS на реальной Wii U и 37 мин без вылетов',
+    summary: 'Опубликован WUP-релиз ACNH_WiiU_NoLog-WUP.zip (3.54 ГБ): 13 модулей Cafe OS, 2 278 C HLE, 7 459 шейдеров GX2 с Luma-FXAA 3.11 и 37 минут непрерывной игры на реальной Wii U (18.7–21.8 FPS, 0 вылетов).',
     intro:
-      'Сборка Wave Q10.5 для Animal Crossing: New Horizons прошла первый прогон на реальной консоли Wii U: все игровые сцены запускаются и держат около 21–24 FPS на железе при строгом соблюдении лимитов Cafe OS и всех бинарных контрактов.',
+      'Опубликован WUP-релиз Animal Crossing: New Horizons Wave W.10.3-safe (ACNH_WiiU_NoLog-WUP.zip, 3.54 ГБ / 3 802 936 766 Б): сборка на базе ядра W.9 + W.10.2-safe + W.10.3-safe (фикс интерфейса при выходе из палатки) прошла 37 минут непрерывной игры на реальной Wii U без единого вылета.',
     heroImage: './media/art/gallery/acnh-q10-camp.webp',
     sections: [
       {
-        heading: '13 модулей Cafe OS, 78 HLE и 10/10 бинарных контрактов',
-        body: 'Рекомпилированный исполняемый образ уложен в acnh.rpx и 12 модулей .rpl общим размером 162.18 MiB — ниже потолка 164 MiB в cos.xml. Слой нативных замен вырос до 78 файлов HLE и 2 131 уникального адреса переопределения (2 074 в main + 57 в sdk). Автоматическая проверка бинарных контрактов завершилась 10/10 PASS: 0 ошибок BAD_LWARX, максимальный кадр стека — 12 784 Б.',
+        heading: '37 минут на реальной Wii U, 13 модулей Cafe OS и 2 278 C HLE',
+        body: 'На физической Wii U зафиксированы средние 18.70 FPS на открытом острове (до 20.55 FPS), 21.75 FPS в палатке и помещениях и 21.10 FPS на титульном экране при 0 вылетов и 23 MiB свободной MEM2. Код Switch v1.0.0 статически перекомпилирован в 13 модулей Cafe OS (149 716 функций) с 3-ядерным Espresso SMP и 2 278 уникальными нативными C HLE (верификация 0-ULP в Unicorn, 5 655+ инструкций Paired-Singles SIMD). Универсальный инструментарий рекомпиляции вынесен в отдельный репозиторий switch-wiiu-recomp.',
       },
       {
-        heading: 'Графика GX2, RomFS v2 и планы после 21–24 FPS',
-        body: 'Для GPU Latte подготовлены 4 299 пар шейдеров GX2 (wiiu_shaders.pak, 89 MiB, 0 ошибок компиляции). Рендер использует 8-ступенчатое динамическое разрешение 324p–576p поверх чёткого 720p HUD, упрощённую репроекцию дальних жителей npc_rigid_reproject (>12u) и сохранённые отражения неба и скал в воде (256×144). 66 793 файла RomFS упакованы в 3 архива WRFX v2 (~3.43 GiB). На реальной Wii U сейчас зафиксировано ~21–24 FPS во всех сценах; ближайшие цели — стабильные 24–30 FPS и последующий перенос на последнюю версию игры.',
+        heading: '7 459 шейдеров GX2, Luma-FXAA 3.11, звук и 3 пакета WRFX v2',
+        body: 'Для GPU Latte скомпилированы 7 459 шейдеров GX2 (0 ошибок R600), внедрён однопроходной Luma-FXAA 3.11 с Direct 576p HW Scanout и 8-ступенчатый 3D DRS (324–576p) поверх нативного 720p HUD. Асинхронные сохранения занимают 0.33–0.43 с, все 582/582 аудиоархивов .bars переведены на аппаратный IMA-ADPCM (stale=0), а 66 793 файла RomFS упакованы в 3 пакета WRFX v2 (3 352.8 MiB).',
       },
     ],
     changelog: [
-      'acnh.rpx + 12 модулей .rpl: 162.18 MiB при лимите 164 MiB в cos.xml',
-      '78 файлов C HLE / 2 131 уникальный override PC (2 074 main + 57 sdk), 10/10 бинарных контрактов PASS (0 BAD_LWARX, макс. стек 12 784 Б)',
-      '4 299 пар шейдеров GX2 (wiiu_shaders.pak 89 MiB, 0 ошибок), 8 ступеней DRS (324p–576p) + 720p HUD, npc_rigid_reproject (>12u) и отражения воды 256×144',
-      '66 793 файла RomFS в 3 пакетах WRFX v2 (~3.43 GiB); первый прогон на физической Wii U показал ~21–24 FPS (цель — 24–30 FPS и апгрейд до последнего обновления)',
+      'Опубликован WUP-релиз ACNH_WiiU_NoLog-WUP.zip (3.54 ГБ / 3 802 936 766 Б): ядро W.9 + W.10.2-safe + W.10.3-safe (фикс интерфейса выхода из палатки)',
+      '37 минут непрерывной игры на реальной Wii U: 18.70 FPS на острове (до 20.55 FPS), 21.75 FPS в палатке, 21.10 FPS на титульном экране, 0 вылетов, 23 MiB свободной MEM2',
+      '13 модулей Cafe OS (149 716 функций), 3-ядерный SMP, 2 278 уникальных C HLE (0-ULP Unicorn, 5 655+ Paired-Singles SIMD); инструментарий вынесен в switch-wiiu-recomp',
+      '7 459 шейдеров GX2 (0 ошибок R600), 1-pass Luma-FXAA 3.11 + Direct 576p HW Scanout + 8-step 3D DRS (324–576p) + 720p HUD; сохранения 0.33–0.43 с, 582/582 .bars IMA-ADPCM (stale=0), 66 793 файла в 3 WRFX v2 (3 352.8 MiB)',
     ],
   },
   {
@@ -351,15 +351,15 @@ export const updates: PortUpdate[] = [
         body: 'Установщик Kraken-0.4.0.pkg (10.2 МБ / 10 698 936 Б) получил новую векторную графитово-серебряную иконку слоёв хранилища, boot-daemon и драйвер KrakenFS.kext build 12 (attr-reply, complete-dirs, разделяемые блокировки чтения, negative cache для xattr; STATFS 0.08–0.17 мс). На M4 Max однопоточное холодное чтение через kext достигает 6.4–6.7 ГБ/с, через NFS с FastUnpack (2 GiB LRU) — 3.7–4.7 ГБ/с, а режим Fast Compress поверх APFS (LZBITMAP) разгоняется до 14.0 ГБ/с в многопотоке. За 85 дней непрерывного dogfooding на рабочем томе объём сжат с 469.17 до 180.73 ГБ (честный коэффициент 2.60× по 2 207 970 файлам: Office 4.41×, HEVC/ZIP 1.00–1.05×) при 0 ошибках на полном scrub всех 3 928 136 чанков.',
       },
       {
-        heading: 'Epidaurus 0.2.0: 4K HEVC/AV1/VVC на M4 Max и свежие кадры UI',
-        body: 'Медиаплеер Epidaurus v0.2.0 (31.7 МБ, 18 174 строки кода, 103/103 Rust-теста PASS) в замерах на M4 Max декодирует 4K HEVC Main 10 со скоростью 473.8 fps и 4K AV1 10-bit на 418.1 fps через VideoToolbox, а программный VVdeC выдаёт 167 fps в 4K60 VVC при живом поиске (live seek) за 55 мс. На странице приложения также опубликованы три новых кадра интерфейса — воспроизведение, плейлист и панель аудио (epidaurus-playback.webp, epidaurus-playlist.webp, epidaurus-audio.webp).',
+        heading: 'Epidaurus 0.2.0: Dolby Vision Profile 5 на Metal, чистый LGPL FFmpeg 9.0.2 и замеры на M4 Max',
+        body: 'Портативная сборка Epidaurus-0.2.0.dmg уменьшилась до 26.9 МБ (28 236 673 Б, ~18.2K LOC, 103/103 тестов PASS) за счёт чистого LGPL-3.0-or-later FFmpeg 9.0.2 (96 dylib, 0 GPL dylib). Добавлен Dolby Vision Profile 5 (IPTPQc2 → LMS → BT.2020 PQ через собственный Metal compute shader с покадровым RPU AVDOVIMetadata) наряду с профилями 8.x/7, HDR10, HDR10+ и HLG. На M4 Max плеер декодирует 4K 10-bit HEVC HDR10 на 473.8 fps, 4K 10-bit AV1 на 418.1 fps (dav1d SW 216.7 fps) и 4K60 VVC на 167 fps, держит дрейф A/V 0.0 мс, задержку CoreAudio 4 мс и перемотку ядра 1–4 мс, а 16-объектный TrueHD Atmos выводится в Apple HRTF HQ / 7.1.4 + 3D DSP (12 obj) + HTDemucs 6-stem AI (14 obj, ~7.3× реалтайм).',
       },
     ],
     changelog: [
       'Kraken-0.4.0.pkg (10.2 МБ / 10 698 936 Б): новая графитово-серебряная иконка и boot-daemon',
       'KrakenFS.kext build 12 на M4 Max: 6.4–6.7 ГБ/с cold read (STATFS 0.08–0.17 мс), NFS + FastUnpack 2 GiB LRU 3.7–4.7 ГБ/с, APFS Fast Compress LZBITMAP до 14.0 ГБ/с',
       '85 дней dogfooding Kraken: 469.17 → 180.73 ГБ (2.60×, 2 207 970 файлов, Office 4.41×, HEVC/ZIP 1.00–1.05×), 0 ошибок scrub на 3 928 136 чанках',
-      'Epidaurus v0.2.0 (31.7 МБ, 18 174 LOC, 103/103 Rust-тестов): 4K HEVC Main 10 473.8 fps, 4K AV1 10-bit 418.1 fps, 4K60 VVC 167 fps, live seek 55 мс и 3 новых кадра галереи UI',
+      'Epidaurus-0.2.0.dmg (26.9 МБ / 28 236 673 Б, ~18.2K LOC, 103/103 тестов, FFmpeg 9.0.2 LGPL с 0 GPL dylib): Dolby Vision Profile 5 (Metal IPTPQc2), 4K HEVC 473.8 fps, 4K AV1 418.1 fps (dav1d 216.7 fps), 4K60 VVC 167 fps, 0.0 мс A/V drift, 4 мс CoreAudio, 1–4 мс core seek, 16-obj Atmos + HTDemucs (~7.3×)',
     ],
   },
   {

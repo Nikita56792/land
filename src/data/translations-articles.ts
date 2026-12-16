@@ -14,24 +14,24 @@ export const ARTICLE_TRANSLATIONS: Record<
   en: {
     "acnh-wave-q10-5": {
       title:
-        "Animal Crossing — Wave Q10.5 and first run on retail Wii U (21–24 FPS)",
+        "Animal Crossing — Wave W.10.3-safe WUP release: 18.7–21.8 FPS on retail Wii U and 37 min without crashes",
       intro:
-        "The Wave Q10.5 build of Animal Crossing: New Horizons completed its first run on physical Wii U hardware: all scenes boot and hold roughly 21–24 FPS while staying within Cafe OS limits and passing every binary contract.",
+        "The public WUP release of Animal Crossing: New Horizons Wave W.10.3-safe (ACNH_WiiU_NoLog-WUP.zip, 3.54 GB / 3,802,936,766 B) is out. Built on the W.9 core plus W.10.2-safe and the W.10.3-safe tent-exit UI fix, it completed a 37-minute continuous play session on retail Wii U hardware with 0 crashes.",
       sections: [
         {
-          heading: "13 Cafe OS modules, 78 HLEs, and 10/10 binary contracts",
-          body: "The statically recompiled executable fits into acnh.rpx plus 12 .rpl modules totaling 162.18 MiB — under the 164 MiB ceiling in cos.xml. Native overrides now span 78 HLE files and 2,131 unique override PCs (2,074 main + 57 sdk). Automated binary contract checks pass 10/10 with 0 BAD_LWARX violations and a maximum stack frame of 12,784 B.",
+          heading: "37 minutes on retail Wii U, 13 Cafe OS modules, and 2,278 C HLEs",
+          body: "On physical Wii U hardware the build averages 18.70 FPS outdoors (up to 20.55 FPS), 21.75 FPS indoors/tent, and 21.10 FPS on the title screen with 0 crashes and 23 MiB free MEM2. Switch v1.0.0 code is statically recompiled into 13 Cafe OS modules (149,716 functions) with 3-core Espresso SMP and 2,278 unique native C HLEs (0-ULP Unicorn-verified, 5,655+ Paired-Singles SIMD instructions). The reusable static recompilation toolkit has been split into the separate switch-wiiu-recomp repository.",
         },
         {
-          heading: "GX2 graphics, RomFS v2, and the road past 21–24 FPS",
-          body: "Latte runs 4,299 GX2 shader pairs (wiiu_shaders.pak, 89 MiB, 0 compile errors) with 8-step dynamic resolution scaling (324p–576p) beneath a native 720p HUD, npc_rigid_reproject (>12u) for distant villagers, and preserved sky/cliff water reflections (256×144). All 66,793 RomFS files are packed into 3 WRFX v2 archives (~3.43 GiB). Physical Wii U testing shows ~21–24 FPS across scenes; next targets are steady 24–30 FPS and a future port of the latest update.",
+          heading: "7,459 GX2 shaders, Luma-FXAA 3.11, audio, and 3 WRFX v2 paks",
+          body: "The Latte GPU pipeline runs 7,459 compiled GX2 shaders (0 R600 errors), 1-pass Luma-FXAA 3.11 with Direct 576p HW Scanout, and 8-step 3D DRS (324–576p) beneath a native 720p HUD. Async saves complete in 0.33–0.43 s, all 582/582 .bars audio archives run on hardware IMA-ADPCM (stale=0), and all 66,793 RomFS files are packed into 3 WRFX v2 .pak archives (3,352.8 MiB).",
         },
       ],
       changelog: [
-        "acnh.rpx + 12 .rpl modules: 162.18 MiB within the 164 MiB cos.xml cap",
-        "78 C HLE files / 2,131 unique override PCs (2,074 main + 57 sdk), 10/10 binary contracts PASS (0 BAD_LWARX, max stack 12,784 B)",
-        "4,299 GX2 shader pairs (wiiu_shaders.pak 89 MiB, 0 errors), 8-step DRS (324p–576p) + 720p HUD, npc_rigid_reproject (>12u), and 256×144 water reflections",
-        "66,793 RomFS files in 3 WRFX v2 paks (~3.43 GiB); ~21–24 FPS observed on physical Wii U, targeting stable 24–30 FPS and a future latest-update port",
+        "Published WUP release ACNH_WiiU_NoLog-WUP.zip (3.54 GB / 3,802,936,766 B): W.9 core + W.10.2-safe + W.10.3-safe tent-exit UI fix",
+        "37-minute continuous retail Wii U run: 18.70 FPS avg outdoors (up to 20.55 FPS), 21.75 FPS indoors/tent, 21.10 FPS title screen, 0 crashes, 23 MiB free MEM2",
+        "13 Cafe OS modules (149,716 functions), 3-core SMP, 2,278 unique C HLEs (0-ULP Unicorn, 5,655+ Paired-Singles SIMD); toolkit split into switch-wiiu-recomp",
+        "7,459 GX2 shaders (0 R600 errors), 1-pass Luma-FXAA 3.11 + Direct 576p HW Scanout + 8-step 3D DRS (324–576p) + native 720p HUD; async save 0.33–0.43 s, 582/582 .bars IMA-ADPCM (stale=0), 66,793 files in 3 WRFX v2 paks (3,352.8 MiB)",
       ],
     },
     "kraken-epidaurus-m4-benchmarks": {
@@ -45,37 +45,15 @@ export const ARTICLE_TRANSLATIONS: Record<
           body: "Kraken-0.4.0.pkg (10.2 MB / 10,698,936 B) introduces a new graphite-and-silver layered storage vector icon, boot-daemon, and KrakenFS.kext build 12 (attr-reply, complete-dirs, shared read locks, xattr negative cache; STATFS 0.08–0.17 ms). On M4 Max, single-thread cold reads hit 6.4–6.7 GB/s over the kext and 3.7–4.7 GB/s over NFS with FastUnpack (2 GiB LRU), while APFS Fast Compress (LZBITMAP) reaches up to 14.0 GB/s multi-threaded. Across 85 days of continuous dogfooding, 469.17 GB compacted to 180.73 GB (2.60× honest total across 2,207,970 files: Office 4.41×, HEVC/ZIP 1.00–1.05×) with 0 errors on a full scrub of 3,928,136 chunks.",
         },
         {
-          heading: "Epidaurus 0.2.0: 4K HEVC/AV1/VVC on M4 Max and fresh UI frames",
-          body: "Epidaurus v0.2.0 (31.7 MB, 18,174 LOC, 103/103 Rust tests PASS) decodes 4K HEVC Main 10 at 473.8 fps and 4K AV1 10-bit at 418.1 fps via VideoToolbox on M4 Max, while software VVdeC achieves 167 fps on 4K60 VVC with 55 ms live seek. The app page also adds three updated UI gallery captures (epidaurus-playback.webp, epidaurus-playlist.webp, epidaurus-audio.webp).",
+          heading: "Epidaurus 0.2.0: Metal Dolby Vision Profile 5, zero-GPL FFmpeg 9.0.2, and M4 Max benchmarks",
+          body: "The portable Epidaurus-0.2.0.dmg shrank to 26.9 MB (28,236,673 B, ~18.2K LOC, 103/103 tests PASS) with a clean LGPL-3.0-or-later FFmpeg 9.0.2 build (96 permissive/LGPL dylibs, 0 GPL dylibs). It adds Dolby Vision Profile 5 (IPTPQc2 → LMS → BT.2020 PQ via a custom Metal GPU compute shader with per-frame AVDOVIMetadata RPU reshaping) alongside Profiles 8.x/7, HDR10, HDR10+, and HLG. On M4 Max it decodes 4K 10-bit HEVC HDR10 at 473.8 fps, 4K 10-bit AV1 at 418.1 fps (dav1d SW 216.7 fps), and 4K60 VVC at 167 fps, with 0.0 ms A/V drift, 4 ms CoreAudio latency, 1–4 ms core seek, and 16-object TrueHD Atmos → Apple HRTF HQ / 7.1.4 + 3D DSP (12 obj) + HTDemucs 6-stem AI (14 obj, ~7.3× real-time).",
         },
       ],
       changelog: [
         "Kraken-0.4.0.pkg (10.2 MB / 10,698,936 B): new graphite/silver layered storage vector icon and boot-daemon",
         "KrakenFS.kext build 12 on M4 Max: 6.4–6.7 GB/s cold read (STATFS 0.08–0.17 ms), NFS + FastUnpack 2 GiB LRU 3.7–4.7 GB/s, APFS Fast Compress LZBITMAP up to 14.0 GB/s",
         "85 days Kraken dogfooding: 469.17 → 180.73 GB (2.60×, 2,207,970 files, Office 4.41×, HEVC/ZIP 1.00–1.05×), 0 scrub errors across 3,928,136 chunks",
-        "Epidaurus v0.2.0 (31.7 MB, 18,174 LOC, 103/103 Rust tests): 4K HEVC Main 10 473.8 fps, 4K AV1 10-bit 418.1 fps, 4K60 VVC 167 fps, 55 ms live seek, and 3 new UI frames",
-      ],
-    },
-    "asiwin-m2-m4-bringup": {
-      title:
-        "AsiWin 1.0.0-dev.1 — native Windows 11 ARM64 boot on M2 and M4 bring-up",
-      intro:
-        "The native Windows 11 ARM64 stack for Apple Silicon opened its public 1.0.0-dev.1 branch with a graphical installer and kicked off live bring-up on Apple M4.",
-      sections: [
-        {
-          heading: "Installer 1.0.0-dev.1, thin EL2 hypervisor, and EDK2",
-          body: "AsiWin Installer 1.0.0-dev.1 (AsiWin-Installer-Dev-arm64.dmg, 4,140,403 B / 3.95 MiB) ships as a SwiftUI wizard with Dry-Run safety mode alongside the dedicated asiwin.parhelio.ru portal. Underneath Windows runs the thin EL2 hypervisor unified-m1n1-win featuring vGICv3 (53/53 tests PASS), CRB vTPM 2.0, and VMID=1 isolation, paired with EDK2 AsiWinPkg and dynamic asi-acpigen across 7 SoC profiles.",
-        },
-        {
-          heading: "Bare-metal M2 soak verification and Wave 32 on Apple M4",
-          body: "On physical Apple M2 (Mac14,2 / T8112), live verification confirms 8-core SMP, a 32.7-minute soak test with 0 BugChecks, internal ANS2 NVMe (AppleAns), 2560×1664 Retina display, built-in keyboard/trackpad (AppleInput), and USB-C/PCIe. Between December 8 and 10, Wave 32 began live driver, ACPI, and hypervisor bring-up on Apple M4 (T8132 / Mac16,13), with verify_specs.py passing 18/18.",
-        },
-      ],
-      changelog: [
-        "Public AsiWin Installer 1.0.0-dev.1 (AsiWin-Installer-Dev-arm64.dmg, 4,140,403 B / 3.95 MiB, SwiftUI + Dry-Run) and asiwin.parhelio.ru",
-        "Thin EL2 hypervisor unified-m1n1-win: vGICv3 53/53 PASS, CRB vTPM 2.0, VMID=1 isolation; EDK2 AsiWinPkg + asi-acpigen for 7 SoC profiles",
-        "Bare-metal Apple M2 (Mac14,2 / T8112): 8-core SMP, 32.7 min soak (0 BugChecks), ANS2 NVMe (AppleAns), Retina 2560×1664, AppleInput, USB-C/PCIe",
-        "Wave 32 (Dec 8–10): live Apple M4 (T8132 / Mac16,13) driver, ACPI, and hypervisor bring-up, verify_specs.py 18/18 PASS",
+        "Epidaurus-0.2.0.dmg (26.9 MB / 28,236,673 B, ~18.2K LOC, 103/103 tests, LGPL FFmpeg 9.0.2 with 0 GPL dylibs): Dolby Vision Profile 5 (Metal IPTPQc2), 4K HEVC 473.8 fps, 4K AV1 418.1 fps (dav1d 216.7 fps), 4K60 VVC 167 fps, 0.0 ms A/V drift, 4 ms CoreAudio, 1–4 ms core seek, 16-obj Atmos + HTDemucs (~7.3×)",
       ],
     },
     "buckshot-build127-release": {
@@ -149,24 +127,24 @@ export const ARTICLE_TRANSLATIONS: Record<
   de: {
     "acnh-wave-q10-5": {
       title:
-        "Animal Crossing — Wave Q10.5 und erster Lauf auf echter Wii U (21–24 FPS)",
+        "Animal Crossing — WUP-Release Wave W.10.3-safe: 18,7–21,8 FPS auf echter Wii U und 37 Min. ohne Absturz",
       intro:
-        "Build Wave Q10.5 von Animal Crossing: New Horizons absolvierte den ersten Lauf auf realer Wii-U-Hardware: Alle Szenen starten und halten rund 21–24 FPS innerhalb aller Cafe-OS-Limits und Binärverträge.",
+        "Das öffentliche WUP-Release von Animal Crossing: New Horizons Wave W.10.3-safe (ACNH_WiiU_NoLog-WUP.zip, 3,54 GB / 3.802.936.766 B) ist verfügbar. Der Build auf Basis von W.9-Kern + W.10.2-safe + W.10.3-safe (UI-Fix beim Verlassen des Zelts) absolvierte 37 Minuten Dauerbetrieb auf echter Wii U ohne Absturz.",
       sections: [
         {
-          heading: "13 Cafe-OS-Module, 78 HLEs und 10/10 Binärverträge",
-          body: "Das statisch rekompilierte Programm umfasst acnh.rpx plus 12 .rpl-Module mit zusammen 162,18 MiB — unterhalb der 164-MiB-Grenze in cos.xml. Die nativen Überschreibungen umfassen 78 HLE-Dateien und 2.131 eindeutige Override-PCs (2.074 main + 57 sdk). Alle 10/10 Binärverträge bestehen mit 0 BAD_LWARX und maximal 12.784 B Stack-Frame.",
+          heading: "37 Minuten auf echter Wii U, 13 Cafe-OS-Module und 2.278 C-HLEs",
+          body: "Auf physischer Wii-U-Hardware erreicht der Build im Schnitt 18,70 FPS auf der Insel (bis 20,55 FPS), 21,75 FPS im Zelt/Innenraum und 21,10 FPS im Titelbildschirm bei 0 Abstürzen und 23 MiB freiem MEM2. Der Switch-v1.0.0-Code wurde statisch in 13 Cafe-OS-Module (149.716 Funktionen) mit 3-Kern-Espresso-SMP und 2.278 eindeutigen C-HLEs (0-ULP per Unicorn verifiziert, 5.655+ Paired-Singles-SIMD) rekompiliert. Das wiederverwendbare Toolkit liegt separat in switch-wiiu-recomp.",
         },
         {
-          heading: "GX2-Grafik, RomFS v2 und der Weg über 21–24 FPS hinaus",
-          body: "Für Latte stehen 4.299 GX2-Shaderpaare (wiiu_shaders.pak, 89 MiB, 0 Fehler) bereit, kombiniert mit 8-stufigem DRS (324p–576p) unter einem nativen 720p-HUD, npc_rigid_reproject (>12u) für entfernte Bewohner und erhaltenen Himmel-/Klippen-Wasserreflexionen (256×144). 66.793 RomFS-Dateien liegen in 3 WRFX-v2-Paketen (~3,43 GiB). Auf echter Wii U laufen alle Szenen bei ~21–24 FPS; Ziel sind stabile 24–30 FPS sowie später das aktuelle Spiel-Update.",
+          heading: "7.459 GX2-Shader, Luma-FXAA 3.11, Audio und 3 WRFX-v2-Pakete",
+          body: "Für die Latte-GPU stehen 7.459 kompilierte GX2-Shader (0 R600-Fehler), 1-Pass-Luma-FXAA 3.11 mit Direct 576p HW Scanout und 8-stufiges 3D-DRS (324–576p) unter einem nativen 720p-HUD bereit. Asynchrones Speichern dauert 0,33–0,43 s, alle 582/582 .bars-Archive laufen per Hardware-IMA-ADPCM (stale=0), und 66.793 RomFS-Dateien liegen in 3 WRFX-v2-.pak-Archiven (3.352,8 MiB).",
         },
       ],
       changelog: [
-        "acnh.rpx + 12 .rpl-Module: 162,18 MiB im 164-MiB-Limit von cos.xml",
-        "78 C-HLE-Dateien / 2.131 eindeutige Override-PCs (2.074 main + 57 sdk), 10/10 Binärverträge PASS (0 BAD_LWARX, max. Stack 12.784 B)",
-        "4.299 GX2-Shaderpaare (wiiu_shaders.pak 89 MiB, 0 Fehler), 8-Stufen-DRS (324p–576p) + 720p-HUD, npc_rigid_reproject (>12u) und Wasserreflexionen 256×144",
-        "66.793 RomFS-Dateien in 3 WRFX-v2-Paketen (~3,43 GiB); ~21–24 FPS auf echter Wii U, Ziel 24–30 FPS und späteres Latest-Update-Porting",
+        "Veröffentlichtes WUP-Release ACNH_WiiU_NoLog-WUP.zip (3,54 GB / 3.802.936.766 B): W.9-Kern + W.10.2-safe + W.10.3-safe (Zelt-Exit-UI-Fix)",
+        "37-Minuten-Dauerlauf auf echter Wii U: 18,70 FPS Ø draußen (bis 20,55 FPS), 21,75 FPS im Zelt, 21,10 FPS Titelbildschirm, 0 Abstürze, 23 MiB freies MEM2",
+        "13 Cafe-OS-Module (149.716 Funktionen), 3-Kern-SMP, 2.278 eindeutige C-HLEs (0-ULP Unicorn, 5.655+ Paired-Singles-SIMD); Toolkit ausgelagert nach switch-wiiu-recomp",
+        "7.459 GX2-Shader (0 R600-Fehler), 1-Pass-Luma-FXAA 3.11 + Direct 576p HW Scanout + 8-Stufen-3D-DRS (324–576p) + 720p-HUD; Async-Save 0,33–0,43 s, 582/582 .bars IMA-ADPCM (stale=0), 66.793 Dateien in 3 WRFX-v2-Paketen (3.352,8 MiB)",
       ],
     },
     "kraken-epidaurus-m4-benchmarks": {
@@ -180,37 +158,15 @@ export const ARTICLE_TRANSLATIONS: Record<
           body: "Kraken-0.4.0.pkg (10,2 MB / 10.698.936 B) bringt ein neues graphit-silbernes Vektor-Icon für Speicherebenen, boot-daemon und KrakenFS.kext Build 12 (attr-reply, complete-dirs, geteilte Lese-Locks, xattr-Negative-Cache; STATFS 0,08–0,17 ms). Auf dem M4 Max erreicht der Single-Thread-Cold-Read 6,4–6,7 GB/s über den kext und 3,7–4,7 GB/s per NFS mit FastUnpack (2 GiB LRU), während APFS Fast Compress (LZBITMAP) bis zu 14,0 GB/s im Multithreading liefert. Über 85 Tage Dauereinsatz schrumpften 469,17 GB auf 180,73 GB (ehrliche 2,60× bei 2.207.970 Dateien: Office 4,41×, HEVC/ZIP 1,00–1,05×) mit 0 Fehlern beim vollen Scrub über 3.928.136 Chunks.",
         },
         {
-          heading: "Epidaurus 0.2.0: 4K HEVC/AV1/VVC auf M4 Max und neue UI-Ansichten",
-          body: "Epidaurus v0.2.0 (31,7 MB, 18.174 LOC, 103/103 Rust-Tests PASS) dekodiert auf dem M4 Max 4K HEVC Main 10 mit 473,8 fps und 4K AV1 10-bit mit 418,1 fps über VideoToolbox sowie 4K60 VVC mit 167 fps über VVdeC bei 55 ms Live-Seek. Außerdem zeigt die App-Seite drei neue UI-Galeriebilder (epidaurus-playback.webp, epidaurus-playlist.webp, epidaurus-audio.webp).",
+          heading: "Epidaurus 0.2.0: Metal Dolby Vision Profile 5, sauberes LGPL-FFmpeg 9.0.2 und M4-Max-Werte",
+          body: "Das portable Epidaurus-0.2.0.dmg schrumpft auf 26,9 MB (28.236.673 B, ~18,2K LOC, 103/103 Tests PASS) mit sauberem LGPL-3.0-or-later-FFmpeg 9.0.2 (96 permissive/LGPL-dylibs, 0 GPL-dylibs). Neu ist Dolby Vision Profile 5 (IPTPQc2 → LMS → BT.2020 PQ per eigenem Metal-GPU-Compute-Shader samt AVDOVIMetadata-RPU) neben Profilen 8.x/7, HDR10, HDR10+ und HLG. Auf dem M4 Max laufen 4K-10-Bit-HEVC-HDR10 mit 473,8 fps, 4K-10-Bit-AV1 mit 418,1 fps (dav1d SW 216,7 fps) und 4K60 VVC mit 167 fps bei 0,0 ms A/V-Drift, 4 ms CoreAudio-Latenz, 1–4 ms Core-Seek sowie 16-Objekt-TrueHD-Atmos → Apple HRTF HQ / 7.1.4 + 3D DSP (12 Obj.) + HTDemucs 6-Stem-AI (14 Obj., ~7,3× Echtzeit).",
         },
       ],
       changelog: [
         "Kraken-0.4.0.pkg (10,2 MB / 10.698.936 B): neues graphit-silbernes Vektor-Icon und boot-daemon",
         "KrakenFS.kext Build 12 auf M4 Max: 6,4–6,7 GB/s Cold Read (STATFS 0,08–0,17 ms), NFS + FastUnpack 2 GiB LRU 3,7–4,7 GB/s, APFS Fast Compress LZBITMAP bis 14,0 GB/s",
         "85 Tage Kraken-Dogfooding: 469,17 → 180,73 GB (2,60×, 2.207.970 Dateien, Office 4,41×, HEVC/ZIP 1,00–1,05×), 0 Scrub-Fehler bei 3.928.136 Chunks",
-        "Epidaurus v0.2.0 (31,7 MB, 18.174 LOC, 103/103 Rust-Tests): 4K HEVC Main 10 473,8 fps, 4K AV1 10-bit 418,1 fps, 4K60 VVC 167 fps, 55 ms Live-Seek und 3 neue UI-Frames",
-      ],
-    },
-    "asiwin-m2-m4-bringup": {
-      title:
-        "AsiWin 1.0.0-dev.1 — nativer Start von Windows 11 ARM64 auf M2 und M4-Start",
-      intro:
-        "Der native Windows-11-ARM64-Stack für Apple Silicon eröffnet den öffentlichen Zweig 1.0.0-dev.1 mit grafischem Installer und startet das Live-Bring-up auf Apple M4.",
-      sections: [
-        {
-          heading: "Installer 1.0.0-dev.1, schlanker EL2-Hypervisor und EDK2",
-          body: "AsiWin Installer 1.0.0-dev.1 (AsiWin-Installer-Dev-arm64.dmg, 4.140.403 B / 3,95 MiB) erscheint als SwiftUI-Assistent mit Dry-Run-Sicherheitsmodus samt eigenem Portal asiwin.parhelio.ru. Darunter läuft der schlanke EL2-Hypervisor unified-m1n1-win mit vGICv3 (53/53 PASS), CRB vTPM 2.0 und VMID=1-Isolation, kombiniert mit EDK2 AsiWinPkg und dynamischem asi-acpigen für 7 SoC-Profile.",
-        },
-        {
-          heading: "Bare-Metal-M2-Dauertest und Wave 32 auf Apple M4",
-          body: "Auf physischem Apple M2 (Mac14,2 / T8112) sind 8-Kern-SMP, 32,7 Minuten Soak-Test mit 0 BugChecks, internes ANS2-NVMe (AppleAns), Retina 2560×1664, Tastatur/Trackpad (AppleInput) sowie USB-C/PCIe live verifiziert. Vom 8. bis 10. Dezember startete Wave 32 das Treiber-, ACPI- und Hypervisor-Bring-up auf Apple M4 (T8132 / Mac16,13) bei 18/18 PASS in verify_specs.py.",
-        },
-      ],
-      changelog: [
-        "Öffentlicher AsiWin Installer 1.0.0-dev.1 (AsiWin-Installer-Dev-arm64.dmg, 4.140.403 B / 3,95 MiB, SwiftUI + Dry-Run) und asiwin.parhelio.ru",
-        "Schlanker EL2-Hypervisor unified-m1n1-win: vGICv3 53/53 PASS, CRB vTPM 2.0, VMID=1-Isolation; EDK2 AsiWinPkg + asi-acpigen für 7 SoC-Profile",
-        "Bare-Metal Apple M2 (Mac14,2 / T8112): 8-Kern-SMP, 32,7 Min. Soak (0 BugChecks), ANS2 NVMe (AppleAns), Retina 2560×1664, AppleInput, USB-C/PCIe",
-        "Wave 32 (8.–10. Dez.): Live-Bring-up von Treibern, ACPI und Hypervisor auf Apple M4 (T8132 / Mac16,13), verify_specs.py 18/18 PASS",
+        "Epidaurus-0.2.0.dmg (26,9 MB / 28.236.673 B, ~18,2K LOC, 103/103 Tests, LGPL-FFmpeg 9.0.2 mit 0 GPL-dylibs): Dolby Vision Profile 5 (Metal IPTPQc2), 4K HEVC 473,8 fps, 4K AV1 418,1 fps (dav1d 216,7 fps), 4K60 VVC 167 fps, 0,0 ms A/V-Drift, 4 ms CoreAudio, 1–4 ms Core-Seek, 16-Obj.-Atmos + HTDemucs (~7,3×)",
       ],
     },
     "buckshot-build127-release": {
@@ -284,24 +240,24 @@ export const ARTICLE_TRANSLATIONS: Record<
   fr: {
     "acnh-wave-q10-5": {
       title:
-        "Animal Crossing — Wave Q10.5 et premier essai sur Wii U réelle (21–24 FPS)",
+        "Animal Crossing — version WUP Wave W.10.3-safe : 18,7–21,8 FPS sur Wii U réelle et 37 min sans crash",
       intro:
-        "La build Wave Q10.5 d'Animal Crossing: New Horizons a effectué son premier passage sur Wii U physique : toutes les scènes se lancent autour de 21–24 FPS tout en respectant les limites Cafe OS et l'ensemble des contrats binaires.",
+        "La version WUP publique d'Animal Crossing: New Horizons Wave W.10.3-safe (ACNH_WiiU_NoLog-WUP.zip, 3,54 Go / 3 802 936 766 o) est publiée. Fondée sur le noyau W.9 + W.10.2-safe + correctif UI de sortie de tente W.10.3-safe, elle a tenu 37 minutes de jeu continu sur Wii U réelle sans aucun crash.",
       sections: [
         {
-          heading: "13 modules Cafe OS, 78 HLE et 10/10 contrats binaires",
-          body: "L'exécutable recompilé tient dans acnh.rpx et 12 modules .rpl pour 162,18 Mio au total — sous le plafond de 164 Mio de cos.xml. La couche native regroupe 78 fichiers HLE et 2 131 PC de substitution uniques (2 074 main + 57 sdk). La vérification des contrats binaires passe à 10/10 avec 0 erreur BAD_LWARX et une pile maximale de 12 784 o.",
+          heading: "37 minutes sur Wii U réelle, 13 modules Cafe OS et 2 278 HLE C",
+          body: "Sur Wii U physique, la build atteint en moyenne 18,70 FPS en extérieur (jusqu'à 20,55 FPS), 21,75 FPS sous la tente/en intérieur et 21,10 FPS sur l'écran titre, avec 0 crash et 23 Mio de MEM2 libre. Le code Switch v1.0.0 est recompilé statiquement en 13 modules Cafe OS (149 716 fonctions) avec SMP Espresso 3 cœurs et 2 278 HLE C natifs uniques (vérifiés 0-ULP sous Unicorn, 5 655+ instructions Paired-Singles SIMD). La boîte à outils réutilisable est publiée séparément dans switch-wiiu-recomp.",
         },
         {
-          heading: "Graphismes GX2, RomFS v2 et objectif après 21–24 FPS",
-          body: "Le GPU Latte exécute 4 299 paires de shaders GX2 (wiiu_shaders.pak, 89 Mio, 0 erreur) avec DRS sur 8 paliers (324p–576p) sous un HUD 720p natif, npc_rigid_reproject (>12u) pour les villageois lointains et des reflets ciel/falaises préservés sur l'eau (256×144). Les 66 793 fichiers RomFS sont regroupés en 3 archives WRFX v2 (~3,43 Gio). Sur Wii U réelle, le jeu tourne à ~21–24 FPS sur l'ensemble des scènes ; les prochaines étapes visent 24–30 FPS stables puis le portage de la dernière mise à jour.",
+          heading: "7 459 shaders GX2, Luma-FXAA 3.11, audio et 3 archives WRFX v2",
+          body: "Le GPU Latte exécute 7 459 shaders GX2 compilés (0 erreur R600), un Luma-FXAA 3.11 en 1 passe avec Direct 576p HW Scanout et un DRS 3D sur 8 paliers (324–576p) sous un HUD 720p natif. Les sauvegardes asynchrones prennent 0,33–0,43 s, les 582/582 archives .bars utilisent l'IMA-ADPCM matériel (stale=0) et les 66 793 fichiers RomFS tiennent dans 3 archives WRFX v2 .pak (3 352,8 Mio).",
         },
       ],
       changelog: [
-        "acnh.rpx + 12 modules .rpl : 162,18 Mio sous la limite de 164 Mio dans cos.xml",
-        "78 fichiers C HLE / 2 131 PC de substitution uniques (2 074 main + 57 sdk), 10/10 contrats binaires PASS (0 BAD_LWARX, pile max 12 784 o)",
-        "4 299 paires de shaders GX2 (wiiu_shaders.pak 89 Mio, 0 erreur), DRS 8 paliers (324p–576p) + HUD 720p, npc_rigid_reproject (>12u) et reflets d'eau 256×144",
-        "66 793 fichiers RomFS dans 3 paks WRFX v2 (~3,43 Gio) ; ~21–24 FPS observés sur Wii U réelle, cap sur 24–30 FPS et portage ultérieur de la dernière version",
+        "Sortie WUP ACNH_WiiU_NoLog-WUP.zip (3,54 Go / 3 802 936 766 o) : noyau W.9 + W.10.2-safe + correctif UI de sortie de tente W.10.3-safe",
+        "Session continue de 37 min sur Wii U réelle : 18,70 FPS moy. en extérieur (max 20,55 FPS), 21,75 FPS en intérieur/tente, 21,10 FPS titre, 0 crash, 23 Mio MEM2 libre",
+        "13 modules Cafe OS (149 716 fonctions), SMP 3 cœurs, 2 278 HLE C uniques (0-ULP Unicorn, 5 655+ Paired-Singles SIMD) ; boîte à outils dans switch-wiiu-recomp",
+        "7 459 shaders GX2 (0 erreur R600), Luma-FXAA 3.11 1 passe + Direct 576p HW Scanout + DRS 3D 8 paliers (324–576p) + HUD 720p ; sauvegarde async 0,33–0,43 s, 582/582 .bars IMA-ADPCM (stale=0), 66 793 fichiers dans 3 WRFX v2 (3 352,8 Mio)",
       ],
     },
     "kraken-epidaurus-m4-benchmarks": {
@@ -315,37 +271,15 @@ export const ARTICLE_TRANSLATIONS: Record<
           body: "Kraken-0.4.0.pkg (10,2 Mo / 10 698 936 o) apporte une nouvelle icône vectorielle graphite/argent à couches de stockage, boot-daemon et KrakenFS.kext build 12 (attr-reply, complete-dirs, verrous de lecture partagés, cache négatif xattr ; STATFS 0,08–0,17 ms). Sur M4 Max, la lecture froide monothread atteint 6,4–6,7 Go/s via le kext et 3,7–4,7 Go/s via NFS avec FastUnpack (LRU 2 Gio), tandis que Fast Compress APFS (LZBITMAP) grimpe jusqu'à 14,0 Go/s en multithread. Sur 85 jours de dogfooding continu, 469,17 Go ont été réduits à 180,73 Go (ratio réel 2,60× sur 2 207 970 fichiers : Office 4,41×, HEVC/ZIP 1,00–1,05×) avec 0 erreur lors d'un scrub complet de 3 928 136 blocs.",
         },
         {
-          heading: "Epidaurus 0.2.0 : 4K HEVC/AV1/VVC sur M4 Max et nouvelles captures UI",
-          body: "Epidaurus v0.2.0 (31,7 Mo, 18 174 lignes de code, 103/103 tests Rust PASS) décode sur M4 Max le 4K HEVC Main 10 à 473,8 fps et le 4K AV1 10-bit à 418,1 fps via VideoToolbox, ainsi que le 4K60 VVC à 167 fps via VVdeC avec un live seek de 55 ms. Trois nouvelles captures d'interface enrichissent la galerie (epidaurus-playback.webp, epidaurus-playlist.webp, epidaurus-audio.webp).",
+          heading: "Epidaurus 0.2.0 : Dolby Vision Profile 5 sur Metal, FFmpeg 9.0.2 LGPL sans GPL et mesures M4 Max",
+          body: "Le DMG portable Epidaurus-0.2.0.dmg descend à 26,9 Mo (28 236 673 o, ~18,2K LOC, 103/103 tests PASS) grâce à un FFmpeg 9.0.2 LGPL-3.0-or-later propre (96 dylib permissives/LGPL, 0 dylib GPL). Il ajoute Dolby Vision Profile 5 (IPTPQc2 → LMS → BT.2020 PQ via compute shader Metal dédié avec RPU AVDOVIMetadata) aux côtés des profils 8.x/7, HDR10, HDR10+ et HLG. Sur M4 Max, il décode le 4K 10-bit HEVC HDR10 à 473,8 fps, le 4K 10-bit AV1 à 418,1 fps (dav1d SW 216,7 fps) et le 4K60 VVC à 167 fps, avec 0,0 ms de dérive A/V, 4 ms de latence CoreAudio, 1–4 ms de seek moteur et TrueHD Atmos 16 objets → Apple HRTF HQ / 7.1.4 + 3D DSP (12 obj.) + HTDemucs 6-stem IA (14 obj., ~7,3× temps réel).",
         },
       ],
       changelog: [
         "Kraken-0.4.0.pkg (10,2 Mo / 10 698 936 o) : nouvelle icône vectorielle graphite/argent et boot-daemon",
         "KrakenFS.kext build 12 sur M4 Max : 6,4–6,7 Go/s en lecture froide (STATFS 0,08–0,17 ms), NFS + FastUnpack LRU 2 Gio 3,7–4,7 Go/s, APFS Fast Compress LZBITMAP jusqu'à 14,0 Go/s",
         "85 jours de dogfooding Kraken : 469,17 → 180,73 Go (2,60×, 2 207 970 fichiers, Office 4,41×, HEVC/ZIP 1,00–1,05×), 0 erreur de scrub sur 3 928 136 chunks",
-        "Epidaurus v0.2.0 (31,7 Mo, 18 174 LOC, 103/103 tests Rust) : 4K HEVC Main 10 473,8 fps, 4K AV1 10-bit 418,1 fps, 4K60 VVC 167 fps, live seek 55 ms et 3 nouvelles captures UI",
-      ],
-    },
-    "asiwin-m2-m4-bringup": {
-      title:
-        "AsiWin 1.0.0-dev.1 — démarrage natif de Windows 11 ARM64 sur M2 et amorce M4",
-      intro:
-        "La pile native Windows 11 ARM64 pour Apple Silicon ouvre sa branche publique 1.0.0-dev.1 avec un installateur graphique et lance le bring-up en direct sur Apple M4.",
-      sections: [
-        {
-          heading: "Installateur 1.0.0-dev.1, hyperviseur léger EL2 et EDK2",
-          body: "AsiWin Installer 1.0.0-dev.1 (AsiWin-Installer-Dev-arm64.dmg, 4 140 403 o / 3,95 Mio) propose un assistant SwiftUI avec mode sécurisé Dry-Run et un portail dédié asiwin.parhelio.ru. Sous Windows tourne l'hyperviseur léger EL2 unified-m1n1-win avec vGICv3 (53/53 PASS), CRB vTPM 2.0 et isolation VMID=1, associé à EDK2 AsiWinPkg et au générateur dynamique asi-acpigen couvrant 7 profils SoC.",
-        },
-        {
-          heading: "M2 bare-metal validé et démarrage de Wave 32 sur Apple M4",
-          body: "Sur Apple M2 physique (Mac14,2 / T8112), le SMP 8 cœurs, un soak test de 32,7 min (0 BugCheck), le NVMe interne ANS2 (AppleAns), l'écran Retina 2560×1664, le clavier/trackpad (AppleInput) et l'USB-C/PCIe sont validés en direct. Du 8 au 10 décembre, Wave 32 a lancé le bring-up pilotes, ACPI et hyperviseur sur Apple M4 (T8132 / Mac16,13) avec verify_specs.py à 18/18 PASS.",
-        },
-      ],
-      changelog: [
-        "AsiWin Installer 1.0.0-dev.1 public (AsiWin-Installer-Dev-arm64.dmg, 4 140 403 o / 3,95 Mio, SwiftUI + Dry-Run) et portail asiwin.parhelio.ru",
-        "Hyperviseur EL2 unified-m1n1-win : vGICv3 53/53 PASS, CRB vTPM 2.0, isolation VMID=1 ; EDK2 AsiWinPkg + asi-acpigen sur 7 profils SoC",
-        "Apple M2 bare-metal (Mac14,2 / T8112) : SMP 8 cœurs, soak 32,7 min (0 BugCheck), ANS2 NVMe (AppleAns), Retina 2560×1664, AppleInput et USB-C/PCIe",
-        "Wave 32 (8–10 déc.) : bring-up pilotes, ACPI et hyperviseur sur Apple M4 (T8132 / Mac16,13), verify_specs.py 18/18 PASS",
+        "Epidaurus-0.2.0.dmg (26,9 Mo / 28 236 673 o, ~18,2K LOC, 103/103 tests, FFmpeg 9.0.2 LGPL avec 0 dylib GPL) : Dolby Vision Profile 5 (Metal IPTPQc2), 4K HEVC 473,8 fps, 4K AV1 418,1 fps (dav1d 216,7 fps), 4K60 VVC 167 fps, dérive 0,0 ms, CoreAudio 4 ms, seek moteur 1–4 ms, Atmos 16 obj. + HTDemucs (~7,3×)",
       ],
     },
     "buckshot-build127-release": {
@@ -419,24 +353,24 @@ export const ARTICLE_TRANSLATIONS: Record<
   es: {
     "acnh-wave-q10-5": {
       title:
-        "Animal Crossing — Wave Q10.5 y primera prueba en Wii U real (21–24 FPS)",
+        "Animal Crossing — lanzamiento WUP Wave W.10.3-safe: 18.7–21.8 FPS en Wii U real y 37 min sin cierres",
       intro:
-        "La compilación Wave Q10.5 de Animal Crossing: New Horizons completó su primera ejecución en consola Wii U física: todas las escenas arrancan y mantienen unos 21–24 FPS cumpliendo todos los límites de Cafe OS y los contratos binarios.",
+        "Se publica la versión WUP de Animal Crossing: New Horizons Wave W.10.3-safe (ACNH_WiiU_NoLog-WUP.zip, 3.54 GB / 3 802 936 766 B). Construida sobre el núcleo W.9 + W.10.2-safe + corrección de interfaz al salir de la tienda W.10.3-safe, completó 37 minutos de juego continuo en una Wii U real con 0 cierres.",
       sections: [
         {
-          heading: "13 módulos Cafe OS, 78 HLE y 10/10 contratos binarios",
-          body: "El ejecutable recompilado cabe en acnh.rpx más 12 módulos .rpl con 162.18 MiB totales, por debajo del techo de 164 MiB en cos.xml. La capa nativa alcanza 78 archivos HLE y 2 131 PC de sustitución únicos (2 074 main + 57 sdk). La validación automática supera 10/10 contratos binarios con 0 errores BAD_LWARX y pila máxima de 12 784 B.",
+          heading: "37 minutos en Wii U real, 13 módulos Cafe OS y 2 278 HLE en C",
+          body: "En consola Wii U física promedia 18.70 FPS en exteriores (hasta 20.55 FPS), 21.75 FPS en interiores/tienda y 21.10 FPS en la pantalla de título con 0 cierres y 23 MiB libres de MEM2. El código de Switch v1.0.0 está recompilado estáticamente en 13 módulos Cafe OS (149 716 funciones) con SMP Espresso de 3 núcleos y 2 278 HLE nativos únicos en C (verificados a 0-ULP en Unicorn, 5 655+ instrucciones Paired-Singles SIMD). El conjunto de herramientas reutilizable se publicó en el repositorio independiente switch-wiiu-recomp.",
         },
         {
-          heading: "Gráficos GX2, RomFS v2 y objetivos tras los 21–24 FPS",
-          body: "Latte utiliza 4 299 pares de shaders GX2 (wiiu_shaders.pak, 89 MiB, 0 errores) con DRS de 8 pasos (324p–576p) bajo un HUD nativo a 720p, npc_rigid_reproject (>12u) para vecinos lejanos y reflejos de cielo y acantilados en el agua (256×144). Los 66 793 archivos RomFS están en 3 paquetes WRFX v2 (~3.43 GiB). En Wii U física se miden ~21–24 FPS en todas las escenas; el objetivo son 24–30 FPS estables y portar más adelante la última actualización.",
+          heading: "7 459 shaders GX2, Luma-FXAA 3.11, audio y 3 paquetes WRFX v2",
+          body: "La GPU Latte ejecuta 7 459 shaders GX2 compilados (0 errores R600), Luma-FXAA 3.11 de 1 pasada con Direct 576p HW Scanout y DRS 3D de 8 pasos (324–576p) bajo un HUD nativo a 720p. El guardado asíncrono tarda 0.33–0.43 s, los 582/582 archivos .bars usan IMA-ADPCM por hardware (stale=0) y los 66 793 archivos RomFS están en 3 paquetes WRFX v2 .pak (3 352.8 MiB).",
         },
       ],
       changelog: [
-        "acnh.rpx + 12 módulos .rpl: 162.18 MiB dentro del límite de 164 MiB en cos.xml",
-        "78 archivos C HLE / 2 131 override PC únicos (2 074 main + 57 sdk), 10/10 contratos binarios PASS (0 BAD_LWARX, pila máx. 12 784 B)",
-        "4 299 pares de shaders GX2 (wiiu_shaders.pak 89 MiB, 0 errores), DRS de 8 pasos (324p–576p) + HUD 720p, npc_rigid_reproject (>12u) y reflejos de agua 256×144",
-        "66 793 archivos RomFS en 3 paks WRFX v2 (~3.43 GiB); ~21–24 FPS en Wii U física, objetivo 24–30 FPS y futura migración a la última actualización",
+        "Lanzamiento WUP ACNH_WiiU_NoLog-WUP.zip (3.54 GB / 3 802 936 766 B): núcleo W.9 + W.10.2-safe + fix UI salida de tienda W.10.3-safe",
+        "37 minutos continuos en Wii U real: 18.70 FPS prom. en exteriores (hasta 20.55 FPS), 21.75 FPS en tienda/interiores, 21.10 FPS título, 0 cierres, 23 MiB MEM2 libre",
+        "13 módulos Cafe OS (149 716 funciones), SMP 3 núcleos, 2 278 HLE C únicos (0-ULP Unicorn, 5 655+ Paired-Singles SIMD); herramientas en switch-wiiu-recomp",
+        "7 459 shaders GX2 (0 errores R600), Luma-FXAA 3.11 1 pasada + Direct 576p HW Scanout + DRS 3D de 8 pasos (324–576p) + HUD 720p; guardado async 0.33–0.43 s, 582/582 .bars IMA-ADPCM (stale=0), 66 793 archivos en 3 WRFX v2 (3 352.8 MiB)",
       ],
     },
     "kraken-epidaurus-m4-benchmarks": {
@@ -450,37 +384,15 @@ export const ARTICLE_TRANSLATIONS: Record<
           body: "Kraken-0.4.0.pkg (10.2 MB / 10 698 936 B) estrena icono vectorial grafito/plata de capas de almacenamiento, boot-daemon y KrakenFS.kext build 12 (attr-reply, complete-dirs, bloqueos compartidos de lectura, caché negativa de xattr; STATFS 0.08–0.17 ms). En M4 Max la lectura en frío monohilo logra 6.4–6.7 GB/s vía kext y 3.7–4.7 GB/s por NFS con FastUnpack (LRU 2 GiB), mientras APFS Fast Compress (LZBITMAP) alcanza hasta 14.0 GB/s multihilo. En 85 días de dogfooding continuo, 469.17 GB bajaron a 180.73 GB (2.60× real en 2 207 970 archivos: Office 4.41×, HEVC/ZIP 1.00–1.05×) con 0 errores tras un scrub completo de 3 928 136 chunks.",
         },
         {
-          heading: "Epidaurus 0.2.0: 4K HEVC/AV1/VVC en M4 Max y nuevas capturas de interfaz",
-          body: "Epidaurus v0.2.0 (31.7 MB, 18 174 LOC, 103/103 tests Rust PASS) decodifica en M4 Max 4K HEVC Main 10 a 473.8 fps y 4K AV1 10-bit a 418.1 fps mediante VideoToolbox, más 4K60 VVC a 167 fps con VVdeC y live seek en 55 ms. La página de la app añade tres capturas nuevas de interfaz (epidaurus-playback.webp, epidaurus-playlist.webp, epidaurus-audio.webp).",
+          heading: "Epidaurus 0.2.0: Dolby Vision Profile 5 en Metal, FFmpeg 9.0.2 LGPL sin GPL y pruebas en M4 Max",
+          body: "El DMG portable Epidaurus-0.2.0.dmg baja a 26.9 MB (28 236 673 B, ~18.2K LOC, 103/103 tests PASS) con una compilación limpia LGPL-3.0-or-later de FFmpeg 9.0.2 (96 dylib permisivas/LGPL, 0 dylib GPL). Incorpora Dolby Vision Profile 5 (IPTPQc2 → LMS → BT.2020 PQ mediante shader de cómputo Metal propio con RPU AVDOVIMetadata) junto a Profiles 8.x/7, HDR10, HDR10+ y HLG. En M4 Max decodifica 4K 10-bit HEVC HDR10 a 473.8 fps, 4K 10-bit AV1 a 418.1 fps (dav1d SW 216.7 fps) y 4K60 VVC a 167 fps, con deriva A/V de 0.0 ms, latencia CoreAudio de 4 ms, salto de núcleo de 1–4 ms y TrueHD Atmos de 16 objetos → Apple HRTF HQ / 7.1.4 + 3D DSP (12 obj) + HTDemucs 6-stem IA (14 obj, ~7.3× tiempo real).",
         },
       ],
       changelog: [
         "Kraken-0.4.0.pkg (10.2 MB / 10 698 936 B): nuevo icono vectorial grafito/plata y boot-daemon",
         "KrakenFS.kext build 12 en M4 Max: 6.4–6.7 GB/s cold read (STATFS 0.08–0.17 ms), NFS + FastUnpack 2 GiB LRU 3.7–4.7 GB/s, APFS Fast Compress LZBITMAP hasta 14.0 GB/s",
         "85 días de dogfooding de Kraken: 469.17 → 180.73 GB (2.60×, 2 207 970 archivos, Office 4.41×, HEVC/ZIP 1.00–1.05×), 0 errores de scrub en 3 928 136 chunks",
-        "Epidaurus v0.2.0 (31.7 MB, 18 174 LOC, 103/103 tests Rust): 4K HEVC Main 10 473.8 fps, 4K AV1 10-bit 418.1 fps, 4K60 VVC 167 fps, live seek 55 ms y 3 nuevas capturas UI",
-      ],
-    },
-    "asiwin-m2-m4-bringup": {
-      title:
-        "AsiWin 1.0.0-dev.1 — arranque nativo de Windows 11 ARM64 en M2 e inicio en M4",
-      intro:
-        "La pila nativa de Windows 11 ARM64 para Apple Silicon abre su rama pública 1.0.0-dev.1 con instalador gráfico y arranca el bring-up real en Apple M4.",
-      sections: [
-        {
-          heading: "Instalador 1.0.0-dev.1, hipervisor ligero EL2 y EDK2",
-          body: "AsiWin Installer 1.0.0-dev.1 (AsiWin-Installer-Dev-arm64.dmg, 4 140 403 B / 3.95 MiB) llega como asistente SwiftUI con modo seguro Dry-Run junto al portal asiwin.parhelio.ru. Bajo Windows opera el hipervisor ligero EL2 unified-m1n1-win con vGICv3 (53/53 PASS), CRB vTPM 2.0 y aislamiento VMID=1, acompañado de EDK2 AsiWinPkg y asi-acpigen dinámico para 7 perfiles SoC.",
-        },
-        {
-          heading: "Verificación bare-metal en M2 y Wave 32 en Apple M4",
-          body: "En un Apple M2 físico (Mac14,2 / T8112) se verificaron SMP de 8 núcleos, 32.7 minutos de soak con 0 BugChecks, NVMe interno ANS2 (AppleAns), pantalla Retina 2560×1664, teclado y trackpad (AppleInput) y USB-C/PCIe. Del 8 al 10 de diciembre, Wave 32 inició el bring-up de controladores, ACPI e hipervisor en Apple M4 (T8132 / Mac16,13) con verify_specs.py en 18/18 PASS.",
-        },
-      ],
-      changelog: [
-        "AsiWin Installer 1.0.0-dev.1 público (AsiWin-Installer-Dev-arm64.dmg, 4 140 403 B / 3.95 MiB, SwiftUI + Dry-Run) y asiwin.parhelio.ru",
-        "Hipervisor ligero EL2 unified-m1n1-win: vGICv3 53/53 PASS, CRB vTPM 2.0, aislamiento VMID=1; EDK2 AsiWinPkg + asi-acpigen en 7 perfiles SoC",
-        "Bare-metal Apple M2 (Mac14,2 / T8112): SMP 8 núcleos, soak 32.7 min (0 BugChecks), ANS2 NVMe (AppleAns), Retina 2560×1664, AppleInput y USB-C/PCIe",
-        "Wave 32 (8–10 dic.): inicio de bring-up de drivers, ACPI e hipervisor en Apple M4 (T8132 / Mac16,13), verify_specs.py 18/18 PASS",
+        "Epidaurus-0.2.0.dmg (26.9 MB / 28 236 673 B, ~18.2K LOC, 103/103 tests, FFmpeg 9.0.2 LGPL con 0 dylib GPL): Dolby Vision Profile 5 (Metal IPTPQc2), 4K HEVC 473.8 fps, 4K AV1 418.1 fps (dav1d 216.7 fps), 4K60 VVC 167 fps, deriva 0.0 ms, CoreAudio 4 ms, core seek 1–4 ms, Atmos 16 obj + HTDemucs (~7.3×)",
       ],
     },
     "buckshot-build127-release": {
@@ -554,24 +466,24 @@ export const ARTICLE_TRANSLATIONS: Record<
   ja: {
     "acnh-wave-q10-5": {
       title:
-        "Animal Crossing — Wave Q10.5 と Wii U 実機での初回テスト（21–24 FPS）",
+        "Animal Crossing — Wave W.10.3-safe WUP リリース：Wii U 実機で 18.7–21.8 FPS・37 分連続クラッシュ 0",
       intro:
-        "Animal Crossing: New Horizons の Wave Q10.5 ビルドが Wii U 実機での初回実行を通過しました。Cafe OS の制約と全バイナリ契約を満たしつつ、全シーンで約 21–24 FPS で動作しています。",
+        "Animal Crossing: New Horizons の WUP リリース Wave W.10.3-safe（ACNH_WiiU_NoLog-WUP.zip、3.54 GB / 3,802,936,766 B）を公開しました。W.9 コア + W.10.2-safe + テント退出 UI 修正の W.10.3-safe 構成で、Wii U 実機による 37 分間の連続プレイをクラッシュ 0 で通過しています。",
       sections: [
         {
-          heading: "13 個の Cafe OS モジュール、78 個の HLE、バイナリ契約 10/10 PASS",
-          body: "静的リコンパイル済みコードは acnh.rpx と 12 個の .rpl に収まり、合計 162.18 MiB と cos.xml の上限 164 MiB 未満を維持しています。ネイティブ置換は 78 個の HLE ファイル・2,131 個の固有オーバーライド PC（main 2,074 + sdk 57）へ拡大し、自動バイナリ契約検査は 10/10 PASS（BAD_LWARX 0 件、最大スタック 12,784 B）を達成しました。",
+          heading: "Wii U 実機 37 分連続稼働、13 Cafe OS モジュール、2,278 C HLE",
+          body: "Wii U 実機では屋外平均 18.70 FPS（最大 20.55 FPS）、テント・屋内 21.75 FPS、タイトル画面 21.10 FPS を記録し、クラッシュ 0 件・空き MEM2 23 MiB を維持しました。Switch v1.0.0 のコードは 13 個の Cafe OS モジュール（149,716 関数）へ静的リコンパイルされ、3 コア Espresso SMP と 2,278 個の固有 C HLE（Unicorn で 0-ULP 検証済み、Paired-Singles SIMD 5,655+ 命令）を搭載しています。汎用リコンパイルツール群は別リポジトリ switch-wiiu-recomp として公開しています。",
         },
         {
-          heading: "GX2 描画、RomFS v2、21–24 FPS からの次目標",
-          body: "Latte GPU 向けに 4,299 組の GX2 シェーダー（wiiu_shaders.pak 89 MiB、エラー 0）を用意し、8 段階 DRS（324p–576p）+ 720p HUD、遠距離住民向けの npc_rigid_reproject（>12u）、空と崖の水面反射（256×144）を維持しています。66,793 個の RomFS ファイルは 3 個の WRFX v2 パック（約 3.43 GiB）に格納済みです。実機 Wii U で全シーン約 21–24 FPS を確認しており、次は安定した 24–30 FPS と将来の最新アップデート版移植を目指します。",
+          heading: "7,459 GX2 シェーダー、Luma-FXAA 3.11、音声、3 つの WRFX v2 パック",
+          body: "Latte GPU 向けに 7,459 本の GX2 シェーダー（R600 エラー 0 件）、1 パス Luma-FXAA 3.11 + Direct 576p HW Scanout、ネイティブ 720p HUD 下の 8 段階 3D DRS（324–576p）を実装しています。非同期セーブは 0.33–0.43 秒、582/582 の .bars 音声アーカイブはハードウェア IMA-ADPCM（stale=0）、66,793 個の RomFS ファイルは 3 つの WRFX v2 .pak（3,352.8 MiB）に格納しています。",
         },
       ],
       changelog: [
-        "acnh.rpx + 12 個の .rpl：cos.xml 上限 164 MiB に対し 162.18 MiB",
-        "78 個の C HLE ファイル / 固有オーバーライド PC 2,131 件（main 2,074 + sdk 57）、バイナリ契約 10/10 PASS（BAD_LWARX 0、最大スタック 12,784 B）",
-        "GX2 シェーダーペア 4,299 組（wiiu_shaders.pak 89 MiB、エラー 0）、8 段階 DRS（324p–576p）+ 720p HUD、npc_rigid_reproject（>12u）、水面反射 256×144",
-        "RomFS 66,793 ファイルを 3 個の WRFX v2 パック（約 3.43 GiB）に収納；Wii U 実機で約 21–24 FPS を確認（目標 24–30 FPS と将来的な最新版対応）",
+        "WUP リリース ACNH_WiiU_NoLog-WUP.zip（3.54 GB / 3,802,936,766 B）公開：W.9 コア + W.10.2-safe + テント退出 UI 修正 W.10.3-safe",
+        "Wii U 実機 37 分連続テスト：屋外平均 18.70 FPS（最大 20.55 FPS）、テント・屋内 21.75 FPS、タイトル 21.10 FPS、クラッシュ 0、空き MEM2 23 MiB",
+        "13 Cafe OS モジュール（149,716 関数）、3 コア SMP、固有 C HLE 2,278 個（0-ULP Unicorn、Paired-Singles SIMD 5,655+）；ツール群を switch-wiiu-recomp へ分離",
+        "GX2 シェーダー 7,459 本（R600 エラー 0）、1 パス Luma-FXAA 3.11 + Direct 576p HW Scanout + 8 段階 3D DRS（324–576p）+ 720p HUD；非同期セーブ 0.33–0.43 秒、582/582 .bars IMA-ADPCM（stale=0）、66,793 ファイルを 3 WRFX v2（3,352.8 MiB）に格納",
       ],
     },
     "kraken-epidaurus-m4-benchmarks": {
@@ -585,37 +497,15 @@ export const ARTICLE_TRANSLATIONS: Record<
           body: "Kraken-0.4.0.pkg（10.2 MB / 10,698,936 B）ではグラファイト＆シルバーの積層ストレージ新ベクターアイコン、boot-daemon、KrakenFS.kext build 12（attr-reply、complete-dirs、共有リードロック、xattr ネガティブキャッシュ、STATFS 0.08–0.17 ms）を導入しました。M4 Max のシングルスレッド・コールドリードは kext で 6.4–6.7 GB/s、NFS + FastUnpack（2 GiB LRU）で 3.7–4.7 GB/s、APFS Fast Compress（LZBITMAP）はマルチスレッドで最大 14.0 GB/s に到達。85 日間の連続ドッグフーディングでは 469.17 GB を 180.73 GB（実効 2.60×、2,207,970 ファイル、Office 4.41×、HEVC/ZIP 1.00–1.05×）へ圧縮し、3,928,136 チャンクの全量 scrub でエラー 0 件でした。",
         },
         {
-          heading: "Epidaurus 0.2.0：M4 Max での 4K HEVC/AV1/VVC と新 UI スクリーンショット",
-          body: "Epidaurus v0.2.0（31.7 MB、18,174 LOC、Rust テスト 103/103 PASS）は M4 Max 上の VideoToolbox で 4K HEVC Main 10 を 473.8 fps、4K AV1 10-bit を 418.1 fps、VVdeC で 4K60 VVC を 167 fps でデコードし、ライブシークは 55 ms を記録。アプリページに 3 枚の最新 UI ギャラリー画像（epidaurus-playback.webp、epidaurus-playlist.webp、epidaurus-audio.webp）も追加しました。",
+          heading: "Epidaurus 0.2.0：Metal 版 Dolby Vision Profile 5、ゼロ GPL の FFmpeg 9.0.2、M4 Max 実測",
+          body: "ポータブル DMG の Epidaurus-0.2.0.dmg はクリーンな LGPL-3.0-or-later FFmpeg 9.0.2（パーミッシブ/LGPL dylib 96 本、GPL dylib 0 本）により 26.9 MB（28,236,673 B、約 18.2K LOC、103/103 テスト PASS）へ軽量化しました。Profile 8.x/7・HDR10・HDR10+・HLG に加え、独自 Metal GPU コンピュートシェーダー（IPTPQc2 → LMS → BT.2020 PQ、AVDOVIMetadata RPU 対応）による Dolby Vision Profile 5 を追加。M4 Max では 4K 10-bit HEVC HDR10 が 473.8 fps、4K 10-bit AV1 が 418.1 fps（dav1d SW 216.7 fps）、4K60 VVC が 167 fps、A/V ドリフト 0.0 ms、CoreAudio 遅延 4 ms、コアシーク 1–4 ms、16 オブジェクト TrueHD Atmos → Apple HRTF HQ / 7.1.4 + 3D DSP（12 obj）+ HTDemucs 6-stem AI（14 obj、約 7.3× 実時間）を達成しています。",
         },
       ],
       changelog: [
         "Kraken-0.4.0.pkg（10.2 MB / 10,698,936 B）：グラファイト＆シルバーの積層ベクターアイコンと boot-daemon",
         "M4 Max 上の KrakenFS.kext build 12：コールドリード 6.4–6.7 GB/s（STATFS 0.08–0.17 ms）、NFS + FastUnpack 2 GiB LRU 3.7–4.7 GB/s、APFS Fast Compress LZBITMAP 最大 14.0 GB/s",
         "Kraken 85 日連続運用：469.17 → 180.73 GB（2.60×、2,207,970 ファイル、Office 4.41×、HEVC/ZIP 1.00–1.05×）、3,928,136 チャンク scrub エラー 0",
-        "Epidaurus v0.2.0（31.7 MB、18,174 LOC、Rust テスト 103/103）：4K HEVC Main 10 473.8 fps、4K AV1 10-bit 418.1 fps、4K60 VVC 167 fps、ライブシーク 55 ms、新 UI 画像 3 枚",
-      ],
-    },
-    "asiwin-m2-m4-bringup": {
-      title:
-        "AsiWin 1.0.0-dev.1 — M2 での Windows 11 ARM64 ネイティブ起動と M4 着手",
-      intro:
-        "Apple Silicon 向けネイティブ Windows 11 ARM64 スタックの公開ブランチ 1.0.0-dev.1 をグラフィカルインストーラー付きで公開し、Apple M4 実機ブリングアップを開始しました。",
-      sections: [
-        {
-          heading: "Installer 1.0.0-dev.1、軽量 EL2 ハイパーバイザー、EDK2",
-          body: "AsiWin Installer 1.0.0-dev.1（AsiWin-Installer-Dev-arm64.dmg、4,140,403 B / 3.95 MiB）は安全な Dry-Run モード付き SwiftUI ウィザードとして提供され、専用サイト asiwin.parhelio.ru も公開しました。基盤には vGICv3（53/53 PASS）、CRB vTPM 2.0、VMID=1 分離を備えた軽量 EL2 ハイパーバイザー unified-m1n1-win と、7 種の SoC プロファイルに対応する EDK2 AsiWinPkg + 動的 asi-acpigen を採用しています。",
-        },
-        {
-          heading: "M2 実機検証と Apple M4 向け Wave 32 ブリングアップ",
-          body: "Apple M2 実機（Mac14,2 / T8112）で 8 コア SMP、32.7 分の負荷テスト（BugCheck 0 件）、内蔵 ANS2 NVMe（AppleAns）、Retina 2560×1664、キーボード／トラックパッド（AppleInput）、USB-C/PCIe の動作を検証済みです。12 月 8〜10 日の Wave 32 では Apple M4（T8132 / Mac16,13）向けのドライバ・ACPI・ハイパーバイザー実機ブリングアップに着手し、verify_specs.py は 18/18 PASS です。",
-        },
-      ],
-      changelog: [
-        "公開 AsiWin Installer 1.0.0-dev.1（AsiWin-Installer-Dev-arm64.dmg、4,140,403 B / 3.95 MiB、SwiftUI + Dry-Run）と asiwin.parhelio.ru",
-        "軽量 EL2 ハイパーバイザー unified-m1n1-win：vGICv3 53/53 PASS、CRB vTPM 2.0、VMID=1 分離；7 SoC プロファイル対応 EDK2 AsiWinPkg + asi-acpigen",
-        "Apple M2 実機（Mac14,2 / T8112）：8 コア SMP、32.7 分ソークテスト（BugCheck 0）、ANS2 NVMe（AppleAns）、Retina 2560×1664、AppleInput、USB-C/PCIe",
-        "Wave 32（12 月 8〜10 日）：Apple M4（T8132 / Mac16,13）でのドライバ・ACPI・ハイパーバイザー実機ブリングアップ開始、verify_specs.py 18/18 PASS",
+        "Epidaurus-0.2.0.dmg（26.9 MB / 28,236,673 B、約 18.2K LOC、103/103 テスト、LGPL FFmpeg 9.0.2・GPL dylib 0）：Dolby Vision Profile 5（Metal IPTPQc2）、4K HEVC 473.8 fps、4K AV1 418.1 fps（dav1d 216.7 fps）、4K60 VVC 167 fps、A/V ドリフト 0.0 ms、CoreAudio 4 ms、コアシーク 1–4 ms、16-obj Atmos + HTDemucs（約 7.3×）",
       ],
     },
     "buckshot-build127-release": {

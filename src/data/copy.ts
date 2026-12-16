@@ -4,19 +4,19 @@ export const portNotes: Record<string, string> = {
   buckshot:
     "Дуэль на одной консоли. У каждого игрока свой экран и свои предметы.",
   slime: "Ранчо на телевизоре, сенсорная карта мира на GamePad.",
-  acnh: "Все сцены работают на Wii U. На консоли порт сейчас выдаёт около 21–24 FPS.",
+  acnh: "Релиз Wave W.10.3-safe (WUP). На реальной Wii U выдаёт 18.7–21.8 FPS (37 мин без вылетов).",
   subnautica:
     "Экспериментальный порт. В работе графика океана и интерфейс КПК для GamePad.",
 };
 
 export const appNotes: Record<string, string> = {
-  epidaurus: "Медиаплеер с поддержкой H.266, HDR и многоканального звука.",
+  epidaurus: "Медиаплеер с поддержкой H.266, HDR/Dolby Vision (включая Profile 5) и многоканального звука.",
   kraken: "Сжатие файлов и карта занятого места на диске.",
 };
 
 export const noteTitles: Record<string, string> = {
   "acnh-wave-q10-5":
-    "Animal Crossing — Wave Q10.5 и первый прогон на реальной Wii U (21–24 FPS)",
+    "Animal Crossing — релиз Wave W.10.3-safe (WUP): 18.7–21.8 FPS на реальной Wii U и 37 мин без вылетов",
   "kraken-epidaurus-m4-benchmarks":
     "Kraken 0.4.0 и Epidaurus 0.2.0 — замеры на M4 Max, kext build 12 и новая иконка",
   "buckshot-build127-release":

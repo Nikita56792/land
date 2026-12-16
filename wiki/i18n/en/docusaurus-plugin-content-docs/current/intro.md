@@ -19,7 +19,7 @@ The documentation is maintained as a formal engineering reference governed by fo
 
 1. **Grounded in source code and build artifacts.** Every module name, compiler flag, IPC command, DNS/CORS configuration, and binary size is verified directly against the repositories, `Cargo.toml`, deployment scripts, and the `public/launcher-catalog.json` manifest.
 2. **No marketing language.** Instead of qualitative claims, the docs report measurable parameters: target and internal render resolutions, eDRAM MEM1 (`32 MB`) and game MEM2 (`1 GB`) budgets, AOT method and shader counts, GPU/ANE pass latencies, and real frame-rate measurements.
-3. **Strict separation of Cemu and physical Wii U benchmarks.** For R&D projects (`Animal Crossing: New Horizons`, `Subnautica`), measurements on the Cemu emulator and on physical Wii U hardware are recorded separately with explicit documentation of current bottlenecks.
+3. **Strict separation of Cemu and physical Wii U benchmarks.** For R&D projects (`Subnautica`), measurements on the Cemu emulator and on physical Wii U hardware are recorded separately with explicit documentation of current bottlenecks.
 4. **Independent binary delivery.** All user installation packages are distributed exclusively through Parhelio cloud mirrors (`parhelio-dl.s3.cloud.ru` for RU/CIS and `dl.parhelio.ru` for global traffic) with client-side `SmartMirror` route selection. GitHub Releases download links are not used.
 
 ---
@@ -71,7 +71,7 @@ Before reading individual game breakdowns, review the console hardware profile a
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | [Minecraft](/games/minecraft/) | C++ reconstruction targeting original ABI | RedHills (Clang 19 / Green Hills ABI), LLVM 22, WUT; TV `720p→1080p` AMD CAS + DRC `480p` (`SeparateGamePad` enabled by default), 2P Miles/AX audio, DLC preloading | [minecraft-wiiu-dualscreen](https://github.com/Nikita56792/minecraft-wiiu-dualscreen) | `.wuhb` (`1.41 GB`), WUP `.zip` (`1.44 GB`) | Release (`Update v688`) |
 | [Buckshot Roulette](/games/buckshot-roulette/) | Script transpilation to native C++20 runtime | `gd2cpp-wiiu` (`co_task.h`), `.blayout` / `OBPK`, `28` GX2 shaders (`CafeGLSL`), `AXAudioEngine` + IMA-ADPCM + Wii Remote speaker, rumble, 1v1 | [buckshot-roulette-wiiu](https://github.com/Nikita56792/buckshot-roulette-wiiu) · [cafe-gd-runtime](https://github.com/Nikita56792/cafe-gd-runtime) · [gd2cpp-wiiu](https://github.com/Nikita56792/gd2cpp-wiiu) | `.wuhb` (`303 MB`), WUP `.zip` (`313 MB`) | Release (`Build 127 / v55`) |
-| [Slime Rancher](/games/slime-rancher/) | Full-AOT Unity `5.6.5p4` + native SIMD `.rpl` | `Unity-master.rpx`, 100% Full-AOT (`50,736` methods), `4,184` GX2 shaders, `slime_wiiu.rpl` (Paired Singles Core 2), WPVS, GCADPCM | [slime-rancher-wiiu-port](https://github.com/Nikita56792/slime-rancher-wiiu-port) | WUP `.zip` only (`918 MB`) | WUP Release (`v45 NoLog`) |
+| [Slime Rancher](/games/slime-rancher/) | Full-AOT Unity `5.6.5p4` + native SIMD `.rpl` | `Unity-master.rpx`, 100% Full-AOT (`50,736` methods), `4,184` GX2 shaders, `slime_wiiu.rpl` (Paired Singles Core 2), WPVS, GCADPCM | [slime-rancher-wiiu-port](https://github.com/Nikita56792/slime-rancher-wiiu-port) | WUP `.zip` (`918 MB`) | WUP Release (`v45 NoLog`) |
 | [Animal Crossing: NH](/games/animal-crossing/) | Switch v1.0.0 → Wii U | 13 Cafe OS modules, 3-core SMP, 2,278 C HLEs, 7,459 GX2 shaders + FXAA 3.11 | [acnh-wiiu-recomp](https://github.com/Nikita56792/acnh-wiiu-recomp) · [switch-wiiu-recomp](https://github.com/Nikita56792/switch-wiiu-recomp) | WUP `.zip` (`3.54 GB`) | WUP Release (`Wave W.10.3-safe`, 18.7–21.8 FPS on Wii U) |
 | [Subnautica](/games/subnautica/) | Full-AOT Unity `5.6.5p4` + native `.rpl` | `Unity-master.rpx`, 100% Full-AOT (`45,582` methods), `5,600` GX2 shaders, Single-RT WBOIT, `fmodstudio.rpl` | *(internal R&D)* | Internal WUP (`9.2 GB`) | R&D (`v18`) |
 
@@ -83,11 +83,11 @@ Single-module WUT-based ports (`Minecraft`, `Buckshot Roulette`) ship in two for
 
 ## macOS Applications Summary Matrix (Apple Silicon)
 
-All applications are built natively for `arm64` macOS using direct system frameworks (VideoToolbox, Metal, Core ML ANE, ScreenCaptureKit, NFSv3 loopback) without bundling heavy cross-platform runtimes.
+All applications are built natively for `arm64` macOS using Rust, Swift, and direct system frameworks (VideoToolbox, Metal, CoreAudio, NFSv3 loopback) without bundling heavy cross-platform runtimes.
 
 | Application | Version & OS | Stack | Key Subsystems & Metrics | Package |
 | :--- | :--- | :--- | :--- | :--- |
-| [Epidaurus](/mac/epidaurus/) | `v0.2.0` · macOS 15+ | Rust + FFmpeg 9 + C ABI + SwiftUI / AppKit | Multi-threaded VVdeC H.266 decoder (`302 FPS` NEON at 4K10), HDR10 / Dolby Vision in EDR, 16-channel object-based Dolby Atmos TrueHD → Apple HRTF, HTDemucs 6-stem 3D upmix, direct torrent streaming via `libtorrent 2.1.2` | `Epidaurus-0.2.0.dmg` (`31 MB`) |
+| [Epidaurus](/mac/epidaurus/) | `v0.2.0` · macOS 15+ | Rust + LGPL FFmpeg 9.0.2 + C ABI + SwiftUI / AppKit | Multi-threaded VVdeC H.266 decoder (`302 FPS` NEON at 4K10), HDR10 / Dolby Vision Profile 5 Metal in EDR, 16-channel object-based Dolby Atmos TrueHD → Apple HRTF, HTDemucs 6-stem 3D upmix, direct torrent streaming via `libtorrent 2.1.2` | `Epidaurus-0.2.0.dmg` (`26.9 MB`) |
 | [Kraken](/mac/kraken/) | `v0.4.0` · macOS arm64 | User-space storage daemon + NFSv3 loopback (+ optional kext build 12) + SwiftUI | Transparent compression (`2.1×–4.09×`) and BLAKE3 deduplication without disabling SIP, Fast Compress (APFS), NFS `fast-unpack`, `boot-daemon`, up to `14–20 GB/s` reads via in-RAM decompression, byte-exact integrity verification, Sunburst volume map, and "Free Up Space" migration | `Kraken-0.4.0.pkg` (`10.2 MB`) |
 
 ---
