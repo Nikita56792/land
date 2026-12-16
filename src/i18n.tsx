@@ -124,6 +124,7 @@ export interface UiStrings {
   measuresHeading: string;
   issuesHeading: string;
   planHeading: string;
+  portDisclaimer: string;
   interfaceHeading: string;
   closeLabel: string;
   buildChangesSummary: string;
@@ -193,6 +194,8 @@ const UI_STRINGS: Record<Locale, UiStrings> = {
     measuresHeading: "Результаты измерений",
     issuesHeading: "Известные проблемы",
     planHeading: "Планы",
+    portDisclaimer:
+      "Независимый проект, не связанный с Nintendo и правообладателями оригинальных игр.",
     interfaceHeading: "Интерфейс",
     closeLabel: "Закрыть",
     buildChangesSummary: "Изменения в сборке",
@@ -261,6 +264,8 @@ const UI_STRINGS: Record<Locale, UiStrings> = {
     measuresHeading: "Benchmark results",
     issuesHeading: "Known issues",
     planHeading: "Planned changes",
+    portDisclaimer:
+      "Independent project not affiliated with Nintendo or the original game publishers.",
     interfaceHeading: "Interface",
     closeLabel: "Close",
     buildChangesSummary: "Build changelog",
@@ -329,6 +334,8 @@ const UI_STRINGS: Record<Locale, UiStrings> = {
     measuresHeading: "Messergebnisse",
     issuesHeading: "Bekannte Probleme",
     planHeading: "Geplante Änderungen",
+    portDisclaimer:
+      "Unabhängiges Projekt ohne Verbindung zu Nintendo oder den ursprünglichen Rechteinhabern.",
     interfaceHeading: "Oberfläche",
     closeLabel: "Schließen",
     buildChangesSummary: "Änderungen im Build",
@@ -398,6 +405,8 @@ const UI_STRINGS: Record<Locale, UiStrings> = {
     measuresHeading: "Résultats des mesures",
     issuesHeading: "Problèmes connus",
     planHeading: "Évolutions prévues",
+    portDisclaimer:
+      "Projet indépendant, non affilié à Nintendo ni aux ayants droit des jeux originaux.",
     interfaceHeading: "Interface",
     closeLabel: "Fermer",
     buildChangesSummary: "Journal des modifications",
@@ -467,6 +476,8 @@ const UI_STRINGS: Record<Locale, UiStrings> = {
     measuresHeading: "Resultados de las pruebas",
     issuesHeading: "Problemas conocidos",
     planHeading: "Próximos cambios",
+    portDisclaimer:
+      "Proyecto independiente sin relación con Nintendo ni con los titulares de los juegos originales.",
     interfaceHeading: "Interfaz",
     closeLabel: "Cerrar",
     buildChangesSummary: "Cambios en la compilación",
@@ -535,6 +546,8 @@ const UI_STRINGS: Record<Locale, UiStrings> = {
     measuresHeading: "測定結果",
     issuesHeading: "既知の問題",
     planHeading: "今後の予定",
+    portDisclaimer:
+      "本プロジェクトは任天堂および原作権利者とは無関係の独立したプロジェクトです。",
     interfaceHeading: "インターフェース",
     closeLabel: "閉じる",
     buildChangesSummary: "ビルドの変更点",

@@ -149,8 +149,7 @@ export const PORT_TRANSLATIONS: Record<
       players: "1 player · TV + Off-TV GamePad",
       genre: "Life simulation · Island",
       tvRole: "3D DRS 324–576p · AMD CAS · HUD 720p",
-      gamepadRole:
-        "Hardware Off-TV mirror (854×480) + 1280×720 touchscreen + gyroscope",
+      gamepadRole: "Hardware Off-TV mirror (854×480) + 1280×720 touchscreen",
       plan: "Reach a stable 24–30 FPS on Wii U and bring the latest New Horizons update to the port. The current base is version 1.0.0.",
       telemetry: [
         { label: "Game version", value: "New Horizons 1.0.0" },
@@ -326,8 +325,7 @@ export const PORT_TRANSLATIONS: Record<
       players: "1 Spieler · TV + Off-TV GamePad",
       genre: "Lebenssimulation · Insel",
       tvRole: "3D DRS 324–576p · AMD CAS · HUD 720p",
-      gamepadRole:
-        "Hardware-Off-TV-Spiegel (854×480) + 1280×720-Touchscreen + Gyroskop",
+      gamepadRole: "Hardware-Off-TV-Spiegel (854×480) + 1280×720-Touchscreen",
       plan: "Stabile 24–30 FPS auf der Wii U erreichen und das neueste New-Horizons-Update übernehmen. Der Port basiert derzeit auf Version 1.0.0.",
       telemetry: [
         { label: "Spielversion", value: "New Horizons 1.0.0" },
@@ -503,8 +501,7 @@ export const PORT_TRANSLATIONS: Record<
       players: "1 joueur · TV + GamePad Off-TV",
       genre: "Simulation de vie · Île",
       tvRole: "3D DRS 324–576p · AMD CAS · HUD 720p",
-      gamepadRole:
-        "Miroir matériel Off-TV (854×480) + tactile 1280×720 + gyroscope",
+      gamepadRole: "Miroir matériel Off-TV (854×480) + tactile 1280×720",
       plan: "Stabiliser le jeu entre 24 et 30 images/s sur Wii U et intégrer la dernière mise à jour de New Horizons. Le port repose actuellement sur la version 1.0.0.",
       telemetry: [
         { label: "Version du jeu", value: "New Horizons 1.0.0" },
@@ -680,8 +677,7 @@ export const PORT_TRANSLATIONS: Record<
       players: "1 jugador · TV + GamePad Off-TV",
       genre: "Simulación de vida · Isla",
       tvRole: "3D DRS 324–576p · AMD CAS · HUD 720p",
-      gamepadRole:
-        "Espejo por hardware Off-TV (854×480) + táctil 1280×720 + giroscopio",
+      gamepadRole: "Espejo por hardware Off-TV (854×480) + táctil 1280×720",
       plan: "Estabilizar el juego en 24–30 FPS en Wii U e incorporar la última actualización de New Horizons. La base actual es la versión 1.0.0.",
       telemetry: [
         { label: "Versión del juego", value: "New Horizons 1.0.0" },
@@ -857,8 +853,7 @@ export const PORT_TRANSLATIONS: Record<
       players: "1人 · TV + Off-TV GamePad",
       genre: "ライフシミュレーション · 島",
       tvRole: "3D DRS 324–576p · AMD CAS · HUD 720p",
-      gamepadRole:
-        "ハードウェア Off-TV ミラー（854×480）+ 1280×720 タッチ + ジャイロ",
+      gamepadRole: "ハードウェア Off-TV ミラー（854×480）+ 1280×720 タッチ",
       plan: "Wii U 実機で24～30 FPSを安定させ、原作の最新アップデートに対応する予定です。現在のベースはバージョン1.0.0です。",
       telemetry: [
         { label: "ゲームバージョン", value: "New Horizons 1.0.0" },

@@ -249,9 +249,9 @@ export const stories: Record<string, GameStory> = {
     heroTag: 'Static Recomp · Wave Q10.5 · Активное тестирование',
     dualTitle: 'Остров на телевизоре и Off-TV Play с тачскрином на GamePad',
     dualLead:
-      'В текущей сборке Wave Q10.5 экран Wii U GamePad работает через аппаратный даунскейлер Latte (854×480 Off-TV Play) с калиброванной проекцией тачскрина в 1280×720 Switch, 6-осевым гироскопом, вибрацией и поддержкой Pro Controller.',
+      'В текущей сборке Wave Q10.5 экран Wii U GamePad работает через аппаратный даунскейлер Latte (854×480 Off-TV Play) с калиброванной проекцией тачскрина в 1280×720 Switch, вибрацией и поддержкой Pro Controller.',
     tvBadge: 'TV · 8 ступеней DRS 324–576p · Luma CAS · HUD 720p',
-    gamepadBadge: 'GamePad · Аппаратный Off-TV Play + тачскрин + 6-осевой гироскоп',
+    gamepadBadge: 'GamePad · Аппаратный Off-TV Play + тачскрин',
     pillars: [
       {
         title: 'Статическая рекомпиляция ARM64 → PPC32',

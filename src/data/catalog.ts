@@ -382,7 +382,7 @@ export const WIIU_PORTS: GamePort[] = [
     engineStack: 'AArch64 → C → PowerPC32 Recomp · WUT · NVN → GX2',
     dualScreenMode: 'TV 576p · HUD 720p · GamePad Off-TV Play',
     tvRole: '3D DRS 324–576p · AMD CAS · HUD 720p',
-    gamepadRole: 'Аппаратное зеркало Off-TV (854×480) + тачскрин 1280×720 + гироскоп',
+    gamepadRole: 'Аппаратное зеркало Off-TV (854×480) + тачскрин 1280×720',
     fpsTarget: "Около 21–24 FPS на Wii U. Цель — стабильные 24–30 FPS.",
     installPath: 'sd:/install/ACNH_WiiU_WUP/ (тестирование)',
     videoUrl: '',

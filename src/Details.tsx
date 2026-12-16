@@ -239,7 +239,9 @@ export function PortDetail({ game }: { game: GamePort }) {
           </section>
         </div>
       )}
-      <p className="port-credit">{detail.developerCredit}</p>
+      <p className="port-credit">
+        {detail.developerCredit} · {t.portDisclaimer}
+      </p>
     </article>
   );
 }
