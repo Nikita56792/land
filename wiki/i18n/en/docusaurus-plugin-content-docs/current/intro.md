@@ -4,12 +4,12 @@ slug: /
 title: "Parhelio Engineering Documentation"
 sidebar_label: "Introduction & Knowledge Map"
 sidebar_position: 1
-description: "Central technical knowledge base for Parhelio: Nintendo Wii U architecture, deep dives into all 5 game ports, 2 native macOS apps, Parhelio Launcher, and mirror infrastructure."
+description: "Central technical knowledge base for Parhelio: Nintendo Wii U architecture, deep dives into all 5 game ports, 2 native macOS apps, AsiWin (native Windows 11 ARM64 on Apple Silicon), Parhelio Launcher, and mirror infrastructure."
 ---
 
 # Parhelio Engineering Documentation
 
-This section serves as the central technical knowledge base for **Parhelio** projects. The documentation covers four interconnected areas: hardware architecture and game porting methodologies for **Nintendo Wii U** (Cafe OS / PowerPC Espresso / Latte GX2), deep dives into all five Wii U ports, the architecture of two native **macOS (Apple Silicon)** applications, and client/server release delivery infrastructure (**Parhelio Launcher** and dual-circuit mirrors).
+This section serves as the central technical knowledge base for **Parhelio** projects. The documentation covers five interconnected areas: hardware architecture and game porting methodologies for **Nintendo Wii U** (Cafe OS / PowerPC Espresso / Latte GX2), deep dives into all five Wii U ports, the architecture of two native **macOS (Apple Silicon)** applications, **AsiWin** (native bare-metal Windows 11 ARM64 on Apple Silicon), and client/server release delivery infrastructure (**Parhelio Launcher** and dual-circuit mirrors).
 
 ---
 
@@ -31,6 +31,7 @@ flowchart LR
     Root["Parhelio Documentation"] --> WiiU["Wii U Platform"]
     Root --> Games["5 Wii U Game Ports"]
     Root --> Mac["2 macOS Applications"]
+    Root --> AsiWin["AsiWin (Windows 11 ARM64)"]
     Root --> Infra["Infrastructure"]
     Root --> Hist["History & Methodology"]
 
@@ -45,6 +46,8 @@ flowchart LR
 
     Mac --> EP["Epidaurus (Rust + FFmpeg)"]
     Mac --> KR["Kraken (NFSv3 + BLAKE3)"]
+
+    AsiWin --> AW["AsiWin Architecture (M4 / M2, Wave 11–13)"]
 
     Infra --> LN["Parhelio Launcher (Rust + Tauri v2)"]
     Infra --> MR["Mirrors, SmartMirror & Deploy"]
@@ -92,13 +95,21 @@ All applications are built natively for `arm64` macOS using Rust, Swift, and dir
 
 ---
 
+## AsiWin (Native Windows 11 ARM64 on Apple Silicon)
+
+| Project | Target Silicon | Stack & Wave 11–13 Highlights | Source Code | Distribution |
+| :--- | :--- | :--- | :--- | :--- |
+| [AsiWin Architecture](/macwin/architecture/) | **M4 (`T8132`, `Mac16,13`)** live-verified primary (`14.5 s` cold boot, `0` PnP errors) · **M2 (`T8112`, `Mac14,2`)** live-verified (Wave 32) · M4 Max (`T6041`) staged | Thin EL2 `m1n1` hypervisor, Quiet `RELEASE` EDK2 `AsiWinPkg` + `asi-acpigen`, 10 in-repo ARM64 WDK drivers + 3 Borealis/Glass patched drivers (`AppleAgxWddm`, `AppleAne` MCDM NPU, `AppleIsp`) + 8 Mesa UMDs; **Wave 11** (42-bit AGX3 3D, DirectScanout/MPO3, Direct ICC vGIC), **Wave 12** (ANS2 LBA-firewall + compacted virtual GPT, 64 MiB AEAD Vault, DART lockdown, 16 KiB `W^X`, fTPM 2.0 + Secure Boot, RAMOOPS, Ed25519 A/B), **Wave 13** (M4 `FEAT_NV2` nested virt) | [Nikita56792/asiwin](https://github.com/Nikita56792/asiwin) (`MIT` / `BSD-2-Clause-Patent` / `GPL-2.0-or-later OR MIT`) | Source-only (no prebuilt installer published yet) |
+
+---
+
 ## Infrastructure, Release Delivery, Launcher, and History
 
 | Document | Scope & Core Components |
 | :--- | :--- |
 | [Parhelio Launcher](/infrastructure/parhelio-launcher/) | Native desktop app built with **Rust + Tauri v2** (`v1.2.4`): IPC commands, 8-thread HTTP Range downloader with live mirror failover, cross-platform SD/USB detector (`diskutil` on macOS), streaming WUP extraction with Zip-Slip and `install/install/` protection, built-in WUP decryption (`decrypt.rs`, no `otp.bin`/`seeprom.bin` needed), `sync_all()`, and 3-OS build matrix. |
 | [Mirrors & Deployment](/infrastructure/mirrors-and-deploy/) | Dual-circuit topology (`parhelio.ru` on Yandex Object Storage + Cloud.ru `parhelio-dl.s3.cloud.ru` vs. `global.parhelio.ru` on Cloudflare Workers + R2 `dl.parhelio.ru`), `SmartMirror` selection, `Cache-Control` and CORS policies, Store-mode WUP packaging (`zip -0 -r`), and direct GitHub-independent deployment. |
-| [History & AI Models](/history/creation-and-ai/) | Factual timeline of Parhelio (September 2025 – December 2026), AI models and coding agents used per project, and the deterministic verification gates (`Unicorn` 0-ULP, `crscan.py`, `ASan`/`UBSan`, WUP crypto, Kraken `303` tests + `79/79` crash + `246/246` KPI checks) behind bare-metal delivery. |
+| [History & AI Models](/history/creation-and-ai/) | Factual timeline of Parhelio (September 2025 – December 2026), AI models and coding agents used per project, and the deterministic verification gates (`Unicorn` 0-ULP, `crscan.py`, `ASan`/`UBSan`, WUP crypto, Kraken `303` tests + `79/79` crash + `246/246` KPI checks, AsiWin `verify_specs.py` `23` checks) behind bare-metal delivery. |
 
 :::tip Searching by Technical Terms
 The documentation header includes a local full-text search index (`@easyops-cn/docusaurus-search-local`) supporting both Russian and English: you can search directly by Title ID, `.rpl` module names, HTTP headers, IPC commands, and compiler flags.

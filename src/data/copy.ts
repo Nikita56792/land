@@ -17,6 +17,8 @@ export const appNotes: Record<string, string> = {
 export const noteTitles: Record<string, string> = {
   "acnh-wave-q10-5":
     "Animal Crossing — релиз Wave W.10.3-safe (WUP): 18.7–21.8 FPS на реальной Wii U и 37 мин без вылетов",
+  "asiwin-m2-m4-bringup":
+    "AsiWin (Wave 11–13) — нативная Windows 11 ARM64 на M4 и M2: 3D GPU, NPU, EL2-защита и FEAT_NV2",
   "kraken-epidaurus-m4-benchmarks":
     "Kraken 0.4.0 Open Core и Epidaurus 0.2.0 — kext build 13 (BSD), замеры на M4 Max и 0 GPL",
   "buckshot-build127-release":

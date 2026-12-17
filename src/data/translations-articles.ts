@@ -34,6 +34,33 @@ export const ARTICLE_TRANSLATIONS: Record<
         "7,459 GX2 shaders (0 R600 errors), 1-pass Luma-FXAA 3.11 + Direct 576p HW Scanout + 8-step 3D DRS (324–576p) + native 720p HUD; async save 0.33–0.43 s, 582/582 .bars IMA-ADPCM (stale=0), 66,793 files in 3 WRFX v2 paks (3,352.8 MiB)",
       ],
     },
+    "asiwin-m2-m4-bringup": {
+      title:
+        "AsiWin (Wave 11–13) — native Windows 11 ARM64 on M4 & M2: 3D GPU, NPU, EL2 hardening, and FEAT_NV2",
+      intro:
+        "As of December 16, 2026 (commit f107c09), AsiWin is live-verified booting native Windows 11 ARM64 on Apple M4 (Mac16,13 / T8132) and Apple M2 (Mac14,2 / T8112), reaching a 14.5 s cold boot on a quiet RELEASE UEFI build with 0 Device Manager errors. There is no downloadable installer yet; the stack is published as an open-source MIT repository.",
+      sections: [
+        {
+          heading: "Wave 11 on M4: AppleAgxWddm 3D graphics, NPU, and peripherals",
+          body: "Wave 11 completes the core GPU and peripheral stack on physical Apple M4 (Mac16,13 / T8132). 3D graphics run on AppleAgxWddm 0.1.895.14 with Vulkan 1.4 Honeykrisp, native AuroraD3D11 and AuroraD3D12 (ARM64X), DirectScanout/MPO3, 66× faster GPU command submission, and Pure-UMA VRAM tuning. Peripheral bring-up covers the MCDM NPU driver AppleAne 2.0.7.2 (38 TOPS), live full-color HD/12MP camera capture (AppleIsp 1.0.0.22), AOP 3-mic capture (AppleAudio 1.0.0.33), FPWM1 keyboard backlight control (AppleInput 1.0.0.19 + AsiKbdBacklight), and CPPC v3 frequency scaling with clean PMU power-off (ApplePower 1.0.0.27).",
+        },
+        {
+          heading: "Wave 12–13: EL2 security hardening and live FEAT_NV2 nested virtualization",
+          body: "Wave 12 hardens the EL2 hypervisor boundary with an ANS2 LBA-firewall isolating macOS APFS, Recovery, and GPT partitions from guest Windows, a 64 MiB AEAD Vault, DART DMA lockdown and 16 KiB W^X enforcement, fTPM 2.0 with Secure Boot and Authenticated NVRAM, a RAMOOPS crash blackbox, and Ed25519-signed A/B rollback. In Wave 13, the Apple M4 FEAT_NV2 nested virtualization engine live-booted on hardware to support Hyper-V and WSL2.",
+        },
+        {
+          heading: "Open-source MIT repository and remaining gaps",
+          body: "No public installer download is available yet—development is tracked directly in the open-source MIT repository at github.com/Nikita56792/asiwin. Remaining gaps include official WHQL driver signing required by kernel anti-cheats and HVCI, external DisplayPort/USB4 video output, and hardware bring-up for Apple M4 Max/Pro and M3 systems.",
+        },
+      ],
+      changelog: [
+        "Dec 16 snapshot (f107c09): live-verified native Windows 11 ARM64 on Apple M4 (Mac16,13 / T8132) and M2 (Mac14,2 / T8112) — 14.5 s quiet RELEASE UEFI cold boot, 0 Device Manager errors",
+        "Wave 11 (M4 GPU & NPU): 3D AppleAgxWddm 0.1.895.14, Vulkan 1.4 Honeykrisp, native AuroraD3D11 & AuroraD3D12 ARM64X, DirectScanout/MPO3, 66× faster GPU submit, Pure-UMA VRAM tuning, MCDM NPU AppleAne 2.0.7.2 (38 TOPS)",
+        "Wave 11 (peripherals & power): live full-color HD/12MP camera (AppleIsp 1.0.0.22), AOP 3-mic capture (AppleAudio 1.0.0.33), FPWM1 keyboard backlight (AppleInput 1.0.0.19 + AsiKbdBacklight), CPPC v3 scaling & clean PMU power-off (ApplePower 1.0.0.27)",
+        "Wave 12 (EL2 security): ANS2 LBA-firewall isolating macOS APFS/Recovery/GPT, 64 MiB AEAD Vault, DART DMA lockdown & 16 KiB W^X, fTPM 2.0 + Secure Boot + Auth NVRAM, RAMOOPS blackbox, Ed25519 A/B rollback",
+        "Wave 13 & current status: live-booted Apple M4 FEAT_NV2 nested virtualization engine for Hyper-V/WSL2; no installer download yet — open-source MIT repo at github.com/Nikita56792/asiwin; remaining gaps: WHQL signing (anti-cheats/HVCI), external DP/USB4, M4 Max/Pro & M3 bring-up",
+      ],
+    },
     "kraken-epidaurus-m4-benchmarks": {
       title:
         "Kraken 0.4.0 Open Core & Epidaurus 0.2.0 — kext build 13 (BSD), M4 Max benchmarks, and zero GPL",
@@ -146,6 +173,33 @@ export const ARTICLE_TRANSLATIONS: Record<
         "37-Minuten-Dauerlauf auf echter Wii U: 18,70 FPS Ø draußen (bis 20,55 FPS), 21,75 FPS im Zelt, 21,10 FPS Titelbildschirm, 0 Abstürze, 23 MiB freies MEM2",
         "13 Cafe-OS-Module (149.716 Funktionen), 3-Kern-SMP, 2.278 eindeutige C-HLEs (0-ULP Unicorn, 5.655+ Paired-Singles-SIMD); Toolkit ausgelagert nach switch-wiiu-recomp",
         "7.459 GX2-Shader (0 R600-Fehler), 1-Pass-Luma-FXAA 3.11 + Direct 576p HW Scanout + 8-Stufen-3D-DRS (324–576p) + 720p-HUD; Async-Save 0,33–0,43 s, 582/582 .bars IMA-ADPCM (stale=0), 66.793 Dateien in 3 WRFX-v2-Paketen (3.352,8 MiB)",
+      ],
+    },
+    "asiwin-m2-m4-bringup": {
+      title:
+        "AsiWin (Wave 11–13) — natives Windows 11 ARM64 auf M4 & M2: 3D-GPU, NPU, EL2-Schutz und FEAT_NV2",
+      intro:
+        "Zum Stand vom 16. Dezember 2026 (Commit f107c09) bootet AsiWin natives Windows 11 ARM64 live-verifiziert auf Apple M4 (Mac16,13 / T8132) und Apple M2 (Mac14,2 / T8112) mit einem 14,5-s-Kaltstart im stillen RELEASE-UEFI und 0 Fehlern im Geräte-Manager. Ein fertiger Installer zum Download existiert noch nicht; der Code steht als Open-Source-Repository unter MIT bereit.",
+      sections: [
+        {
+          heading: "Wave 11 auf M4: 3D-Grafik AppleAgxWddm, NPU und Peripherie",
+          body: "Wave 11 bringt den Grafik- und Peripheriestack auf physischer Apple-M4-Hardware (Mac16,13 / T8132) zusammen: 3D-Treiber AppleAgxWddm 0.1.895.14 mit Vulkan 1.4 Honeykrisp, nativem AuroraD3D11 und AuroraD3D12 (ARM64X), DirectScanout/MPO3, 66× schnellerem GPU-Submit sowie Pure-UMA-VRAM-Abstimmung. Hinzu kommen der MCDM-NPU-Treiber AppleAne 2.0.7.2 (38 TOPS), eine vollfarbige Live-HD/12MP-Kamera (AppleIsp 1.0.0.22), AOP-3-Mikrofon-Aufnahme (AppleAudio 1.0.0.33), FPWM1-Tastaturbeleuchtung (AppleInput 1.0.0.19 + AsiKbdBacklight) sowie CPPC-v3-Taktsteuerung und sauberes PMU-Ausschalten (ApplePower 1.0.0.27).",
+        },
+        {
+          heading: "Wave 12–13: EL2-Sicherheit und verschachtelte Virtualisierung mit FEAT_NV2",
+          body: "Wave 12 härtet die EL2-Hypervisor-Grenze mit einer ANS2-LBA-Firewall zur Isolation von macOS-APFS-, Recovery- und GPT-Partitionen, einem 64-MiB-AEAD-Vault, DART-DMA-Lockdown und 16-KiB-W^X, fTPM 2.0 samt Secure Boot und authentifiziertem NVRAM, einer RAMOOPS-Blackbox sowie Ed25519-signiertem A/B-Rollback. In Wave 13 wurde die FEAT_NV2-Engine für verschachtelte Virtualisierung (Hyper-V/WSL2) live auf Apple M4 gebootet.",
+        },
+        {
+          heading: "Offenes MIT-Repository und offene Baustellen",
+          body: "Ein herunterladbarer Installer steht derzeit noch nicht bereit — der aktuelle Stand liegt ausschließlich im offenen MIT-Repository unter github.com/Nikita56792/asiwin. Zu den offenen Punkten zählen offizielle WHQL-Treibersignaturen für Kernel-Anti-Cheats und HVCI, externe DisplayPort-/USB4-Ausgabe sowie das Hardware-Bring-up für Apple M4 Max/Pro und M3.",
+        },
+      ],
+      changelog: [
+        "Stand 16. Dez. (f107c09): live-verifiziertes natives Windows 11 ARM64 auf Apple M4 (Mac16,13 / T8132) und M2 (Mac14,2 / T8112) — 14,5 s stiller RELEASE-UEFI-Kaltstart, 0 Geräte-Manager-Fehler",
+        "Wave 11 (M4 GPU & NPU): 3D AppleAgxWddm 0.1.895.14, Vulkan 1.4 Honeykrisp, natives AuroraD3D11 & AuroraD3D12 ARM64X, DirectScanout/MPO3, 66× schnellerer GPU-Submit, Pure-UMA-VRAM-Tuning, MCDM NPU AppleAne 2.0.7.2 (38 TOPS)",
+        "Wave 11 (Peripherie & Strom): Live-Farbkamera HD/12MP (AppleIsp 1.0.0.22), AOP-3-Mikrofon-Aufnahme (AppleAudio 1.0.0.33), FPWM1-Tastaturbeleuchtung (AppleInput 1.0.0.19 + AsiKbdBacklight), CPPC v3 & sauberes PMU-Power-Off (ApplePower 1.0.0.27)",
+        "Wave 12 (EL2-Sicherheit): ANS2-LBA-Firewall zur Isolation von macOS APFS/Recovery/GPT, 64 MiB AEAD Vault, DART-DMA-Lockdown & 16 KiB W^X, fTPM 2.0 + Secure Boot + Auth NVRAM, RAMOOPS-Blackbox, Ed25519-A/B-Rollback",
+        "Wave 13 & Status: live gebootete Apple-M4-FEAT_NV2-Engine für Hyper-V/WSL2; noch kein Installer-Download — nur Open-Source-MIT-Repo github.com/Nikita56792/asiwin; offen: WHQL-Signierung (Anti-Cheats/HVCI), externes DP/USB4, M4 Max/Pro & M3 Bring-up",
       ],
     },
     "kraken-epidaurus-m4-benchmarks": {
@@ -262,6 +316,33 @@ export const ARTICLE_TRANSLATIONS: Record<
         "7 459 shaders GX2 (0 erreur R600), Luma-FXAA 3.11 1 passe + Direct 576p HW Scanout + DRS 3D 8 paliers (324–576p) + HUD 720p ; sauvegarde async 0,33–0,43 s, 582/582 .bars IMA-ADPCM (stale=0), 66 793 fichiers dans 3 WRFX v2 (3 352,8 Mio)",
       ],
     },
+    "asiwin-m2-m4-bringup": {
+      title:
+        "AsiWin (Wave 11–13) — Windows 11 ARM64 natif sur M4 et M2 : GPU 3D, NPU, sécurité EL2 et FEAT_NV2",
+      intro:
+        "Au 16 décembre 2026 (commit f107c09), AsiWin démarre Windows 11 ARM64 natif en conditions réelles sur Apple M4 (Mac16,13 / T8132) et Apple M2 (Mac14,2 / T8112), avec un démarrage à froid UEFI RELEASE silencieux en 14,5 s et 0 erreur dans le Gestionnaire de périphériques. Aucun installeur téléchargeable n'est encore proposé : le projet est publié en open source sous licence MIT.",
+      sections: [
+        {
+          heading: "Wave 11 sur M4 : GPU 3D AppleAgxWddm, NPU et périphériques",
+          body: "Wave 11 complète la pile graphique et périphérique sur Apple M4 physique (Mac16,13 / T8132) : pilote 3D AppleAgxWddm 0.1.895.14 avec Vulkan 1.4 Honeykrisp, AuroraD3D11 natif et AuroraD3D12 (ARM64X), DirectScanout/MPO3, soumission GPU 66× plus rapide et réglage VRAM Pure-UMA. La prise en charge matérielle inclut aussi le NPU MCDM AppleAne 2.0.7.2 (38 TOPS), la caméra HD/12MP couleur en direct (AppleIsp 1.0.0.22), la capture 3 microphones AOP (AppleAudio 1.0.0.33), le rétroéclairage clavier FPWM1 (AppleInput 1.0.0.19 + AsiKbdBacklight), ainsi que l'échelonnage CPPC v3 et l'extinction PMU propre (ApplePower 1.0.0.27).",
+        },
+        {
+          heading: "Wave 12–13 : durcissement EL2 et virtualisation imbriquée FEAT_NV2",
+          body: "Wave 12 renforce l'isolation de l'hyperviseur EL2 : pare-feu LBA ANS2 isolant les partitions macOS APFS, Recovery et GPT, coffre AEAD Vault de 64 Mio, verrouillage DART DMA et politique W^X sur pages de 16 Kio, fTPM 2.0 avec Secure Boot et NVRAM authentifiée, boîte noire RAMOOPS et retour arrière A/B signé Ed25519. Dans Wave 13, le moteur de virtualisation imbriquée FEAT_NV2 pour Hyper-V et WSL2 a démarré sur matériel Apple M4 réel.",
+        },
+        {
+          heading: "Dépôt open source MIT et limites actuelles",
+          body: "Aucun installeur n'est encore disponible au téléchargement ; le code source est publié uniquement dans le dépôt open source MIT github.com/Nikita56792/asiwin. Les points restant à couvrir comprennent la signature WHQL officielle (requise pour les anti-triches noyau et HVCI), la sortie vidéo externe DisplayPort/USB4 et le portage matériel sur Apple M4 Max/Pro et M3.",
+        },
+      ],
+      changelog: [
+        "Point du 16 déc. (f107c09) : Windows 11 ARM64 natif vérifié en réel sur Apple M4 (Mac16,13 / T8132) et M2 (Mac14,2 / T8112) — démarrage à froid UEFI RELEASE silencieux en 14,5 s, 0 erreur dans le Gestionnaire de périphériques",
+        "Wave 11 (GPU et NPU sur M4) : 3D AppleAgxWddm 0.1.895.14, Vulkan 1.4 Honeykrisp, AuroraD3D11 natif et AuroraD3D12 ARM64X, DirectScanout/MPO3, soumission GPU 66× plus rapide, réglage VRAM Pure-UMA, NPU MCDM AppleAne 2.0.7.2 (38 TOPS)",
+        "Wave 11 (périphériques et énergie) : caméra couleur HD/12MP en direct (AppleIsp 1.0.0.22), capture 3 micros AOP (AppleAudio 1.0.0.33), rétroéclairage clavier FPWM1 (AppleInput 1.0.0.19 + AsiKbdBacklight), CPPC v3 et extinction PMU propre (ApplePower 1.0.0.27)",
+        "Wave 12 (sécurité EL2) : pare-feu LBA ANS2 isolant macOS APFS/Recovery/GPT, AEAD Vault 64 Mio, verrouillage DART DMA et W^X 16 Kio, fTPM 2.0 + Secure Boot + Auth NVRAM, boîte noire RAMOOPS, rollback A/B Ed25519",
+        "Wave 13 et statut : moteur FEAT_NV2 démarré en réel sur Apple M4 pour Hyper-V/WSL2 ; aucun installeur téléchargeable — dépôt open source MIT github.com/Nikita56792/asiwin ; reste à faire : signature WHQL (anti-triches/HVCI), DP/USB4 externe, bring-up M4 Max/Pro et M3",
+      ],
+    },
     "kraken-epidaurus-m4-benchmarks": {
       title:
         "Kraken 0.4.0 Open Core & Epidaurus 0.2.0 — kext build 13 (BSD), mesures M4 Max et 0 GPL",
@@ -376,6 +457,33 @@ export const ARTICLE_TRANSLATIONS: Record<
         "7 459 shaders GX2 (0 errores R600), Luma-FXAA 3.11 1 pasada + Direct 576p HW Scanout + DRS 3D de 8 pasos (324–576p) + HUD 720p; guardado async 0.33–0.43 s, 582/582 .bars IMA-ADPCM (stale=0), 66 793 archivos en 3 WRFX v2 (3 352.8 MiB)",
       ],
     },
+    "asiwin-m2-m4-bringup": {
+      title:
+        "AsiWin (Wave 11–13) — Windows 11 ARM64 nativo en M4 y M2: GPU 3D, NPU, seguridad EL2 y FEAT_NV2",
+      intro:
+        "Al 16 de diciembre de 2026 (commit f107c09), AsiWin cuenta con arranque nativo verificado en hardware real de Windows 11 ARM64 en Apple M4 (Mac16,13 / T8132) y Apple M2 (Mac14,2 / T8112), logrando un arranque en frío UEFI RELEASE silencioso en 14.5 s y 0 errores en el Administrador de dispositivos. Todavía no existe un instalador descargable; el proyecto se distribuye únicamente como código abierto bajo licencia MIT.",
+      sections: [
+        {
+          heading: "Wave 11 en M4: gráficos 3D AppleAgxWddm, NPU y periféricos",
+          body: "Wave 11 integra la pila gráfica y de periféricos en Apple M4 físico (Mac16,13 / T8132): controlador 3D AppleAgxWddm 0.1.895.14 con Vulkan 1.4 Honeykrisp, AuroraD3D11 nativo y AuroraD3D12 (ARM64X), DirectScanout/MPO3, envío de comandos GPU 66× más rápido y ajuste de VRAM Pure-UMA. También funcionan la NPU MCDM AppleAne 2.0.7.2 (38 TOPS), la cámara HD/12MP a todo color en vivo (AppleIsp 1.0.0.22), la captura de 3 micrófonos AOP (AppleAudio 1.0.0.33), la retroiluminación de teclado FPWM1 (AppleInput 1.0.0.19 + AsiKbdBacklight) y el escalado CPPC v3 con apagado limpio mediante PMU (ApplePower 1.0.0.27).",
+        },
+        {
+          heading: "Wave 12–13: seguridad EL2 y virtualización anidada FEAT_NV2",
+          body: "Wave 12 refuerza el aislamiento en EL2 mediante un cortafuegos LBA para ANS2 que separa macOS APFS, Recovery y GPT de Windows, un AEAD Vault de 64 MiB, bloqueo DART DMA y protección W^X de 16 KiB, fTPM 2.0 con Secure Boot y Auth NVRAM, caja negra RAMOOPS y reversión A/B firmada con Ed25519. En Wave 13 arrancó en vivo sobre Apple M4 el motor de virtualización anidada FEAT_NV2 destinado a Hyper-V y WSL2.",
+        },
+        {
+          heading: "Repositorio abierto MIT y brechas pendientes",
+          body: "Por ahora no hay instalador descargable: el código fuente está disponible exclusivamente en el repositorio abierto MIT github.com/Nikita56792/asiwin. Entre las tareas pendientes figuran la firma WHQL oficial para sistemas antitrampas y HVCI, la salida de vídeo externa por DisplayPort/USB4 y el bring-up en hardware Apple M4 Max/Pro y M3.",
+        },
+      ],
+      changelog: [
+        "Corte del 16 dic. (f107c09): Windows 11 ARM64 nativo verificado en vivo en Apple M4 (Mac16,13 / T8132) y M2 (Mac14,2 / T8112) — arranque en frío UEFI RELEASE silencioso en 14.5 s, 0 errores en Administrador de dispositivos",
+        "Wave 11 (GPU y NPU en M4): 3D AppleAgxWddm 0.1.895.14, Vulkan 1.4 Honeykrisp, AuroraD3D11 nativo y AuroraD3D12 ARM64X, DirectScanout/MPO3, envío GPU 66× más rápido, ajuste VRAM Pure-UMA, NPU MCDM AppleAne 2.0.7.2 (38 TOPS)",
+        "Wave 11 (periféricos y energía): cámara HD/12MP a todo color en vivo (AppleIsp 1.0.0.22), captura 3-mic AOP (AppleAudio 1.0.0.33), retroiluminación FPWM1 (AppleInput 1.0.0.19 + AsiKbdBacklight), escalado CPPC v3 y apagado PMU limpio (ApplePower 1.0.0.27)",
+        "Wave 12 (seguridad EL2): cortafuegos LBA ANS2 aislando macOS APFS/Recovery/GPT, AEAD Vault de 64 MiB, bloqueo DART DMA y W^X de 16 KiB, fTPM 2.0 + Secure Boot + Auth NVRAM, caja negra RAMOOPS y reversión A/B Ed25519",
+        "Wave 13 y estado: motor FEAT_NV2 arrancado en vivo en Apple M4 para Hyper-V/WSL2; sin instalador descargable todavía — solo repositorio abierto MIT github.com/Nikita56792/asiwin; pendiente: firma WHQL (antitrampas/HVCI), DP/USB4 externo, bring-up M4 Max/Pro y M3",
+      ],
+    },
     "kraken-epidaurus-m4-benchmarks": {
       title:
         "Kraken 0.4.0 Open Core y Epidaurus 0.2.0 — kext build 13 (BSD), pruebas en M4 Max y 0 GPL",
@@ -488,6 +596,33 @@ export const ARTICLE_TRANSLATIONS: Record<
         "Wii U 実機 37 分連続テスト：屋外平均 18.70 FPS（最大 20.55 FPS）、テント・屋内 21.75 FPS、タイトル 21.10 FPS、クラッシュ 0、空き MEM2 23 MiB",
         "13 Cafe OS モジュール（149,716 関数）、3 コア SMP、固有 C HLE 2,278 個（0-ULP Unicorn、Paired-Singles SIMD 5,655+）；ツール群を switch-wiiu-recomp へ分離",
         "GX2 シェーダー 7,459 本（R600 エラー 0）、1 パス Luma-FXAA 3.11 + Direct 576p HW Scanout + 8 段階 3D DRS（324–576p）+ 720p HUD；非同期セーブ 0.33–0.43 秒、582/582 .bars IMA-ADPCM（stale=0）、66,793 ファイルを 3 WRFX v2（3,352.8 MiB）に格納",
+      ],
+    },
+    "asiwin-m2-m4-bringup": {
+      title:
+        "AsiWin（Wave 11–13）— M4 / M2 ネイティブ Windows 11 ARM64：3D GPU、NPU、EL2 セキュリティ、FEAT_NV2",
+      intro:
+        "2026 年 12 月 16 日時点（コミット f107c09）で、AsiWin は Apple M4（Mac16,13 / T8132）および Apple M2（Mac14,2 / T8112）実機でのネイティブ Windows 11 ARM64 起動を検証済みです。サイレント構成の RELEASE UEFI でコールドブート 14.5 秒、デバイスマネージャーのエラーは 0 件に達しています。ダウンロード可能なインストーラーはまだ提供しておらず、MIT ライセンスのオープンソースリポジトリとして公開しています。",
+      sections: [
+        {
+          heading: "M4 向け Wave 11：AppleAgxWddm 3D グラフィックス、NPU、周辺機器",
+          body: "Wave 11 では Apple M4 実機（Mac16,13 / T8132）上のグラフィックスおよび周辺機器スタックを整備しました。3D ドライバー AppleAgxWddm 0.1.895.14 に加え、Vulkan 1.4 Honeykrisp、ネイティブ AuroraD3D11・AuroraD3D12（ARM64X）、DirectScanout/MPO3、66× 高速化した GPU コマンド投入、Pure-UMA 向け VRAM チューニングが稼働します。さらに MCDM NPU ドライバー AppleAne 2.0.7.2（38 TOPS）、フルカラー HD/12MP ライブカメラ（AppleIsp 1.0.0.22）、AOP 3 マイク録音（AppleAudio 1.0.0.33）、FPWM1 キーボードバックライト（AppleInput 1.0.0.19 + AsiKbdBacklight）、CPPC v3 周波数制御とクリーンな PMU 電源オフ（ApplePower 1.0.0.27）に対応しました。",
+        },
+        {
+          heading: "Wave 12–13：EL2 セキュリティ強化と FEAT_NV2 ネスト仮想化",
+          body: "Wave 12 では EL2 ハイパーバイザー層を強化し、macOS の APFS・Recovery・GPT 領域を隔離する ANS2 LBA ファイアウォール、64 MiB AEAD Vault、DART DMA ロックダウンと 16 KiB W^X、fTPM 2.0 + Secure Boot + Auth NVRAM、RAMOOPS ブラックボックス、Ed25519 署名付き A/B ロールバックを実装しました。Wave 13 では Hyper-V / WSL2 向けの Apple M4 FEAT_NV2 ネスト仮想化エンジンが実機でライブ起動しています。",
+        },
+        {
+          heading: "MIT オープンソースリポジトリと残課題",
+          body: "現時点で配布用インストーラーのダウンロードは用意しておらず、公開物は MIT ライセンスのオープンソースリポジトリ（github.com/Nikita56792/asiwin）のみです。残る課題として、カーネルアンチチートや HVCI に必要な公式 WHQL ドライバー署名、外部 DisplayPort / USB4 映像出力、Apple M4 Max/Pro および M3 の実機 bring-up が挙げられます。",
+        },
+      ],
+      changelog: [
+        "12 月 16 日リビジョン（f107c09）：Apple M4（Mac16,13 / T8132）および M2（Mac14,2 / T8112）でネイティブ Windows 11 ARM64 実機検証 — サイレント RELEASE UEFI コールドブート 14.5 秒、デバイスマネージャーエラー 0 件",
+        "Wave 11（M4 GPU・NPU）：3D AppleAgxWddm 0.1.895.14、Vulkan 1.4 Honeykrisp、ネイティブ AuroraD3D11・AuroraD3D12 ARM64X、DirectScanout/MPO3、GPU submit 66× 高速化、Pure-UMA VRAM チューニング、MCDM NPU AppleAne 2.0.7.2（38 TOPS）",
+        "Wave 11（周辺機器・電源）：フルカラー HD/12MP ライブカメラ（AppleIsp 1.0.0.22）、AOP 3 マイク録音（AppleAudio 1.0.0.33）、FPWM1 キーボードバックライト（AppleInput 1.0.0.19 + AsiKbdBacklight）、CPPC v3 スケーリング・クリーンな PMU 電源オフ（ApplePower 1.0.0.27）",
+        "Wave 12（EL2 セキュリティ）：macOS APFS/Recovery/GPT を隔離する ANS2 LBA ファイアウォール、64 MiB AEAD Vault、DART DMA ロックダウン・16 KiB W^X、fTPM 2.0 + Secure Boot + Auth NVRAM、RAMOOPS ブラックボックス、Ed25519 A/B ロールバック",
+        "Wave 13・現状：Apple M4 実機で Hyper-V/WSL2 向け FEAT_NV2 エンジンがライブ起動；インストーラー配布はまだなく MIT リポジトリ（github.com/Nikita56792/asiwin）のみ公開；残課題は WHQL 署名（アンチチート/HVCI）、外部 DP/USB4、M4 Max/Pro・M3 bring-up",
       ],
     },
     "kraken-epidaurus-m4-benchmarks": {

@@ -1,71 +1,78 @@
 ---
 id: architecture
-title: "MacWin (AsiWin): Native Windows 11 ARM64 on Apple Silicon"
-sidebar_label: "MacWin / AsiWin (Apple Silicon)"
+title: "AsiWin (MacWin): Native Windows 11 ARM64 on Apple Silicon"
+sidebar_label: "AsiWin (Apple Silicon)"
 sidebar_position: 1
-description: "Technical architecture of AsiWin (MacWin) for native bare-metal boot and dual-boot of Windows 11 ARM64 on Apple Silicon: boot chain, EL2 hypervisor, dynamic ACPI, ARM64 kernel drivers, SwiftUI installer, and verification status."
+description: "Technical architecture of AsiWin for native bare-metal boot and dual-boot of unmodified Windows 11 ARM64 on Apple Silicon (M4 T8132 primary, M2 T8112): thin EL2 hypervisor, Quiet RELEASE EDK2 UEFI, Waves 11–13 (AGX3 3D, DirectScanout MPO3, Thin-EL2 Security, FEAT_NV2), and full driver inventory."
 ---
 
-# MacWin (AsiWin): Native Windows 11 ARM64 on Apple Silicon
+# AsiWin (MacWin): Native Windows 11 ARM64 on Apple Silicon
 
-**AsiWin** (tracked in the Parhelio knowledge base as **MacWin / AsiWin**) is an active research and engineering (R&D) project targeting native bare-metal boot and dual-boot of **unmodified Windows 11 ARM64** alongside macOS on Apple Silicon Macs (`M1`, `M2`, `M4`, `M4 Max`) without emulating the CPU, GPU, NVMe, or USB, and without patching Windows kernel binaries (`ntoskrnl.exe` / `hal.dll`).
+**AsiWin** (tracked in the Parhelio knowledge base as **AsiWin / MacWin**) is an open-source bare-metal systems project enabling native boot and dual-boot of **unmodified Windows 11 ARM64** alongside macOS on Apple Silicon Macs without CPU, GPU, NVMe, or USB emulation and without patching Windows kernel binaries (`ntoskrnl.exe` / `hal.dll`).
 
-:::info Trademark Notice and Project Status
-References to **Windows 11 ARM64** are strictly descriptive technical usage (nominative fair use). **Windows** is a registered trademark of Microsoft Corporation; **Apple Silicon** and **macOS** are trademarks of Apple Inc. AsiWin is an independent research project unaffiliated with Apple Inc. or Microsoft Corporation.
+- **Source repository:** [github.com/Nikita56792/asiwin](https://github.com/Nikita56792/asiwin) (baseline documented here: `HEAD f107c09`, December 16, 2026)
+- **Distribution status:** **Source-only repository — no prebuilt installer is published yet.** Building kernel drivers requires an ARM64 WDK environment, a licensed Microsoft Windows 11 ARM64 image supplied by the user, and read-only local extraction of vendor peripheral firmware from the user's own macOS installation (`tools/wdk_build/extract_macos_firmware.py`).
+- **Clean-room licensing:** Original AsiWin source code is licensed under **MIT**; EDK2-facing firmware and select utility modules (`firmware/AsiWinPkg/`, `AsiWinAgent`, `AsiKbdBacklight`) are licensed under **`BSD-2-Clause-Patent`**; Wave 12–13 EL2 security and nested-virtualization modules (`hypervisor/el2_security/`) are dual-licensed under **`GPL-2.0-or-later OR MIT`**. The repository contains **zero Apple firmware blobs and zero Microsoft Windows binaries**.
 
-The project is currently in **active development and hardware bring-up (Phase L4 / Wave 3 Hardening)**: the core bare-metal stack (EL2 hypervisor, EDK2, 8 cores, 30-bit display, internal NVMe, built-in keyboard and trackpad, USB-C Port 1, PCIe Root Complex) has passed live verification on physical **MacBook Air M2 (`Mac14,2` / `T8112`)** hardware booting from RAM (WinPE / Windows Setup), while permanent standalone installation to a `WIN11` partition, live bring-up on **M4 Max (`T6041`)**, full hardware 3D rendering, and WHQL/Secure Boot remain upcoming milestones.
+:::info Trademark Notice and Live Verification Status (`HEAD f107c09`)
+References to **Windows 11 ARM64** are strictly descriptive technical usage (nominative fair use). **Windows** is a registered trademark of Microsoft Corporation; **Apple Silicon** and **macOS** are trademarks of Apple Inc. AsiWin is an independent open-source project unaffiliated with Apple Inc. or Microsoft Corporation.
+
+- **Primary live-verified target:** **MacBook Air 15" M4 (`Mac16,13` / `T8132` / `J715`, 10 cores `6E+4P`, 10-core `G16G` GPU, 16 GiB RAM)** — standalone bare-metal boot of Windows 11 Pro ARM64 (`26300`) in **`14.5 s`** cold boot (Quiet `RELEASE` UEFI) with **`0` PnP errors**, 42-bit AGX3 3D acceleration (`AppleAgxWddm` + 8 Mesa UMDs), MCDM NPU 0 (`AppleAne 2.0.7.2`), AVStream ISP camera (`AppleIsp 1.0.0.22`), Wi-Fi 6E / BT 5.3, 6-speaker Q31 audio, keyboard/trackpad/backlight, and power/thermal management.
+- **Secondary live-verified target:** **MacBook Air 13" M2 (`Mac14,2` / `T8112` / `J413`, 8 cores `4E+4P`, `G14G` GPU)** — live-verified on physical silicon through **Wave 32** (booting installed Windows 11 from internal 4Kn ANS2 NVMe, SMP, Wi-Fi 6 / BT 5.3, 4-speaker Q31 audio, input, power/CPPC/S0ix, media/ANE).
 :::
 
 ---
 
 ## 1. Architectural Motivation: Why a Thin EL2 Hypervisor Is Required
 
-Apple Silicon cores natively support **4 KiB** memory pages at `EL1`/`EL0` (`ID_AA64MMFR0_EL1.TGran4`), allowing an unmodified Windows 11 ARM64 kernel to execute natively. However, four fundamental mismatches exist between Apple Silicon hardware and the `ntoskrnl.exe` + `hal.dll` architectural contract:
+Apple Silicon CPU cores natively support **4 KiB** translation granules at `EL1`/`EL0` (`ID_AA64MMFR0_EL1.TGran4`), allowing an unmodified Windows 11 ARM64 kernel to execute natively. Four hardware/contract mismatches sit between Apple Silicon and `ntoskrnl.exe` + `hal.dll`:
 
-1. **ARM GICv3 interrupt controller vs. Apple AIC.** `hal.dll` requires a standard **GICv3** controller (`GICD`/`GICR` in `MADT`) with hardware priority masking (`ICC_PMR_EL1`) and a `lazy-IRQL` model. Apple's **AICv1 / AICv2 / AICv3** controllers lack priority masking and are incompatible with GICv3, while Microsoft's HAL extension interface (`halext`) is NDA-restricted.
-2. **Timer delivery via EL2 FIQ.** On Apple Silicon, ARM Generic Timer interrupts are delivered as `EL2 FIQ` (via `VM_TMR_FIQ_ENA_EL2`) rather than standard GIC PPIs `27` and `30`.
-3. **4 KiB (CPU) vs. 16 KiB (GPU UAT / DART) page granularity.** Apple AGX's graphics address translator **UAT** and the **DART** IOMMU operate on 16 KiB pages. If CPU and GPU share `VMID = 0`, every Windows CPU TLB invalidation flushes GPU translations, causing severe 3D performance degradation (roughly `9x`).
-4. **Platform-specific WFI, PMU, and 30-bit DCP display.** On M2, deep `WFI` with `CYC_OVRD_WFI_MODE = 0` zeroes registers `x0..x18`; the non-standard Apple PMU raises `EC = 0x3F` during Windows boot; and the built-in DCP display scans out 30-bit `x2r10g10b10` while `bootmgfw.efi`, `winload.efi`, and `BasicDisplay.sys` render 8-bit `BGRX8`.
+1. **ARM GICv3 vs. Apple AIC.** `hal.dll` requires a GICv3 interrupt controller (`GICD`/`GICR` in `MADT`) with priority masking (`ICC_PMR_EL1`) and `lazy-IRQL`. Apple **AICv1 / AICv2 / AICv3** controllers lack priority masking, and Microsoft's HAL extension (`halext`) interface is NDA-restricted.
+2. **EL2 FIQ timer delivery.** On Apple Silicon, ARM Generic Timer interrupts arrive as `EL2 FIQ` (`VM_TMR_FIQ_ENA_EL2`) instead of standard GIC PPIs `27` and `30`.
+3. **4 KiB (CPU) vs. 16 KiB (GPU UAT / DART / Stage-2) page granularity.** Apple AGX's **UAT** translator, **DART** IOMMUs, and M4 hardware Stage-2 tables use 16 KiB pages. Sharing `VMID = 0` between Windows CPU TLB invalidations and GPU UAT flushes GPU mappings continuously, causing severe 3D stalls (~`9×` degradation).
+4. **Platform WFI, PMU, and 30-bit DCP scanout.** Deep `WFI` without `CYC_OVRD_WFI_MODE` or `HCR_EL2.TWI` handling loses register state; Apple's non-standard PMU traps on `EC = 0x3F`; and early UEFI/GOP output renders 8-bit `BGRX8` while the built-in DCP hardware scans out 30-bit `x2r10g10b10` until the display driver takes over.
 
-To keep Windows binaries completely unmodified, AsiWin introduces a **thin EL2 hypervisor (`unified-m1n1-win`)** built on `AsahiLinux/m1n1`: CPU instructions, NVMe DMA, USB/PCIe traffic, and MTP packets are not emulated — EL2 traps only system registers (`GICv3`, `PSCI`, `PMU`, `UAT TLBI`) and passes real MMIO apertures through Stage-2 translation tables.
+AsiWin resolves these gaps with a **thin EL2 hypervisor** built on `AsahiLinux/m1n1` (`patches/m1n1/asiwin-el2-hypervisor.patch` + `hypervisor/el2_security/`): CPU instructions and high-throughput device data paths run natively while EL2 mediates interrupt virtualization, `PSCI`, `VMID = 0` GPU UAT TLBI isolation, Stage-2 security enforcement, and vendor SMCCC64 hypercalls (`0xC6000000..0xC6000043`).
 
 ---
 
-## 2. Boot Chain and EL2 Hypervisor Architecture
+## 2. Boot Chain, Quiet RELEASE UEFI, and EL2 Architecture
 
-Two boot modes are supported: **USB-C debug tether** (loading `m1n1.macho` and images into RAM over Port 0 via `bringup/m2_live_l2.py` without touching the SSD) and the **standalone `ASIBOOT0` container** (`hypervisor/pack_boot_bin.py`), which bundles `m1n1.bin`, a 160-byte manifest with `CRC-32`/`SHA-256`, and a 16 KiB-aligned XZ-compressed UEFI `.fd` image for installation into a dedicated APFS stub volume alongside macOS.
+AsiWin supports both **USB-C Port 0 debug tether** (`m1n1.macho` chainload without touching the internal SSD, hard-protected by `skip_mask`) and **standalone cable-free `ASIBOOT0` boot** (`hypervisor/pack_boot_bin.py`), packing `m1n1.bin`, a 160-byte `CRC-32`/`SHA-256` manifest, optional `MTPFW000`/`BGRTBMP0` extensions, Wave 12 `ASISIG00` Ed25519 + A/B slot metadata, and a 16 KiB-aligned XZ-compressed EDK2 `.fd` payload into a dedicated APFS stub volume alongside macOS.
 
 ```mermaid
 flowchart TB
-    subgraph BOOT["1. Apple Silicon Early Boot"]
-        IBOOT["Apple iBoot (APFS stub volume, macOS in Full Security)"]
-        LOADER["m1n1 chainload over USB-C Port 0 OR standalone ASIBOOT0 image"]
+    subgraph BOOT["1. Apple Silicon Startup & ASIBOOT0"]
+        IBOOT["Apple iBoot / Startup Options (macOS untouched, Full Security)"]
+        LOADER["Standalone ASIBOOT0 (+ ASISIG00 Ed25519 A/B) OR USB-C Port 0 tether"]
     end
 
-    subgraph EL2["2. Thin EL2 Hypervisor: unified-m1n1-win (branch win11-multi-soc)"]
-        VGIC["hv_win_vgic & hv_win_msi: lock-free FIQ, GICD/GICR, SPI 512..703 MSI, 704..715 fixed"]
-        PSCI["hv_win_psci: SMP 8/16 cores, CYC_OVRD / TWI-WFE, PSCI_CPU_SUSPEND & SYSTEM_SUSPEND"]
-        VMID["hv_win_vmid: Stage-2 VMID=1 isolation from GPU UAT VMID=0 via HVC TLBI broker"]
-        BLIT["hv_win_fb_shadow (0xc15): BGRX8 → x2r10g10b10 at 60 Hz with row dirty-hashing"]
-        HANDOFF["Bare-Metal Handoff (0xc14 / 0xc16): PCIe (f1), xHCI Port 1 (f2), ANS2 (f4), MTP/SMC (f8), AGX (f16), CRB fTPM (f32), TSO (f64)"]
+    subgraph EL2["2. Thin EL2 Hypervisor (m1n1 Windows Mode + hypervisor/el2_security)"]
+        VGIC["vGICv3 & MSI: Direct ICC ICH_LR0..7_EL2 (Wave 11) + lock-free FIQ"]
+        PSCI["PSCI SMP (8/10/16 cores), CPPC v3 (0xF4009000), SENR (0xF4008000), S0ix"]
+        VMID["VMID Isolation: VMID=0 reserved for AGX UAT | VMID=1 L1 | VMID=2..63 L2 (Wave 13)"]
+        SEC["Wave 12 Security: ANS2 LBA-Firewall + Virtual GPT, 64 MiB AEAD Vault, DART Lockdown, 16 KiB W^X"]
+        CRYPTO["fTPM 2.0 CRB (0x0F4000000), Auth NVRAM (0xC6000040), 4 MiB RAMOOPS (0xC6000041), A/B Health (0xC6000042)"]
+        NV2["Wave 13 FEAT_NV2 (0xC6000043): 4K->16K Shadow S2 + ICH_LR0..7_EL2 Mux"]
     end
 
-    subgraph UEFI["3. EL1 UEFI Firmware: EDK2 AsiWinPkg & Dynamic ACPI"]
-        ACPI["AsiWinAcpiDxe + asi-acpigen (7 SoC profiles): MADT, PPTT, GTDT, FADT, TPM2, MCFG, DBG2, DSDT"]
-        DXE["AppleVgicSelfTestDxe (53/53) | AsiWinSmbiosDxe (UUIDv5) | AsiWinSimpleFbDxe | AsiWinRamDiskDxe | AppleAnsDxe"]
+    subgraph UEFI["3. Quiet RELEASE EDK2 UEFI (AsiWinPkg) & Dynamic ACPI"]
+        ACPI["AsiWinAcpiDxe + asi-acpigen (7 SoC profiles): MADT, PPTT, GTDT, FADT, TPM2, MCFG, BGRT, DSDT"]
+        DXE["PcdAsiWinQuietBoot | Stateless AsiWinHvcSerialPortLib | AppleVgicSelfTestDxe (53/53) | AsiWinTpm2ConfigDxe | AsiWinBlackboxDxe | AsiWinSmbiosDxe (UUIDv5)"]
     end
 
-    subgraph OS["4. Unmodified EL1/EL0 OS: Windows 11 ARM64"]
-        WINBOOT["bootmgfw.efi → winload.efi → ntoskrnl.exe & hal.dll (native 4 KiB pages)"]
-        DRVS["7 ARM64 WDK Drivers + AppleAgxVkIcd.dll + inbox USBXHCI.SYS, pci.sys, tpm.sys"]
+    subgraph OS["4. Unmodified Windows 11 Pro ARM64 (14.5 s cold boot, 0 PnP errors on M4)"]
+        WINBOOT["bootmgfw.efi -> winload.efi -> ntoskrnl.exe & hal.dll (4 KiB native EL1/EL0)"]
+        DRVS["10 In-Repo WDK Drivers + 3 Borealis/Glass Drivers + 8 Mesa UMDs + AsiWinAgent / AsiKbdBacklight / AsiWinHealthSvc"]
     end
 
     IBOOT --> LOADER
     LOADER --> VGIC
     LOADER --> PSCI
     LOADER --> VMID
-    LOADER --> BLIT
-    LOADER --> HANDOFF
+    LOADER --> SEC
+    LOADER --> CRYPTO
+    LOADER --> NV2
     EL2 --> ACPI
     EL2 --> DXE
     ACPI --> WINBOOT
@@ -73,205 +80,174 @@ flowchart TB
     WINBOOT --> DRVS
 ```
 
-### 2.1 Core Subsystems of `unified-m1n1-win` (EL2)
+### 2.1 Quiet `RELEASE` UEFI Boot (`14.5 s` Cold Boot on M4)
 
-- **`hv_win_vgic` and `hv_win_msi`:**
-  - Uses `VENG1 = 0` with software emulation of `ICC_*_EL1` and direct `HCR_EL2.VI` assertion (`hw_set_vi()` + `isb`), byte-granular `IPRIORITYR` access, and a complete `running_priority` / `ICC_PMR_EL1` model.
-  - `hv_exc_fiq()` implements a lock-free fast path for Windows: clearing `SYS_IMP_APL_IPI_SR_EL1` (`IPI_SR_PENDING`) + `dsb ish` + `isb` executes strictly **before** draining SGI/SPI queues, without acquiring the global `bhl` spinlock; each secondary core enables `VM_TMR_FIQ_ENA_EL2` (`ENA_P | ENA_V`) and clears `CNTHCTL_EL1PTEN`.
-  - Distributor and redistributor state uses atomic operations (`__atomic_or_fetch` / `__atomic_and_fetch`), with SPI routing via `GICD_IROUTER` over IPIs.
-- **`hv_win_psci` and CPU invariants:**
-  - Multi-cluster SMP (`4E+4P` on M2, `4E+6P+6P` on M4 Max).
-  - Register retention across `WFI`: `CYC_OVRD_WFI_MODE(2)` on M2; on M4 Max (where `apple_sysregs_unlocked == false`), an `exc_guard` probe falls back to trapping `HCR_EL2.TWI` and executing a safe `WFE` in EL2.
-  - Time synchronization (`hv_set_time_stealing(false, true)`, `CNTVOFF_EL2 = 0` across all cores) prevents `KeQueryPerformanceCounter` drift.
-  - Incompatible extensions are masked (`ID_AA64DFR0_EL1.PMUVer = 0`, `HACR_EL2[56]`, `SME`/`MTE` in `ID_AA64PFR1_EL1`), while x64 translation accelerators (`FEAT_FlagM2`, `FEAT_FRINTTS`, `FEAT_JSCVT`, `FEAT_LRCPC2`, `FEAT_LSE`) pass through to Windows 1:1.
-  - Wave 3 adds `PSCI_CPU_SUSPEND` and `PSCI_SYSTEM_SUSPEND` handlers (host-verified; full sleep/wake across all RTKit coprocessors awaits live M2 validation).
-- **`VMID = 1` vs. GPU UAT `VMID = 0` isolation (`hv_win_vmid.c`):**
-  - Windows Stage-2 tables (`VTTBR_EL2`) run under `VMID = 1`, while hardware GPU UAT uses `VMID = 0`. UAT invalidations requested by `AppleAgx.sys` pass through an EL2 HVC broker (`uat_tlbi_enter_vmid0`), which executes `dsb oshst`, temporarily switches to `VMID = 0`, issues `TLBI ASIDE1OS / VAE1OS / VMALLE1OS`, and restores `VMID = 1`.
-- **30-bit shadow display blitter (`P_HV_WIN_FB_SHADOW = 0xc15`):**
-  - When `depth & 0xFF == 30`, the guest receives a 16 MiB `Normal-NC / WC` shadow buffer in DRAM (`0xBD0000000`) via FDT `simple-framebuffer`, while EL2 retains exclusive access to the hardware DCP buffer (`0xBE18B0000`).
-  - On each tick, EL2 hashes scanlines with a 64-bit `row_hash[y]` and converts only dirty pixels via `bgrx8_to_x2r10g10b10()` (`(c << 2) | (c >> 6)`), delivering 60 Hz full-frame output at under `0.1 ms` overhead.
-- **Bare-metal handoff bitmask (`P_HV_WIN_INIT = 0xc14`):**
-  - M2-verified baseline (`--flags 0xF`): `bit 0` (`0x1`) PCIe + DART/MSI; `bit 1` (`0x2`) USB-C Port 1 xHCI (`skip_mask` hard-protects debug Port 0); `bit 2` (`0x4`) ANS2 NVMe (SARTv3 + RTKit v12, `BOOT_STATUS = 0xDE71CE55`, SART allow-region covering all guest RAM); `bit 3` (`0x8`) DockChannel MTP + SMC + `tpmtfw` (preloaded via `P_HV_WIN_MTP_FW = 0xc16`).
-  - Opt-in Wave 2/3 flags: `0x10` (`AGX0` MMIO), `0x20` (`--enable-tpm` CRB fTPM 2.0 `hv_win_tpm.c`), `0x40` (`--tso` global hardware `ACTLR_EL1.TSO_EN` on M1–M3, auto-skipped on M4), `0x80` (`PEP0`/`SMC0`/`UCM0`), `0x100` (`AUD0`), `0x200` (`CAM0`), `0x400` (external DP 1.4 strictly on Port 1 `ATC1`).
-- **Deterministic collision-free SPI map (`hv_win_msi.h` ↔ `asi-acpigen`):**
+EDK2 `firmware/AsiWinPkg/` builds natively on macOS with `CLANGDWARF` (Homebrew LLVM) into a `3.00 MiB` ARM64 Image-compatible `.fd` and supports **Quiet `RELEASE` boot** for standalone M4 bring-up:
 
-| Guest SPI (GSIV) | Assignment | M2 (`T8112` AIC2) | M4 Max (`T6041` AIC3) |
-| :--- | :--- | :--- | :--- |
-| `512 .. 703` (`192`) | PCIe GICv2m MSI Frame (`MADT`) | `apcie` `793..824` (`32`) | `apcie0` `2071..2102` (`32`) |
-| `704 .. 707` (`4`) | `XHC1` (`usb-drd1`, Port 1) | `1112 .. 1115` | `1651 .. 1654` |
-| `708 .. 711` (`4`) | `XHC2` (`usb-drd2`, Port 2) | — | `1683 .. 1686` |
-| `712` (`1`) | `ANS0` (ANS2 NVMe when IRQ exceeds `1019`) | 1:1 `724` | `2583` → `712` |
-| `713` (`1`) | `COM0` (`uart0` when IRQ exceeds `1019`) | 1:1 `739` | `1559` → `713` |
-| `714` / `715` | `AGX0` / `CAM0` (EL2 ↔ ACPI parity) | `697` / `269` (or remapped) | `714` / `715` |
+- **`PcdAsiWinQuietBoot`:** Enabled automatically (`TRUE`) when `TARGET == RELEASE` in `AsiWinPkg.dsc` (and `FALSE` in `DEBUG` builds), suppressing verbose console/SMBIOS/ACPI/BootManager diagnostic banners during normal boot while keeping full verbose logs in tethered debug runs.
+- **Stateless `AsiWinHvcSerialPortLib`:** `ArmVirtPrePiUniCoreRelocatable` executes XIP from the read-only firmware volume once `ArmConfigureMmu()` enables the EL1 MMU (`AP[2] = 1`). In `RELEASE` builds (where `DebugLib` maps to `BaseDebugLibNull` and `SerialPortWrite()` is first invoked post-MMU), writing a cached global probe flag triggered a fatal Data Abort with `VBAR_EL1 == 0`. Refactoring `AsiWinHvcSerialPortLib` to remain **strictly stateless** (zero writes to `.data`/`.bss`, probing `CurrentEL`, `ID_AA64PFR0_EL1`, `PSCI_VERSION`, and `WEL2_VERSION` cleanly in registers) fixed `RELEASE` boot cleanly.
+- Combined with `ASIBOOT0` XZ-compressed firmware handoff and the live M4 driver stack, cold boot from Apple Startup Options to the Windows 11 desktop measures **`14.5 s`** with **`0` PnP errors**.
 
----
+### 2.2 Fixed EL2 MMIO & Deterministic SPI Allocations (`specs/platform_abi.json`)
 
-## 3. EDK2 Firmware (`AsiWinPkg`), Dynamic ACPI, and 7 SoC Profiles
+Cross-layer MMIO and interrupt allocations are generated from a single source of truth (`specs/platform_abi.json` via `tools/gen_platform_abi.py --check`):
 
-The `firmware/AsiWinPkg/` UEFI firmware builds natively on macOS with the `CLANGDWARF` toolchain (Homebrew LLVM 22) in roughly `4.5 s` without Docker or Linux VMs, producing a `3.00 MiB` ARM64 Image-compatible `.fd`.
-
-### Key `AsiWinPkg` DXE Drivers
-
-- **`AsiWinAcpiDxe` + `asi-acpigen` (`acpi/src/`):** Freestanding C11 library generating `MADT` rev 6, `PPTT` rev 3 (with L1I/L1D/L2 cache hierarchy and heterogeneous clusters for the Windows scheduler), `GTDT`, `FADT` (including `LOW_POWER_S0_IDLE_CAPABLE`), `TPM2`, `MCFG`, `DBG2`, and a compiled `DSDT` (`_LPI`, `ATC0`/`ATC1`, `CAM0`, `AGX0`). Verification covers `7/7` SoC profiles with byte-exact `iasl -d` roundtrips and `0` errors/warnings.
-- **`AppleVgicSelfTestDxe`:** Built-in suite of **53 vGICv3 conformance checks** executed prior to handing off to `bootmgfw.efi` (`53/53 PASS` on live M2 Air and QEMU TCG-EL2).
-- **`AsiWinSmbiosDxe`:** Reads the real Mac serial number from the Apple Device Tree (`serial-number`) and derives a **deterministic UUIDv5** (SMBIOS Types 0/1/2/3), keeping Windows 11 activation and licenses stable across reboots.
-- **`AsiWinSimpleFbDxe`, `AsiWinRamDiskDxe`, `AppleAnsDxe`:** Register GOP over `simple-framebuffer` (`0xBD0000000`), verify the 4 KiB `WRAMDSK1` trailer via `CRC-32` for loading `winram-l4-signed.img`, and expose UEFI `BlockIo` for storage.
-
-### Supported SoC Profiles (`acpi/src/profiles.c`)
-
-| `asi-acpigen` Profile | Platform / SoC | CPU Topology | PA Width / DRAM Base | vGIC Window (`GICD` / `GICR`) | Verification Status |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| `t8112-8c` | M2 Air (`Mac14,2` / `T8112`) | `8` (`4E + 4P`) | 36-bit / `0x800000000` | `0xF0000000` / `0xF1000000` | **Live bare-metal L1–L4 PASS** |
-| `t6041-16c` | M4 Max (`Mac16,5` / `T6041`) | `16` (`4E + 6P + 6P`) | 42-bit / `0x10000000000` | `0x5000000000` / `0x5100000000` | QEMU + EL2 Host + `ASIBOOT0` + IODT (`830/830`) PASS |
-| `t6041-14c` | M4 Max binned (`T6041`) | `14` (`4E + 5P + 5P`) | 42-bit / `0x10000000000` | `0x5000000000` / `0x5100000000` | ACPI + `iasl -d` PASS |
-| `t8132-10c` | M4 (`Mac16,3` / `T8132`) | `10` (`6E + 4P`) | 42-bit / `0x10000000000` | `0x5000000000` / `0x5100000000` | ACPI + `iasl -d` PASS |
-| `t6021-12c` | M2 Max (`T6021`) | `12` (`4E + 4P + 4P`) | 42-bit / `0x10000000000` | `0x5000000000` / `0x5100000000` | ACPI + `iasl -d` PASS |
-| `t8103-8c` | M1 (`J313` / `T8103`) | `8` (`4E + 4P`) | 36-bit / `0x800000000` | `0xF0000000` / `0xF1000000` | ACPI + `qemu-watari` PASS |
-| `qemu-m4max` | Emulated M4 Max (`AICv3`, 1 TB) | `16` (`4E + 6P + 6P`) | 42-bit / `0x10000000000` | `0x5000000000` / `0x5100000000` | `qemu-watari` + `tcg-el2` PASS |
-
-### Architectural Differences: M2 (`T8112`) vs. M4 Max (`T6041`)
-
-| Parameter | Apple M2 Air (`Mac14,2` / `T8112`) | Apple M4 Max (`Mac16,5` / `T6041`) |
+| Resource | Address / GSIV | Role |
 | :--- | :--- | :--- |
-| **Stage-2 Physical Addressing** | 36-bit (`PARange = 1`), DRAM at `0x800000000` | 42-bit (`PARange = 3`, `SL0 = 2`, `T0SZ = 22`), DRAM at `0x10000000000` (`1 TB` base) |
-| **Interrupt Controller** | `AICv2` (~`1,200` lines) | `AICv3` (`0x502400000`, `max_irq = 4096`, `stride = 0x4A00`) |
-| **`CNTFRQ_EL0` Frequency** | `24 MHz` (`PMCCNTR = CNTPCT * 100`) | `1 GHz` (`PMCCNTR = CNTPCT * 4`) |
-| **Apple `IMP_DEF` sysregs / WFI** | Unlocked; `CYC_OVRD_WFI_MODE(2)` | Locked by SPTM; `exc_guard` + `HCR_EL2.TWI` → `WFE`; `--tso` skipped |
-| **ANS2 NVMe BAR & SART** | Unified BAR (`0x27BCC0000`), `SARTv3`, IRQ `724` | Split BAR (`NVMe 0x44DCC0000`, `NVMMU 0x40DCC0000`), `SARTv3/v4`, IRQ `2583` → SPI `712` |
-| **GPU AGX / Audio / Wi-Fi** | `G14G`; 4× `SN012776` + `CS42L84` (`i2c3`); `BCM4387 C2` | `G16X`; 6× `SN012776` + `CS42L84` (`i2c2`); `BCM4387/4388 C2` (`hostomel.trx`) |
+| **`TPM0` (CRB fTPM 2.0)** | `0x0F4000000` (`0x5000`, 5 localities) | Canonical CRB interface (`Control Area` `+0x40`, `Data Buffer` `+0x80` size `0xF80`) |
+| **`SENR` (Unified Sensor/Control)** | `0x0F4008000` (`0x1000`, shares 16 KiB S2 page with `CPPC`) | Brightness/backlight, thermal cap (`+0x68`), standby floor (`+0x6C`), `SENR_CAPS` (`+0x70`) |
+| **`CPPC` (ACPI 6.5 CPPC v3)** | `0x0F4009000` (`0x1000`, stride `0x40`/CPU) | Per-CPU hardware frequency feedback for Windows PoFx / PEP |
+| **`VUART0` (Virtual PL011)** | `0x0F400C000` (`0x1000`) / SPI `717` | Virtual ARM PL011 console (`ARMH0011`) |
+| **PCIe MSI Frame (`MADT`)** | SPI `512 .. 703` (`192` vectors) | GICv2m MSI vectors for `apcie` / Broadcom Wi-Fi & Bluetooth |
+| **USB-C xHCI (`XHC1` / `XHC2`)** | SPI `704 .. 707` / `708 .. 711` | `usb-drd1` (Port 1) and `usb-drd2` (Port 2); Port 0 hard-protected in tether mode |
+| **Platform Fixed SPIs** | `712` (`ANS0`), `713` (`COM0`), `714` (`AGX0`), `715` (`CAM0`), `716` (`GED0`), `719..721` (`MED0`), `722` (`ANE0`) | Collision-free remapping for AIC3 IRQs above `1019` with strict EL2 ↔ ACPI parity |
 
 ---
 
-## 4. ARM64 Kernel Driver Stack and User-Mode Vulkan ICD
+## 3. SoC Support Matrix & Hardware Differences
 
-All **7 kernel drivers** are split into two layers: a portable freestanding C11 protocol core (`core/`, built on macOS with ASan/UBSan and cross-compiled to `0xAA64` PE32+ for verification) and a thin WDK wrapper (`win/`), built with native **MSVC `14.44` ARM64 + WDK `10.0.28000.1`** under `/W4 /WX`, `PnpLockdown = 1`, `DIRID 13`, `NTarm64.10.0...22000` decoration, and SHA-256 test signing (`CN=AsiWin Test Signing CA`). All 7 packages pass `prepare_whql_submission.py --audit --require-all` (`7/7 PASS, 0 errors, 0 advisories`), though they remain test-signed (`testsigning = on`) at this stage.
+AsiWin separates **live bare-metal verification on physical Apple Silicon** from **staged ACPI/UEFI/QEMU profiles** and **unimplemented SoC families**:
+
+| Apple Silicon SoC | Reference Hardware / Profile | CPU / GPU Topology | PA Width / DRAM Base / AIC | Status (`HEAD f107c09`) |
+| :--- | :--- | :--- | :--- | :--- |
+| **M4 (`T8132`)** | **MacBook Air 15" M4 (`Mac16,13` / `J715`)** (`t8132-10c`; board profiles also for `Mac16,1/2/3/10/12`) | `10` cores (`6E + 4P`), 10-core `G16G` AGX3 GPU, H16 16-core ANE, IMX958 ISP17 | 42-bit / `0x10000000000` / `AICv3` (`1 GHz` `CNTFRQ_EL0`) | **Live-verified primary** (`14.5 s` Quiet `RELEASE` cold boot, `0` PnP errors, 3D GPU + MCDM NPU + ISP Camera + Wi-Fi 6E/BT + Audio) |
+| **M2 (`T8112`)** | **MacBook Air 13" M2 (`Mac14,2` / `J413`)** (`t8112-8c`; board profile also for `Mac14,15`) | `8` cores (`4E + 4P`), `G14G` GPU, H14 16-core ANE | 36-bit / `0x800000000` / `AICv2` (`24 MHz` `CNTFRQ_EL0`) | **Live-verified (Wave 32)** (internal 4Kn NVMe dual-boot, 8-core SMP, Wi-Fi 6 / BT 5.3, Q31 audio, input, power/CPPC/S0ix, media/ANE) |
+| **M4 Max (`T6041`)** | **MacBook Pro 16" M4 Max (`Mac16,5` / `J616`)** (`t6041-16c`, `t6041-14c`; also `Mac16,6`, `Mac16,9`) | `16` (`4E + 6P + 6P`) or `14` (`4E + 5P + 5P`), `G16X` GPU | 42-bit / `0x10000000000` / `AICv3` (`1 GHz`) | **Staged, unbooted** (`Mac16,5` IODT `830/830` parsed, DSDT/ACPI `iasl -d` + UEFI `.fd` + `qemu-watari`/`tcg-el2` verified; awaiting physical boot) |
+| **M4 Pro (`T6040`)** | MacBook Pro 14"/16" & Mac mini (`Mac16,7/8/11`) | `12`/`14` cores, `G16S` | 42-bit / `0x10000000000` / `AICv3` | **Staged / experimental** (board profiles, INF HW IDs, `AppleAgxWddm` `APG26040` staged; unbooted) |
+| **M1 (`T8103`)** | MacBook Air M1 (`J313`, `t8103-8c`) | `8` cores (`4E + 4P`), `G13G` | 36-bit / `0x800000000` / `AICv1` (`24 MHz`) | **Staged / experimental** (ACPI profile + INF HW IDs + `qemu-watari` PASS; unbooted) |
+| **M2 Pro / M2 Max (`T6020` / `T6021`)** | MacBook Pro M2 Pro/Max (`t6021-12c`) | `10`–`12` cores (`4E + 4P + 4P`), `G14S`/`G14C` | 42-bit / `0x10000000000` / `AICv2` (`24 MHz`) | **Staged / experimental** (ACPI profile + INF HW IDs verified with `iasl -d`; unbooted) |
+| **M1 Pro / Max / Ultra & M3 Family** | `T6000`/`T6001`/`T6002`, `T8122`/`T6030`/`T6031`/`T6034` | — | — | **Not yet implemented** |
+
+Key architectural deltas between **M2 (`T8112`)** and **M4 (`T8132` / `T6041`)**:
+- **Physical addressing:** 36-bit (`0x800000000` DRAM base) on M2 vs. **42-bit** (`PARange = 3`, `0x10000000000` 1 TB DRAM base) on M4.
+- **Timer & interrupt controller:** `AICv2` + `24 MHz` `CNTFRQ_EL0` on M2 vs. `AICv3` (`max_irq = 4096`) + `1 GHz` `CNTFRQ_EL0` + CPU-side `ICH_LR0..7_EL2` hardware list registers (used by Wave 11 Direct ICC and Wave 13 `FEAT_NV2`) on M4.
+- **SPTM / `IMP_DEF` sysregs:** M2 exposes unlocked `CYC_OVRD_WFI_MODE(2)` and optional hardware TSO (`ACTLR_EL1.TSO_EN`); on M4, SPTM locks Apple `IMP_DEF` registers (`exc_guard` falls back to `HCR_EL2.TWI` → `WFE` and hardware `--tso` is permanently unavailable).
+
+---
+
+## 4. Wave 11–13 Architectural Milestones
+
+### 4.1 Wave 11 — M4 42-bit AGX3 (`G16G`) 3D, DirectScanout/MPO3, 66× Submit, Pure-UMA & Direct ICC vGIC
+
+Wave 11 froze the core M4 production runtime (`HV_WIN_BOOT_PROFILE_WAVE11 = 0x01cf13bf`, bits `0..27`) and added opt-in hardware vGIC acceleration (`HV_WIN_BOOT_PROFILE_WAVE11_DIRECT_ICC = 0x03cf13bf`):
+
+- **42-bit AGX3 (`G16G`) 3D graphics:** Full M4 10-core `G16G` firmware (`25G83`) bring-up in `AppleAgxWddm` (`0.1.895.14` live / `0.1.895.13` in-repo patch) paired with 8 Mesa UMDs (`vulkan_asahi`, `AuroraD3D11`, `AuroraD3D12` ARM64X). Cross-process GPU UAT invalidations route through the lock-free EL2 `VMID = 1 → VMID = 0` TLBI broker (`HVC 0xC6000010..0xC6000013`), cross-VM passes enforce `BarrierType::Hold` on `user_stamp`, and VM-affinity render-unit reservation keeps 2 warm HW render units for `dwm.exe` / `explorer.exe` to eliminate Game ↔ DWM 24–28 MiB render-pass scrub storms.
+- **DirectScanout / MPO3 display pipeline:** Enforces upfront MPO3 format/stride/DirectScanout parity, gates MPO3 `PresentId` retirement on `DisplayVsyncEnabled` (eliminating `DXGK_TDR_TYPE_VSYNC_TIMEOUT 0x116`), implements phase-locked `AgxwGetScanLine`, and narrows Check 3B flip-off detection strictly to same-swapchain siblings with active `PrimaryWriteReferenceCount > 0` — eliminating `215/215` (100%) 40 ms `B0 → B0` scanout stalls on `2880×1864` workloads.
+- **66× GPU submit optimization:** Eliminating `DeviceLock` spin in `DrawSettle`, introducing a chunked 1 MiB contiguous UMA slab pool allocated/freed strictly outside `DeviceLock`, batching leaf-transaction gathers, and porting same-VM `scrub_clean()` render-unit reuse cut GPU submission overhead by **~66×**.
+- **Pure-UMA VRAM budget hygiene (`0.1.895.13+`):** Trims `G17PrimaryPool` on `G16G` from 384 MiB to 128 MiB (+256 MiB contiguous NonPaged RAM reclaimed at boot), scales `ApertureSegmentSize` to `clamp((3/8)*RAM, 2 GiB, 16 GiB)` (~6 GiB on 16 GiB M4), caps reporting-only `UmaDedicatedVramSize` to `clamp(RAM/4, 1 GiB, 4 GiB)` (~4 GiB), and moves Segment 1 to `NonLocalBudgetGroup = 1` when Segment 2 is published so `dxgmms2` never double-counts Local VRAM budget.
+- **Direct ICC vGIC (`HV_WIN_FLAG_VGIC_DIRECT_ICC`, bit 25):** Replaces trapped software `ICC_*_EL1` emulation with zero-trap hardware **`ICH_LR0..7_EL2`** interrupt delivery on Apple M4.
+
+### 4.2 Wave 12 — Thin-EL2 Security, DMA/ANS2 Isolation, Vault, BitLocker/Secure Boot, Blackbox & A/B Rollback
+
+Wave 12 introduces a freestanding C11 security layer (`hypervisor/el2_security/`, zero heap/FPU/libc) governed by `specs/platform_abi.json` and `23` automated checks in `tools/verify_specs.py`:
+
+- **ANS2 LBA-firewall + compacted virtual GPT (`HV_WIN_FLAG_ANS_LBA_FIREWALL`, bit 32):** TOCTOU-safe EL2 shadow SQ / shadow DSM engine + 3-page 16 KiB MMIO trap (`CTRL 0x00000`, `DOORBELL 0x24000`, `NVMMU 0x28000`) + SART guest-RAM clamp. Blocks guest access to macOS APFS (`Macintosh HD`, Preboot, ISC, Recovery), `ASIWIN_EL2_VAULT`, raw GPT headers, and destructive/vendor NVMe Admin opcodes (`Format`, `Sanitize`, `FW Download/Commit`, `Security Send/Recv`, `>= 0xC0`). Presents a **compacted virtual GPT** placing only allowed Windows partitions contiguously in slots `0..N-1` (zero interior gaps) so EDK2 `PartitionDxe` and Windows `partmgr.sys` compute identical partition numbers.
+- **64 MiB ChaCha20-Poly1305 AEAD Vault (`ASIWIN_EL2_VAULT`):** EL2-private raw partition (`GPT Type GUID A51E1200-BA07-4F7D-8C2A-E127A0170001`, magic `"ASIVAULT"`) hidden from Windows by the ANS2 firewall. Uses self-contained `HKDF-SHA256` (machine-bound via `ECID` + `die-id` + `board-id` + `/serial-number`) + `RFC 8439 ChaCha20-Poly1305` AEAD with double-buffered A/B ping-pong monotonic epochs and power-cut recovery across 3 isolated domains (`FTPM_NV`, `UEFI_NVRAM`, `AB_BOOT_META`).
+- **DART DMA lockdown (`HV_WIN_FLAG_DMA_DART_LOCKDOWN`, bit 33):** Replaces `BYPASS_DART` on USB and PCIe DARTs (`DART-T8020` / `DART-T8110`) with strict 16 KiB guest-RAM-only translation tables, unmapping DART MMIO from guest Stage-2 and blocking DMA into EL2 RAM, MMIO, or Vault memory.
+- **16 KiB Stage-2 `W^X` (`HV_WIN_FLAG_THIN_EL2_WX`, bit 28):** Enforces Write-XOR-Execute on guest kernel code at the Apple Silicon 16 KiB Stage-2 granule, paired with `SENR` (`0xF4008000`) sanitization.
+- **fTPM 2.0 CRB + Secure Boot + Authenticated NVRAM (`HVC 0xC6000040`, bit 31):** Persistent Vault-sealed CRB fTPM 2.0 at `0x0F4000000` (NIST SP 800-90A `HMAC-SHA256-DRBG` seeded from ARMv8.5 `RNDR`/`RNDRRS` + `CNTPCT_EL0`/PMU jitter + machine seed, TCG2 PCR `0/2/4/7` Measured Boot for BitLocker), UEFI Secure Boot (`AsiWinTpm2ConfigDxe` + `SECURE_BOOT_ENABLE`), and EL2-private Authenticated UEFI NVRAM moved to **`HVC 0xC6000040`** (permanently eliminating the legacy `0xC6000039` collision with `HV_WIN_HVC_CAM_CTRL`, locked at `EndOfDxe`).
+- **4 MiB RAMOOPS Crash-Only Blackbox (`HVC 0xC6000041`, bit 34):** Reserved 4 MiB DRAM flight recorder (`ASIBB01\0` + IEEE CRC-32, EL2 fault registers, per-CPU PCs, last 256 trace events, last 64 KiB secret-redacted log ring) surviving warm reboots; strictly **outbound-only** (`OP_QUERY`, `OP_READ_AND_WIPE`) with zero inbound control surface.
+- **Ed25519 A/B Slot Rollback (`HVC 0xC6000042` + `ASISIG00`):** Self-contained RFC 8032 Ed25519 verifier and anti-rollback counter in the 160-byte `ASISIG00` manifest extension (`"ASIBOOT0-SIG-V1"`). A 3-strike / 120 s watchdog automatically rolls back a broken `Slot B` update to `Slot A` unless `AsiWinHealthSvc` confirms `BOOT_HEALTHY` via `HVC 0xC6000042`.
+
+### 4.3 Wave 13 — Apple M4 `FEAT_NV2` Nested Virtualization (`HVC 0xC6000043`)
+
+Wave 13 (`HV_WIN_FLAG_NV2_NESTED` bit 29, `HV_WIN_FLAG_NV2_VBS` bit 30, `HVC 0xC6000043`) brings native ARMv8.4 `FEAT_NV2` nested EL2 support for Apple M4 so Windows `hvax64.exe` (Hyper-V, VBS/HVCI, WSL2) can execute inside L1 without compromising GPU UAT or EL2 isolation:
+
+- **4 KiB → 16 KiB Shadow Stage-2 MMU (`hv_win_nv2_s2`):** Composes L1 `hvax64.exe` 4 KiB Stage-2 tables (`L2-IPA → L1-IPA`) onto M4's hardware 16 KiB Stage-2 granule (`L1-IPA → Host-PA`) using per-4 KiB sub-page permission tracking and deterministic fault-and-flip demotion (`!(hw_W && hw_X)`), while enforcing L0 hard security exclusions (EL2 RAM, Vault, SART/ASC, PMGR, USB Port 0).
+- **Strict VMID partitioning (`VMID 0` forever reserved for AGX UAT):** **`VMID 0`** is permanently reserved exclusively for Apple AGX GPU UAT TLBI (`HVC 0xC6000011..13` with exact L1/L2 `VTTBR_EL2` save/restore bracketing); **`VMID 1`** runs L1 vEL2 (`hvax64.exe`); **`VMID 2..63`** (62 LRU slots) host L2 shadow Stage-2 roots (`VTL0` / `VTL1` / WSL2).
+- **`ICH_LR0..7_EL2` hardware multiplexer & nested timers (`hv_win_nv2_gic_timer`):** Traps L1 `ICH_*_EL2` accesses (up to 16 virtual List Registers) and multiplexes the highest-priority entries directly onto Apple M4's physical `ICH_LR0..7_EL2`, raising virtual Maintenance IRQ (PPI 25) on L2 exit, while virtualizing `CNTHP_EL2` (PPI 26) / `CNTHV_EL2` (PPI 28) and composing `hw_CNTVOFF_EL2 = l0_cntvoff + l1_vcntvoff` with zero QPC drift.
+- **Two selectable boot profiles (`specs/platform_abi.json`):**
+  - **Profile A — Gaming / Performance (`gaming_wx`, `0x0000000793cf13bf`):** Wave 11 Direct ICC + Wave 12 (`W^X`, Auth NVRAM, ANS2 LBA-firewall, DART lockdown, RAMOOPS) with `hypervisorlaunchtype off` for 100% native gaming FPS.
+  - **Profile B — Security + Dev (`security_nv2`, `0x00000007f3cf13bf`):** Profile A + `FEAT_NV2` nested Hyper-V / VBS / WSL2 (`HVC 0xC6000043`) plus an automatic `{asiwin-thin-el2}` rescue BCD entry.
+
+---
+
+## 5. Complete Driver & User-Mode Inventory (`HEAD f107c09`)
+
+All **10 in-repo ARM64 WDK kernel drivers** split a freestanding C11 protocol core (`core/`, host-tested under ASan/UBSan and cross-checked with `--target=aarch64-pc-windows-msvc -ffreestanding -mgeneral-regs-only`, zero FPU tokens) from a thin WDK wrapper (`win/`), built under MSVC ARM64 + WDK `10.0.28000+` (`/W4 /WX`, `PnpLockdown = 1`, `DIRID 13`, `NTarm64.10.0...22000`). On live M4 (`Mac16,13`), these run alongside **3 Borealis / Glass patched kernel drivers**, **8 Mesa user-mode drivers (UMDs)**, and **3 AsiWin user-mode services/utilities**.
 
 ```mermaid
 flowchart LR
     subgraph USER["User Mode (EL0)"]
-        APPS["ARM64 & Prism x64 Apps (DXVK / vkd3d-proton)"]
-        VKICD["AppleAgxVkIcd.dll (Vulkan 1.3.295 ICD + winsys bridge)"]
-        HIDUSR["Windows Input / Audio WASAPI / Camera Media Foundation"]
+        APPS["Native ARM64 & Prism x64 Apps / Games"]
+        UMDS["8 Mesa UMDs: vulkan_asahi (+_ec), AuroraD3D11 (ARM64X + _arm64/_ec), AuroraD3D12 (ARM64X + _arm64/_ec)"]
+        SVCS["AsiWinAgent 1.1.1 | AsiKbdBacklight | AsiWinHealthSvc"]
+        MFT["AppleMediaMft.dll | AppleAgxVkIcd.dll"]
     end
 
     subgraph KERNEL["Windows 11 ARM64 Kernel Mode (EL1)"]
-        ANS["AppleAns.sys 1.0.0.5 (StorPort, StartType=0)"]
-        INP["AppleInput.sys 1.0.0.5 (KMDF 1.33 + VHF)"]
-        AGX["AppleAgx.sys 1.0.0.3 (WDDM KMDOD + Ext Target #1 + DxgkDdiEscape)"]
-        AUD["AppleAudio.sys 1.0.0.1 (ACX + Q31 Speaker Protection DSP)"]
-        PWR["ApplePower.sys 1.0.0.3 (PEP0 DVFS + SMC0 + UCM0 + ATC-PHY)"]
-        WBT["AppleWlanBt.sys 1.0.0.1 (WiFiCx + PCIe BT HCI)"]
-        CAM["AppleCamera.sys 1.0.0.1 (KMDF ISP + 4-slot queue)"]
+        REPO["10 In-Repo WDK Drivers: AppleAns 1.0.0.13, ApplePower 1.0.0.27, AppleWlanBt 1.0.0.36, AppleBt 1.0.0.25, AppleAudio 1.0.0.33, AppleInput 1.0.0.19, AppleAgx 1.0.0.14, AppleMedia 1.0.0.8, AppleCamera 1.0.0.18, AppleAne 1.0.0.9"]
+        GLASS["3 Live M4 Borealis/Glass Patched Drivers: AppleAgxWddm 0.1.895.14 (patch 0.1.895.13), AppleAne 2.0.7.2 (MCDM NPU 0), AppleIsp 1.0.0.22 (AVStream)"]
         INBOX["Windows Inbox: USBXHCI.SYS, pci.sys, tpm.sys"]
     end
 
-    subgraph SILICON["Apple Silicon Hardware Blocks (via EL2 Stage-2)"]
-        HW_ANS["ANS2 NVMe + NVMMU + SART + RTKit"]
-        HW_MTP["DockChannel MTP + SMC + tpmtfw"]
-        HW_GPU["AGX G14G / G16X (UAT VMID=0) + DCP"]
-        HW_AUD["ADMAC + MCA + SN012776 + CS42L84"]
-        HW_PWR["DVFS Clusters + SMC + CD3217/ACE + ATC-PHY"]
-        HW_NET["APCIE0 + Broadcom BCM4387 / BCM4388"]
-        HW_CAM["Apple ISP + DART-ISP + RTKit"]
-        HW_BUS["DWC3 USB-C Port 1 + PCI0 + EL2 CRB fTPM"]
+    subgraph SILICON["Apple Silicon Hardware (via EL2 Stage-2 / DART / SART)"]
+        HW1["ANS2 NVMe + NVMMU + SART | DockChannel MTP + SMC + FPWM1"]
+        HW2["AGX3 G16G / G14G (UAT VMID=0) + DCP | H16/H14 ANE | ISP17 Camera"]
+        HW3["ADMAC + MCA + SN012776 + CS42L84 + AOP | Broadcom BCM4388/4387 | DWC3 xHCI + EL2 CRB fTPM"]
     end
 
-    APPS --> VKICD
-    VKICD -->|"DxgkDdiEscape ASI_AGX_OP_*"| AGX
-    HIDUSR --> INP
-    HIDUSR --> AUD
-    HIDUSR --> CAM
-
-    ANS --> HW_ANS
-    INP --> HW_MTP
-    AGX --> HW_GPU
-    AUD --> HW_AUD
-    PWR --> HW_PWR
-    WBT --> HW_NET
-    CAM --> HW_CAM
-    INBOX --> HW_BUS
+    APPS --> UMDS
+    UMDS --> GLASS
+    SVCS --> REPO
+    MFT --> REPO
+    REPO --> HW1
+    REPO --> HW3
+    GLASS --> HW2
+    INBOX --> HW3
 ```
 
-### Candid Subsystem Status Matrix
+### 5.1 Ten In-Repo ARM64 WDK Kernel Drivers (`drivers/`)
 
-A core engineering discipline of the project is **strict separation of readiness tiers**: passing unit tests, WDK builds, and QEMU runs is never equated with live verification on physical silicon.
+| Driver | Version (`HEAD f107c09`) | Framework / Class | Hardware & Key Capabilities |
+| :--- | :--- | :--- | :--- |
+| **`AppleAns.sys`** | **`1.0.0.13`** | StorPort (`SCSIAdapter`, `StartType = 0`) | Internal Apple ANS2 NVMe + NVMMU + SARTv3/v4 + RTKit v12; 16 KiB PA alignment, 64-bit identity DMA, `PNPBus`, EL2 `WEL2_ANS_RESET_ID` |
+| **`ApplePower.sys`** | **`1.0.0.27`** | KMDF 1.33 / PEP (`System`) | `PEP0` DVFS clusters, `SMC0` battery/thermal/MagSafe LED (`ACLC`)/keyboard backlight (`\\.\ApplePowerSMC`), `UCM0` CD3217/ACE USB-C PD, `0x440F8` T604x guard, EL2 CPPC v3 coexistence |
+| **`AppleWlanBt.sys`** | **`1.0.0.36`** | WiFiCx (`Net`, MSI) | Broadcom `BCM4387` / `BCM4388` PCIe MsgBuf Wi-Fi 6 / 6E (`PCI\VEN_14E4&DEV_4425/4433/4434`), in-TCM quirk patches & trap self-recovery |
+| **`AppleBt.sys`** | **`1.0.0.25`** | Standalone BTHX (`Bluetooth`, MSI) | Broadcom `BCM4378`/`BCM4387`/`BCM4388` PCIe Bluetooth 5.3 (`5F69`/`5F71`/`5F72`), instant A2DP audio auto-reconnect |
+| **`AppleAudio.sys`** | **`1.0.0.33`** | ACX + KMDF 1.33 (`MEDIA`) | 4/6-speaker `SN012776` array with integer Q31 DSP brickwall/excursion/thermal speaker protection, `CS42L84` 3.5 mm AUX, AOP DMIC |
+| **`AppleInput.sys`** | **`1.0.0.19`** | KMDF 1.33 + VHF (`HIDClass`) | Built-in SPI keyboard + DockChannel MTP Force Touch Precision Touchpad, Fn mode toggle, Caps Lock LED, ALS/lid HID sensors |
+| **`AppleAgx.sys`** | **`1.0.0.14`** | WDDM KMDOD (`Display`) | 2D GOP fallback (`ACPI\APG0*`) + `DxgkDdiEscape` (`ASI_AGX_OP_*`) bridge for in-repo Vulkan ICD foundation `AppleAgxVkIcd.dll` |
+| **`AppleMedia.sys`** | **`1.0.0.8`** | KMDF 1.33 (`MEDIA`) + `AppleMediaMft.dll` | Hardware media engines (`MED0`, SPI `719..721`) + registered COM MFT for AVD/AVE decode/encode scaffolding |
+| **`AppleCamera.sys`** | **`1.0.0.18`** | KMDF 1.33 (`Camera`) | In-repo Apple ISP driver (`CAM0`, FrameServer mode, SPI `715`, EL2 `HVC 0xC6000036` / `0xC6000039`) |
+| **`AppleAne.sys`** | **`1.0.0.9`** | KMDF 1.33 (`ComputeAccelerator`) | In-repo Apple Neural Engine compute driver (`ANE0`, SPI `722`, EL2 `HVC 0xC600003B` / `0xC600003C`) |
 
-| Subsystem / Component | Version / Interface | M2 Air (`Mac14,2` / `T8112`) | M4 Max (`Mac16,5` / `T6041`) | Technical Details & Remaining Work |
-| :--- | :--- | :--- | :--- | :--- |
-| **EL2 Hypervisor + `vGICv3` + `PSCI`** | `unified-m1n1-win` (`20/20` host suites, `16,714` assertions) | **Live M2 PASS** (base `53/53`, 8 cores, `32.7 min` soak) / **Host-tested** (S0ix PSCI) | **Built / QEMU PASS** (`16` cores, 42-bit PA, `ASIBOOT0` `5.83 MiB`) | Live L1–L2 bring-up on M4 Max and live S0ix sleep/wake on M2 remain ahead. |
-| **EDK2 `AsiWinPkg` + `asi-acpigen`** | `3.00 MiB` `.fd`, 7 SoC profiles, `AsiWinSmbiosDxe` UUIDv5 | **Live M2 PASS** (base) / **Built & Packed** (Wave 3 `TPM2`/`ATC0-1`/`_LPI`) | **Built & Packed** (`ASI_WIN_EFI-t6041-hvc.fd`, `tcg-el2` PASS) | Full ACPI ↔ INF ↔ EL2 alignment (`18/18` SSOT checks). |
-| **Internal NVMe (`ANS0`)** | `AppleAns.sys 1.0.0.5` (StorPort, `StartType=0`, `11` suites / `23,713` assertions) | **Live M2 PASS** (SARTv3 + RTKit v12, 16 KiB PA-align, WinPE) | **WDK Signed** (4-range split-BAR + M4 IOQ workaround) | Permanent install to `WIN11` partition and `DiskSpd` benchmarks (`3.0–3.4 GB/s` target) pending. |
-| **Keyboard & Trackpad (`AINP`)** | `AppleInput.sys 1.0.0.5` (KMDF + VHF, `18/18` host suites) | **Live M2 PASS** (`MTP_REPORT_ID=0x75`, scancodes to `kbdclass`, WinPE) | **WDK Signed** (`0x514B14000`, IRQ `776`) | Transition to 5-contact Windows Precision Touchpad (PTP) pending in installed OS. |
-| **USB-C Port 1 (`XHC1`) & PCIe (`PCI0`)** | `hv_win_xhci.c` / `hv_win_pcie.c` + inbox `USBXHCI.SYS`, `pci.sys` | **Live M2 PASS** (`USBCMD=0x2005`, `MaxSlotsEn=127`, `00:00.0 106B:100C`) | **Built / Host-tested** (`ECAM 0x1CB0000000`, `usb-drd1 0x38A280000`) | Port 0 protected by `skip_mask` for tether; live MSI delivery to BCM4387 pending. |
-| **2D Display (30-bit EL2 Blitter)** | `hv_win_fb_shadow` (`0xc15`, `BGRX8` → `x2r10g10b10`) | **Live M2 PASS** (base `hw30`) / **Built & Packed** (60 Hz full-frame) | **Built & Packed** (`3456x2234` XDR) | Active until `AGX0._STA = 0x0F` is enabled in the installed OS. |
-| **GPU WDDM KMDOD + Vulkan ICD** | `AppleAgx.sys 1.0.0.3` + `AppleAgxVkIcd.dll` (Vulkan `1.3.295`, `17` + `10` host suites) | **WDK Signed & Host-tested** (baked into L4 images, awaiting live M2) | **WDK Signed & Host-tested** (`G16X`, 120 Hz, External Target #1) | Real 3D requires a full ARM64 Meson build of Mesa `vulkan_asahi.dll` (SPIR-V → NIR → AGX2) and live GPU ASC bring-up. |
-| **Audio & Speaker Protection (`AUD0`)** | `AppleAudio.sys 1.0.0.1` (ACX + Q31 DSP, `12/12` host suites) | **WDK Signed & Host-tested** (4× `SN012776` + `CS42L84` `i2c3`) | **WDK Signed & Host-tested** (6× `SN012776` + `CS42L84` `i2c2`) | Mandatory live verification of the Q31 brickwall limiter and 120 Hz crossover before clearing speaker HW-mute. |
-| **Power, DVFS, SMC, PD, DP Alt-Mode** | `ApplePower.sys 1.0.0.3` (`PEP0`/`SMC0`/`UCM0`/`ATC-PHY`, `10` host suites) | **WDK Signed & Host-tested** (incl. `LKSB`/ALS and `ATC1` DP 1.4) | **WDK Signed & Host-tested** (3 DVFS clusters + 2-fan PID) | Live M2 verification of DVFS, `BattC` battery, `LKSB`, and external DP 1.4 monitor ahead. |
-| **Wi-Fi 6E & PCIe Bluetooth** | `AppleWlanBt.sys 1.0.0.1` (WiFiCx + BT HCI, `7/7` host suites) + `firmware-pack` | **WDK Signed & Host-tested** (`bcm4387-c2` extracted) | **WDK Signed & Host-tested** (`bcm4388c2-hostomel`, 113 files) | Needs live `.trx`/NVRAM/CLM firmware upload on M2 and a separate `Class=Bluetooth` INF for `5F69`/`5F71`/`5F72`. |
-| **FaceTime HD Camera (`CAM0`)** | `AppleCamera.sys 1.0.0.1` (KMDF ISP + 4-slot queue, `9/9` host suites) | **WDK Signed & Host-tested** (baked into L4 images) | **WDK Signed & Host-tested** (`dart-isp0`, IRQ `646`) | Needs live RTKit/DART-ISP bring-up on M2, user-mode DMFT, and calibration setfile access (SIP/Preboot sealing). |
-| **CRB fTPM 2.0 & `--tso`** | `hv_win_tpm.c` (`flags & 32`) + `TPM2`/`MSFT0101`; `flags & 64` TSO | **Built & Packed** (awaiting live `tpm.msc` / Hello PIN) | **Built & Packed** (fTPM); `--tso` **N/A** (locked by SPTM) | Software EL2 fTPM covers `tpm.msc`, BitLocker, and Windows Hello PIN, without an OEM EK CA. |
-| **macOS Installer (SwiftUI)** | `AsiWin Installer (Dev)` (`.app` / `AsiWin-Installer-Dev-arm64.dmg`, `4.14 MB`, `9` Swift Testing tests) | **Built & Unit-tested** (macOS 14+ arm64, Dry-Run default, Dev Trace `Cmd+Opt+D`) | **Built & Unit-tested** (ad-hoc signed, not notarized) | Embeds read-only helper `m2_extract_and_stage.py`, enforces a `25 GiB` macOS reserve, and blocks injection/system paths. |
-| **Touch ID / Secure Enclave (SEP)** | Proprietary Apple SEP | **Permanently unsupported** | **Permanently unsupported** | SEP is cryptographically bound to the iBoot/macOS chain; standard replacement is Windows Hello PIN via fTPM and USB FIDO2 keys. |
+### 5.2 Borealis / Glass Patched Drivers Deployed on Live M4 & 8 Mesa UMDs (`patches/`)
 
-### Graphics Stack Design (Open Vulkan ICD Path vs. D3D12 UMD)
-
-Rather than spending years writing a proprietary DXIL compiler from scratch, the Wave 3 architecture connects a user-mode **Vulkan 1.3.295 ICD (`AppleAgxVkIcd.dll`)** and a **Mesa Honeykrisp** winsys bridge (`drivers/apple-agx-vk/`) to the `AppleAgx.sys 1.0.0.3` kernel driver via `DxgkDdiEscape` (`ASI_AGX_OP_*` opcodes sharing `agx_drm_uapi.h` with zero raw user-mode `userptr` pointers). Standard **DXVK** (D3D9/10/11) and **vkd3d-proton** (D3D12) layers sit on top of the Vulkan ICD. The end-to-end `AppleAgxVkIcd` ↔ `agx_drm_bridge.c` path passes host tests (`10/10` suites, including a 160-submission multithreaded stress test and graceful degradation when `AGX0._STA = 0`), while the final Windows ARM64 Meson build of the full `vulkan_asahi.dll` shader compiler and live 3D bring-up on M2 hardware remain in progress.
-
----
-
-## 5. Key Engineering Issues Resolved (M2 Air Post-Mortem)
-
-Live bring-up on physical MacBook Air M2 (`Mac14,2`) surfaced and resolved several subtle bugs across the Apple Silicon / EL2 / Windows kernel boundary:
-
-1. **Five sequential causes of `AppleAns` `Code 10 / 0xC00000C2` (`STATUS_ADAPTER_HARDWARE_ERROR`).**
-   - *4 KiB VA vs. 16 KiB PA alignment (failing on 75% of boots):* ANS2 queues and NVMMU TCB tables require 16 KiB (14-bit) **physical** alignment, whereas Windows ARM64 allocates 4 KiB (12-bit) pages — aligning only the virtual address produced a valid PA just 25% of the time. Fixed by computing the offset explicitly from `StorPortGetPhysicalAddress()`.
-   - *Sub-4 GiB limit in `StorPortGetUncachedExtension`:* On Apple Silicon, 100% of DRAM resides above `32 GiB` (`0x880000000+` on M2, `0x10000000000+` on M4 Max). Replaced with 64-bit `StorPortAllocateContiguousMemorySpecifyCacheNode(..., MmCached)`.
-   - *`PNPBus (15)` requirement in `storport.sys`:* Disassembling `storport.sys` directly from M2 RAM revealed that `StorPortGetDeviceBase()` returns `NULL` for `InterfaceTypeUndefined`. Added `PnpInterface` (`0`, `5`, `15`, `17`) and `BusType = 0x11` in `AppleAns.inf`, and configured `PNPBus` with cascading fallback in code.
-   - *Spurious M1 low-IPA alias:* Replaced with 1:1 identity DMA (`DmaIdentityOnly = 1`).
-2. **30-bit DCP color inversion (`x2r10g10b10`).** Solved by allocating a 16 MiB `BGRX8` shadow framebuffer (`0xBD0000000`) and the EL2 blitter `P_HV_WIN_FB_SHADOW (0xc15)` with 64-bit row hashing.
-3. **Built-in keyboard and trackpad (MTP + RTKit + VHF).**
-   - `iovad_init()` alignment for `dart-mtp` must be a multiple of `SZ_32M` (`0x2000000ULL`), or initialization fails.
-   - MTP RTKit firmware stalled waiting for `RTKIT_EP_OSLOG GetBuf` — fixed in `src/rtkit.c` by replying with a 16 KiB-aligned DVA buffer.
-   - `AppleInput.sys` failed with `Code 31 / 0xC00000BB` due to KMDF disallowing a periodic timer combined with `WdfExecutionLevelPassive` — replaced with a self-rearming one-shot passive timer and a unified 3-TLC `VHFHANDLE`.
-   - WinPE (`boot.wim`) lacked the `MsHidKmdf.inf` / `mshidkmdf.sys` binding for the child PDO `VHF\HID_DEVICE_SYSTEM_VHF` (`0xC0000494`), and after loading `tpmtfw-j413.bin` the trackpad switched from boot mouse (`0x02`) to native multitouch `MTP_REPORT_ID = 0x75` (38-byte header + 30-byte contact structs with an inverted Y axis).
-4. **M2 fallback to macOS on `P_REBOOT` and warm-restart hangs.**
-   - Unquiesced DMA/IOP controllers during reboot tripped the watchdog and forced iBoot back into macOS. `case P_REBOOT` now executes a strict shutdown order: `hv_win_xhci_quiesce()` → `hv_win_mtp_shutdown()` → `hv_win_ans_quiesce()` (including `NVME_CC_SHN_NORMAL` and `rtkit_sleep`).
-   - For fast `exit-guest` → `boot-uefi` iteration, a lighter `hv_win_mtp_quiesce()` keeps SMC+MTP RTKit live (`g_mtp.booted = true`) for instant warm re-attach.
-5. **SMP and EL2 stability (`BugCheck 0xA` and `0x101`).** Fixed `x0..x18` zeroing on deep `WFI` (`CYC_OVRD_WFI_MODE(2)` / `TWI` → `WFE`), Apple PMU traps (`PMUVer = 0`), lost SGIs (clearing `IPI_SR_PENDING` before reading queues), and secondary-core stack corruption on warm reboot (`if (read_sctlr() & SCTLR_M) return;`).
+| Component | Version | Role on Live M4 (`Mac16,13` / `T8132`) |
+| :--- | :--- | :--- |
+| **`AppleAgxWddm.sys`** | **`0.1.895.14`** (live M4) / **`0.1.895.13`** (`patches/glass/asiwin-m4-g16.patch`) | Full WDDM 3D GPU + `AppleDisplay` internal DCP/MPO3 driver for 10-core `G16G` (and M2 `G14G`), Pure-UMA VRAM budget, DirectScanout MPO3, 66× submit, `/RELEASE` PE checksum |
+| **`AppleAne.sys` (Glass MCDM)** | **`2.0.7.2`** | Microsoft Compute Driver Model (**MCDM NPU 0**) driver exposing Apple H16 ANE to Windows Task Manager / DirectML (`linked-kernel-stack = 0x1350 < 0x2000`, `DxgkCbQueueDpc` outside DIRQL) |
+| **`AppleIsp.sys`** | **`1.0.0.22`** | AVStream kernel camera driver for M4 12 MP IMX958 ISP17 (`FrameServer` live color video streaming) |
+| **8 Mesa User-Mode Drivers (UMDs)** | `patches/mesa/` (Honeykrisp + Aurora) | `vulkan_asahi.dll`, `vulkan_asahi_ec.dll` (+ `asahi_d3dkmt_icd*.json`); `AuroraD3D11.dll` (ARM64X) + `AuroraD3D11_arm64.dll` + `AuroraD3D11_ec.dll`; `AuroraD3D12.dll` (ARM64X) + `AuroraD3D12_arm64.dll` + `AuroraD3D12_ec.dll` |
+| **`AsiWinAgent.exe`** | **`1.1.1`** (`tools/win_agent/`) | LocalSystem service & CLI over `\\.\AsiWinLink`: framed `"VLNK"` EL2 USB-C VLink (`4.88–5.5 MiB/s`), autonomous `XHC1` hot-plug recycle (`HVC 0xC6000030`), MagSafe LED, charge limit, Fn-mode |
+| **`AsiKbdBacklight.exe`** | `tools/kbd_backlight/` | Native Win32 system tray slider, dark-mode flyout, Auto (ALS) toggle, and OSD overlay over `\\.\ApplePowerSMC` (`F5`/`F6` + `Fn+Esc`) |
+| **`AsiWinHealthSvc`** | Wave 12 | Confirms healthy OS boot (`HVC 0xC6000042`, disarming 120 s A/B rollback WDT) and collects outbound read-and-wipe 4 MiB RAMOOPS crash dumps (`HVC 0xC6000041`) |
 
 ---
 
-## 6. Verification, HASE + SDD Methodology, and Live Diagnostics
+## 6. Verification Pyramid (`specs/platform_abi.json` & `23` Automated Checks)
 
-Because macOS user-space host tests cannot observe IRQL levels, 4 KiB VA vs. 16 KiB PA mismatches, hardware `SError`s, or physical speaker-coil overheating, the project enforces a five-tier verification pyramid (**Tier 0 – Tier 4**) backed by a machine-checked SSOT contract (`specs/hardware_contracts.json` + `tools/verify_specs.py`):
+Because host user-space tests on macOS cannot observe IRQL levels, 4 KiB VA vs. 16 KiB PA alignment, hardware `SError`s, or physical speaker-coil thermals, AsiWin enforces a tiered High-Assurance SDD pipeline anchored to `specs/hardware_contracts.json` and `specs/platform_abi.json`:
 
-- **Tier 0 (`tools/verify_specs.py` — `18/18 PASS` in `~77 ms`):** Automated SSOT verification covering DCH INF policy (`PnpLockdown=1`, 54 HW IDs), zero ABI drift in `agx_drm_uapi.h` (`0` raw pointers, 15 `_Static_assert`s), static prohibition of `float`/`double` across all `41` kernel `.c` files (`0` FPU tokens), PA-alignment enforcement in `AppleAns`, Q31 DSP protection in `AppleAudio`, the `0x440F8` T604x workaround in `ApplePower`, USB-C Port 0 protection (`skip_mask = 1u`), AST checks across 5 live `bringup/` scripts prohibiting `m1n1.setup` / `m1n1.hw.pmu` imports (which write the PMU over SPMI), zero MMIO/IRQ collisions across 7 SoC profiles, and SHA-256 sync with `wdk_build_manifest.json`.
-- **Tier 1 & Tier 2 (`tools/check_stack.py` — `31/31 PASS` in run `stack-check-20261203-161109`):**
-  - Host test suites: EL2 (`20/20` suites, `16,714` assertions), kernel/user drivers (`AppleAns` `23,713` assertions, `AppleInput` `18/18`, `AppleAgx` `7+10`, `AppleAgxVkIcd` `10/10`, `AppleAudio` `12/12`, `ApplePower` `10/10`, `AppleCamera` `9/9`, `AppleWlanBt` `7/7`), `asi-acpigen` (`7/7` SoCs), `asiwin_tether.py` (`22` pytest tests), `AsiWinInstallerCoreTests` (`9` Swift Testing tests).
-  - Emulators: Stock QEMU `11.0.3` (GICv3 oracle `26/26`), `qemu-watari 11.1.2` (`AICv1/v2/v3` + `1 TB` RAM + `16/32` CPUs), `qemu-sptm` (`15/15` qtest for AICv1/v2), and a 16-core `tcg-el2` boot from `AsiWinPkg` (`[VGIC-SELFTEST] PASS`) through `bootmgfw.efi`.
-- **Tier 3–4 (Live M2 Air and non-destructive diagnostics):**
-  - `32.7`-minute soak test (`1,960.65 s`, `125,481` ticks at `64.0 Hz`) with zero BugChecks.
-  - A **12-instruction ARM64 read-only RAM scanner** in EL2 sweeps `4 GiB` of guest memory in `~0.05 s` (`~80 GB/s`), extracting `g_ans_diag[16]` (`"ANSD"`), `ASI_DEVICE_CONTEXT` (`'pIsA'`), PnP `_DEVICE_NODE` structures (`'Dnod'`), and the `kbdclass` ring buffer (`KEYBOARD_INPUT_DATA`) without WinDbg.
-  - `bringup/m2_win_inspect.py --hw30` dumps EL2/EL1 registers, scans the stack for 19 BugCheck codes, and decodes the live 30-bit hardware DCP framebuffer at `0xBE18B0000` into a PNG.
+- **Tier 0 — `tools/verify_specs.py` (`23` automated checks):**
+  - *Checks `01–18` (Base Hardware & Driver Contracts):* Schema integrity, DCH INF policy (`PnpLockdown = 1`, `DIRID 13`, ARM64 decoration), `agx_drm_uapi.h` ABI parity (`0` raw pointers), Vulkan ICD exports, zero `float`/`double` and zero banned C string calls across all kernel `.c` files, `AppleAns` 16 KiB PA alignment, `AppleAudio` Q31 speaker protection symbols, `ApplePower` `0x440F8` guard, `AppleAgx` TDR self-healing, `AsiWinBootGuard` Windows Update hardening, `m1n1` USB-C Port 0 `skip_mask` protection, AST checks across live `bringup/` scripts prohibiting `m1n1.setup` / `m1n1.hw.pmu` imports, 7-SoC ACPI/INF matching, `.sln`/`.vcxproj` sync, WDK manifest sync, ACPI↔EL2 SPI/MSI parity, S0ix/tether invariants, and SMBIOS/SPB/fTPM contracts.
+  - *Checks `19–23` (Wave 12–13 Platform ABI & Security Contracts):* HVC registry collision & parity (`0xC6000039` Camera vs. `0xC6000040` NVRAM), `specs/platform_abi.json` ↔ generated header sync (`tools/gen_platform_abi.py --check`), UEFI TPM2 & Secure Boot wiring, Wave 12 security & A/B rollback contracts, and Wave 13 `FEAT_NV2` coexistence invariants (`VMID 0` forever reserved for AGX UAT).
+- **Tier 1–2 (Host C11 ASan/UBSan, `evil_guest_test`, ACPI & QEMU):**
+  - Freestanding C11 ASan/UBSan test suites for all 10 driver cores, EL2 hypervisor, and all Wave 12–13 `hypervisor/el2_security/` modules (including adversarial `evil_guest_test` targeting ANS2 firewall bypass, Vault tampering, DART DMA escape, and `W^X` violations), `asi-acpigen` `7/7` `iasl -d` roundtrips, `pytest` tooling/bring-up suites, `AsiWinInstallerCoreTests` (Swift Testing), and `qemu-watari` / `tcg-el2` boot tests.
+- **Tier 3–4 (Physical M4 `Mac16,13` & M2 `Mac14,2` Validation):**
+  - Live M4 `14.5 s` cold boot with `0` PnP errors, 3D DirectX 11 / 12 & Vulkan workloads, MCDM NPU 0 & AVStream ISP camera verification, live M2 Wave 32 bare-metal bring-up, and non-destructive EL2 RAM/register diagnostics.
 
 ---
 
-## 7. Software Compatibility, Update Safety, and Open Limitations
+## 7. Software Compatibility and Honest Limitations
 
-### Application Compatibility and Prism x64
+Native ARM64 software runs at 95–100% of Apple Silicon IPC. User-mode x86/x64 apps and games run through **Windows 11 Prism** with hardware acceleration extensions (`FEAT_FlagM2`, `FEAT_FRINTTS`, `FEAT_JSCVT`, `FEAT_LRCPC2`, `FEAT_LSE`) passed through 1:1 to Windows.
 
-Native ARM64 software runs at 95–100% of Apple Silicon IPC. User-mode x86/x64 apps run through the **Windows 11 24H2/25H2 Prism** translator using the 1:1 exposed hardware extensions `FEAT_FlagM2`, `FEAT_FRINTTS`, `FEAT_JSCVT`, `FEAT_LRCPC2`, and `FEAT_LSE` (AVX/AVX2/FMA are supported over 128-bit NEON with ~15–35% overhead; AVX-512 is not supported). The optional EL2 `--tso` flag (`flags & 64`) enables global `ACTLR_EL1.TSO_EN` on M1–M3, but defaults to off because it reduces native ARM64 IPC by 5–10%, and is unavailable in hardware on M4.
-
-### Windows Update Hardening and macOS Isolation
-
-An unmodified Windows kernel updates normally, but carries three platform risks: automatic enablement of **VBS/HVCI** (incompatible with a thin EL2 hypervisor without nested virtualization, and blocks test-signed `AppleAns.sys` with `BSOD 0x7B`), `BCD` flag resets during Servicing Stack Updates, and TPM/CPU checks on major Feature Updates. To mitigate these, `harden_windows_update.ps1` sets `VBS = 0`, `HVCI = 0`, `AllowUpgradesWithUnsupportedTPMOrCPU = 1`, and `hypervisorlaunchtype = off`, while the **`AsiWinBootGuard`** scheduled task verifies and restores `BCD` at startup, shutdown, and on `WindowsUpdateClient` events (`Event ID 19/20`). The macOS APFS container, NVRAM, and iBoot remain completely isolated from Windows; in a worst-case stub failure, DFU **Revive** restores the boot chain without data loss.
-
-### Open Architectural and Hardware Limitations
-
-:::warning Candid List of Open Limitations
-1. **No nested virtualization (Nested EL2):** **WSL2**, **Docker Desktop (Hyper-V)**, **VBS / HVCI**, and **Android Emulator (WHPX)** are unsupported (WSL1 and remote Docker hosts work).
-2. **Incompatibility with x86/x64 kernel drivers (`.sys`):** A fundamental Windows on ARM constraint — Prism translates user mode (EL0) only.
-3. **Games with kernel-level anti-cheat:** With `testsigning = on` and without WHQL/Secure Boot, kernel-mode anti-cheat (**Easy Anti-Cheat**, **BattlEye**, **Ricochet**, **Vanguard**) blocks launch by design. The project strictly does not implement DSE or anti-cheat bypasses: the legitimate path for **Epic EOS ARM64 (Fortnite)** and compatible BattlEye titles requires an **EV certificate**, **Microsoft Partner Center Attestation/WHQL** signing (`testsigning = off`), enabling **`SecureBootDxe`** in EDK2, completing the 3D GPU driver, and publisher-supplied ARM64 anti-cheat builds. **Ricochet** and **Vanguard** are not feasible at this stage (x64-only `.sys` drivers plus HVCI requirements). For single-player titles and user-mode anti-cheat (e.g., **VAC / CS2**), the open path runs via `AppleAgxVkIcd` + Mesa Honeykrisp + DXVK/vkd3d-proton.
-4. **Incomplete bare-metal milestones:** Permanent installation and standalone `ASIBOOT0` dual-boot on M2 Air, live L1–L5 bring-up on M4 Max (`T6041`), live 3D GPU rendering (`vulkan_asahi.dll`), and live validation of Wi-Fi/BT, Q31 audio, external DP 1.4, ISP camera (`DMFT`), and overnight S0ix sleep.
-5. **Permanent hardware limitation — Touch ID / SEP:** Will not work under Windows; standard replacements are Windows Hello PIN over CRB fTPM 2.0 and external USB FIDO2 security keys.
+:::warning Honest List of Open Limitations (`HEAD f107c09`)
+1. **Test-signing (`testsigning = on`) — no kernel-mode anti-cheats or HVCI enforcement yet:** Kernel-mode anti-cheats (**Easy Anti-Cheat**, **BattlEye**, **Ricochet**, **Vanguard**) and HVCI enforcement over test-signed boot drivers (`AppleAns.sys`) require **EV / Microsoft Partner Center Attestation (WHQL)** signing with `testsigning = off` and UEFI Secure Boot. AsiWin strictly does not implement DSE or anti-cheat bypasses; WHQL-ready DCH packaging and custom Secure Boot PKI come first, with Microsoft Attestation planned once the open-source stack stabilizes.
+2. **No External DisplayPort or USB4 / Thunderbolt yet:** External DP Alt-Mode (`ATC1` + `DCPext0`) and full USB4/Thunderbolt tunneling are not yet live-verified on physical silicon.
+3. **Permanent hardware limitations — Touch ID (SEP) and M4 hardware TSO:** Touch ID / Secure Enclave (SEP) is cryptographically bound to the iBoot/macOS chain (no AP access to SEP keys/RNG under bare-metal boot; standard replacements are Windows Hello PIN via Vault-backed CRB fTPM 2.0 and USB FIDO2 keys). Global hardware TSO (`ACTLR_EL1.TSO_EN`) is permanently unavailable on Apple M4 (available only on M1–M3).
+4. **Wave 12 / Wave 13 multi-reboot live soak in progress:** All Wave 12 (ANS2 LBA-firewall, 64 MiB Vault, BitLocker multi-reboot auto-unlock, Ed25519 A/B 3-strike rollback, RAMOOPS) and Wave 13 (`FEAT_NV2` nested Hyper-V / VBS / WSL2) modules pass freestanding host/adversarial suites and `23/23` SSOT checks, while full multi-reboot live soak testing on M4 hardware remains in progress.
+5. **Source-only repository (no prebuilt installer yet) & x64 `.sys` constraint:** No prebuilt macOS installer package is distributed yet ([github.com/Nikita56792/asiwin](https://github.com/Nikita56792/asiwin) is source-only; the SwiftUI installer source lives in `installer/`). As on all Windows on ARM systems, x86/x64 kernel-mode `.sys` drivers cannot load (Prism translates user mode only).
 :::

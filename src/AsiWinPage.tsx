@@ -1,25 +1,17 @@
 import {
+  ArrowRight,
   BookOpen,
-  CheckCircle2,
+  Check,
+  ChevronDown,
   Code2,
-  Download,
-  FlaskConical,
+  ExternalLink,
+  Minus,
 } from "lucide-react";
 import { useI18n } from "./i18n";
 import { ASIWIN_COPY } from "./data/asiwin";
-import { ASIWIN_PRESENTATION } from "./data/asiwin-page";
+import { ASIWIN_PRESENTATION, ASIWIN_REPO_URL } from "./data/asiwin-page";
 import "./asiwin.css";
 
-const installer = {
-  fileName: "AsiWin-Installer-Dev-arm64.dmg",
-  url: new URL(
-    "./assets/asiwin/AsiWin-Installer-Dev-arm64.dmg",
-    import.meta.url,
-  ).href,
-  version: "1.0.0-dev.1",
-  bytes: 4_140_403,
-  sha256: "ddd621d0d96280f31ab5b8a31920db52f6541a1c6190f6d2f49ae7140e9d7dd0",
-};
 export const asiwinIcon = new URL(
   "./assets/asiwin/asiwin-icon.svg",
   import.meta.url,
@@ -27,18 +19,18 @@ export const asiwinIcon = new URL(
 const wallpaper = new URL("./assets/asiwin/insider-blue.webp", import.meta.url)
   .href;
 const artworkSource = "https://microsoft.design/wallpapers/";
-const windowsImageUrl =
-  "https://www.microsoft.com/software-download/windows11arm64";
 
-function InstallerDownload({ label }: { label: string }) {
+function RepositoryLink({ label }: { label: string }) {
   return (
     <a
       className="asiwin-download"
-      href={installer.url}
-      download={installer.fileName}
+      href={ASIWIN_REPO_URL}
+      target="_blank"
+      rel="noopener noreferrer"
     >
-      <Download size={19} aria-hidden="true" />
+      <Code2 size={18} aria-hidden="true" />
       {label}
+      <ExternalLink size={15} aria-hidden="true" />
     </a>
   );
 }
@@ -52,9 +44,12 @@ export function AsiWinHomeBanner() {
       <img src={asiwinIcon} width={44} height={44} alt="" loading="lazy" />
       <span className="asiwin-home-copy">
         <strong>AsiWin</strong>
-        <span>{copy.title}</span>
+        <span>{copy.homeLead}</span>
       </span>
-      <span className="asiwin-home-link">{copy.project}</span>
+      <span className="asiwin-home-link">
+        {copy.project}
+        <ArrowRight size={15} aria-hidden="true" />
+      </span>
     </a>
   );
 }
@@ -64,31 +59,6 @@ export function AsiWinPage() {
   const documentationUrl = docsUrl("macwin/architecture/");
   const copy = ASIWIN_PRESENTATION[locale];
   const technical = ASIWIN_COPY[locale];
-  const size = new Intl.NumberFormat(locale, {
-    style: "unit",
-    unit: "megabyte",
-    maximumFractionDigits: 1,
-  }).format(installer.bytes / 1_000_000);
-  const compatibility = [
-    {
-      label: copy.tested,
-      name: "MacBook Air M2",
-      text: copy.testedBody,
-      Icon: CheckCircle2,
-    },
-    {
-      label: copy.emulated,
-      name: "M4 Max",
-      text: copy.emulatedBody,
-      Icon: FlaskConical,
-    },
-    {
-      label: copy.development,
-      name: copy.pendingTitle,
-      text: copy.developmentBody,
-      Icon: Code2,
-    },
-  ];
 
   return (
     <article className="asiwin-page">
@@ -108,19 +78,21 @@ export function AsiWinPage() {
           </div>
           <h1>{copy.title}</h1>
           <p>{copy.lead}</p>
-          <div className="asiwin-actions">
-            <InstallerDownload label={copy.download} />
+          <div className="asiwin-hero-actions">
+            <RepositoryLink label={copy.repository} />
             <a className="asiwin-doc-link" href={documentationUrl}>
               <BookOpen size={18} aria-hidden="true" />
               {copy.documentation}
             </a>
           </div>
-          <p className="asiwin-meta">
-            {copy.preview} <span>·</span> macOS 14+ <span>·</span> ARM64
-          </p>
         </div>
-        <a className="asiwin-art-credit" href={artworkSource}>
-          Microsoft Design
+        <a
+          className="asiwin-art-credit"
+          href={artworkSource}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          {copy.photoCredit}
         </a>
       </header>
 
@@ -129,55 +101,67 @@ export function AsiWinPage() {
         aria-labelledby="asiwin-compatibility"
       >
         <h2 id="asiwin-compatibility">{copy.compatibility}</h2>
+        <p className="asiwin-section-lead">{copy.compatibilityNote}</p>
         <div className="asiwin-compatibility">
-          {compatibility.map(({ label, name, text, Icon }) => (
-            <div className="asiwin-compat-item" key={label}>
-              <span className="asiwin-status">
-                <Icon size={17} aria-hidden="true" />
-                {label}
-              </span>
-              <h3>{name}</h3>
-              <p>{text}</p>
-            </div>
-          ))}
+          <div className="asiwin-compat-item">
+            <h3 className="asiwin-compat-heading asiwin-compat-works">
+              {copy.works}
+            </h3>
+            <ul className="asiwin-list asiwin-list-works">
+              {copy.worksList.map((item) => (
+                <li key={item}>
+                  <Check size={17} aria-hidden="true" />
+                  <span>{item}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+          <div className="asiwin-compat-item">
+            <h3 className="asiwin-compat-heading asiwin-compat-limits">
+              {copy.limitations}
+            </h3>
+            <ul className="asiwin-list asiwin-list-limits">
+              {copy.limitationsList.map((item) => (
+                <li key={item}>
+                  <Minus size={17} aria-hidden="true" />
+                  <span>{item}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
         </div>
       </section>
 
       <section
-        className="asiwin-installer"
-        aria-labelledby="asiwin-installer-title"
+        className="asiwin-installer asiwin-source"
+        aria-labelledby="asiwin-source-title"
       >
         <div className="asiwin-package">
           <img src={asiwinIcon} width={66} height={66} alt="" />
-          <h2 id="asiwin-installer-title">{copy.installer}</h2>
-          <p className="asiwin-package-version">
-            {installer.version} · DMG · {size}
-          </p>
-          <InstallerDownload label={copy.download} />
-          <p className="asiwin-signature">{copy.signing}</p>
-          <details className="asiwin-checksum">
-            <summary>SHA-256</summary>
-            <code>{installer.sha256}</code>
-          </details>
+          <h2 id="asiwin-source-title">{copy.sourceTitle}</h2>
+          <p className="asiwin-source-intro">{copy.sourceIntro}</p>
+          <RepositoryLink label={copy.repository} />
         </div>
         <div className="asiwin-setup">
-          <h3>{copy.setupTitle}</h3>
-          <p>{copy.installIntro}</p>
-          <ol>
-            {copy.installSteps.map((step) => (
-              <li key={step}>{step}</li>
+          <dl className="asiwin-facts">
+            {copy.sourceFacts.map(({ label, value }) => (
+              <div key={label}>
+                <dt>{label}</dt>
+                <dd>{value}</dd>
+              </div>
             ))}
-          </ol>
-          <a className="asiwin-inline-link" href={windowsImageUrl}>
-            {copy.windowsImage}
-          </a>
+          </dl>
         </div>
       </section>
 
       <section className="asiwin-section" aria-labelledby="asiwin-technical">
-        <h2 id="asiwin-technical">{copy.technical}</h2>
+        <h2 id="asiwin-technical">{copy.detailsTitle}</h2>
+        <p className="asiwin-section-lead">{copy.detailsLead}</p>
         <details className="asiwin-disclosure">
-          <summary>{technical.layersHeading}</summary>
+          <summary>
+            <span>{technical.layersHeading}</span>
+            <ChevronDown size={18} aria-hidden="true" />
+          </summary>
           <div className="asiwin-layers">
             {technical.layers.map((layer) => (
               <div key={layer.tag}>
@@ -189,7 +173,10 @@ export function AsiWinPage() {
           </div>
         </details>
         <details className="asiwin-disclosure">
-          <summary>{technical.matrixHeading}</summary>
+          <summary>
+            <span>{technical.matrixHeading}</span>
+            <ChevronDown size={18} aria-hidden="true" />
+          </summary>
           <div
             className="asiwin-table-wrap"
             tabIndex={0}
@@ -219,7 +206,10 @@ export function AsiWinPage() {
           </div>
         </details>
         <details className="asiwin-disclosure">
-          <summary>{technical.socHeading}</summary>
+          <summary>
+            <span>{technical.socHeading}</span>
+            <ChevronDown size={18} aria-hidden="true" />
+          </summary>
           <dl className="specs">
             {technical.socRows.map(({ label, value }) => (
               <div key={label}>
@@ -230,7 +220,10 @@ export function AsiWinPage() {
           </dl>
         </details>
         <details className="asiwin-disclosure">
-          <summary>{technical.limitsHeading}</summary>
+          <summary>
+            <span>{technical.limitsHeading}</span>
+            <ChevronDown size={18} aria-hidden="true" />
+          </summary>
           <div className="asiwin-faq">
             {technical.limits.map(({ q, a }) => (
               <div key={q}>

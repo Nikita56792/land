@@ -334,6 +334,40 @@ export const updates: PortUpdate[] = [
     ],
   },
   {
+    slug: 'asiwin-m2-m4-bringup',
+    href: '#asiwin',
+    subjectLabel: 'AsiWin',
+    kind: 'Wave 11–13 · M4 / M2',
+    tag: 'ASIWIN',
+    date: '2026-12-16',
+    title: 'AsiWin (Wave 11–13) — нативная Windows 11 ARM64 на M4 и M2: 3D GPU, NPU, EL2-защита и FEAT_NV2',
+    summary: 'Состояние репозитория от 16 декабря (f107c09): нативная Windows 11 ARM64 на Apple M4 (Mac16,13 / T8132) и M2 (Mac14,2 / T8112) с холодным стартом UEFI за 14.5 с и 0 ошибками в Диспетчере устройств, 3D-графика AppleAgxWddm, NPU 38 TOPS, EL2-изоляция и live-загрузка FEAT_NV2. Исходный код под MIT без готового установщика.',
+    intro:
+      'По состоянию на 16 декабря 2026 года (коммит f107c09) стек AsiWin подтверждён в живой bare-metal загрузке нативной Windows 11 ARM64 на Apple M4 (Mac16,13 / T8132) и Apple M2 (Mac14,2 / T8112): тихая RELEASE-сборка UEFI проходит холодный старт за 14.5 с, а система завершает загрузку с 0 ошибками в Диспетчере устройств. Проект публикуется как открытый исходный код под лицензией MIT без готового установщика для скачивания.',
+    heroImage: './media/apps/asiwin-hero.webp',
+    sections: [
+      {
+        heading: 'Wave 11 на M4: 3D-графика AppleAgxWddm, NPU и периферия',
+        body: 'В рамках Wave 11 на физическом Apple M4 (Mac16,13 / T8132) доведён графический и периферийный стек. 3D-драйвер AppleAgxWddm 0.1.895.14 работает вместе с Vulkan 1.4 Honeykrisp, нативными слоями AuroraD3D11 и AuroraD3D12 (ARM64X), DirectScanout/MPO3, в 66× более быстрой отправкой команд на GPU и настройкой VRAM под Pure-UMA. Подключены MCDM-драйвер нейропроцессора AppleAne 2.0.7.2 (38 TOPS), живая полноцветная HD/12MP камера (AppleIsp 1.0.0.22), запись с 3-микрофонного массива AOP (AppleAudio 1.0.0.33), подсветка клавиатуры FPWM1 (AppleInput 1.0.0.19 + AsiKbdBacklight), а также управление частотами CPPC v3 и чистое отключение питания через PMU (ApplePower 1.0.0.27).',
+      },
+      {
+        heading: 'Wave 12–13: EL2-безопасность и вложенная виртуализация FEAT_NV2',
+        body: 'Wave 12 усиливает изоляцию на уровне гипервизора EL2: LBA-фаервол ANS2 аппаратно отделяет разделы macOS APFS, Recovery и GPT от гостевой Windows, добавлены 64 MiB AEAD Vault, блокировка DART DMA и 16 KiB W^X, программный fTPM 2.0 с Secure Boot и аутентифицированным NVRAM, чёрный ящик RAMOOPS и откат A/B с проверкой подписей Ed25519. В Wave 13 на реальном Apple M4 выполнена живая загрузка движка вложенной виртуализации FEAT_NV2 для работы Hyper-V и WSL2.',
+      },
+      {
+        heading: 'Открытый репозиторий MIT и оставшиеся ограничения',
+        body: 'Готового установщика для скачивания пока нет — на текущем этапе доступна только кодовая база с открытым исходным кодом под лицензией MIT в репозитории github.com/Nikita56792/asiwin. Среди открытых задач остаются официальная WHQL-подпись драйверов (необходимая для античитов и HVCI), вывод изображения через внешний DisplayPort / USB4, а также аппаратный bring-up семейств Apple M4 Max/Pro и M3.',
+      },
+    ],
+    changelog: [
+      'Ревизия от 16 декабря (f107c09): живая bare-metal Windows 11 ARM64 на Apple M4 (Mac16,13 / T8132) и M2 (Mac14,2 / T8112) — холодный старт тихой RELEASE-сборки UEFI за 14.5 с, 0 ошибок в Диспетчере устройств',
+      'Wave 11 (GPU и NPU на M4): 3D AppleAgxWddm 0.1.895.14, Vulkan 1.4 Honeykrisp, нативные AuroraD3D11 и AuroraD3D12 ARM64X, DirectScanout/MPO3, 66× ускорение GPU submit, настройка VRAM Pure-UMA, MCDM NPU AppleAne 2.0.7.2 (38 TOPS)',
+      'Wave 11 (периферия и питание): полноцветная HD/12MP камера AppleIsp 1.0.0.22, 3-микрофонный захват AOP AppleAudio 1.0.0.33, подсветка клавиатуры FPWM1 (AppleInput 1.0.0.19 + AsiKbdBacklight), CPPC v3 и чистое выключение PMU (ApplePower 1.0.0.27)',
+      'Wave 12 (EL2-защита): ANS2 LBA-фаервол для изоляции macOS APFS/Recovery/GPT, 64 MiB AEAD Vault, DART DMA lockdown и 16 KiB W^X, fTPM 2.0 + Secure Boot + Auth NVRAM, RAMOOPS blackbox и A/B-откат Ed25519',
+      'Wave 13 и статус: живая загрузка движка FEAT_NV2 на M4 для Hyper-V/WSL2; готового установщика нет — только открытый MIT-репозиторий github.com/Nikita56792/asiwin; в работе WHQL-подпись (античиты/HVCI), внешний DP/USB4, bring-up M4 Max/Pro и M3',
+    ],
+  },
+  {
     slug: 'kraken-epidaurus-m4-benchmarks',
     href: '#apps/kraken',
     subjectLabel: 'Kraken & Epidaurus',

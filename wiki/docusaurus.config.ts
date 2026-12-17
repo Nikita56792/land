@@ -61,7 +61,6 @@ const config: Config = {
         docs: {
           routeBasePath: '/',
           sidebarPath: './sidebars.ts',
-          exclude: ['macwin/**'],
           showLastUpdateTime: false,
           showLastUpdateAuthor: false,
         },
@@ -113,6 +112,11 @@ const config: Config = {
           value: `<a class="navbar__link" href="/#apps">${english ? 'Mac apps' : 'Приложения Mac'}</a>`,
         },
         {
+          type: 'html',
+          position: 'left',
+          value: '<a class="navbar__link" href="/#asiwin">AsiWin</a>',
+        },
+        {
           type: 'docSidebar',
           sidebarId: 'docsSidebar',
           position: 'left',
@@ -147,10 +151,11 @@ const config: Config = {
           ],
         },
         {
-          title: 'Приложения macOS',
+          title: 'Приложения macOS и AsiWin',
           items: [
             {label: 'Epidaurus', to: '/mac/epidaurus/'},
             {label: 'Kraken', to: '/mac/kraken/'},
+            {label: 'AsiWin (Windows 11 ARM64)', to: '/macwin/architecture/'},
           ],
         },
         {

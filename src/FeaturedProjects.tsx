@@ -1,22 +1,36 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { AppWindowMac, Gamepad2 } from "lucide-react";
+import { ASIWIN_PRESENTATION } from "./data/asiwin-page";
 import { useI18n } from "./i18n";
 
-const topics = ["Wii U", "Mac"] as const;
+const asiwinIcon = new URL(
+  "./assets/asiwin/asiwin-icon.svg",
+  import.meta.url,
+).href;
+const asiwinArt = new URL(
+  "./assets/asiwin/insider-blue.webp",
+  import.meta.url,
+).href;
+
+const topics = ["Wii U", "Mac", "AsiWin"] as const;
 const ports = ["buckshot", "minecraft", "slime", "acnh"] as const;
 const apps = ["epidaurus", "kraken"] as const;
-// Alternate topics each turn, advancing both collections independently.
+const rounds = ports.length;
+// Alternate topics each turn, advancing each collection independently.
 const rotation = Array.from(
-  { length: ports.length },
-  (_, round) => [
-    ports[round % ports.length],
-    apps[round % apps.length],
-  ],
+  { length: rounds },
+  (_, round) =>
+    [
+      ports[round % ports.length],
+      apps[round % apps.length],
+      "asiwin",
+    ] as const,
 ).flat();
 const intervalMs = 14_000;
 
 export function FeaturedProjects() {
-  const { t, portNote, appNote } = useI18n();
+  const { locale, t, portNote, appNote } = useI18n();
+  const asiwin = ASIWIN_PRESENTATION[locale];
   const [index, setIndex] = useState(0);
   const [keyboardFocus, setKeyboardFocus] = useState(false);
   const [visible, setVisible] = useState(!document.hidden);
@@ -76,6 +90,15 @@ export function FeaturedProjects() {
     acnh: { ...port("acnh", "Animal Crossing", "New Horizons"), image: "./media/art/acnh-cover.webp" },
     epidaurus: app("epidaurus", "Epidaurus", "epidaurus-icon.png"),
     kraken: app("kraken", "Kraken", "kraken-disk-map.png"),
+    asiwin: {
+      title: "AsiWin",
+      subtitle: "",
+      note: asiwin.homeLead,
+      label: asiwin.title,
+      action: asiwin.project,
+      href: "#asiwin",
+      image: asiwinArt,
+    },
   };
   const id = rotation[index];
   const project = projects[id];
@@ -112,6 +135,8 @@ export function FeaturedProjects() {
             <div className="overline">
               {item.href.startsWith("#games/") ? (
                 <Gamepad2 size={18} />
+              ) : item.href === "#asiwin" ? (
+                <img src={asiwinIcon} width={18} height={18} alt="" />
               ) : (
                 <AppWindowMac size={18} />
               )}
