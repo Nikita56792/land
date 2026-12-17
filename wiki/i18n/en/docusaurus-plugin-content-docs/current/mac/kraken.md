@@ -3,7 +3,7 @@ id: kraken
 title: "Kraken (KrakenFS): Transparent Compression, BLAKE3 Deduplication, and Tier 1–3 Storage"
 sidebar_label: "Kraken (FS & Compression)"
 sidebar_position: 2
-description: "Architectural overview of Kraken v0.4.0 for Apple Silicon macOS: three-tier model (APFS / NFSv3 loopback / kext), CDC + LZ4/Zstd + BLAKE3, 14–20 GB/s throughput, and integrity guarantees."
+description: "Architectural overview of Kraken v0.4.0 (Open Core) for Apple Silicon macOS: three-tier model (APFS / NFSv3 loopback / BSD KrakenFS.kext build 13), CDC + LZ4/Zstd + BLAKE3, 14–20 GB/s throughput, and integrity guarantees."
 ---
 
 # Kraken (KrakenFS): Compressed and Deduplicated Storage Architecture
@@ -12,12 +12,14 @@ description: "Architectural overview of Kraken v0.4.0 for Apple Silicon macOS: t
 
 | Parameter | Value |
 |---|---|
-| Version | `0.4.0` |
-| Target Platform | macOS (Apple Silicon; benchmark host: M4 Max 12P+4E, 48 GB RAM, 1 TB AP1024Z SSD, macOS 26.6.2 / 27.0) |
-| Source Code | `github.com/Nikita56792/kraken` |
-| Storage Core | `kraken-core` (Rust, edition 2024: `redb 4.2`, `blake3 1.8`, `fastcdc 5.0`, `zstd 0.14`, `lz4_flex 0.14`, `reed-solomon-simd 3.1`, `quick_cache 0.7`, `jpegxl-sys`) |
-| Virtual Volume Frontends | `nfs/kraken-nfs` (NFSv3 loopback and KrakenFS protocol), `kext/` (`com.kraken.filesystems.krakenfs`, arm64e), `fuse/kraken_fuse` & `fuse/kraken_ll` (read-only macFUSE fallback) |
-| User Interface | `app/Kraken.app` (menu bar, Statistics, Disk Map, Free Up Space with **Fast Compress (APFS)**, Preferences with **Fast unpack (NFS)** and **Mount at Mac startup (before login)**) and `kraken` CLI |
+| Version | `0.4.0` (Open Core, Dec 17, 2026 build) |
+| Target Platform | macOS 14.0+ (`minos 14.0` across all binaries, Apple Silicon; benchmark host: M4 Max 12P+4E, 48 GB RAM, 1 TB AP1024Z SSD, macOS 26.6.2 / 27.0) |
+| Licensing Model | **Open Core**: open-source core and NFS (`Apache-2.0`), kernel module `KrakenFS.kext` build 13 (`BSD-3-Clause` / `BSD-2-Clause`), desktop layer `Kraken.app` + `.pkg` (proprietary `LICENSE-COMMERCIAL.txt`); `0` GPL / LGPL / AGPL / APSL dependencies |
+| Source Code (Core) | [`github.com/Nikita56792/kraken`](https://github.com/Nikita56792/kraken) (`LICENSE`, `NOTICE`, `CONTRIBUTING.md`) |
+| Storage Core | `kraken-core` (Rust, edition 2024: `redb 4.2`, `blake3 1.8`, `fastcdc 5.0`, `zstd 0.14`, `lz4_flex 0.14`, `reed-solomon-simd 3.1`, `quick_cache 0.7`, `jxl-codec-sys 0.2.1` + `libjxl 0.13.0`) |
+| Virtual Volume Frontends | `nfs/kraken-nfs` (NFSv3 loopback and KrakenFS protocol), `kext/` (`com.kraken.filesystems.krakenfs`, `KrakenFS.kext` **build 13** + `mount_krakenfs`, `arm64e`, 100% BSD over public macOS KPIs) |
+| User Interface | Proprietary `Kraken.app` (menu bar, Statistics, Disk Map, Free Up Space with **Fast Compress (APFS)**, Finder Service, Preferences with **Fast unpack (NFS)** and **Mount at Mac startup (before login)**, Setup Wizard) and open-source `kraken` CLI |
+| Installer Package | `Kraken-0.4.0.pkg` — **`10.2 MB`** (`10,743,471 B`, `minos 14.0`, `codesign --verify --deep --strict`, SHA-256 `d2982975...`) |
 
 Kraken's engineering goal is to substantially reduce the footprint of applications, assets, datasets, and source trees on a Mac's internal SSD without requiring users to disable System Integrity Protection (SIP), while remaining fully transparent to macOS and applications: native Finder support, memory-mapped I/O (`mmap`), binary execution (`exec`, `dlopen`), code-signature verification (`codesign --verify --deep --strict`), and APFS naming semantics (case-insensitive, case-preserving lookup with Unicode normalization via the `FOLDED` table).
 
@@ -31,9 +33,27 @@ These constraints motivate a three-tier architecture where each workload and use
 
 ---
 
+## Open Core and License Cleanliness
+
+Starting with the **December 17, 2026** `0.4.0` Open Core release, Kraken enforces a strict licensing boundary between its open-source storage/filesystem stack and the proprietary desktop application, built over a **100% permissive third-party dependency tree** (zero GPL, LGPL, AGPL, or APSL code anywhere in the repository or installer package):
+
+| Layer & Components | License | Scope & Legal Boundary |
+|---|---|---|
+| **Open-Source Core & Transport** (`core/` `kraken-core` + `kraken` CLI, `nfs/` `kraken-nfs`, `bench/`, `docs/`) | **`Apache-2.0`** | Public repository [`Nikita56792/kraken`](https://github.com/Nikita56792/kraken); ships with `LICENSE`, `NOTICE`, and `CONTRIBUTING.md`. |
+| **Kernel Extension** (`kext/` — `KrakenFS.kext` **build 13** + `mount_krakenfs`) | **`BSD-3-Clause` / `BSD-2-Clause`** (100% BSD) | Clean-room reimplementation of `fuse_locking.c` and `fuse_nodehash.{h,c}` strictly over public macOS KPIs (`246/246` KPI checks); zero `APSL-2.0`, zero Apple DTS, zero `libfuse`. |
+| **Desktop Layer & Installer** (`Kraken.app`: menu bar, Disk Map, Free Up Space, Finder Service, Preferences, Setup Wizard + `Kraken-0.4.0.pkg`) | **Proprietary / Commercial** (`All Rights Reserved`) | `LICENSE-COMMERCIAL.txt` bundled in `Kraken.app/Contents/Resources/` alongside `LICENSE`, `NOTICE`, and `THIRD_PARTY_NOTICES.txt`. Official binary builds on Parhelio are free for personal use; commercial and App Store rights are reserved by the author. |
+
+Key third-party and packaging cleanups completed in this release:
+
+- **Zero-GPL JPEG XL stack:** Replaced the GPL `jpegxl-sys` binding with **`jxl-codec-sys 0.2.1`** + **`libjxl 0.13.0`** (`(MIT OR Apache-2.0) AND BSD-3-Clause AND MIT` + Google Patents Grant).
+- **Removal of legacy LGPL macFUSE code:** Removed the legacy LGPL `fuse/` (`kraken_fuse` / `kraken_ll`) macFUSE prototype from the repository and build pipeline.
+- **Verified `.pkg` artifact and notices:** Rebuilt `Kraken-0.4.0.pkg` (`10.2 MB`, exact size `10,743,471 B`, SHA-256 `d2982975e9ae428b0b2bfce64d21ec7cad8deeaf1903fbaf677b51ef092562e4`) with `minos 14.0` across all binaries, verified via `codesign --verify --deep --strict`, bundling the 60 KB `THIRD_PARTY_NOTICES.txt` alongside `LICENSE`, `NOTICE`, and `LICENSE-COMMERCIAL.txt` in `Kraken.app/Contents/Resources/`.
+
+---
+
 ## Three-Tier Storage Architecture (Tier 1–3)
 
-| Parameter | Tier 1 (`kraken fast` / `apfs-optimize` / `service`) | Tier 2 / 3 Compatibility (NFSv3 loopback) | Tier 3 Kernel (`KrakenFS` kext build 12) |
+| Parameter | Tier 1 (`kraken fast` / `apfs-optimize` / `service`) | Tier 2 / 3 Compatibility (NFSv3 loopback) | Tier 3 Kernel (`KrakenFS` kext build 13) |
 |---|---|---|---|
 | Operating Environment | Standard APFS volume (`decmpfs` + `clonefile`, GUI **Fast Compress (APFS)**) | Virtual volume `~/Kraken Disk` (`127.0.0.1` NFSv3) | Local `krakenfs` volume (`/dev/krakenfs0…63`) |
 | SIP Requirement | Full SIP enabled | Full SIP enabled | Partially reduced (`csrutil enable --without kext`) |
@@ -41,10 +61,10 @@ These constraints motivate a three-tier architecture where each workload and use
 | Local Shadow Cache | Not needed (native APFS) | `fast-unpack` (`<store>/fast-cache/`, default `on` in NFS, up to 2 GiB, `pread(2)` for hot binaries and assets) | Not needed (native page cache + kext) |
 | Deduplication | Whole-file (`clonefile`) | FastCDC 64 KiB chunks + BLAKE3 | FastCDC 64 KiB chunks + BLAKE3 |
 | Extended Attributes | Native APFS | AppleDouble sidecar files (`._*`) | Native (`native_xattr`, resource fork) |
-| `clonefile` / `renamex_np` | Native APFS | No | Yes (kext build 12) |
+| `clonefile` / `renamex_np` | Native APFS | No | Yes (kext build 13) |
 | Cold Read (large compressible) | 4.4 GB/s (1 thread), **14.0 GB/s** (4 threads) | 3.7–6.5 GB/s (readahead 32–128) | **6.4–6.7 GB/s** (1 thread), **9.7 GB/s** (3 threads) |
 | Write (large compressible) | Kernel decompresses file on write | 1.0–1.3 GB/s (with live compression) | Up to **8.9 GB/s** async; **2.35 GB/s** sustained with `fsync` |
-| Small Files (write / copy) | Native APFS | 8.5–21× slower than APFS (20–37 RPCs/file) | ~2–3× slower than APFS (`ditto /Applications/Utilities`, 3,026 items: `~1.36 s` vs `0.45 s` APFS; kernel→daemon requests dropped from `70,881` [build 7] / `44,624` [build 10] to `~19,800–20,000` [builds 11–12]) |
+| Small Files (write / copy) | Native APFS | 8.5–21× slower than APFS (20–37 RPCs/file) | ~2–3× slower than APFS (`ditto /Applications/Utilities`, 3,026 items: `~1.36 s` vs `0.45 s` APFS; kernel→daemon requests dropped from `70,881` [build 7] / `44,624` [build 10] to `~19,800–20,000` [builds 11–13]) |
 
 ### Tier 1: Native APFS Optimizer (`decmpfs` + `clonefile`)
 
@@ -78,12 +98,13 @@ To mount Kraken Disk before login so Free Up Space symlinks work immediately on 
 
 ### Tier 3: Optional `KrakenFS` kext
 
-With partially reduced SIP (`csrutil enable --without kext`), the installer loads the custom `com.kraken.filesystems.krakenfs` kext — an `arm64e` port of open-source `osxfuse 3.8.3` with all private kernel struct accesses replaced by public KPIs, the sub-block `pagein` bug fixed, and maximum request sizes raised up to 16 MiB (default 8 MiB).
+With partially reduced SIP (`csrutil enable --without kext`), the installer loads the custom `com.kraken.filesystems.krakenfs` kext (**build 13**, 100% `BSD-3-Clause` / `BSD-2-Clause`) — an `arm64e` kernel transport built strictly over public macOS KPIs (`246/246` KPI checks), with all private kernel struct accesses eliminated, the sub-block `pagein` bug fixed, maximum request sizes raised up to 16 MiB (default 8 MiB), and zero APSL-2.0, Apple DTS, or `libfuse` code.
 
-All compression, deduplication, and metadata logic intentionally stays in the user-space daemon `kraken-nfs --frontend kfs`: the kernel module acts purely as a stable page-cached transport, enabling storage engine updates without reboots and minimizing kernel-panic surface. **Kext builds 11–12** (live on macOS 27 / `arm64e`) build on build 10's asynchronous writes (`kfs_async_writes`, up to 8 in-flight writes with deferred error reporting on `fsync`/`close`), native xattrs (947,263 `._*` sidecar files migrated on a production disk with zero errors), instant `clonefile`, and atomic `renamex_np` (`RENAME_SWAP`/`RENAME_EXCL`):
+All compression, deduplication, and metadata logic intentionally stays in the user-space daemon `kraken-nfs --frontend kfs`: the kernel module acts purely as a stable page-cached transport, enabling storage engine updates without reboots and minimizing kernel-panic surface. **Kext builds 11–13** (current release ships **build 13**; the 85-day production run through Dec 10 ran on **build 12** on macOS 27 / `arm64e`) build on build 10's asynchronous writes (`kfs_async_writes`, up to 8 in-flight writes with deferred error reporting on `fsync`/`close`), native xattrs (947,263 `._*` sidecar files migrated on a production disk with zero errors), instant `clonefile`, and atomic `renamex_np` (`RENAME_SWAP`/`RENAME_EXCL`):
 
 - **Build 11:** Adds `attr-reply` (`counters.attr_replies`) and `complete-dirs` (`counters.dir_absent_hits`, up to 32 MiB/mount and 2,048 keys/dir), cutting kernel→daemon requests on `ditto /Applications/Utilities` (3,026 items) from `70,881` (build 7) and `44,624` (build 10) down to `~19,800–20,000` (`~1.36 s` vs `0.45 s` on APFS).
-- **Build 12:** Adds shared per-node read locks (`FUSEFS_SHARED_LOCK`), a per-vnode negative cache for 5 hot macOS xattrs (`com.apple.macl`, `FinderInfo`, `quarantine`, `ResourceFork`, `decmpfs`; `counters.xattr_neg_hits`), drops the biglock across `uiomove()`, pins handles across `readdir`, fixes `VFS_RENAME_SWAP` in `complete-dirs`, and adds `off_t` overflow guards.
+- **Build 12:** Adds shared per-node read locks (`FUSEFS_SHARED_LOCK`), a per-vnode negative cache for 5 hot macOS xattrs (`com.apple.macl`, `FinderInfo`, `quarantine`, `ResourceFork`, `decmpfs`; `counters.xattr_neg_hits`), drops the biglock across `uiomove()`, pins handles across `readdir`, fixes `VFS_RENAME_SWAP` in `complete-dirs`, and adds `off_t` overflow guards (used throughout the 85-day live production run through Dec 10).
+- **Build 13 (current release):** Clean-room reimplementation of `fuse_locking.c` and `fuse_nodehash.{h,c}` strictly over public macOS KPIs (`246/246` KPI checks passed), delivering a 100% BSD (`BSD-3-Clause` / `BSD-2-Clause`) kernel extension (`KrakenFS.kext` + `mount_krakenfs`) with zero APSL-2.0, zero Apple DTS, and zero `libfuse` code.
 
 For safe live upgrades, installer `postinstall` automatically stages `KrakenFS.kext` and `com.kraken.krakenfs.load.plist`, and stages updated `kraken` / `kraken-nfs` binaries into `~/Library/Application Support/Kraken/bin/<label>/` whenever an active kext volume is busy. The on-disk store format is identical to NFS mode: if the kext fails to load (for instance after a macOS update), the `kraken disk` supervisor automatically mounts the same store over NFS.
 
@@ -125,7 +146,7 @@ Random writes, mmap writebacks, and partial tails (shorter than a FastCDC bounda
 - **FastCDC 64 KiB** (16–256 KiB chunk range): keeps deduplication resilient to byte shifts (on a shifted tar archive, fixed blocks achieve 1.01× while CDC achieves 2.04×; on the Office suite, CDC-64K + zstd-3 achieves 4.41× versus 4.21× for fixed blocks with one-fourth the metadata overhead of CDC-16K).
 - **BLAKE3-256 and `xxh3`:** Cryptographic BLAKE3 (2.3–2.5 GB/s per core, ~28 GB/s across the CPU) serves as the chunk identifier for deduplication, eliminating collision risk. Every segment record carries a 64-byte `KRK1` header holding codec, lengths, full BLAKE3-id, and two `xxh3` checksums (~45 GB/s) covering the header and payload. Segments are fully self-describing: if the database is damaged, `kraken rebuild-index` reconstructs the index from segment data.
 - **Entropy filter and codecs:** Blocks with entropy at or above 7.8 bits/byte or compression savings under 3% (under 1% for media) are stored Raw to avoid read overhead. Small files (up to 4 KiB) are stored inline in `redb` with zstd dictionaries (auto-trained once 2,000+ small files accumulate, saving up to 28% space).
-- **Content-aware bit-exact transforms:** ARM64 BCJ filter for Mach-O `__TEXT` sections (+13–17% on code), FP16/BF16 byte-plane splitting for model weights, 2-bit nucleotide codec `Codec::Nuc` for FASTA (the T2T-CHM13 genome compresses **7.47×** with zstd-3 vs. 3.6× with `zip`), FLAC-class audio codec for WAV/AIFF (55% savings, ~0.5 GB/s per core decode), and optional lossless JPEG → JPEG XL transcoding (`libjxl --lossless_jpeg=1`, −20.4% with byte-exact reconstruction).
+- **Content-aware bit-exact transforms:** ARM64 BCJ filter for Mach-O `__TEXT` sections (+13–17% on code), FP16/BF16 byte-plane splitting for model weights, 2-bit nucleotide codec `Codec::Nuc` for FASTA (the T2T-CHM13 genome compresses **7.47×** with zstd-3 vs. 3.6× with `zip`), FLAC-class audio codec for WAV/AIFF (55% savings, ~0.5 GB/s per core decode), and optional lossless JPEG → JPEG XL transcoding (`jxl-codec-sys 0.2.1` + `libjxl 0.13.0`, `--lossless_jpeg=1`, −20.4% with byte-exact reconstruction).
 
 Resource profiles control only thread count, QoS, and `quick_cache` capacity — never the on-disk format (each chunk is self-tagged with its codec):
 
@@ -171,7 +192,7 @@ This yields Kraken's practical codec rule: `zstd` decompression speed is largely
 
 ### Verified Cold-Data Benchmark Summary (M4 Max)
 
-All cold runs evict pages via `msync(MS_INVALIDATE)` (verified at 0.0% resident via `mincore`) or read from a fresh APFS clone:
+All cold runs evict pages via `msync(MS_INVALIDATE)` (verified at 0.0% resident via `mincore`) or read from a fresh APFS clone. KrakenFS kext benchmarks and the 85-day production run through Dec 10 were recorded on `build 12`; the current Dec 17 release ships `build 13`:
 
 | Scenario & Tier | APFS (uncompressed) | Kraken | Compression Ratio |
 |---|---:|---:|---:|
@@ -205,7 +226,7 @@ Everyday application workload comparison using **VS Code 1.137** (1.52 GB, 2,784
 1. **Write ordering (I1–I8, W1–W5):** `redb` metadata and `Op::Append` intent-log entries never reference data not yet persisted in a segment; `F_BARRIERFSYNC` / `F_FULLFSYNC` precedes commit. `F_PUNCHHOLE` on hot files executes strictly after checkpoint sync.
 2. **End-to-end read verification:** Every read verifies the header `xxh3`, payload `xxh3`, and matching `BLAKE3-id`. Corrupted blocks cannot be returned to applications.
 3. **Reed–Solomon parity (`parity/*.par`):** Powered by `reed-solomon-simd 3.1.0` (GF(2¹⁶), ARM64 NEON, **23.2 GB/s** encoding). By default, `P = 1` parity stripe is generated per stripe group of `K = 256` 64 KiB stripes (+0.42% overhead), recovering any single corrupted 64 KiB stripe within a 16 MiB group. Reads hitting a corrupt block repair in memory on the fly; `kraken scrub --repair` validates reconstructed stripes against `xxh3` and every affected record against `BLAKE3` before writing repairs back to disk.
-4. **SSD exhaustion and `kill -9` protection:** Below ~1.75 GB free space, volume writes return `ENOSPC`; the store retains a 256 MiB `space-reserve` file that is released if an external process fills the SSD, ensuring deletes and segment compaction (`kraken compact`) always succeed. On `kill -9`, the supervisor restarts the server (~0.28 s for NFS without unmounting, ~0.5–1 s for KrakenFS) and replays the WAL with zero loss of `fsync`-acknowledged data (verified by `bench/kfs_kill9.sh`, `bench/kfs_async.sh`, `bench/kfs_full.sh`, `bench/kfs_caches.sh`, `214` tests in `core`, and `41` tests in `nfs` — 255 tests total).
+4. **SSD exhaustion and `kill -9` protection:** Below ~1.75 GB free space, volume writes return `ENOSPC`; the store retains a 256 MiB `space-reserve` file that is released if an external process fills the SSD, ensuring deletes and segment compaction (`kraken compact`) always succeed. On `kill -9`, the supervisor restarts the server (~0.28 s for NFS without unmounting, ~0.5–1 s for KrakenFS) and replays the WAL with zero loss of `fsync`-acknowledged data (verified by **`303`** automated tests with `0` failures, **`79/79`** crash/full-disk scenarios — `bench/kfs_kill9.sh`, `bench/kfs_async.sh`, `bench/kfs_full.sh`, `bench/kfs_caches.sh` — and **`246/246`** KPI checks; the 85-day continuous production run through Dec 10, 2026 ran on `build 12`, while the current release ships `build 13`).
 
 ### "Free Up Space" and Safe Symlink Relocation
 

@@ -36,13 +36,13 @@ export const ARTICLE_TRANSLATIONS: Record<
     },
     "kraken-epidaurus-m4-benchmarks": {
       title:
-        "Kraken 0.4.0 & Epidaurus 0.2.0 — M4 Max benchmarks, kext build 12, and new icon",
+        "Kraken 0.4.0 Open Core & Epidaurus 0.2.0 — kext build 13 (BSD), M4 Max benchmarks, and zero GPL",
       intro:
-        "Both native Apple Silicon Mac apps from Parhelio received December updates alongside a full hardware benchmark pass on a MacBook Pro with M4 Max.",
+        "Both native Apple Silicon Mac apps from Parhelio received December updates, including the December 17 Kraken 0.4.0 Open Core transition and a full hardware benchmark pass on a MacBook Pro with M4 Max.",
       sections: [
         {
-          heading: "Kraken 0.4.0: kext build 12, 85-day dogfooding, and 6.7 GB/s",
-          body: "Kraken-0.4.0.pkg (10.2 MB / 10,698,936 B) introduces a new graphite-and-silver layered storage vector icon, boot-daemon, and KrakenFS.kext build 12 (attr-reply, complete-dirs, shared read locks, xattr negative cache; STATFS 0.08–0.17 ms). On M4 Max, single-thread cold reads hit 6.4–6.7 GB/s over the kext and 3.7–4.7 GB/s over NFS with FastUnpack (2 GiB LRU), while APFS Fast Compress (LZBITMAP) reaches up to 14.0 GB/s multi-threaded. Across 85 days of continuous dogfooding, 469.17 GB compacted to 180.73 GB (2.60× honest total across 2,207,970 files: Office 4.41×, HEVC/ZIP 1.00–1.05×) with 0 errors on a full scrub of 3,928,136 chunks.",
+          heading: "Kraken 0.4.0 Open Core: kext build 13 (100% BSD), zero GPL, and 6.7 GB/s",
+          body: "The December 17 rebuild of Kraken-0.4.0.pkg (10.2 MB / 10,743,471 B, minos 14.0 across kraken, kraken-nfs, and Kraken.app, SHA-256 d2982975e9ae428b0b2bfce64d21ec7cad8deeaf1903fbaf677b51ef092562e4) transitions the release to an Open Core model: kraken-core, the kraken CLI, kraken-nfs, benchmarks, and docs are Apache-2.0; KrakenFS.kext build 13 + mount_krakenfs is 100% BSD (BSD-3-Clause / BSD-2-Clause, clean-room reimplemented fuse_locking.c and fuse_nodehash.{h,c} over public macOS KPIs, zero APSL-2.0 and zero libfuse); and the Kraken.app desktop GUI (menu-bar app, Disk Map, Free Up Space, Finder Service, Preferences, Setup Wizard) plus installer are proprietary (LICENSE-COMMERCIAL.txt alongside LICENSE, NOTICE, and THIRD_PARTY_NOTICES.txt; free official binary builds for personal use via Parhelio). The third-party stack is 100% permissive (zero GPL/LGPL/AGPL/APSL): lossless JPEG → JPEG XL now uses libjxl 0.13.0 via jxl-codec-sys (BSD-3-Clause + Google Patents Grant, replacing GPL jpegxl-sys), and the legacy fuse/ (macFUSE/LGPL) prototype has been removed. Verification covers 303 automated tests (0 failures), 79/79 crash/full-disk scenarios, and 246/246 KPI checks. On M4 Max, single-thread cold reads hit 6.4–6.7 GB/s over the kext (STATFS 0.08–0.17 ms) and 3.7–4.7 GB/s over NFS with FastUnpack (2 GiB LRU), while APFS Fast Compress (LZBITMAP) reaches up to 14.0 GB/s multi-threaded. Across 85 days of live production dogfooding (logs through Dec 10 on build 12), 469.17 GB compacted to 180.73 GB (2.60× across 2,207,970 files: Office 4.41×, HEVC/ZIP 1.00–1.05×) with 0 lost/corrupted files and 0 errors on a full scrub of 3,928,136 chunks.",
         },
         {
           heading: "Epidaurus 0.2.0: Metal Dolby Vision Profile 5, zero-GPL FFmpeg 9.0.2, and M4 Max benchmarks",
@@ -50,9 +50,10 @@ export const ARTICLE_TRANSLATIONS: Record<
         },
       ],
       changelog: [
-        "Kraken-0.4.0.pkg (10.2 MB / 10,698,936 B): new graphite/silver layered storage vector icon and boot-daemon",
-        "KrakenFS.kext build 12 on M4 Max: 6.4–6.7 GB/s cold read (STATFS 0.08–0.17 ms), NFS + FastUnpack 2 GiB LRU 3.7–4.7 GB/s, APFS Fast Compress LZBITMAP up to 14.0 GB/s",
-        "85 days Kraken dogfooding: 469.17 → 180.73 GB (2.60×, 2,207,970 files, Office 4.41×, HEVC/ZIP 1.00–1.05×), 0 scrub errors across 3,928,136 chunks",
+        "Kraken-0.4.0.pkg (Dec 17, 10.2 MB / 10,743,471 B, minos 14.0, SHA-256 d2982975e9ae428b0b2bfce64d21ec7cad8deeaf1903fbaf677b51ef092562e4): Open Core model — core/CLI/NFS (Apache-2.0), KrakenFS.kext build 13 (100% BSD), proprietary Kraken.app GUI (LICENSE-COMMERCIAL.txt; free official builds for personal use)",
+        "100% permissive stack (zero GPL/LGPL/AGPL/APSL): clean-room fuse_locking.c and fuse_nodehash.{h,c} over public macOS KPIs (zero APSL/libfuse), libjxl 0.13.0 via jxl-codec-sys (BSD-3-Clause replacing GPL jpegxl-sys), legacy fuse/ (macFUSE/LGPL) prototype removed",
+        "Verification & M4 Max: 303 automated tests (0 failures), 79/79 crash/full-disk scenarios, 246/246 KPI checks; kext cold read 6.4–6.7 GB/s (STATFS 0.08–0.17 ms), NFS + FastUnpack 2 GiB LRU 3.7–4.7 GB/s, APFS Fast Compress LZBITMAP up to 14.0 GB/s",
+        "85 days Kraken production run (logs through Dec 10 on build 12): 469.17 → 180.73 GB (2.60×, 2,207,970 files, Office 4.41×, HEVC/ZIP 1.00–1.05×), 0 lost/corrupted files and 0 scrub errors across 3,928,136 chunks",
         "Epidaurus-0.2.0.dmg (26.9 MB / 28,236,673 B, ~18.2K LOC, 103/103 tests, LGPL FFmpeg 9.0.2 with 0 GPL dylibs): Dolby Vision Profile 5 (Metal IPTPQc2), 4K HEVC 473.8 fps, 4K AV1 418.1 fps (dav1d 216.7 fps), 4K60 VVC 167 fps, 0.0 ms A/V drift, 4 ms CoreAudio, 1–4 ms core seek, 16-obj Atmos + HTDemucs (~7.3×)",
       ],
     },
@@ -149,13 +150,13 @@ export const ARTICLE_TRANSLATIONS: Record<
     },
     "kraken-epidaurus-m4-benchmarks": {
       title:
-        "Kraken 0.4.0 & Epidaurus 0.2.0 — M4-Max-Benchmarks, kext Build 12 und neues Icon",
+        "Kraken 0.4.0 Open Core & Epidaurus 0.2.0 — kext Build 13 (BSD), M4-Max-Benchmarks und 0 GPL",
       intro:
-        "Beide nativen Apple-Silicon-Mac-Apps von Parhelio erhielten Dezember-Updates samt vollständigen Hardware-Messungen auf einem MacBook Pro mit M4 Max.",
+        "Beide nativen Apple-Silicon-Mac-Apps von Parhelio erhielten Dezember-Updates, darunter die Umstellung von Kraken 0.4.0 auf Open Core am 17. Dezember samt vollständigen Hardware-Messungen auf einem MacBook Pro mit M4 Max.",
       sections: [
         {
-          heading: "Kraken 0.4.0: kext Build 12, 85 Tage Dogfooding und 6,7 GB/s",
-          body: "Kraken-0.4.0.pkg (10,2 MB / 10.698.936 B) bringt ein neues graphit-silbernes Vektor-Icon für Speicherebenen, boot-daemon und KrakenFS.kext Build 12 (attr-reply, complete-dirs, geteilte Lese-Locks, xattr-Negative-Cache; STATFS 0,08–0,17 ms). Auf dem M4 Max erreicht der Single-Thread-Cold-Read 6,4–6,7 GB/s über den kext und 3,7–4,7 GB/s per NFS mit FastUnpack (2 GiB LRU), während APFS Fast Compress (LZBITMAP) bis zu 14,0 GB/s im Multithreading liefert. Über 85 Tage Dauereinsatz schrumpften 469,17 GB auf 180,73 GB (ehrliche 2,60× bei 2.207.970 Dateien: Office 4,41×, HEVC/ZIP 1,00–1,05×) mit 0 Fehlern beim vollen Scrub über 3.928.136 Chunks.",
+          heading: "Kraken 0.4.0 Open Core: kext Build 13 (100 % BSD), 0 GPL und 6,7 GB/s",
+          body: "Der Neubau von Kraken-0.4.0.pkg vom 17. Dezember (10,2 MB / 10.743.471 B, minos 14.0 für kraken, kraken-nfs und Kraken.app, SHA-256 d2982975e9ae428b0b2bfce64d21ec7cad8deeaf1903fbaf677b51ef092562e4) stellt das Release auf Open Core um: kraken-core, CLI kraken, kraken-nfs, Benchmarks und Dokumentation stehen unter Apache-2.0; KrakenFS.kext Build 13 + mount_krakenfs ist zu 100 % BSD (BSD-3-Clause / BSD-2-Clause, Clean-Room-Neuimplementierung von fuse_locking.c und fuse_nodehash.{h,c} über öffentliche macOS-KPIs, 0 APSL-2.0 und 0 libfuse); die Desktop-GUI Kraken.app (Menüleisten-App, Disk Map, Free Up Space, Finder Service, Preferences, Setup Wizard) und der Installer sind proprietär (LICENSE-COMMERCIAL.txt neben LICENSE, NOTICE und THIRD_PARTY_NOTICES.txt; kostenlose offizielle Builds für den persönlichen Gebrauch über Parhelio). Der Drittanbieter-Stack ist zu 100 % permissiv (0 GPL/LGPL/AGPL/APSL): Verlustfreies JPEG → JPEG XL nutzt nun libjxl 0.13.0 über jxl-codec-sys (BSD-3-Clause + Google Patents Grant statt GPL jpegxl-sys), und der alte Prototyp fuse/ (macFUSE/LGPL) wurde entfernt. Die Verifikation umfasst 303 automatisierte Tests (0 Fehler), 79/79 Absturz-/Volllauf-Szenarien und 246/246 KPI-Prüfungen. Auf dem M4 Max erreicht der Single-Thread-Cold-Read 6,4–6,7 GB/s über den kext (STATFS 0,08–0,17 ms) und 3,7–4,7 GB/s per NFS mit FastUnpack (2 GiB LRU), während APFS Fast Compress (LZBITMAP) bis zu 14,0 GB/s im Multithreading liefert. Über 85 Tage produktiven Dauereinsatz (Logs bis 10. Dezember auf Build 12) schrumpften 469,17 GB auf 180,73 GB (2,60× bei 2.207.970 Dateien: Office 4,41×, HEVC/ZIP 1,00–1,05×) mit 0 verlorenen/beschädigten Dateien und 0 Fehlern beim vollen Scrub über 3.928.136 Chunks.",
         },
         {
           heading: "Epidaurus 0.2.0: Metal Dolby Vision Profile 5, sauberes LGPL-FFmpeg 9.0.2 und M4-Max-Werte",
@@ -163,9 +164,10 @@ export const ARTICLE_TRANSLATIONS: Record<
         },
       ],
       changelog: [
-        "Kraken-0.4.0.pkg (10,2 MB / 10.698.936 B): neues graphit-silbernes Vektor-Icon und boot-daemon",
-        "KrakenFS.kext Build 12 auf M4 Max: 6,4–6,7 GB/s Cold Read (STATFS 0,08–0,17 ms), NFS + FastUnpack 2 GiB LRU 3,7–4,7 GB/s, APFS Fast Compress LZBITMAP bis 14,0 GB/s",
-        "85 Tage Kraken-Dogfooding: 469,17 → 180,73 GB (2,60×, 2.207.970 Dateien, Office 4,41×, HEVC/ZIP 1,00–1,05×), 0 Scrub-Fehler bei 3.928.136 Chunks",
+        "Kraken-0.4.0.pkg (17. Dez., 10,2 MB / 10.743.471 B, minos 14.0, SHA-256 d2982975e9ae428b0b2bfce64d21ec7cad8deeaf1903fbaf677b51ef092562e4): Open-Core-Modell — Kern/CLI/NFS (Apache-2.0), KrakenFS.kext Build 13 (100 % BSD), proprietäre GUI Kraken.app (LICENSE-COMMERCIAL.txt; kostenlose offizielle Builds für den persönlichen Gebrauch)",
+        "100 % permissiver Stack (0 GPL/LGPL/AGPL/APSL): Clean-Room fuse_locking.c und fuse_nodehash.{h,c} über öffentliche macOS-KPIs (0 APSL/libfuse), libjxl 0.13.0 über jxl-codec-sys (BSD-3-Clause statt GPL jpegxl-sys), alter Prototyp fuse/ (macFUSE/LGPL) entfernt",
+        "Verifikation & M4 Max: 303 automatisierte Tests (0 Fehler), 79/79 Absturz-/Volllauf-Szenarien, 246/246 KPI-Prüfungen; kext Cold Read 6,4–6,7 GB/s (STATFS 0,08–0,17 ms), NFS + FastUnpack 2 GiB LRU 3,7–4,7 GB/s, APFS Fast Compress LZBITMAP bis 14,0 GB/s",
+        "85 Tage produktiver Kraken-Einsatz (Logs bis 10. Dez. auf Build 12): 469,17 → 180,73 GB (2,60×, 2.207.970 Dateien, Office 4,41×, HEVC/ZIP 1,00–1,05×), 0 verlorene Dateien und 0 Scrub-Fehler bei 3.928.136 Chunks",
         "Epidaurus-0.2.0.dmg (26,9 MB / 28.236.673 B, ~18,2K LOC, 103/103 Tests, LGPL-FFmpeg 9.0.2 mit 0 GPL-dylibs): Dolby Vision Profile 5 (Metal IPTPQc2), 4K HEVC 473,8 fps, 4K AV1 418,1 fps (dav1d 216,7 fps), 4K60 VVC 167 fps, 0,0 ms A/V-Drift, 4 ms CoreAudio, 1–4 ms Core-Seek, 16-Obj.-Atmos + HTDemucs (~7,3×)",
       ],
     },
@@ -262,13 +264,13 @@ export const ARTICLE_TRANSLATIONS: Record<
     },
     "kraken-epidaurus-m4-benchmarks": {
       title:
-        "Kraken 0.4.0 & Epidaurus 0.2.0 — mesures M4 Max, kext build 12 et nouvelle icône",
+        "Kraken 0.4.0 Open Core & Epidaurus 0.2.0 — kext build 13 (BSD), mesures M4 Max et 0 GPL",
       intro:
-        "Les deux applications Mac natives Apple Silicon de Parhelio reçoivent leurs mises à jour de décembre accompagnées d'une campagne complète de mesures sur MacBook Pro M4 Max.",
+        "Les deux applications Mac natives Apple Silicon de Parhelio reçoivent leurs mises à jour de décembre, dont le passage de Kraken 0.4.0 au modèle Open Core le 17 décembre et une campagne complète de mesures sur MacBook Pro M4 Max.",
       sections: [
         {
-          heading: "Kraken 0.4.0 : kext build 12, 85 jours de dogfooding et 6,7 Go/s",
-          body: "Kraken-0.4.0.pkg (10,2 Mo / 10 698 936 o) apporte une nouvelle icône vectorielle graphite/argent à couches de stockage, boot-daemon et KrakenFS.kext build 12 (attr-reply, complete-dirs, verrous de lecture partagés, cache négatif xattr ; STATFS 0,08–0,17 ms). Sur M4 Max, la lecture froide monothread atteint 6,4–6,7 Go/s via le kext et 3,7–4,7 Go/s via NFS avec FastUnpack (LRU 2 Gio), tandis que Fast Compress APFS (LZBITMAP) grimpe jusqu'à 14,0 Go/s en multithread. Sur 85 jours de dogfooding continu, 469,17 Go ont été réduits à 180,73 Go (ratio réel 2,60× sur 2 207 970 fichiers : Office 4,41×, HEVC/ZIP 1,00–1,05×) avec 0 erreur lors d'un scrub complet de 3 928 136 blocs.",
+          heading: "Kraken 0.4.0 Open Core : kext build 13 (100 % BSD), 0 GPL et 6,7 Go/s",
+          body: "La reconstruction du 17 décembre de Kraken-0.4.0.pkg (10,2 Mo / 10 743 471 o, minos 14.0 pour kraken, kraken-nfs et Kraken.app, SHA-256 d2982975e9ae428b0b2bfce64d21ec7cad8deeaf1903fbaf677b51ef092562e4) fait passer cette version en Open Core : kraken-core, la CLI kraken, kraken-nfs, les benchmarks et la documentation sont sous Apache-2.0 ; KrakenFS.kext build 13 + mount_krakenfs passe à 100 % BSD (BSD-3-Clause / BSD-2-Clause, réimplémentation clean-room de fuse_locking.c et fuse_nodehash.{h,c} sur les KPI publics de macOS, 0 APSL-2.0 et 0 libfuse) ; l'interface Kraken.app (barre des menus, Disk Map, Free Up Space, Finder Service, Preferences, Setup Wizard) et l'installeur relèvent d'une licence propriétaire (LICENSE-COMMERCIAL.txt aux côtés de LICENSE, NOTICE et THIRD_PARTY_NOTICES.txt ; binaires officiels gratuits pour usage personnel via Parhelio). La pile tierce est 100 % permissive (0 GPL/LGPL/AGPL/APSL) : la conversion sans perte JPEG → JPEG XL repose désormais sur libjxl 0.13.0 via jxl-codec-sys (BSD-3-Clause + Google Patents Grant, remplaçant jpegxl-sys GPL) et l'ancien prototype fuse/ (macFUSE/LGPL) est supprimé. La vérification couvre 303 tests automatisés (0 échec), 79/79 scénarios crash/disque plein et 246/246 contrôles KPI. Sur M4 Max, la lecture froide monothread atteint 6,4–6,7 Go/s via le kext (STATFS 0,08–0,17 ms) et 3,7–4,7 Go/s via NFS avec FastUnpack (LRU 2 Gio), tandis que Fast Compress APFS (LZBITMAP) grimpe jusqu'à 14,0 Go/s en multithread. Sur 85 jours d'exploitation continue (journaux jusqu'au 10 décembre sur build 12), 469,17 Go ont été réduits à 180,73 Go (2,60× sur 2 207 970 fichiers : Office 4,41×, HEVC/ZIP 1,00–1,05×) avec 0 fichier perdu ou corrompu et 0 erreur lors d'un scrub complet de 3 928 136 blocs.",
         },
         {
           heading: "Epidaurus 0.2.0 : Dolby Vision Profile 5 sur Metal, FFmpeg 9.0.2 LGPL sans GPL et mesures M4 Max",
@@ -276,9 +278,10 @@ export const ARTICLE_TRANSLATIONS: Record<
         },
       ],
       changelog: [
-        "Kraken-0.4.0.pkg (10,2 Mo / 10 698 936 o) : nouvelle icône vectorielle graphite/argent et boot-daemon",
-        "KrakenFS.kext build 12 sur M4 Max : 6,4–6,7 Go/s en lecture froide (STATFS 0,08–0,17 ms), NFS + FastUnpack LRU 2 Gio 3,7–4,7 Go/s, APFS Fast Compress LZBITMAP jusqu'à 14,0 Go/s",
-        "85 jours de dogfooding Kraken : 469,17 → 180,73 Go (2,60×, 2 207 970 fichiers, Office 4,41×, HEVC/ZIP 1,00–1,05×), 0 erreur de scrub sur 3 928 136 chunks",
+        "Kraken-0.4.0.pkg (17 déc., 10,2 Mo / 10 743 471 o, minos 14.0, SHA-256 d2982975e9ae428b0b2bfce64d21ec7cad8deeaf1903fbaf677b51ef092562e4) : modèle Open Core — cœur/CLI/NFS (Apache-2.0), KrakenFS.kext build 13 (100 % BSD), interface propriétaire Kraken.app (LICENSE-COMMERCIAL.txt ; binaires officiels gratuits pour usage personnel)",
+        "Pile 100 % permissive (0 GPL/LGPL/AGPL/APSL) : fuse_locking.c et fuse_nodehash.{h,c} clean-room sur KPI publics macOS (0 APSL/libfuse), libjxl 0.13.0 via jxl-codec-sys (BSD-3-Clause remplaçant jpegxl-sys GPL), suppression de l'ancien prototype fuse/ (macFUSE/LGPL)",
+        "Vérification & M4 Max : 303 tests automatisés (0 échec), 79/79 scénarios crash/disque plein, 246/246 contrôles KPI ; kext lecture froide 6,4–6,7 Go/s (STATFS 0,08–0,17 ms), NFS + FastUnpack LRU 2 Gio 3,7–4,7 Go/s, APFS Fast Compress LZBITMAP jusqu'à 14,0 Go/s",
+        "85 jours d'exploitation Kraken (journaux jusqu'au 10 déc. sur build 12) : 469,17 → 180,73 Go (2,60×, 2 207 970 fichiers, Office 4,41×, HEVC/ZIP 1,00–1,05×), 0 fichier perdu et 0 erreur de scrub sur 3 928 136 chunks",
         "Epidaurus-0.2.0.dmg (26,9 Mo / 28 236 673 o, ~18,2K LOC, 103/103 tests, FFmpeg 9.0.2 LGPL avec 0 dylib GPL) : Dolby Vision Profile 5 (Metal IPTPQc2), 4K HEVC 473,8 fps, 4K AV1 418,1 fps (dav1d 216,7 fps), 4K60 VVC 167 fps, dérive 0,0 ms, CoreAudio 4 ms, seek moteur 1–4 ms, Atmos 16 obj. + HTDemucs (~7,3×)",
       ],
     },
@@ -375,13 +378,13 @@ export const ARTICLE_TRANSLATIONS: Record<
     },
     "kraken-epidaurus-m4-benchmarks": {
       title:
-        "Kraken 0.4.0 y Epidaurus 0.2.0 — pruebas en M4 Max, kext build 12 y nuevo icono",
+        "Kraken 0.4.0 Open Core y Epidaurus 0.2.0 — kext build 13 (BSD), pruebas en M4 Max y 0 GPL",
       intro:
-        "Ambas aplicaciones nativas de Parhelio para Apple Silicon reciben actualizaciones de diciembre junto con una batería completa de mediciones en un MacBook Pro con M4 Max.",
+        "Ambas aplicaciones nativas de Parhelio para Apple Silicon reciben actualizaciones de diciembre, incluido el paso de Kraken 0.4.0 al modelo Open Core el 17 de diciembre y una batería completa de mediciones en un MacBook Pro con M4 Max.",
       sections: [
         {
-          heading: "Kraken 0.4.0: kext build 12, 85 días de dogfooding y 6.7 GB/s",
-          body: "Kraken-0.4.0.pkg (10.2 MB / 10 698 936 B) estrena icono vectorial grafito/plata de capas de almacenamiento, boot-daemon y KrakenFS.kext build 12 (attr-reply, complete-dirs, bloqueos compartidos de lectura, caché negativa de xattr; STATFS 0.08–0.17 ms). En M4 Max la lectura en frío monohilo logra 6.4–6.7 GB/s vía kext y 3.7–4.7 GB/s por NFS con FastUnpack (LRU 2 GiB), mientras APFS Fast Compress (LZBITMAP) alcanza hasta 14.0 GB/s multihilo. En 85 días de dogfooding continuo, 469.17 GB bajaron a 180.73 GB (2.60× real en 2 207 970 archivos: Office 4.41×, HEVC/ZIP 1.00–1.05×) con 0 errores tras un scrub completo de 3 928 136 chunks.",
+          heading: "Kraken 0.4.0 Open Core: kext build 13 (100 % BSD), 0 GPL y 6.7 GB/s",
+          body: "La compilación del 17 de diciembre de Kraken-0.4.0.pkg (10.2 MB / 10 743 471 B, minos 14.0 en kraken, kraken-nfs y Kraken.app, SHA-256 d2982975e9ae428b0b2bfce64d21ec7cad8deeaf1903fbaf677b51ef092562e4) adopta el modelo Open Core: kraken-core, la CLI kraken, kraken-nfs, benchmarks y documentación están bajo Apache-2.0; KrakenFS.kext build 13 + mount_krakenfs es 100 % BSD (BSD-3-Clause / BSD-2-Clause, reimplementación clean-room de fuse_locking.c y fuse_nodehash.{h,c} sobre KPI públicos de macOS, 0 APSL-2.0 y 0 libfuse); y la GUI Kraken.app (barra de menús, Disk Map, Free Up Space, Finder Service, Preferences, Setup Wizard) junto al instalador son propietarios (LICENSE-COMMERCIAL.txt junto a LICENSE, NOTICE y THIRD_PARTY_NOTICES.txt; binarios oficiales gratuitos para uso personal en Parhelio). La pila de terceros es 100 % permisiva (0 GPL/LGPL/AGPL/APSL): la conversión sin pérdida JPEG → JPEG XL usa libjxl 0.13.0 mediante jxl-codec-sys (BSD-3-Clause + Google Patents Grant en lugar de jpegxl-sys GPL) y se eliminó el antiguo prototipo fuse/ (macFUSE/LGPL). La verificación incluye 303 pruebas automatizadas (0 fallos), 79/79 escenarios de fallo/disco lleno y 246/246 comprobaciones KPI. En M4 Max la lectura en frío monohilo logra 6.4–6.7 GB/s vía kext (STATFS 0.08–0.17 ms) y 3.7–4.7 GB/s por NFS con FastUnpack (LRU 2 GiB), mientras APFS Fast Compress (LZBITMAP) alcanza hasta 14.0 GB/s multihilo. En 85 días de uso continuo en producción (registros hasta el 10 de diciembre en build 12), 469.17 GB bajaron a 180.73 GB (2.60× en 2 207 970 archivos: Office 4.41×, HEVC/ZIP 1.00–1.05×) con 0 archivos perdidos o dañados y 0 errores tras un scrub completo de 3 928 136 chunks.",
         },
         {
           heading: "Epidaurus 0.2.0: Dolby Vision Profile 5 en Metal, FFmpeg 9.0.2 LGPL sin GPL y pruebas en M4 Max",
@@ -389,9 +392,10 @@ export const ARTICLE_TRANSLATIONS: Record<
         },
       ],
       changelog: [
-        "Kraken-0.4.0.pkg (10.2 MB / 10 698 936 B): nuevo icono vectorial grafito/plata y boot-daemon",
-        "KrakenFS.kext build 12 en M4 Max: 6.4–6.7 GB/s cold read (STATFS 0.08–0.17 ms), NFS + FastUnpack 2 GiB LRU 3.7–4.7 GB/s, APFS Fast Compress LZBITMAP hasta 14.0 GB/s",
-        "85 días de dogfooding de Kraken: 469.17 → 180.73 GB (2.60×, 2 207 970 archivos, Office 4.41×, HEVC/ZIP 1.00–1.05×), 0 errores de scrub en 3 928 136 chunks",
+        "Kraken-0.4.0.pkg (17 dic., 10.2 MB / 10 743 471 B, minos 14.0, SHA-256 d2982975e9ae428b0b2bfce64d21ec7cad8deeaf1903fbaf677b51ef092562e4): modelo Open Core — núcleo/CLI/NFS (Apache-2.0), KrakenFS.kext build 13 (100 % BSD), GUI propietaria Kraken.app (LICENSE-COMMERCIAL.txt; compilaciones oficiales gratuitas para uso personal)",
+        "Pila 100 % permisiva (0 GPL/LGPL/AGPL/APSL): fuse_locking.c y fuse_nodehash.{h,c} clean-room sobre KPI públicos de macOS (0 APSL/libfuse), libjxl 0.13.0 vía jxl-codec-sys (BSD-3-Clause en lugar de jpegxl-sys GPL), eliminado el prototipo fuse/ (macFUSE/LGPL)",
+        "Verificación y M4 Max: 303 pruebas automatizadas (0 fallos), 79/79 escenarios de fallo/disco lleno, 246/246 comprobaciones KPI; kext cold read 6.4–6.7 GB/s (STATFS 0.08–0.17 ms), NFS + FastUnpack 2 GiB LRU 3.7–4.7 GB/s, APFS Fast Compress LZBITMAP hasta 14.0 GB/s",
+        "85 días de uso de Kraken en producción (registros hasta el 10 dic. en build 12): 469.17 → 180.73 GB (2.60×, 2 207 970 archivos, Office 4.41×, HEVC/ZIP 1.00–1.05×), 0 archivos perdidos y 0 errores de scrub en 3 928 136 chunks",
         "Epidaurus-0.2.0.dmg (26.9 MB / 28 236 673 B, ~18.2K LOC, 103/103 tests, FFmpeg 9.0.2 LGPL con 0 dylib GPL): Dolby Vision Profile 5 (Metal IPTPQc2), 4K HEVC 473.8 fps, 4K AV1 418.1 fps (dav1d 216.7 fps), 4K60 VVC 167 fps, deriva 0.0 ms, CoreAudio 4 ms, core seek 1–4 ms, Atmos 16 obj + HTDemucs (~7.3×)",
       ],
     },
@@ -488,13 +492,13 @@ export const ARTICLE_TRANSLATIONS: Record<
     },
     "kraken-epidaurus-m4-benchmarks": {
       title:
-        "Kraken 0.4.0 & Epidaurus 0.2.0 — M4 Max 実測、kext build 12、新アイコン",
+        "Kraken 0.4.0 Open Core & Epidaurus 0.2.0 — kext build 13（BSD）、M4 Max 実測、ゼロ GPL",
       intro:
-        "Parhelio の Apple Silicon 向けネイティブ Mac アプリ 2 本に 12 月アップデートを公開し、M4 Max 搭載 MacBook Pro での実機ベンチマークを完了しました。",
+        "Parhelio の Apple Silicon 向けネイティブ Mac アプリ 2 本に 12 月アップデートを公開し、12 月 17 日の Kraken 0.4.0 Open Core 移行と M4 Max 搭載 MacBook Pro での実機ベンチマークを完了しました。",
       sections: [
         {
-          heading: "Kraken 0.4.0：kext build 12、85 日間の連続運用、6.7 GB/s",
-          body: "Kraken-0.4.0.pkg（10.2 MB / 10,698,936 B）ではグラファイト＆シルバーの積層ストレージ新ベクターアイコン、boot-daemon、KrakenFS.kext build 12（attr-reply、complete-dirs、共有リードロック、xattr ネガティブキャッシュ、STATFS 0.08–0.17 ms）を導入しました。M4 Max のシングルスレッド・コールドリードは kext で 6.4–6.7 GB/s、NFS + FastUnpack（2 GiB LRU）で 3.7–4.7 GB/s、APFS Fast Compress（LZBITMAP）はマルチスレッドで最大 14.0 GB/s に到達。85 日間の連続ドッグフーディングでは 469.17 GB を 180.73 GB（実効 2.60×、2,207,970 ファイル、Office 4.41×、HEVC/ZIP 1.00–1.05×）へ圧縮し、3,928,136 チャンクの全量 scrub でエラー 0 件でした。",
+          heading: "Kraken 0.4.0 Open Core：kext build 13（100% BSD）、ゼロ GPL、6.7 GB/s",
+          body: "12 月 17 日再ビルド版の Kraken-0.4.0.pkg（10.2 MB / 10,743,471 B、kraken・kraken-nfs・Kraken.app すべて minos 14.0、SHA-256 d2982975e9ae428b0b2bfce64d21ec7cad8deeaf1903fbaf677b51ef092562e4）より Open Core モデルへ移行しました。kraken-core・CLI kraken・kraken-nfs・ベンチマーク・ドキュメントは Apache-2.0、KrakenFS.kext build 13 + mount_krakenfs は公開 macOS KPI 上で fuse_locking.c と fuse_nodehash.{h,c} をクリーンルーム再実装した 100% BSD（BSD-3-Clause / BSD-2-Clause、APSL-2.0 および libfuse ゼロ）、デスクトップ GUI の Kraken.app（メニューバー・Disk Map・Free Up Space・Finder Service・Preferences・Setup Wizard）およびインストーラーはプロプライエタリ（LICENSE-COMMERCIAL.txt を LICENSE・NOTICE・THIRD_PARTY_NOTICES.txt と同梱、Parhelio 配布の公式バイナリは個人利用無料）です。サードパーティ構成は 100% パーミッシブ（GPL/LGPL/AGPL/APSL ゼロ）となり、可逆 JPEG → JPEG XL は jxl-codec-sys 経由の libjxl 0.13.0（BSD-3-Clause + Google Patents Grant、GPL 版 jpegxl-sys を置換）へ移行し、旧 fuse/（macFUSE/LGPL）プロトタイプを削除しました。自動テスト 303 件（失敗 0）、クラッシュ・ディスク満杯シナリオ 79/79 件、KPI チェック 246/246 件を通過しています。M4 Max のシングルスレッド・コールドリードは kext で 6.4–6.7 GB/s（STATFS 0.08–0.17 ms）、NFS + FastUnpack（2 GiB LRU）で 3.7–4.7 GB/s、APFS Fast Compress（LZBITMAP）はマルチスレッドで最大 14.0 GB/s に到達。85 日間の実運用ログ（12 月 10 日まで build 12 で計測）では 469.17 GB を 180.73 GB（実効 2.60×、2,207,970 ファイル、Office 4.41×、HEVC/ZIP 1.00–1.05×）へ圧縮し、ファイル損失・破損 0 件、3,928,136 チャンクの全量 scrub でエラー 0 件でした。",
         },
         {
           heading: "Epidaurus 0.2.0：Metal 版 Dolby Vision Profile 5、ゼロ GPL の FFmpeg 9.0.2、M4 Max 実測",
@@ -502,9 +506,10 @@ export const ARTICLE_TRANSLATIONS: Record<
         },
       ],
       changelog: [
-        "Kraken-0.4.0.pkg（10.2 MB / 10,698,936 B）：グラファイト＆シルバーの積層ベクターアイコンと boot-daemon",
-        "M4 Max 上の KrakenFS.kext build 12：コールドリード 6.4–6.7 GB/s（STATFS 0.08–0.17 ms）、NFS + FastUnpack 2 GiB LRU 3.7–4.7 GB/s、APFS Fast Compress LZBITMAP 最大 14.0 GB/s",
-        "Kraken 85 日連続運用：469.17 → 180.73 GB（2.60×、2,207,970 ファイル、Office 4.41×、HEVC/ZIP 1.00–1.05×）、3,928,136 チャンク scrub エラー 0",
+        "Kraken-0.4.0.pkg（12 月 17 日、10.2 MB / 10,743,471 B、minos 14.0、SHA-256 d2982975e9ae428b0b2bfce64d21ec7cad8deeaf1903fbaf677b51ef092562e4）：Open Core モデル — コア/CLI/NFS（Apache-2.0）、KrakenFS.kext build 13（100% BSD）、プロプライエタリ GUI Kraken.app（LICENSE-COMMERCIAL.txt、個人利用向け公式バイナリ無料）",
+        "100% パーミッシブ構成（GPL/LGPL/AGPL/APSL ゼロ）：公開 macOS KPI での fuse_locking.c・fuse_nodehash.{h,c} クリーンルーム実装（APSL/libfuse ゼロ）、jxl-codec-sys 経由の libjxl 0.13.0（BSD-3-Clause、GPL jpegxl-sys を置換）、旧 fuse/（macFUSE/LGPL）プロトタイプ削除",
+        "検証・M4 Max 実測：自動テスト 303 件（失敗 0）、クラッシュ・満杯シナリオ 79/79、KPI 検証 246/246；kext コールドリード 6.4–6.7 GB/s（STATFS 0.08–0.17 ms）、NFS + FastUnpack 2 GiB LRU 3.7–4.7 GB/s、APFS Fast Compress LZBITMAP 最大 14.0 GB/s",
+        "Kraken 85 日間実運用（12 月 10 日まで build 12）：469.17 → 180.73 GB（2.60×、2,207,970 ファイル、Office 4.41×、HEVC/ZIP 1.00–1.05×）、損失・破損 0、3,928,136 チャンク scrub エラー 0",
         "Epidaurus-0.2.0.dmg（26.9 MB / 28,236,673 B、約 18.2K LOC、103/103 テスト、LGPL FFmpeg 9.0.2・GPL dylib 0）：Dolby Vision Profile 5（Metal IPTPQc2）、4K HEVC 473.8 fps、4K AV1 418.1 fps（dav1d 216.7 fps）、4K60 VVC 167 fps、A/V ドリフト 0.0 ms、CoreAudio 4 ms、コアシーク 1–4 ms、16-obj Atmos + HTDemucs（約 7.3×）",
       ],
     },

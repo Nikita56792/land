@@ -285,7 +285,7 @@ export const stories: Record<string, GameStory> = {
 
 export const appNotes: Record<string, string> = {
   epidaurus: 'Нативный медиаплеер для Apple Silicon: VVC/H.266, HDR/Dolby Vision (включая Profile 5 через Metal), 16-объектный TrueHD Atmos и торрент-стриминг.',
-  kraken: 'Прозрачное сжатие файлов в фоне и наглядная Sunburst-карта диска на Mac.',
+  kraken: 'Прозрачное сжатие файлов в фоне и Sunburst-карта диска на Mac: Open Core (Apache-2.0 / BSD kext build 13) и проприетарный GUI Kraken.app.',
 };
 
 export interface PortUpdate {
@@ -340,15 +340,15 @@ export const updates: PortUpdate[] = [
     kind: 'Приложения Mac',
     tag: 'РЕЛИЗ',
     date: '2026-12-10',
-    title: 'Kraken 0.4.0 и Epidaurus 0.2.0 — замеры на M4 Max, kext build 12 и новая иконка',
-    summary: 'Kraken v0.4.0 получил kext build 12 (6.4–6.7 ГБ/с на M4 Max), новую графитово-серебряную иконку и итоги 85 дней непрерывного dogfooding, а Epidaurus v0.2.0 — 473.8 fps в 4K HEVC, 418.1 fps в 4K AV1 и 167 fps в 4K60 VVC.',
+    title: 'Kraken 0.4.0 Open Core и Epidaurus 0.2.0 — kext build 13 (BSD), замеры на M4 Max и 0 GPL',
+    summary: 'Обновление Kraken v0.4.0 Open Core (17 декабря): ядро Apache-2.0, 100% BSD драйвер KrakenFS.kext build 13 (0 APSL/libfuse), пермиссивный стек с libjxl 0.13.0 (0 GPL/LGPL), проприетарный Kraken.app и 303 теста; Epidaurus v0.2.0 — 473.8 fps в 4K HEVC, 418.1 fps в 4K AV1 и 167 fps в 4K60 VVC.',
     intro:
-      'Оба нативных приложения Parhelio для Apple Silicon получили декабрьские обновления и полный цикл аппаратных замеров на MacBook Pro с M4 Max.',
+      'Оба нативных приложения Parhelio для Apple Silicon получили декабрьские обновления, перевод Kraken 0.4.0 на модель Open Core (17 декабря) и полный цикл аппаратных замеров на MacBook Pro с M4 Max.',
     heroImage: './media/apps/kraken-disk-map.png',
     sections: [
       {
-        heading: 'Kraken 0.4.0: kext build 12, 85 дней dogfooding и 6.7 ГБ/с',
-        body: 'Установщик Kraken-0.4.0.pkg (10.2 МБ / 10 698 936 Б) получил новую векторную графитово-серебряную иконку слоёв хранилища, boot-daemon и драйвер KrakenFS.kext build 12 (attr-reply, complete-dirs, разделяемые блокировки чтения, negative cache для xattr; STATFS 0.08–0.17 мс). На M4 Max однопоточное холодное чтение через kext достигает 6.4–6.7 ГБ/с, через NFS с FastUnpack (2 GiB LRU) — 3.7–4.7 ГБ/с, а режим Fast Compress поверх APFS (LZBITMAP) разгоняется до 14.0 ГБ/с в многопотоке. За 85 дней непрерывного dogfooding на рабочем томе объём сжат с 469.17 до 180.73 ГБ (честный коэффициент 2.60× по 2 207 970 файлам: Office 4.41×, HEVC/ZIP 1.00–1.05×) при 0 ошибках на полном scrub всех 3 928 136 чанков.',
+        heading: 'Kraken 0.4.0 Open Core: kext build 13 (100% BSD), 0 GPL и 6.7 ГБ/с',
+        body: 'В сборке от 17 декабря установщик Kraken-0.4.0.pkg (10.2 МБ / 10 743 471 Б, minos 14.0 для kraken, kraken-nfs и Kraken.app, SHA-256 d2982975e9ae428b0b2bfce64d21ec7cad8deeaf1903fbaf677b51ef092562e4) переведён на модель Open Core: ядро kraken-core, CLI kraken, kraken-nfs, бенчмарки и документация открыты под Apache-2.0, драйвер KrakenFS.kext build 13 + mount_krakenfs стал на 100% BSD (BSD-3-Clause / BSD-2-Clause с чистой реализацией fuse_locking.c и fuse_nodehash.{h,c} поверх публичных KPI macOS, 0 APSL-2.0 и 0 libfuse), а графическое приложение Kraken.app (строка меню, Disk Map, Free Up Space, Finder Service, Preferences, Setup Wizard) и установщик распространяются под проприетарной лицензией (LICENSE-COMMERCIAL.txt рядом с LICENSE, NOTICE и THIRD_PARTY_NOTICES.txt; официальные сборки бесплатны для личного использования). Сторонний стек очищен от GPL/LGPL/AGPL/APSL: сжатие JPEG → JPEG XL без потерь переведено на libjxl 0.13.0 через jxl-codec-sys (BSD-3-Clause + Google Patents Grant вместо GPL jpegxl-sys), а старый прототип fuse/ (macFUSE/LGPL) удалён. Сборка прошла 303 автоматических теста (0 сбоев), 79/79 сценариев сбоев/переполнения диска и 246/246 проверок KPI. На M4 Max однопоточное холодное чтение через kext достигает 6.4–6.7 ГБ/с (STATFS 0.08–0.17 мс), через NFS с FastUnpack (2 GiB LRU) — 3.7–4.7 ГБ/с, а APFS Fast Compress (LZBITMAP) — до 14.0 ГБ/с в многопотоке. За 85 дней непрерывной эксплуатации на рабочем томе (логи до 10 декабря на build 12) объём сжат с 469.17 до 180.73 ГБ (2.60× по 2 207 970 файлам: Office 4.41×, HEVC/ZIP 1.00–1.05×) при 0 потерянных файлов и 0 ошибках scrub на 3 928 136 чанках.',
       },
       {
         heading: 'Epidaurus 0.2.0: Dolby Vision Profile 5 на Metal, чистый LGPL FFmpeg 9.0.2 и замеры на M4 Max',
@@ -356,9 +356,10 @@ export const updates: PortUpdate[] = [
       },
     ],
     changelog: [
-      'Kraken-0.4.0.pkg (10.2 МБ / 10 698 936 Б): новая графитово-серебряная иконка и boot-daemon',
-      'KrakenFS.kext build 12 на M4 Max: 6.4–6.7 ГБ/с cold read (STATFS 0.08–0.17 мс), NFS + FastUnpack 2 GiB LRU 3.7–4.7 ГБ/с, APFS Fast Compress LZBITMAP до 14.0 ГБ/с',
-      '85 дней dogfooding Kraken: 469.17 → 180.73 ГБ (2.60×, 2 207 970 файлов, Office 4.41×, HEVC/ZIP 1.00–1.05×), 0 ошибок scrub на 3 928 136 чанках',
+      'Kraken-0.4.0.pkg (17 декабря, 10.2 МБ / 10 743 471 Б, minos 14.0, SHA-256 d2982975e9ae428b0b2bfce64d21ec7cad8deeaf1903fbaf677b51ef092562e4): модель Open Core — ядро/CLI/NFS (Apache-2.0), KrakenFS.kext build 13 (100% BSD), проприетарный GUI Kraken.app (LICENSE-COMMERCIAL.txt, бесплатные официальные сборки для личного использования)',
+      '100% пермиссивный стек (0 GPL/LGPL/AGPL/APSL): clean-room fuse_locking.c и fuse_nodehash.{h,c} поверх публичных KPI macOS (0 APSL/libfuse), libjxl 0.13.0 через jxl-codec-sys (BSD-3-Clause вместо GPL jpegxl-sys), удалён старый прототип fuse/ (macFUSE/LGPL)',
+      'Верификация и M4 Max: 303 теста (0 сбоев), 79/79 сценариев сбоев/переполнения диска, 246/246 проверок KPI; kext cold read 6.4–6.7 ГБ/с (STATFS 0.08–0.17 мс), NFS + FastUnpack 2 GiB LRU 3.7–4.7 ГБ/с, APFS Fast Compress LZBITMAP до 14.0 ГБ/с',
+      '85 дней эксплуатации Kraken (логи до 10 декабря на build 12): 469.17 → 180.73 ГБ (2.60×, 2 207 970 файлов, Office 4.41×, HEVC/ZIP 1.00–1.05×), 0 потерянных файлов и 0 ошибок scrub на 3 928 136 чанках',
       'Epidaurus-0.2.0.dmg (26.9 МБ / 28 236 673 Б, ~18.2K LOC, 103/103 тестов, FFmpeg 9.0.2 LGPL с 0 GPL dylib): Dolby Vision Profile 5 (Metal IPTPQc2), 4K HEVC 473.8 fps, 4K AV1 418.1 fps (dav1d 216.7 fps), 4K60 VVC 167 fps, 0.0 мс A/V drift, 4 мс CoreAudio, 1–4 мс core seek, 16-obj Atmos + HTDemucs (~7.3×)',
     ],
   },

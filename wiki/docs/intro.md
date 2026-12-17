@@ -88,7 +88,7 @@ flowchart LR
 | Приложение | Версия и ОС | Стек | Ключевые подсистемы и метрики | Дистрибутив |
 | :--- | :--- | :--- | :--- | :--- |
 | [Epidaurus](/mac/epidaurus/) | `v0.2.0` · macOS 15+ | Rust + LGPL FFmpeg 9.0.2 + C ABI + SwiftUI / AppKit | Многопоточный декодер VVdeC H.266 (`302 FPS` NEON на 4K10), HDR10 и Dolby Vision Profile 5 (Metal GPU compute) в EDR, 16-канальный объектный Dolby Atmos TrueHD → Apple HRTF / 7.1.4, HTDemucs 6-stem 3D upmix, прямой торрент-стриминг `libtorrent 2.1.2` | `Epidaurus-0.2.0.dmg` (`26.9 МБ`) |
-| [Kraken](/mac/kraken/) | `v0.4.0` · macOS arm64 | Пользовательский демон хранения + NFSv3 loopback (+ опция kext build 12) + SwiftUI | Прозрачное сжатие (`2.1×–4.09×`) и BLAKE3-дедупликация без отключения SIP, Fast Compress (APFS), NFS `fast-unpack`, `boot-daemon`, чтение до `14–20 ГБ/с` за счёт распаковки в ОЗУ, побайтовая проверка целостности, Sunburst-карта тома и миграция «Free Up Space» | `Kraken-0.4.0.pkg` (`10.2 МБ`) |
+| [Kraken](/mac/kraken/) | `v0.4.0` · macOS 14+ arm64 (Open Core) | Open Core: `Apache-2.0` ядро/NFS + `BSD-3-Clause` `KrakenFS.kext` build 13 + проприетарное `Kraken.app` (SwiftUI) | Прозрачное сжатие (`2.1×–4.09×`) и BLAKE3-дедупликация без отключения SIP, Fast Compress (APFS), NFS `fast-unpack`, `boot-daemon`, чтение до `14–20 ГБ/с` за счёт распаковки в ОЗУ, побайтовая проверка целостности, Sunburst-карта тома и миграция «Free Up Space» | `Kraken-0.4.0.pkg` (`10.2 МБ`) |
 
 ---
 
@@ -98,7 +98,7 @@ flowchart LR
 | :--- | :--- |
 | [Parhelio Launcher](/infrastructure/parhelio-launcher/) | Нативное настольное приложение на **Rust + Tauri v2** (`v1.2.4`): IPC-команды, 8-поточный HTTP Range загрузчик с живым failover между зеркалами, кроссплатформенный детектор SD/USB (`diskutil` на macOS), потоковая распаковка WUP с защитой от Zip-Slip и `install/install/`, встроенная расшифровка WUP (`decrypt.rs` без `otp.bin`/`seeprom.bin`), `sync_all()` и CI-сборка под 3 ОС. |
 | [Зеркала и деплой](/infrastructure/mirrors-and-deploy/) | Топология двух независимых контуров (`parhelio.ru` на Yandex Object Storage + Cloud.ru `parhelio-dl.s3.cloud.ru` против `global.parhelio.ru` на Cloudflare Workers + R2 `dl.parhelio.ru`), алгоритм `SmartMirror`, политика `Cache-Control` и CORS, упаковка WUP в режиме Store (`zip -0 -r`) и прямой деплой без зависимости от GitHub. |
-| [История создания и ИИ-модели](/history/creation-and-ai/) | Фактическая хронология Parhelio (сентябрь 2025 — декабрь 2026), применяемые ИИ-модели и агентные среды по каждому проекту, а также детерминированные автоматические гейты верификации (`Unicorn` 0-ULP, `crscan.py`, `ASan`/`UBSan`, WUP crypto, `303+79` тестов Kraken). |
+| [История создания и ИИ-модели](/history/creation-and-ai/) | Фактическая хронология Parhelio (сентябрь 2025 — декабрь 2026), применяемые ИИ-модели и агентные среды по каждому проекту, а также детерминированные автоматические гейты верификации (`Unicorn` 0-ULP, `crscan.py`, `ASan`/`UBSan`, WUP crypto, `303+79` тестов и `246` KPI Kraken). |
 
 :::tip Поиск по техническим терминам
 В шапке документации встроен локальный полнотекстовый индекс (`@easyops-cn/docusaurus-search-local`), поддерживающий русский и английский языки: можно искать напрямую по Title ID, именам `.rpl`, заголовкам HTTP, IPC-командам и флагам компиляции.

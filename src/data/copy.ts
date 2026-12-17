@@ -11,14 +11,14 @@ export const portNotes: Record<string, string> = {
 
 export const appNotes: Record<string, string> = {
   epidaurus: "Медиаплеер с поддержкой H.266, HDR/Dolby Vision (включая Profile 5) и многоканального звука.",
-  kraken: "Сжатие файлов и карта занятого места на диске.",
+  kraken: "Прозрачное сжатие файлов и карта диска на Mac: Open Core (Apache-2.0 / BSD kext 13) и Kraken.app.",
 };
 
 export const noteTitles: Record<string, string> = {
   "acnh-wave-q10-5":
     "Animal Crossing — релиз Wave W.10.3-safe (WUP): 18.7–21.8 FPS на реальной Wii U и 37 мин без вылетов",
   "kraken-epidaurus-m4-benchmarks":
-    "Kraken 0.4.0 и Epidaurus 0.2.0 — замеры на M4 Max, kext build 12 и новая иконка",
+    "Kraken 0.4.0 Open Core и Epidaurus 0.2.0 — kext build 13 (BSD), замеры на M4 Max и 0 GPL",
   "buckshot-build127-release":
     "Buckshot Roulette — Build 127 (v55): динамик Wii Remote, вибрация и оптимизация скиннинга",
   "slime-rancher-v45-nolog":

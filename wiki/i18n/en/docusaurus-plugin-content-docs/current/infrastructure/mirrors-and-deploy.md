@@ -22,8 +22,8 @@ The web application (including the built Docusaurus documentation under `/docs/`
 
 | Circuit | Web Static & Wiki | File Mirror (`/releases/`) | Budget / Free Tier | Current Usage |
 | :--- | :--- | :--- | :--- | :--- |
-| **RU / CIS** | `https://parhelio.ru` — Yandex Object Storage (bucket `parhelio.ru`, `213.180.193.247`) | `https://parhelio-dl.s3.cloud.ru` — Cloud.ru Evolution (bucket `parhelio-ru-storage`, domain `parhelio-dl`) | Yandex: ~2–5 RUB/month; Cloud.ru: `15 GB` storage, `10 TB/month` traffic | Static `~15 MB`, 11 releases `8.02 GiB` / `8.61 GB` (`~57%`, `~6.39 GB` free) |
-| **Global** | `https://global.parhelio.ru` — Cloudflare Workers Static Assets (`parhelio`, `wrangler.jsonc`) | `https://dl.parhelio.ru` — Cloudflare R2 (bucket `parhelio-wstorage`, region EEUR) | Workers: Free Plan (`100k` requests/day); R2: `10 GB` storage, unlimited egress (`0` egress fees) | Static `~15 MB`, 11 releases `8.02 GiB` / `8.61 GB` (`~86%`, `~1.39 GB` free) |
+| **RU / CIS** | `https://parhelio.ru` — Yandex Object Storage (bucket `parhelio.ru`, `213.180.193.247`) | `https://parhelio-dl.s3.cloud.ru` — Cloud.ru Evolution (bucket `parhelio-ru-storage`, domain `parhelio-dl`) | Yandex: ~2–5 RUB/month; Cloud.ru: `15 GB` storage, `10 TB/month` traffic | Static `~15 MB`, 11 releases `8.02 GiB` (`8.61 GB` / `8,613,001,939 B`, `~57%`, `~6.39 GB` free) |
+| **Global** | `https://global.parhelio.ru` — Cloudflare Workers Static Assets (`parhelio`, `wrangler.jsonc`) | `https://dl.parhelio.ru` — Cloudflare R2 (bucket `parhelio-wstorage`, region EEUR) | Workers: Free Plan (`100k` requests/day); R2: `10 GB` storage, unlimited egress (`0` egress fees) | Static `~15 MB`, 11 releases `8.02 GiB` (`8.61 GB` / `8,613,001,939 B`, `~86%`, `~1.39 GB` free) |
 
 ### DNS and TLS Map for `parhelio.ru`
 
@@ -160,7 +160,7 @@ The `.github/workflows/deploy-pages.yml` workflow is kept only as a secondary mi
 
 ## 5. Published Release Registry (`/releases/`)
 
-All 11 published release objects below are replicated with identical names across both mirrors (`https://parhelio-dl.s3.cloud.ru/releases/<file>` and `https://dl.parhelio.ru/releases/<file>`), totaling **`8.02 GiB`** (`8.61 GB` / `8,612,957,404 B`).
+All 11 published release objects below are replicated with identical names across both mirrors (`https://parhelio-dl.s3.cloud.ru/releases/<file>` and `https://dl.parhelio.ru/releases/<file>`), totaling **`8.02 GiB`** (`8.61 GB` / `8,613,001,939 B`).
 
 ### Nintendo Wii U Ports
 
@@ -179,7 +179,7 @@ All 11 published release objects below are replicated with identical names acros
 | Application | Version | File in `/releases/` | Size | Format |
 | :--- | :--- | :--- | :--- | :--- |
 | **Epidaurus** | `v0.2.0` | `Epidaurus-0.2.0.dmg` | `26.9 MB` (`28,236,673 B`) | `.dmg` disk image (SHA-256 `1056c304...`) |
-| **Kraken** | `v0.4.0` | `Kraken-0.4.0.pkg` | `10.2 MB` (`10,698,936 B`) | `.pkg` installer |
+| **Kraken** | `v0.4.0` | `Kraken-0.4.0.pkg` | `10.2 MB` (`10,743,471 B`) | `.pkg` installer (SHA-256 `d2982975...`) |
 
 ### Parhelio Launcher (`v1.2.4`)
 

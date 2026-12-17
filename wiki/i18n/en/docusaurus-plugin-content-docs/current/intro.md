@@ -88,7 +88,7 @@ All applications are built natively for `arm64` macOS using Rust, Swift, and dir
 | Application | Version & OS | Stack | Key Subsystems & Metrics | Package |
 | :--- | :--- | :--- | :--- | :--- |
 | [Epidaurus](/mac/epidaurus/) | `v0.2.0` · macOS 15+ | Rust + LGPL FFmpeg 9.0.2 + C ABI + SwiftUI / AppKit | Multi-threaded VVdeC H.266 decoder (`302 FPS` NEON at 4K10), HDR10 / Dolby Vision Profile 5 Metal in EDR, 16-channel object-based Dolby Atmos TrueHD → Apple HRTF, HTDemucs 6-stem 3D upmix, direct torrent streaming via `libtorrent 2.1.2` | `Epidaurus-0.2.0.dmg` (`26.9 MB`) |
-| [Kraken](/mac/kraken/) | `v0.4.0` · macOS arm64 | User-space storage daemon + NFSv3 loopback (+ optional kext build 12) + SwiftUI | Transparent compression (`2.1×–4.09×`) and BLAKE3 deduplication without disabling SIP, Fast Compress (APFS), NFS `fast-unpack`, `boot-daemon`, up to `14–20 GB/s` reads via in-RAM decompression, byte-exact integrity verification, Sunburst volume map, and "Free Up Space" migration | `Kraken-0.4.0.pkg` (`10.2 MB`) |
+| [Kraken](/mac/kraken/) | `v0.4.0` · macOS 14+ arm64 (Open Core) | Open Core: `Apache-2.0` Rust core/NFS + `BSD-3-Clause` `KrakenFS.kext` build 13 + proprietary `Kraken.app` (SwiftUI) | Transparent compression (`2.1×–4.09×`) and BLAKE3 deduplication without disabling SIP, Fast Compress (APFS), NFS `fast-unpack`, `boot-daemon`, up to `14–20 GB/s` reads via in-RAM decompression, `jxl-codec-sys` + `libjxl 0.13.0`, zero GPL/LGPL/APSL, byte-exact integrity verification, Sunburst volume map, and "Free Up Space" migration | `Kraken-0.4.0.pkg` (`10.2 MB`) |
 
 ---
 
@@ -98,7 +98,7 @@ All applications are built natively for `arm64` macOS using Rust, Swift, and dir
 | :--- | :--- |
 | [Parhelio Launcher](/infrastructure/parhelio-launcher/) | Native desktop app built with **Rust + Tauri v2** (`v1.2.4`): IPC commands, 8-thread HTTP Range downloader with live mirror failover, cross-platform SD/USB detector (`diskutil` on macOS), streaming WUP extraction with Zip-Slip and `install/install/` protection, built-in WUP decryption (`decrypt.rs`, no `otp.bin`/`seeprom.bin` needed), `sync_all()`, and 3-OS build matrix. |
 | [Mirrors & Deployment](/infrastructure/mirrors-and-deploy/) | Dual-circuit topology (`parhelio.ru` on Yandex Object Storage + Cloud.ru `parhelio-dl.s3.cloud.ru` vs. `global.parhelio.ru` on Cloudflare Workers + R2 `dl.parhelio.ru`), `SmartMirror` selection, `Cache-Control` and CORS policies, Store-mode WUP packaging (`zip -0 -r`), and direct GitHub-independent deployment. |
-| [History & AI Models](/history/creation-and-ai/) | Factual timeline of Parhelio (September 2025 – December 2026), AI models and coding agents used per project, and the deterministic verification gates (`Unicorn` 0-ULP, `crscan.py`, `ASan`/`UBSan`, WUP crypto, Kraken `303+79` tests) behind bare-metal delivery. |
+| [History & AI Models](/history/creation-and-ai/) | Factual timeline of Parhelio (September 2025 – December 2026), AI models and coding agents used per project, and the deterministic verification gates (`Unicorn` 0-ULP, `crscan.py`, `ASan`/`UBSan`, WUP crypto, Kraken `303` tests + `79/79` crash + `246/246` KPI checks) behind bare-metal delivery. |
 
 :::tip Searching by Technical Terms
 The documentation header includes a local full-text search index (`@easyops-cn/docusaurus-search-local`) supporting both Russian and English: you can search directly by Title ID, `.rpl` module names, HTTP headers, IPC commands, and compiler flags.
