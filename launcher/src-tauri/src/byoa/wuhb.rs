@@ -161,13 +161,13 @@ pub fn romfs_get_hash_table_count(num_entries: u32) -> u32 {
         return num_entries | 1;
     }
     let mut count = num_entries;
-    while count % 2 == 0
-        || count % 3 == 0
-        || count % 5 == 0
-        || count % 7 == 0
-        || count % 11 == 0
-        || count % 13 == 0
-        || count % 17 == 0
+    while count.is_multiple_of(2)
+        || count.is_multiple_of(3)
+        || count.is_multiple_of(5)
+        || count.is_multiple_of(7)
+        || count.is_multiple_of(11)
+        || count.is_multiple_of(13)
+        || count.is_multiple_of(17)
     {
         count += 1;
     }
@@ -459,6 +459,41 @@ impl RomfsTree {
     }
 }
 
+struct WuhbTempGuard(PathBuf);
+
+impl WuhbTempGuard {
+    fn disarm(&mut self) {
+        self.0.clear();
+    }
+}
+
+impl Drop for WuhbTempGuard {
+    fn drop(&mut self) {
+        if !self.0.as_os_str().is_empty() {
+            let _ = fs::remove_file(&self.0);
+        }
+    }
+}
+
+fn validate_fat32_filename(path: &Path) -> Result<()> {
+    let name = path
+        .file_name()
+        .and_then(|s| s.to_str())
+        .ok_or_else(|| anyhow!("Invalid WUHB output filename: {}", path.display()))?;
+    ensure!(
+        !name.is_empty()
+            && name != "."
+            && name != ".."
+            && !name.ends_with(['.', ' '])
+            && !name
+                .chars()
+                .any(|c| matches!(c, '<' | '>' | ':' | '"' | '/' | '\\' | '|' | '?' | '*') || c.is_control()),
+        "Filename '{}' contains characters unsupported by FAT32/SD cards",
+        name
+    );
+    Ok(())
+}
+
 /// Low-level WUHB RomFS packer preserving exact entry insertion order.
 /// Used by `pack_wuhb` and by bit-exact parity tests.
 pub fn pack_wuhb_raw_entries(
@@ -470,8 +505,11 @@ pub fn pack_wuhb_raw_entries(
     if cancel.load(Ordering::Relaxed) {
         bail!("WUHB packing cancelled (cancelled)");
     }
+    validate_fat32_filename(output_path)?;
     if let Some(parent) = output_path.parent() {
-        fs::create_dir_all(parent)?;
+        if !parent.as_os_str().is_empty() {
+            fs::create_dir_all(parent)?;
+        }
     }
 
     let mut tree = RomfsTree::new();
@@ -529,7 +567,8 @@ pub fn pack_wuhb_raw_entries(
     header[0x40..0x48].copy_from_slice(&file_meta_size_u64.to_be_bytes());
     header[0x48..0x50].copy_from_slice(&WUHB_DATA_OFFSET.to_be_bytes());
 
-    let staging = output_path.with_extension("wuhb.parhelio.tmp");
+    let staging = PathBuf::from(format!("{}.parhelio.tmp", output_path.display()));
+    let mut staging_guard = WuhbTempGuard(staging.clone());
     let mut writer = BufWriter::with_capacity(
         2 * 1024 * 1024,
         File::create(&staging)
@@ -601,15 +640,18 @@ pub fn pack_wuhb_raw_entries(
 
     if let Err(err) = write_result {
         drop(writer);
-        let _ = fs::remove_file(&staging);
         return Err(err);
     }
 
     writer.into_inner()?.sync_all()?;
+    if cancel.load(Ordering::Relaxed) {
+        bail!("WUHB packing cancelled (cancelled)");
+    }
     if output_path.exists() {
         let _ = fs::remove_file(output_path);
     }
     fs::rename(&staging, output_path)?;
+    staging_guard.disarm();
     on_progress(
         total_file_size,
         total_file_size,
@@ -940,6 +982,48 @@ mod tests {
             crate::byoa::patch::sha256_hex(&rebuilt_bytes),
             crate::byoa::patch::sha256_hex(&orig_bytes)
         );
+        Ok(())
+    }
+
+    #[test]
+    fn wuhb_fat32_validation_and_cancel_cleanup() -> Result<()> {
+        let tmp = tempfile::tempdir()?;
+        let bad_path = tmp.path().join("bad?.wuhb");
+        let spec_bad = WuhbBundleSpec {
+            rpx: EntryPayload::from_bytes(vec![1, 2, 3, 4]),
+            meta: WuhbMeta {
+                long_name: "Bad".into(),
+                short_name: "Bad".into(),
+                author: "Parhelio".into(),
+                icon_tga: None,
+                boot_tv_tga: None,
+                boot_drc_tga: None,
+            },
+            entries: Vec::new(),
+        };
+        let cancel_false = AtomicBool::new(false);
+        assert!(pack_wuhb(spec_bad, &bad_path, &cancel_false, &|_, _, _| {}).is_err());
+
+        let out_path = tmp.path().join("Cancelled.wuhb");
+        let spec = WuhbBundleSpec {
+            rpx: EntryPayload::from_bytes(vec![1, 2, 3, 4]),
+            meta: WuhbMeta {
+                long_name: "Cancel".into(),
+                short_name: "Cancel".into(),
+                author: "Parhelio".into(),
+                icon_tga: None,
+                boot_tv_tga: None,
+                boot_drc_tga: None,
+            },
+            entries: Vec::new(),
+        };
+        let cancel_true = AtomicBool::new(true);
+        let err = pack_wuhb(spec, &out_path, &cancel_true, &|_, _, _| {})
+            .expect_err("cancelled pack_wuhb must fail");
+        assert!(err.to_string().to_ascii_lowercase().contains("cancel"));
+        assert!(!out_path.exists());
+        let entries: Vec<_> = fs::read_dir(tmp.path())?.collect();
+        assert!(entries.is_empty());
         Ok(())
     }
 }

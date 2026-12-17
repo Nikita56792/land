@@ -94,8 +94,8 @@ description: "Архитектура кроссплатформенного ла
 | :--- | :--- | :--- | :--- |
 | `minecraft-wiiu` | Розничная *Minecraft: Wii U Edition* (Base + Update `v688`, регионы `EUR`/`USA`/`JPN`) | `byoa/minecraft-dualscreen-v688.ppack` (`8.95 МБ` / `9 387 174 Б`, SHA-256 `aa254bb11817bb286d00da179c25f070263e1ae1d7d08a6bcb7c7e992fe9f9a6`) | Побитово точная сборка DualScreen `v688` (`.wuhb`, WUP или распакованная папка). Также опубликован автономный CLI [`v688-byoa-1.0.0`](https://github.com/Nikita56792/minecraft-wiiu-dualscreen/releases/tag/v688-byoa-1.0.0). |
 | `buckshot-roulette` | ПК-копия *Buckshot Roulette* (Steam / itch.io, Godot 4) | `byoa/buckshot-wiiu-clean-v55.ppack` (`42.7 КБ` / `43 752 Б`, SHA-256 `74b610a9b574dd05778d804f7d55a03294cdacb7d845ded12728bbc72838552c`) | Чистый Rust-конвертер ассетов Godot 4 (`GXT1`, `IMA-ADPCM`, `OBR8`, `BRLOC1`, `OBPK v2`) → `.wuhb`, WUP или распакованная папка. |
-| `slime-rancher` | ПК-копия *Slime Rancher* (Steam `v1.2.2` / GOG `.exe`) | — | Локальная инспекция копии (`byoa_inspect_input`); автоматический вывод WUP пока заблокирован зависимостью от проприетарного рантайма Unity `5.6.5p4` Wii U и компилятора шейдеров GX2. |
-| *(внешние модули)* | Регистрация через `byoa::register_external_builder` | — | Подготовлен интерфейс для внешних модулей (например, *Animal Crossing: New Horizons*). |
+| `slime-rancher` | ПК-копия *Slime Rancher* (Steam `v1.2.2` / GOG `.exe`) | — | Проверка ПК-копии (`byoa_inspect_input`); сборка в лаунчере в разработке. |
+| `animal-crossing-nh` | Копия *Animal Crossing: New Horizons* Switch `v1.0.0` (`.nsp`/`.xci`/`.nsz`/`.xcz`/`.zip`/`.7z`/папка) | `acnh-builder-kit-manifest.json` + `ACNH_WiiU_Runtime_*.zip` (`4.11 МиБ`) + ОС-кит | Встроенный clean-room модуль `acnh_builder/` (WUP или распакованная папка) + отдельное приложение `ACNH Wii U Builder` и headless CLI `acnh-wiiu-builder`. |
 
 ---
 
@@ -187,19 +187,18 @@ let _ = active_mirror_idx.compare_exchange(
 
 Для каждого найденного тома вычисляется эвристика `is_likely_wiiu_sd`: истинна при наличии каталога `wiiu/apps` (или `wiiu/`), каталога `install/` либо файловой системы семейства FAT (`fat`, `msdos`). Список сортируется так, чтобы вероятные SD-карты Wii U с существующими маркерами всегда отображались первыми.
 
-### Проверка места и три режима пути (`installer.rs`)
+### Проверка места и режимы назначения (`installer.rs`, `byoa/mod.rs`)
 
-Перед началом загрузки `install_package()` проверяет доступное место через `available_space_for_path()` одновременно на **целевом накопителе** и на **системном диске** (для временного файла в `$TMPDIR/parhelio-launcher/*.part`), требуя `size_bytes + 32 МиБ` (`SAFETY_SPACE_MARGIN_BYTES`). При обновлении существующего `.wuhb` его текущий размер вычитается из требуемого свободного места. Временный файл защищён RAII-гардом `TempFileGuard`, гарантирующим удаление при отмене или ошибке.
+Перед началом загрузки или локальной сборки проверяется доступное место через `available_space_for_path()` одновременно на **целевом накопителе** и на **системном диске** (для временных файлов в `$TMPDIR/parhelio-launcher/`), требуя `size_bytes + 32 МиБ` (`SAFETY_SPACE_MARGIN_BYTES`). При обновлении существующего `.wuhb` его текущий размер вычитается из требуемого свободного места. Временные файлы защищены RAII-гардами (`TempFileGuard` / `TempDir`), гарантирующими удаление при отмене или ошибке.
 
-Режимы назначения (`resolve_destination`):
+Режимы назначения (`resolve_byoa_destination` и `resolve_destination`):
 
-| Режим в UI (`TargetMode`) | Формат `.wuhb` | Формат `WUP (.zip)` |
-| :--- | :--- | :--- |
-| `sd_auto` («Авто SD») | `<root>/wiiu/apps/<fileName>` | Распаковка в `<root>/install/` |
-| `custom_apps` (`wiiu/apps`) | `<folder>/<fileName>` | Распаковка в `<folder>` (переопределение) |
-| `custom_install` (`install`) | `<folder>/<fileName>` (переопределение) | Распаковка в `<folder>` |
+| Режим в UI (`TargetMode`) | Формат `.wuhb` | Формат `WUP Installer` | Распакованная папка (`decrypted`) |
+| :--- | :--- | :--- | :--- |
+| `sd_auto` («SD-карта») | `<root>/wiiu/apps/<fileName>` | `<root>/install/<Title>/` | `<root>/<Title>-Decrypted/` |
+| `folder` («Выбрать путь») | `<folder>/<fileName>` | `<folder>/<Title>/` (или распаковка WUP в `<folder>`) | `<folder>/<Title>-Decrypted/` |
 
-На уровне Rust также поддержаны строгие режимы `custom_wuhb_dir` и `custom_wup_dir`, возвращающие ошибку при несоответствии формата, а `validate_file_name` запрещает разделители пути, `..` и нулевые байты.
+На уровне бэкенда для обратной совместимости сохранён режим `decrypt` (только для WUP/распакованной папки, вывод в `<folder>/<Title>-Decrypted/`); попытка передать в нём `.wuhb` возвращает ошибку. Функция `validate_file_name` запрещает разделители пути, `..`, `:` и нулевые байты.
 
 ### Последовательная запись `.wuhb` и безопасная распаковка WUP
 
@@ -215,7 +214,7 @@ let _ = active_mirror_idx.compare_exchange(
 
 ### Расшифровка содержимого и улучшения `v1.2.2–1.2.4`
 
-- **Расшифровка WUP (`v1.2.4`, `decrypt.rs`):** во вкладке **Выбрать путь** можно включить **Расшифровать содержимое** — лаунчер скачивает стандартный WUP-архив из каталога, проверяет Title ID и контрольные суммы и раскладывает расшифрованный контент в `<название>-Decrypted/{code,content,meta}` (удобно для Cemu). Файлы консоли `otp.bin` и `seeprom.bin` не требуются; готовые папки защищены от перезаписи, а при отмене временный каталог удаляется.
+- **Расшифровка WUP (`v1.2.4` → `v1.3.0`, `decrypt.rs`):** в `v1.2.4` добавлена встроенная расшифровка WUP-пакетов в `<название>-Decrypted/{code,content,meta}` с проверкой Title ID и контрольных сумм без `otp.bin` и `seeprom.bin`; в `v1.3.0` выбор выходного формата (`.wuhb`, `WUP Installer` или распакованная **Папка**) перенесён прямо в модальное окно игры `ByoaModal.tsx` с защитой от перезаписи и очисткой временного каталога при отмене.
 - **Новый фирменный знак (`v1.2.3`):** в шапке лаунчера используется знак 03 «Складка» (`mark.svg`), адаптивный `favicon.svg` и обновлённый набор иконок приложения (`app-icon.svg` → `icon.icns` / `icon.ico`).
 - **Очередь загрузок и SD-детект (`v1.2.2`):** на macOS физические SD-карты (включая встроенный кардридер) определяются через `diskutil list -plist physical`; у готовых строк появилась кнопка открытия папки, а при запуске очереди настройки сворачиваются с автопрокруткой к активному пакету (6 языков).
 

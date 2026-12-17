@@ -103,7 +103,7 @@ const wikiGame: Record<string, string> = {
 };
 
 export function PortDetail({ game }: { game: GamePort }) {
-  const { t, portDetail } = useI18n();
+  const { t, docsUrl, portDetail } = useI18n();
   const detail = portDetail(game);
   const packages = game.mirrors.packages || [];
   return (
@@ -160,11 +160,17 @@ export function PortDetail({ game }: { game: GamePort }) {
           <div className="port-links">
             <a
               className="text-link"
-              href={"./docs/games/" + wikiGame[game.slug] + "/"}
+              href={docsUrl("games/" + wikiGame[game.slug] + "/")}
             >
               <BookOpen size={16} />
               {t.portDocsLink}
             </a>
+            {game.mirrors.launcherHref && (
+              <a className="text-link" href={game.mirrors.launcherHref}>
+                <MonitorDown size={16} />
+                {t.portLauncherLink}
+              </a>
+            )}
             {game.mirrors.githubRepoUrl && (
               <a
                 className="text-link"
@@ -303,7 +309,7 @@ function InterfaceGallery({ shots }: { shots: { src: string; caption: string }[]
 }
 
 export function MacDetail({ app }: { app: MacApp }) {
-  const { t, appDetail } = useI18n();
+  const { t, docsUrl, appDetail } = useI18n();
   const detail = appDetail(app);
   const cover = app.id === "kraken" ? detail.screenshots[0] : undefined;
   const gallery = cover ? detail.screenshots.slice(1) : detail.screenshots;
@@ -342,7 +348,7 @@ export function MacDetail({ app }: { app: MacApp }) {
             ]}
           />
           <p className="detail-links">
-            <a className="text-link" href={"./docs/mac/" + app.id + "/"}>
+            <a className="text-link" href={docsUrl("mac/" + app.id + "/")}>
               {t.documentationLink}
             </a>
             {app.mirrors.githubRepoUrl && (
@@ -403,11 +409,11 @@ export function Article({ note }: { note: PortUpdate }) {
 }
 
 export function LauncherPage() {
-  const { t } = useI18n();
+  const { t, docsUrl } = useI18n();
   const systems = [
-    ["macOS", "arm64", ".dmg · 15.8 МБ", "macos-arm64.dmg"],
-    ["Windows", "x64", ".exe · 12.2 МБ", "windows-x64.exe"],
-    ["Linux", "x64", ".AppImage · 95.5 МБ", "linux-x64.AppImage"],
+    ["macOS", "arm64", ".dmg", "macos-arm64.dmg"],
+    ["Windows", "x64", ".exe", "windows-x64.exe"],
+    ["Linux", "x64", ".AppImage", "linux-x64.AppImage"],
   ];
   return (
     <article className="reading block">
@@ -421,10 +427,19 @@ export function LauncherPage() {
         files={systems.map(([name, arch, meta, suffix]) => ({
           name: name + " · " + arch,
           meta,
-          file: "Parhelio-Launcher-1.3.0-" + suffix,
+          file: "Parhelio-Launcher-1.4.0-" + suffix,
         }))}
       />
-      <a className="text-link" href="./docs/infrastructure/parhelio-launcher/">
+      <h2>{t.acnhBuilderHeading}</h2>
+      <Downloads
+        files={systems.map(([name, arch, meta, suffix]) => ({
+          name: name + " · " + arch,
+          meta,
+          file: "ACNH-WiiU-Builder-1.4.0-" + suffix,
+        }))}
+      />
+      <p className="release-note">{t.acnhBuilderLead}</p>
+      <a className="text-link" href={docsUrl("infrastructure/parhelio-launcher/")}>
         {t.installGuideLink}
       </a>
     </article>

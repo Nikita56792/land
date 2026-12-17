@@ -362,10 +362,8 @@ pub fn resolve_byoa_destination(
         ("folder", OutputFormat::Wup) => Ok(target_root.join(clean_wup)),
         ("folder", OutputFormat::Decrypted) => Ok(target_root.join(clean_dec)),
         ("decrypt", OutputFormat::Decrypted) => Ok(target_root.join(clean_dec)),
-        ("decrypt", OutputFormat::Wup) => Ok(target_root.join(clean_dec)),
-        ("decrypt", OutputFormat::Wuhb) => {
-            bail!("Folder mode cannot output .wuhb; choose Folder or Aroma (.wuhb)")
-        }
+        ("decrypt", OutputFormat::Wup) => Ok(target_root.join(clean_wup)),
+        ("decrypt", OutputFormat::Wuhb) => Ok(target_root.join(clean_wuhb)),
         _ => bail!(
             "Unsupported target_mode '{}' for format '{}'",
             target_mode,
@@ -394,6 +392,12 @@ pub fn inspect_input(req: &InspectRequest) -> Result<InputInspection> {
             let msg = format!("{err:#}");
             if msg.contains("NEEDS_WIIU_COMMON_KEY") || msg.contains("NEEDS_DISC_KEY") {
                 let kind = inputs::detect_input_kind(&input_path);
+                let clean_msg = msg
+                    .strip_prefix("NEEDS_WIIU_COMMON_KEY:")
+                    .or_else(|| msg.strip_prefix("NEEDS_DISC_KEY:"))
+                    .map(str::trim)
+                    .unwrap_or(&msg)
+                    .to_string();
                 return Ok(InputInspection {
                     input_path: req.input_path.clone(),
                     input_kind: kind,
@@ -405,7 +409,7 @@ pub fn inspect_input(req: &InspectRequest) -> Result<InputInspection> {
                     compatible: false,
                     build_available: false,
                     verified_sha256: None,
-                    message: msg.clone(),
+                    message: clean_msg,
                     fix_hint: Some(
                         "Provide your Wii U Common Key (keys.txt or otp.bin), or supply an unpacked folder / .wua archive."
                             .to_string(),
@@ -509,17 +513,19 @@ pub fn inspect_input(req: &InspectRequest) -> Result<InputInspection> {
     })
 }
 
-/// Orchestrates a complete local BYOA build + install onto SD card or folder.
+/// Orchestrates a complete local game build + install onto SD card or folder.
 pub fn build_and_install(
     req: &BuildRequest,
     cancel: Arc<AtomicBool>,
     on_progress: &(dyn Fn(BuildProgress) + Send + Sync),
 ) -> Result<BuildResult> {
     let started = Instant::now();
-    cancel.store(false, Ordering::SeqCst);
+    if cancel.load(Ordering::Relaxed) {
+        bail!("Build cancelled by user (cancelled)");
+    }
 
     let builder = find_builder(&req.game_id)
-        .ok_or_else(|| anyhow!("Unknown BYOA game_id: {}", req.game_id))?;
+        .ok_or_else(|| anyhow!("Unsupported game: {}", req.game_id))?;
     let info = builder.info();
 
     if !info.supported_outputs.contains(&req.output_format) {
@@ -559,82 +565,112 @@ pub fn build_and_install(
         message: format!("Opening {} source…", info.title),
     });
 
-    let open_opts = build_open_options(
-        req.wiiu_common_key_hex.as_deref(),
-        req.keys_path.as_deref(),
-    )?;
-    let user_keys = parse_user_keys(&open_opts)?;
-    let source = open_virtual_source(&input_path, &open_opts)?;
+    let run_build = || -> Result<BuiltArtifact> {
+        let open_opts = build_open_options(
+            req.wiiu_common_key_hex.as_deref(),
+            req.keys_path.as_deref(),
+        )?;
+        let user_keys = parse_user_keys(&open_opts)?;
+        let source = open_virtual_source(&input_path, &open_opts).map_err(|err| {
+            let msg = format!("{err:#}");
+            if let Some(clean) = msg
+                .strip_prefix("NEEDS_WIIU_COMMON_KEY:")
+                .or_else(|| msg.strip_prefix("NEEDS_DISC_KEY:"))
+            {
+                anyhow!("{}", clean.trim())
+            } else {
+                err
+            }
+        })?;
 
-    let mut extra_paths = Vec::new();
-    let mut extra_sources = Vec::new();
-    for p in &req.extra_input_paths {
-        let trimmed = p.trim();
-        if trimmed.is_empty() {
-            continue;
+        let mut extra_paths = Vec::new();
+        let mut extra_sources = Vec::new();
+        for p in &req.extra_input_paths {
+            let trimmed = p.trim();
+            if trimmed.is_empty() {
+                continue;
+            }
+            let pb = PathBuf::from(trimmed);
+            if !pb.exists() {
+                bail!("Secondary input path does not exist: {}", pb.display());
+            }
+            if let Ok(src) = open_virtual_source(&pb, &open_opts) {
+                extra_sources.push(src);
+            }
+            extra_paths.push(pb);
         }
-        let pb = PathBuf::from(trimmed);
-        if !pb.exists() {
-            bail!("Secondary input path does not exist: {}", pb.display());
-        }
-        if let Ok(src) = open_virtual_source(&pb, &open_opts) {
-            extra_sources.push(src);
-        }
-        extra_paths.push(pb);
-    }
 
-    let inspect_ctx = InspectContext {
-        extra_sources: &extra_sources,
-        extra_paths: &extra_paths,
-        user_keys: &user_keys,
-    };
+        let inspect_ctx = InspectContext {
+            extra_sources: &extra_sources,
+            extra_paths: &extra_paths,
+            user_keys: &user_keys,
+        };
 
-    if let Some(insp) = builder.inspect(Arc::clone(&source), &inspect_ctx)? {
-        if let Some(est) = insp.estimated_output_bytes {
-            if let Some(free) = available_space_for_path(&target_root) {
-                let needed = est.saturating_add(32 * 1024 * 1024);
-                if free < needed {
-                    bail!(
-                        "Not enough free space on destination drive: need {} MiB, available {} MiB",
-                        needed / (1024 * 1024),
-                        free / (1024 * 1024)
-                    );
+        if let Some(insp) = builder.inspect(Arc::clone(&source), &inspect_ctx)? {
+            if let Some(est) = insp.estimated_output_bytes {
+                if let Some(free) = available_space_for_path(&target_root) {
+                    let needed = est.saturating_add(32 * 1024 * 1024);
+                    if free < needed {
+                        bail!(
+                            "Not enough free space on destination drive: need {} MiB, available {} MiB",
+                            needed / (1024 * 1024),
+                            free / (1024 * 1024)
+                        );
+                    }
                 }
             }
         }
-    }
 
-    let destination =
-        resolve_byoa_destination(&info, req.output_format, &req.target_mode, &target_root)?;
-    if let Some(parent) = destination.parent() {
-        std::fs::create_dir_all(parent)
-            .with_context(|| format!("Failed to create destination parent {}", parent.display()))?;
-    }
+        let destination =
+            resolve_byoa_destination(&info, req.output_format, &req.target_mode, &target_root)?;
+        if req.output_format == OutputFormat::Wuhb && destination.is_dir() {
+            bail!(
+                "Destination path '{}' is an existing directory and cannot be overwritten with a .wuhb file",
+                destination.display()
+            );
+        }
+        if matches!(req.output_format, OutputFormat::Wup | OutputFormat::Decrypted)
+            && destination.is_file()
+        {
+            bail!(
+                "Destination path '{}' is an existing file and cannot be overwritten with a folder",
+                destination.display()
+            );
+        }
 
-    let work_temp = tempfile::Builder::new()
-        .prefix("parhelio-byoa-")
-        .tempdir()
-        .context("Failed to create temporary BYOA workspace")?;
+        if let Some(parent) = destination.parent() {
+            std::fs::create_dir_all(parent).with_context(|| {
+                format!("Failed to create destination parent {}", parent.display())
+            })?;
+        }
 
-    let patch_pack_override = req
-        .patch_pack_path
-        .as_deref()
-        .map(str::trim)
-        .filter(|s| !s.is_empty())
-        .map(PathBuf::from);
+        let work_temp = tempfile::Builder::new()
+            .prefix("parhelio-byoa-")
+            .tempdir()
+            .context("Failed to create temporary build workspace")?;
 
-    let build_ctx = BuildContext {
-        work_dir: work_temp.path(),
-        destination_path: &destination,
-        extra_sources: &extra_sources,
-        extra_paths: &extra_paths,
-        patch_pack_override: patch_pack_override.as_deref(),
-        user_keys: &user_keys,
-        cancel: Arc::clone(&cancel),
-        progress: on_progress,
+        let patch_pack_override = req
+            .patch_pack_path
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(PathBuf::from);
+
+        let build_ctx = BuildContext {
+            work_dir: work_temp.path(),
+            destination_path: &destination,
+            extra_sources: &extra_sources,
+            extra_paths: &extra_paths,
+            patch_pack_override: patch_pack_override.as_deref(),
+            user_keys: &user_keys,
+            cancel: Arc::clone(&cancel),
+            progress: on_progress,
+        };
+
+        builder.build(source, req.output_format, &build_ctx)
     };
 
-    let artifact = match builder.build(source, req.output_format, &build_ctx) {
+    let artifact = match run_build() {
         Ok(art) => art,
         Err(err) => {
             let phase = if cancel.load(Ordering::Relaxed) {
@@ -809,6 +845,61 @@ mod tests {
             std::fs::read(Path::new(&res.destination_path).join("out.txt"))?,
             b"ACNH_HOOK_OK"
         );
+        Ok(())
+    }
+
+    #[test]
+    fn resolves_all_target_modes_and_strips_internal_key_prefix() -> Result<()> {
+        let info = ByoaGameInfo {
+            id: "demo".into(),
+            slug: "demo".into(),
+            title: "Demo".into(),
+            subtitle: "".into(),
+            port_version: "1.0".into(),
+            title_id: "0005000010000000".into(),
+            accent_hex: "#000000".into(),
+            supported_outputs: vec![OutputFormat::Wuhb, OutputFormat::Wup, OutputFormat::Decrypted],
+            build_available: true,
+            legal_source_hint: "".into(),
+            accepted_formats_hint: "".into(),
+            needs_secondary_input: false,
+            secondary_input_hint: None,
+            default_wuhb_filename: Some("Demo.wuhb".into()),
+            default_wup_folder_name: Some("Demo_WUP".into()),
+            default_decrypted_folder_name: Some("Demo_Decrypted".into()),
+            legal_blockers: vec![],
+        };
+        let root = Path::new("/tmp/out");
+        assert_eq!(
+            resolve_byoa_destination(&info, OutputFormat::Wuhb, "decrypt", root)?,
+            root.join("Demo.wuhb")
+        );
+        assert_eq!(
+            resolve_byoa_destination(&info, OutputFormat::Wup, "decrypt", root)?,
+            root.join("Demo_WUP")
+        );
+        assert_eq!(
+            resolve_byoa_destination(&info, OutputFormat::Decrypted, "decrypt", root)?,
+            root.join("Demo_Decrypted")
+        );
+
+        // Encrypted WUP folder lacking ticket/key should return NeedsCommonKey without internal prefix
+        let tmp = tempfile::tempdir()?;
+        let wup_dir = tmp.path().join("enc_wup");
+        std::fs::create_dir_all(&wup_dir)?;
+        let mut tmd = vec![0u8; 0xB04 + 48];
+        tmd[0x1DE..0x1E0].copy_from_slice(&1u16.to_be_bytes());
+        std::fs::write(wup_dir.join("title.tmd"), &tmd)?;
+        std::fs::write(wup_dir.join("00000000.app"), vec![0xAAu8; 32])?;
+        let insp = inspect_input(&InspectRequest {
+            input_path: wup_dir.to_string_lossy().to_string(),
+            extra_input_paths: vec![],
+            preferred_game_id: None,
+            wiiu_common_key_hex: None,
+            keys_path: None,
+        })?;
+        assert_eq!(insp.status, InspectionStatus::NeedsCommonKey);
+        assert!(!insp.message.starts_with("NEEDS_WIIU_COMMON_KEY:"));
         Ok(())
     }
 }

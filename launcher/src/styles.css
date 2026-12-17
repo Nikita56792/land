@@ -628,7 +628,7 @@ button:disabled {
 
 .drive-actions-row {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 7px;
 }
 
@@ -1620,9 +1620,9 @@ button:disabled {
    ========================================================================= */
 .toast {
   position: fixed;
-  left: 3vw;
-  bottom: 4px;
-  z-index: 60;
+  left: 18px;
+  bottom: 14px;
+  z-index: 100;
   max-width: min(420px, 92vw);
   overflow-wrap: anywhere;
   display: flex;
@@ -1928,8 +1928,13 @@ button:disabled {
   align-items: center;
   font-size: 12px;
 }
+.active-target .truncate {
+  flex: 1;
+  min-width: 0;
+}
 .panel svg,
-.modal-card svg {
+.modal-card svg,
+.byoa-modal-card svg {
   flex: none;
 }
 .panel-header,
@@ -2116,6 +2121,17 @@ button:disabled {
   background: #383641;
   border-color: #53505d;
   box-shadow: none;
+}
+[data-theme="dark"] .ghost-mini-btn:disabled,
+[data-theme="dark"] .icon-mini-btn:disabled {
+  background: transparent;
+  border-color: transparent;
+  color: var(--text-muted);
+  opacity: 0.45;
+}
+[data-theme="dark"] .byoa-modal-header,
+[data-theme="dark"] .byoa-modal-footer {
+  background: var(--bg-surface);
 }
 [data-theme="dark"] .primary-action-btn.is-danger {
   background: #a52241;
@@ -2603,6 +2619,7 @@ button:disabled {
 
 .byoa-modal-footer {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
   gap: 9px;
@@ -2630,7 +2647,7 @@ button:disabled {
 
 .byoa-guide-row {
   display: grid;
-  grid-template-columns: 112px 1fr;
+  grid-template-columns: clamp(112px, 24%, 152px) minmax(0, 1fr);
   gap: 8px;
   font-size: 12px;
   line-height: 1.42;
@@ -2642,6 +2659,8 @@ button:disabled {
 }
 
 .byoa-guide-val {
+  min-width: 0;
+  overflow-wrap: anywhere;
   color: var(--text-primary);
 }
 
@@ -2706,6 +2725,26 @@ button:disabled {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
+}
+
+.byoa-live-phase-text {
+  font-size: 13.5px;
+  font-weight: 650;
+  color: var(--accent);
+}
+
+.byoa-build-error {
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.byoa-build-error-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  overflow-wrap: anywhere;
 }
 
 .byoa-live-pct {
@@ -2813,6 +2852,8 @@ button:disabled {
 }
 
 .byoa-drop-title {
+  max-width: 100%;
+  overflow-wrap: anywhere;
   font-size: 13.5px;
   font-weight: 700;
   color: var(--text-primary);
@@ -2821,6 +2862,11 @@ button:disabled {
 .byoa-drop-sub {
   font-size: 11.5px;
   color: var(--text-muted);
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.byoa-dropzone.has-input .byoa-drop-sub {
   max-width: 520px;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -3031,8 +3077,47 @@ button:disabled {
   color: var(--text-muted);
 }
 
+.byoa-modal-card.is-standalone .byoa-modal-header {
+  padding: 10px 16px;
+}
+
+.byoa-modal-card.is-standalone .byoa-modal-thumb {
+  width: 38px;
+  height: 38px;
+}
+
+.byoa-modal-card.is-standalone .byoa-modal-body {
+  padding: 10px 16px;
+  gap: 8px;
+}
+
+.byoa-modal-card.is-standalone .byoa-guide-box {
+  padding: 9px 12px;
+  gap: 4px;
+}
+
+.byoa-modal-card.is-standalone .byoa-dropzone {
+  padding: 11px 14px;
+  gap: 6px;
+}
+
+.byoa-modal-card.is-standalone .byoa-drop-icon {
+  width: 32px;
+  height: 32px;
+}
+
+.byoa-modal-card.is-standalone .byoa-output-section {
+  padding: 10px 12px;
+  gap: 8px;
+}
+
+.byoa-modal-card.is-standalone .byoa-modal-footer {
+  padding: 10px 16px;
+}
+
 .byoa-target-bar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
@@ -3042,12 +3127,18 @@ button:disabled {
 
 .byoa-target-bar-info {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
   min-width: 0;
-  flex: 1;
+  flex: 1 1 220px;
   font-size: 12px;
   color: var(--text-secondary);
+}
+
+.byoa-target-bar > .secondary-btn {
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 .byoa-target-bar-label {
@@ -3177,4 +3268,895 @@ button:disabled {
   background: var(--bg-subtle);
   color: var(--text-muted);
   border: 1px solid var(--border-hairline);
+}
+
+/* =========================================================================
+   ACNH Builder (Modal + Standalone App)
+   ========================================================================= */
+:root:not([data-theme="dark"]),
+[data-theme="light"] {
+  --acnh-accent: #0f766e;
+  --acnh-accent-hover: #115e59;
+  --acnh-accent-text: #0f766e;
+  --acnh-accent-soft: rgba(27, 181, 155, 0.12);
+  --acnh-accent-border: rgba(27, 181, 155, 0.34);
+  --acnh-accent-ring: rgba(27, 181, 155, 0.28);
+  --acnh-on-accent: #ffffff;
+}
+
+[data-theme="dark"] {
+  --acnh-accent: #1bb59b;
+  --acnh-accent-hover: #2dd4b8;
+  --acnh-accent-text: #5eead4;
+  --acnh-accent-soft: rgba(27, 181, 155, 0.16);
+  --acnh-accent-border: rgba(45, 212, 184, 0.38);
+  --acnh-accent-ring: rgba(27, 181, 155, 0.34);
+  --acnh-on-accent: #062822;
+}
+
+/* Catalog card ACNH Builder pill & button */
+.single-fmt-pill.is-acnh-builder {
+  background: var(--acnh-accent-soft);
+  border-color: var(--acnh-accent-border);
+  color: var(--acnh-accent-text);
+}
+
+.install-now-btn.is-acnh-accent {
+  background: linear-gradient(
+    180deg,
+    var(--acnh-accent) 0%,
+    var(--acnh-accent-hover) 100%
+  );
+  color: var(--acnh-on-accent);
+  box-shadow: 0 3px 12px var(--acnh-accent-ring);
+}
+
+/* Standalone App Layout */
+.acnh-standalone-topbar {
+  border-bottom: 1px solid rgba(27, 181, 155, 0.28);
+}
+
+.acnh-standalone-main {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: clamp(16px, 2.4vw, 30px) clamp(16px, 3vw, 44px) 24px;
+}
+
+.acnh-standalone-main::-webkit-scrollbar,
+.acnh-modal-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+
+.acnh-standalone-main::-webkit-scrollbar-thumb,
+.acnh-modal-scroll::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: 999px;
+}
+
+.acnh-standalone-main::-webkit-scrollbar-track,
+.acnh-modal-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.acnh-standalone-container {
+  max-width: 1020px;
+  width: 100%;
+  margin: 0 auto;
+}
+
+.acnh-builder-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* Slim Standalone Hero Strip */
+.acnh-hero-card {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-hairline);
+}
+
+.acnh-hero-cover {
+  width: 108px;
+  aspect-ratio: 1.68;
+  border-radius: 8px;
+  overflow: hidden;
+  flex-shrink: 0;
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-subtle);
+}
+
+.acnh-hero-meta {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.acnh-hero-title {
+  margin: 0;
+  font-size: clamp(18px, 2vw, 22px);
+  font-weight: 750;
+  letter-spacing: -0.025em;
+  line-height: 1.18;
+  color: var(--text-primary);
+}
+
+.acnh-hero-intro {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--text-secondary);
+  line-height: 1.4;
+}
+
+/* Modal Container */
+.acnh-modal-backdrop {
+  padding: 18px;
+}
+
+.acnh-modal-card {
+  max-width: 960px;
+  max-height: calc(100vh - 36px);
+  padding: 0;
+  gap: 0;
+  overflow: hidden;
+  border-radius: 14px;
+}
+
+.acnh-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--border-hairline);
+  background: var(--bg-surface);
+}
+
+.acnh-modal-title-group {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+}
+
+.acnh-modal-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--acnh-accent-soft);
+  color: var(--acnh-accent-text);
+  border: 1px solid var(--acnh-accent-border);
+}
+
+.acnh-modal-heading-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.acnh-modal-subtitle {
+  margin: 0;
+  font-size: 12px;
+  color: var(--text-secondary);
+  line-height: 1.35;
+}
+
+.acnh-modal-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 18px 20px 20px;
+  background: var(--bg-canvas);
+}
+
+/* Compact Fast Cached Update Strip */
+.acnh-fast-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 11px 14px;
+  border-radius: 11px;
+  background: var(--acnh-accent-soft);
+  border: 1px solid var(--acnh-accent-border);
+}
+
+.acnh-fast-strip-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1 1 260px;
+  min-width: 0;
+}
+
+.acnh-fast-icon {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--acnh-accent);
+  color: var(--acnh-on-accent);
+}
+
+.acnh-fast-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.acnh-fast-sub {
+  margin: 0;
+  font-size: 11.5px;
+  color: var(--text-secondary);
+  line-height: 1.35;
+}
+
+.acnh-fast-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 7px 13px;
+  border: none;
+  border-radius: 8px;
+  background: var(--acnh-accent);
+  color: var(--acnh-on-accent);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  box-shadow: 0 2px 10px var(--acnh-accent-ring);
+  transition: filter 0.14s ease, transform 0.12s ease;
+}
+
+.acnh-fast-btn:hover:not(:disabled) {
+  filter: brightness(1.07);
+}
+
+/* =========================================================================
+   Progressive 3-Step BalenaEtcher Flow
+   ========================================================================= */
+.acnh-etcher-flow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 24px minmax(0, 1fr) 24px minmax(0, 1fr);
+  gap: 8px;
+  align-items: stretch;
+}
+
+.acnh-step-arrow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted);
+  opacity: 0.35;
+  transition: color 0.2s ease, opacity 0.2s ease, transform 0.2s ease;
+}
+
+.acnh-step-arrow.is-unlocked {
+  color: var(--acnh-accent-text);
+  opacity: 1;
+}
+
+.acnh-step-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 300px;
+  padding: 16px;
+  border-radius: 13px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-hairline);
+  transition:
+    opacity 0.2s ease,
+    border-color 0.2s ease,
+    box-shadow 0.2s ease,
+    background 0.2s ease;
+}
+
+.acnh-step-card.is-current,
+.acnh-step-card.is-ready {
+  border-color: var(--acnh-accent-border);
+  box-shadow: 0 4px 18px rgba(15, 118, 110, 0.08);
+}
+
+.acnh-step-card.is-done {
+  border-color: rgba(16, 185, 129, 0.34);
+}
+
+.acnh-step-card.is-locked {
+  opacity: 0.44;
+  background: var(--bg-subtle);
+}
+
+.acnh-step-card.is-drag-over {
+  border-style: dashed;
+  border-color: var(--acnh-accent);
+  background: var(--acnh-accent-soft);
+  box-shadow: 0 0 0 3px var(--acnh-accent-ring);
+}
+
+.acnh-step-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.acnh-step-num {
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11.5px;
+  font-weight: 700;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-strong);
+  color: var(--text-muted);
+}
+
+.acnh-step-num.is-current {
+  background: var(--acnh-accent-soft);
+  border-color: var(--acnh-accent);
+  color: var(--acnh-accent-text);
+}
+
+.acnh-step-num.is-done {
+  background: var(--emerald-soft);
+  border-color: var(--emerald);
+  color: var(--emerald);
+}
+
+.acnh-step-title {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.acnh-head-action {
+  margin-left: auto;
+}
+
+.acnh-step-center {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 10px;
+  padding: 6px 2px;
+}
+
+.acnh-step-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.acnh-step-glyph {
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-hairline);
+  color: var(--text-muted);
+}
+
+.acnh-step-glyph.is-active {
+  background: var(--acnh-accent-soft);
+  border-color: var(--acnh-accent-border);
+  color: var(--acnh-accent-text);
+}
+
+.acnh-step-glyph.is-done {
+  background: var(--emerald-soft);
+  border-color: rgba(16, 185, 129, 0.35);
+  color: var(--emerald);
+}
+
+.acnh-step-selected-name {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--text-primary);
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.acnh-step-meta {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 11.5px;
+  color: var(--text-secondary);
+}
+
+.acnh-step-sub {
+  font-size: 11.5px;
+  color: var(--text-secondary);
+  line-height: 1.4;
+  max-width: 220px;
+}
+
+.acnh-step-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  width: 100%;
+  margin-top: 2px;
+}
+
+.acnh-step-btn {
+  width: 100%;
+  justify-content: center;
+}
+
+.acnh-step-change-btn {
+  margin-top: 4px;
+  padding: 6px 14px;
+}
+
+.acnh-step-formats {
+  font-size: 10.5px;
+  color: var(--text-muted);
+  line-height: 1.35;
+}
+
+.acnh-step-alert {
+  width: 100%;
+  text-align: left;
+}
+
+.acnh-step-feedback {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+}
+
+.acnh-teal-icon {
+  color: var(--acnh-accent-text);
+}
+
+.acnh-format-badge {
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-strong);
+  color: var(--text-primary);
+}
+
+.acnh-status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.acnh-status-badge.is-valid {
+  background: var(--emerald-soft);
+  color: var(--emerald);
+}
+
+.acnh-status-badge.is-warn {
+  background: var(--amber-soft);
+  color: var(--amber);
+}
+
+.acnh-status-badge.is-invalid {
+  background: var(--rose-soft);
+  color: var(--rose);
+}
+
+.acnh-inspect-msg {
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  color: var(--text-secondary);
+}
+
+.acnh-inspect-msg.is-warn {
+  color: var(--amber);
+}
+
+/* Compact SD list & Unpacked Checkbox inside Step 2 */
+.acnh-compact-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 14px 10px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.acnh-compact-drives {
+  max-height: 132px;
+  overflow-y: auto;
+}
+
+.acnh-unpacked-option {
+  margin-top: 2px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.acnh-step-hint {
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--text-muted);
+}
+
+/* Progressive Inline Key Section */
+.acnh-key-ready-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: var(--emerald-soft);
+  border: 1px solid rgba(16, 185, 129, 0.28);
+  font-size: 11.5px;
+  color: var(--text-primary);
+}
+
+.acnh-key-ready-left {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.acnh-key-box {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 10px;
+  border-radius: 9px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-hairline);
+  text-align: left;
+  width: 100%;
+}
+
+.acnh-inline-key-box {
+  margin-top: 2px;
+}
+
+.acnh-key-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.acnh-key-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--text-primary);
+}
+
+.acnh-key-hint {
+  margin: 0;
+  font-size: 11px;
+  color: var(--text-secondary);
+  line-height: 1.38;
+}
+
+.acnh-otp-tabs {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.acnh-otp-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.acnh-otp-chip {
+  padding: 3px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  font-size: 10.5px;
+  font-weight: 550;
+  transition: border-color 0.14s ease, background 0.14s ease, color 0.14s ease;
+}
+
+.acnh-otp-chip:hover:not(:disabled) {
+  border-color: var(--acnh-accent);
+  color: var(--text-primary);
+}
+
+.acnh-otp-chip.is-active {
+  background: var(--acnh-accent-soft);
+  border-color: var(--acnh-accent);
+  color: var(--acnh-accent-text);
+  font-weight: 650;
+}
+
+.acnh-hex-input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.acnh-hex-input {
+  width: 100%;
+  height: 32px;
+  padding: 0 32px 0 9px;
+  border-radius: 8px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font-size: 11.5px;
+  outline: none;
+  transition: border-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.acnh-hex-input:focus {
+  border-color: var(--acnh-accent);
+  box-shadow: 0 0 0 3px var(--acnh-accent-soft);
+}
+
+.acnh-hex-input.is-invalid {
+  border-color: var(--rose);
+}
+
+.acnh-hex-eye {
+  position: absolute;
+  right: 4px;
+}
+
+.acnh-field-err {
+  font-size: 11px;
+  color: var(--rose);
+}
+
+/* Step 3 Ready Summary */
+.acnh-mode-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--acnh-accent-soft);
+  border: 1px solid var(--acnh-accent-border);
+  color: var(--acnh-accent-text);
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.acnh-step-dest {
+  max-width: 100%;
+  padding: 5px 8px;
+  border-radius: 7px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-hairline);
+  font-size: 10.5px;
+  color: var(--text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Focused Build Progress / Complete Screen (BalenaEtcher Style) */
+.acnh-focus-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 12px;
+  padding: 30px 24px;
+  border-radius: 14px;
+  background: var(--bg-surface);
+  border: 1px solid var(--acnh-accent-border);
+}
+
+.acnh-focus-card.is-done {
+  border-color: rgba(16, 185, 129, 0.36);
+}
+
+.acnh-focus-icon {
+  width: 56px;
+  height: 56px;
+  border-radius: 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.acnh-focus-icon.is-active {
+  background: var(--acnh-accent-soft);
+  color: var(--acnh-accent-text);
+}
+
+.acnh-focus-icon.is-done {
+  background: var(--emerald-soft);
+  color: var(--emerald);
+}
+
+.acnh-focus-stage {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.acnh-focus-pct {
+  font-size: 28px;
+  font-weight: 750;
+  color: var(--acnh-accent-text);
+  line-height: 1;
+}
+
+.acnh-focus-track {
+  width: 100%;
+  max-width: 480px;
+  height: 9px;
+}
+
+.acnh-focus-stats {
+  justify-content: center;
+}
+
+.acnh-focus-path {
+  width: 100%;
+  max-width: 560px;
+  text-align: center;
+}
+
+.acnh-focus-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 4px;
+}
+
+.acnh-focus-btn {
+  width: auto;
+  min-width: 168px;
+  padding-inline: 20px;
+}
+
+.progress-fill.is-acnh {
+  background: linear-gradient(90deg, var(--acnh-accent), #059669);
+}
+
+.acnh-progress-detail {
+  max-width: 520px;
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+.acnh-result-meta {
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+/* Error & Quiet Cache Footer */
+.acnh-error-box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 11px 12px;
+  border-radius: 9px;
+  background: var(--rose-soft);
+  border: 1px solid rgba(225, 29, 72, 0.34);
+  color: var(--rose);
+}
+
+.acnh-error-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.acnh-error-detail {
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--text-primary);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 140px;
+  overflow-y: auto;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.acnh-cache-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border-hairline);
+}
+
+.acnh-cache-footer-meta {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.acnh-primary-btn {
+  background: linear-gradient(
+    180deg,
+    var(--acnh-accent) 0%,
+    var(--acnh-accent-hover) 100%
+  );
+  color: var(--acnh-on-accent);
+  box-shadow: 0 4px 14px var(--acnh-accent-ring);
+}
+
+[data-theme="dark"] .acnh-primary-btn:disabled,
+[data-theme="dark"] .acnh-fast-btn:disabled {
+  background: #383641;
+  color: #c8c4d1;
+  box-shadow: none;
+}
+
+/* Responsive breakpoints for 3-Step Etcher Flow */
+@media (max-width: 820px) {
+  .acnh-etcher-flow {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+
+  .acnh-step-arrow {
+    transform: rotate(90deg);
+    height: 20px;
+  }
+
+  .acnh-step-card {
+    min-height: 0;
+  }
+
+  .acnh-modal-card {
+    max-height: calc(100vh - 20px);
+  }
+
+  .acnh-modal-scroll {
+    padding: 12px 14px 16px;
+  }
 }

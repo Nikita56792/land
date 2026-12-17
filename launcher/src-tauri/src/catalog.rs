@@ -42,6 +42,22 @@ pub struct CatalogGame {
     pub cover_url: String,
     pub summary: String,
     pub packages: Vec<CatalogPackage>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub builder: Option<CatalogBuilder>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct CatalogBuilder {
+    pub engine: String,
+    pub title_id: String,
+    pub wup_folder_name: String,
+    pub runtime_version: String,
+    pub expected_main_sha256: String,
+    pub expected_sdk_sha256: String,
+    pub kit_manifest_file_name: String,
+    pub required_free_bytes: u64,
+    pub accepted_inputs: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

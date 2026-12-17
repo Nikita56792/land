@@ -1,0 +1,2626 @@
+use crate::catalog::MirrorConfig;
+use crate::mirrors::{build_release_url, default_mirrors, resolve_mirror_order};
+use flate2::read::GzDecoder;
+use futures_util::StreamExt;
+use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
+use std::collections::{HashMap, VecDeque};
+use std::fs::{self, File};
+use std::io::{self, BufReader, Read, Write};
+use std::path::{Component, Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+
+pub const DEFAULT_KIT_MANIFEST_FILE: &str = "acnh-builder-kit-manifest.json";
+pub const KIT_INFO_FILE: &str = "kit_info.json";
+pub const RUNTIME_MANIFEST_FILE: &str = "runtime_manifest.json";
+const ACTIVE_RUNTIME_POINTER_FILE: &str = "current.json";
+
+const MAX_MANIFEST_BYTES: usize = 512 * 1024;
+const HTTP_CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
+const HTTP_MANIFEST_TIMEOUT: Duration = Duration::from_secs(15);
+const HTTP_READ_TIMEOUT: Duration = Duration::from_secs(30);
+const PROGRESS_INTERVAL: Duration = Duration::from_millis(120);
+const SPEED_WINDOW: Duration = Duration::from_millis(2500);
+const DOWNLOAD_RETRIES_PER_MIRROR: usize = 2;
+
+const WINDOWS_FALLBACK_WORKSPACE: &str = r"C:\ParhelioBuild\acnh-builder";
+const WINDOWS_MAX_WORKSPACE_PATH_LEN: usize = 64;
+
+fn default_schema_version() -> u32 {
+    1
+}
+
+fn default_true() -> bool {
+    true
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct KitArtifact {
+    #[serde(alias = "fileName", alias = "filename", alias = "file")]
+    pub file_name: String,
+    #[serde(default)]
+    pub sha256: String,
+    #[serde(default, alias = "sizeBytes", alias = "size")]
+    pub size_bytes: u64,
+    #[serde(default)]
+    pub url: Option<String>,
+    #[serde(default)]
+    pub format: Option<String>,
+    #[serde(default = "default_true")]
+    pub available: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct KitManifest {
+    #[serde(default = "default_schema_version", alias = "schemaVersion")]
+    pub schema_version: u32,
+    #[serde(alias = "kitVersion")]
+    pub kit_version: String,
+    #[serde(alias = "runtimeVersion")]
+    pub runtime_version: String,
+    #[serde(alias = "runtimePack", alias = "runtime")]
+    pub runtime_pack: KitArtifact,
+    #[serde(default, alias = "platforms")]
+    pub kits: HashMap<String, KitArtifact>,
+    #[serde(default, alias = "updatedAt", alias = "createdAt", alias = "created_at")]
+    pub updated_at: Option<String>,
+}
+
+#[derive(Debug, Clone)]
+pub struct ResolvedKit {
+    pub kit_dir: PathBuf,
+    pub runtime_dir: PathBuf,
+    pub python_bin: PathBuf,
+    pub pipeline_script: PathBuf,
+    pub kit_version: String,
+    pub runtime_version: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub(crate) struct CachedKitInfo {
+    #[serde(alias = "kitVersion", alias = "version")]
+    pub kit_version: String,
+    #[allow(dead_code)]
+    #[serde(default)]
+    pub platform: String,
+    #[serde(default, alias = "archiveSha256", alias = "archive_sha256")]
+    pub sha256: String,
+    #[allow(dead_code)]
+    #[serde(default, alias = "fileName")]
+    pub file_name: String,
+    #[serde(default, alias = "pipelineScript")]
+    pub pipeline_script: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub(crate) struct CachedRuntimeInfo {
+    #[serde(alias = "runtimeVersion", alias = "version")]
+    pub runtime_version: String,
+    #[serde(default, alias = "archiveSha256", alias = "archive_sha256")]
+    pub sha256: String,
+    #[allow(dead_code)]
+    #[serde(default, alias = "fileName")]
+    pub file_name: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+struct ActiveRuntimePointer {
+    runtime_version: String,
+    runtime_dir: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ArchiveFormat {
+    Zip,
+    TarGz,
+    TarZst,
+    Tar,
+}
+
+struct TempPathGuard {
+    path: PathBuf,
+    is_dir: bool,
+    armed: bool,
+}
+
+impl TempPathGuard {
+    fn file(path: PathBuf) -> Self {
+        Self {
+            path,
+            is_dir: false,
+            armed: true,
+        }
+    }
+
+    fn dir(path: PathBuf) -> Self {
+        Self {
+            path,
+            is_dir: true,
+            armed: true,
+        }
+    }
+
+    fn disarm(&mut self) {
+        self.armed = false;
+    }
+}
+
+impl Drop for TempPathGuard {
+    fn drop(&mut self) {
+        if !self.armed {
+            return;
+        }
+        if self.is_dir {
+            let _ = fs::remove_dir_all(&self.path);
+        } else {
+            let _ = fs::remove_file(&self.path);
+        }
+    }
+}
+
+/// Returns the canonical platform key used in `acnh-builder-kit-manifest.json`.
+pub fn current_platform_key() -> &'static str {
+    #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
+    {
+        "macos-arm64"
+    }
+    #[cfg(all(target_os = "macos", target_arch = "x86_64"))]
+    {
+        "macos-x64"
+    }
+    #[cfg(all(target_os = "windows", target_arch = "x86_64"))]
+    {
+        "windows-x64"
+    }
+    #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+    {
+        "linux-x64"
+    }
+    #[cfg(all(target_os = "linux", target_arch = "aarch64"))]
+    {
+        "linux-arm64"
+    }
+    #[cfg(all(target_os = "windows", target_arch = "aarch64"))]
+    {
+        "windows-arm64"
+    }
+    #[cfg(not(any(
+        all(target_os = "macos", target_arch = "aarch64"),
+        all(target_os = "macos", target_arch = "x86_64"),
+        all(target_os = "windows", target_arch = "x86_64"),
+        all(target_os = "windows", target_arch = "aarch64"),
+        all(target_os = "linux", target_arch = "x86_64"),
+        all(target_os = "linux", target_arch = "aarch64"),
+    )))]
+    {
+        "unsupported"
+    }
+}
+
+/// Checks whether a filesystem path is pure printable ASCII without commas or control bytes,
+/// preventing GCC/Python/devkitPPC (`ld -Wl,-T,...`) path encoding and argument splitting failures.
+pub fn is_ascii_safe_path(path: &Path) -> bool {
+    let Some(s) = path.to_str() else {
+        return false;
+    };
+    !s.is_empty()
+        && s.is_ascii()
+        && !s.contains(',')
+        && !s.bytes().any(|b| b.is_ascii_control())
+}
+
+#[cfg(unix)]
+fn current_unix_uid() -> u32 {
+    extern "C" {
+        fn geteuid() -> u32;
+    }
+    // SAFETY: POSIX `geteuid()` is thread-safe and has no preconditions.
+    unsafe { geteuid() }
+}
+
+fn unix_fallback_workspace_for_uid(uid: u32) -> PathBuf {
+    PathBuf::from(format!("/var/tmp/parhelio-acnh-builder-{uid}"))
+}
+
+fn windows_fallback_workspace(
+    public_env: Option<&str>,
+    system_drive_env: Option<&str>,
+) -> PathBuf {
+    if let Some(public) = public_env.map(str::trim).filter(|s| !s.is_empty()) {
+        let base = public.trim_end_matches(['\\', '/']);
+        let candidate = PathBuf::from(format!(r"{base}\ParhelioBuild\acnh-builder"));
+        if is_ascii_safe_path(&candidate)
+            && candidate
+                .to_str()
+                .is_some_and(|s| s.len() <= WINDOWS_MAX_WORKSPACE_PATH_LEN)
+        {
+            return candidate;
+        }
+    }
+    if let Some(drive) = system_drive_env.map(str::trim).filter(|s| !s.is_empty()) {
+        let base = drive.trim_end_matches(['\\', '/']);
+        let candidate = PathBuf::from(format!(r"{base}\ParhelioBuild\acnh-builder"));
+        if is_ascii_safe_path(&candidate)
+            && candidate
+                .to_str()
+                .is_some_and(|s| s.len() <= WINDOWS_MAX_WORKSPACE_PATH_LEN)
+        {
+            return candidate;
+        }
+    }
+    PathBuf::from(WINDOWS_FALLBACK_WORKSPACE)
+}
+
+pub(crate) fn select_ascii_workspace_root_with_env(
+    candidate: Option<PathBuf>,
+    is_windows: bool,
+    public_env: Option<&str>,
+    system_drive_env: Option<&str>,
+    unix_uid: u32,
+) -> PathBuf {
+    if let Some(path) = candidate {
+        let len_ok = !is_windows
+            || path
+                .to_str()
+                .is_some_and(|s| s.len() <= WINDOWS_MAX_WORKSPACE_PATH_LEN);
+        if is_ascii_safe_path(&path) && len_ok {
+            return path;
+        }
+    }
+    if is_windows {
+        windows_fallback_workspace(public_env, system_drive_env)
+    } else {
+        unix_fallback_workspace_for_uid(unix_uid)
+    }
+}
+
+pub(crate) fn select_ascii_workspace_root(candidate: Option<PathBuf>, is_windows: bool) -> PathBuf {
+    let public = if is_windows {
+        std::env::var("PUBLIC").ok()
+    } else {
+        None
+    };
+    let sys_drive = if is_windows {
+        std::env::var("SystemDrive").ok()
+    } else {
+        None
+    };
+    #[cfg(unix)]
+    let uid = current_unix_uid();
+    #[cfg(not(unix))]
+    let uid = 0u32;
+
+    select_ascii_workspace_root_with_env(
+        candidate,
+        is_windows,
+        public.as_deref(),
+        sys_drive.as_deref(),
+        uid,
+    )
+}
+
+/// Creates the workspace directory safely, enforcing `0700` permissions and owner checks
+/// on Unix fallback paths under `/var/tmp/parhelio-acnh-builder-<uid>`.
+pub(crate) fn ensure_workspace_dir(workspace_root: &Path) -> Result<(), String> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::{DirBuilderExt, MetadataExt, PermissionsExt};
+
+        if let Ok(meta) = fs::symlink_metadata(workspace_root) {
+            if meta.file_type().is_symlink() {
+                return Err(format!(
+                    "Отказ использования символической ссылки в качестве рабочей папки: {}",
+                    workspace_root.display()
+                ));
+            }
+            if !meta.is_dir() {
+                return Err(format!(
+                    "Рабочий путь существует, но не является каталогом: {}",
+                    workspace_root.display()
+                ));
+            }
+        } else {
+            let mut builder = fs::DirBuilder::new();
+            builder.recursive(true).mode(0o700);
+            builder.create(workspace_root).map_err(|e| {
+                format!(
+                    "Не удалось создать рабочую папку '{}': {e}",
+                    workspace_root.display()
+                )
+            })?;
+        }
+
+        if workspace_root
+            .to_str()
+            .is_some_and(|s| s.starts_with("/var/tmp/parhelio-acnh-builder-"))
+        {
+            let meta = fs::symlink_metadata(workspace_root).map_err(|e| {
+                format!(
+                    "Не удалось проверить права рабочей папки '{}': {e}",
+                    workspace_root.display()
+                )
+            })?;
+            let my_uid = current_unix_uid();
+            if meta.uid() != my_uid {
+                return Err(format!(
+                    "Рабочая папка '{}' принадлежит другому пользователю (uid={}, ожидается {my_uid})",
+                    workspace_root.display(),
+                    meta.uid()
+                ));
+            }
+            fs::set_permissions(workspace_root, fs::Permissions::from_mode(0o700)).map_err(|e| {
+                format!(
+                    "Не удалось установить права 0700 для рабочей папки '{}': {e}",
+                    workspace_root.display()
+                )
+            })?;
+        }
+        Ok(())
+    }
+    #[cfg(not(unix))]
+    {
+        fs::create_dir_all(workspace_root).map_err(|e| {
+            format!(
+                "Не удалось создать рабочую папку '{}': {e}",
+                workspace_root.display()
+            )
+        })
+    }
+}
+
+/// Returns an ASCII-safe persistent workspace directory for the ACNH clean-room builder.
+/// - Unix: `~/.parhelio/acnh-builder` (or `/var/tmp/parhelio-acnh-builder-<uid>` if `$HOME` is non-ASCII or contains `,`)
+/// - Windows: `%LOCALAPPDATA%\Parhelio\acnh-builder` if pure ASCII without `,` and <= 64 chars,
+///   else `%PUBLIC%\ParhelioBuild\acnh-builder` or `%SystemDrive%\ParhelioBuild\acnh-builder`
+pub fn default_workspace_root() -> PathBuf {
+    #[cfg(target_os = "windows")]
+    {
+        let candidate = std::env::var_os("LOCALAPPDATA")
+            .map(PathBuf::from)
+            .or_else(dirs::data_local_dir)
+            .map(|d| d.join("Parhelio").join("acnh-builder"));
+        select_ascii_workspace_root(candidate, true)
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        let candidate = dirs::home_dir().map(|h| h.join(".parhelio").join("acnh-builder"));
+        select_ascii_workspace_root(candidate, false)
+    }
+}
+
+fn build_http_client(read_timeout: Duration) -> Result<reqwest::Client, String> {
+    reqwest::Client::builder()
+        .connect_timeout(HTTP_CONNECT_TIMEOUT)
+        .read_timeout(read_timeout)
+        .https_only(true)
+        .user_agent("ParhelioLauncher/1.0")
+        .build()
+        .map_err(|e| format!("Не удалось инициализировать HTTP-клиент: {e}"))
+}
+
+async fn ordered_mirrors() -> Vec<MirrorConfig> {
+    let mirrors = resolve_mirror_order().await;
+    if mirrors.is_empty() {
+        default_mirrors()
+    } else {
+        mirrors
+    }
+}
+
+/// Probes Parhelio mirrors via `resolve_mirror_order()` and fetches
+/// `<mirror>/releases/<manifest_file>` over HTTPS.
+pub async fn fetch_kit_manifest(manifest_file: &str) -> Result<(KitManifest, String), String> {
+    let clean_manifest = manifest_file.trim();
+    if clean_manifest.is_empty() || clean_manifest.contains("..") || clean_manifest.contains('\\') {
+        return Err(format!("Некорректное имя файла манифеста: {manifest_file}"));
+    }
+
+    let mirrors = ordered_mirrors().await;
+    if mirrors.is_empty() {
+        return Err("Список зеркал Parhelio пуст — невозможно загрузить манифест комплекта.".into());
+    }
+
+    let client = build_http_client(HTTP_MANIFEST_TIMEOUT)?;
+    let mut last_error = String::from("Нет доступных зеркал");
+
+    for mirror in &mirrors {
+        let url = build_release_url(&mirror.base_url, clean_manifest);
+        let resp = match client
+            .get(&url)
+            .header(reqwest::header::CACHE_CONTROL, "no-cache")
+            .timeout(HTTP_MANIFEST_TIMEOUT)
+            .send()
+            .await
+        {
+            Ok(r) => r,
+            Err(e) => {
+                last_error = format!("{} ({url}): {e}", mirror.id);
+                continue;
+            }
+        };
+
+        if !resp.status().is_success() {
+            last_error = format!("{} ({url}): HTTP {}", mirror.id, resp.status());
+            continue;
+        }
+
+        if resp
+            .content_length()
+            .is_some_and(|len| len > MAX_MANIFEST_BYTES as u64)
+        {
+            last_error = format!("{} ({url}): манифест превышает 512 KiB", mirror.id);
+            continue;
+        }
+
+        let mut body = Vec::new();
+        let mut stream = resp.bytes_stream();
+        let mut read_failed = false;
+        while let Some(chunk_res) = stream.next().await {
+            match chunk_res {
+                Ok(chunk) => {
+                    if body.len().saturating_add(chunk.len()) > MAX_MANIFEST_BYTES {
+                        last_error = format!("{} ({url}): манифест превышает 512 KiB", mirror.id);
+                        read_failed = true;
+                        break;
+                    }
+                    body.extend_from_slice(&chunk);
+                }
+                Err(e) => {
+                    last_error = format!("{} ({url}): ошибка чтения ответа: {e}", mirror.id);
+                    read_failed = true;
+                    break;
+                }
+            }
+        }
+        if read_failed {
+            continue;
+        }
+
+        match serde_json::from_slice::<KitManifest>(&body) {
+            Ok(manifest) => {
+                if manifest.kit_version.trim().is_empty()
+                    || manifest.runtime_version.trim().is_empty()
+                {
+                    last_error = format!(
+                        "{} ({url}): в манифесте отсутствуют kit_version/runtime_version",
+                        mirror.id
+                    );
+                    continue;
+                }
+                return Ok((manifest, mirror.base_url.clone()));
+            }
+            Err(e) => {
+                last_error = format!("{} ({url}): некорректный JSON манифеста: {e}", mirror.id);
+            }
+        }
+    }
+
+    Err(format!(
+        "Не удалось загрузить манифест компонентов сборки '{clean_manifest}' с зеркал Parhelio (возможно, нет подключения к интернету): {last_error}"
+    ))
+}
+
+/// Ensures the clean-room build kit and lightweight Wii U runtime pack are ready on disk.
+///
+/// Resolution priority:
+/// 1. Explicit `local_kit_dir` override (dev/testing/offline bundle).
+/// 2. Sibling `<exe_dir>/acnh-kit/` (or macOS bundle `Resources/acnh-kit/`).
+/// 3. Remote Parhelio manifest (`acnh-builder-kit-manifest.json`), caching kit and runtime
+///    independently so runtime-only updates download only ~4 MB (with offline cache fallback).
+pub async fn ensure_clean_room_kit<F>(
+    workspace_root: &Path,
+    local_kit_dir: Option<&Path>,
+    manifest_file: Option<&str>,
+    cancel: Arc<AtomicBool>,
+    mut on_progress: F,
+) -> Result<ResolvedKit, String>
+where
+    F: FnMut(u64, u64, u64, &str),
+{
+    if cancel.load(Ordering::Relaxed) {
+        return Err("Сборка отменена пользователем (cancelled)".to_string());
+    }
+
+    // 1. Explicit local kit override
+    if let Some(dir) = local_kit_dir {
+        if !dir.as_os_str().is_empty() {
+            on_progress(0, 0, 0, "Проверка локальных компонентов сборки...");
+            return resolve_local_kit_dir(dir, Some(workspace_root));
+        }
+    }
+
+    // 2. Sibling pre-packaged offline bundle `<exe_dir>/acnh-kit/`
+    if let Some(bundled) = bundled_kit_dir() {
+        if let Ok(resolved) = resolve_local_kit_dir(&bundled, Some(workspace_root)) {
+            on_progress(
+                1,
+                1,
+                0,
+                "Используются локальные компоненты сборки.",
+            );
+            return Ok(resolved);
+        }
+    }
+
+    ensure_workspace_dir(workspace_root)?;
+
+    let manifest_name = manifest_file
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .unwrap_or(DEFAULT_KIT_MANIFEST_FILE);
+
+    on_progress(0, 0, 0, "Получение манифеста компонентов сборки...");
+
+    let (manifest, _mirror_used) = match fetch_kit_manifest(manifest_name).await {
+        Ok(res) => res,
+        Err(net_err) => {
+            // Graceful offline fallback if both kit & runtime are already cached locally
+            if let Ok(cached) = resolve_cached_workspace_kit(workspace_root) {
+                on_progress(
+                    1,
+                    1,
+                    0,
+                    "Офлайн-режим: используются кэшированные компоненты сборки.",
+                );
+                return Ok(cached);
+            }
+            return Err(net_err);
+        }
+    };
+
+    if cancel.load(Ordering::Relaxed) {
+        return Err("Сборка отменена пользователем (cancelled)".to_string());
+    }
+
+    let platform_key = current_platform_key();
+    let kit_artifact = select_platform_kit_artifact(&manifest, platform_key)?;
+    if !manifest.runtime_pack.available {
+        return Err("Пакет Wii U Runtime помечен как недоступный в манифесте.".to_string());
+    }
+    normalize_required_sha256(
+        &manifest.runtime_pack.sha256,
+        &manifest.runtime_pack.file_name,
+    )?;
+
+    let mirrors = ordered_mirrors().await;
+    let kit_dir = workspace_root.join("kit");
+    let runtime_root = workspace_root.join("runtime");
+    let safe_rt_ver = sanitize_version_component(&manifest.runtime_version)?;
+    let runtime_dir = runtime_root.join(&safe_rt_ver);
+    let downloads_dir = workspace_root.join("downloads");
+    fs::create_dir_all(&downloads_dir)
+        .map_err(|e| format!("Не удалось создать папку загрузок: {e}"))?;
+
+    // Determine what needs to be downloaded
+    let kit_cached = is_kit_cache_valid(&kit_dir, &manifest.kit_version, kit_artifact);
+    let runtime_cached =
+        is_runtime_cache_valid(&runtime_dir, &manifest.runtime_version, &manifest.runtime_pack);
+
+    if !kit_cached {
+        ensure_artifact_installed(
+            workspace_root,
+            &downloads_dir,
+            &kit_dir,
+            &mirrors,
+            kit_artifact,
+            "kit",
+            &format!("компонентов сборки v{}", manifest.kit_version),
+            Arc::clone(&cancel),
+            &mut on_progress,
+        )
+        .await?;
+
+        write_kit_metadata(
+            &kit_dir,
+            &manifest.kit_version,
+            platform_key,
+            kit_artifact,
+        )?;
+    } else {
+        on_progress(
+            1,
+            1,
+            0,
+            &format!(
+                "Компоненты сборки v{} уже в кэше.",
+                manifest.kit_version
+            ),
+        );
+    }
+
+    if cancel.load(Ordering::Relaxed) {
+        return Err("Сборка отменена пользователем (cancelled)".to_string());
+    }
+
+    if !runtime_cached {
+        fs::create_dir_all(&runtime_root)
+            .map_err(|e| format!("Не удалось создать папку runtime: {e}"))?;
+
+        let runtime_label = format_runtime_ui_label(&manifest.runtime_version);
+        ensure_artifact_installed(
+            &runtime_root,
+            &downloads_dir,
+            &runtime_dir,
+            &mirrors,
+            &manifest.runtime_pack,
+            "runtime",
+            &runtime_label,
+            Arc::clone(&cancel),
+            &mut on_progress,
+        )
+        .await?;
+
+        write_runtime_metadata(&runtime_dir, &manifest.runtime_version, &manifest.runtime_pack)?;
+    } else {
+        on_progress(
+            1,
+            1,
+            0,
+            &format!(
+                "{} уже в кэше.",
+                format_runtime_ui_label(&manifest.runtime_version)
+            ),
+        );
+    }
+
+    // Record active runtime pointer so cache inspection and offline fallback find it immediately
+    let _ = write_active_runtime_pointer(&runtime_root, &manifest.runtime_version, &runtime_dir);
+
+    let pipeline_script = locate_pipeline_script(&kit_dir)?;
+    let python_bin = locate_python_bin(&kit_dir)?;
+
+    Ok(ResolvedKit {
+        kit_dir,
+        runtime_dir,
+        python_bin,
+        pipeline_script,
+        kit_version: manifest.kit_version,
+        runtime_version: manifest.runtime_version,
+    })
+}
+
+#[allow(clippy::too_many_arguments)]
+async fn ensure_artifact_installed<F>(
+    staging_parent: &Path,
+    downloads_dir: &Path,
+    final_dir: &Path,
+    mirrors: &[MirrorConfig],
+    artifact: &KitArtifact,
+    kind: &str,
+    label: &str,
+    cancel: Arc<AtomicBool>,
+    on_progress: &mut F,
+) -> Result<(), String>
+where
+    F: FnMut(u64, u64, u64, &str),
+{
+    let expected_sha = normalize_required_sha256(&artifact.sha256, &artifact.file_name)?;
+    let unique = unique_suffix();
+    let archive_name = Path::new(&artifact.file_name)
+        .file_name()
+        .and_then(|s| s.to_str())
+        .unwrap_or("archive.bin");
+    let temp_archive = downloads_dir.join(format!("{kind}-{unique}-{archive_name}.part"));
+    let _archive_guard = TempPathGuard::file(temp_archive.clone());
+
+    download_artifact_verified(
+        mirrors,
+        artifact,
+        &expected_sha,
+        &temp_archive,
+        label,
+        &cancel,
+        on_progress,
+    )
+    .await?;
+
+    if cancel.load(Ordering::Relaxed) {
+        return Err("Сборка отменена пользователем (cancelled)".to_string());
+    }
+
+    on_progress(
+        artifact.size_bytes,
+        artifact.size_bytes,
+        0,
+        &format!("Распаковка {label}..."),
+    );
+
+    let staging_dir = staging_parent.join(format!(".staging-{kind}-{unique}"));
+    let mut staging_guard = TempPathGuard::dir(staging_dir.clone());
+    fs::create_dir_all(&staging_dir)
+        .map_err(|e| format!("Не удалось создать временный каталог распаковки: {e}"))?;
+
+    let archive_for_extract = temp_archive.clone();
+    let staging_for_extract = staging_dir.clone();
+    let format_hint = artifact.format.clone();
+    let file_name_hint = artifact.file_name.clone();
+    let cancel_for_extract = Arc::clone(&cancel);
+
+    tokio::task::spawn_blocking(move || {
+        extract_archive_safe(
+            &archive_for_extract,
+            &staging_for_extract,
+            format_hint.as_deref(),
+            Some(&file_name_hint),
+            &cancel_for_extract,
+        )
+    })
+    .await
+    .map_err(|e| format!("Внутренняя ошибка потока распаковки {label}: {e}"))??;
+
+    unwrap_single_wrapper_dir(&staging_dir)?;
+    atomic_replace_dir(&staging_dir, final_dir)?;
+    staging_guard.disarm();
+    Ok(())
+}
+
+fn select_platform_kit_artifact<'a>(
+    manifest: &'a KitManifest,
+    platform_key: &str,
+) -> Result<&'a KitArtifact, String> {
+    let mut available_platforms: Vec<&str> = manifest
+        .kits
+        .iter()
+        .filter(|(_, art)| art.available)
+        .map(|(k, _)| k.as_str())
+        .collect();
+    available_platforms.sort_unstable();
+    let avail_str = if available_platforms.is_empty() {
+        "нет".to_string()
+    } else {
+        available_platforms.join(", ")
+    };
+
+    let artifact = manifest.kits.get(platform_key).ok_or_else(|| {
+        format!(
+            "Платформа '{platform_key}' отсутствует в манифесте комплекта (доступны: {avail_str})"
+        )
+    })?;
+
+    if !artifact.available {
+        return Err(format!(
+            "Компоненты сборки для платформы '{platform_key}' пока недоступны (доступны: {avail_str})"
+        ));
+    }
+
+    normalize_required_sha256(&artifact.sha256, &artifact.file_name)?;
+    Ok(artifact)
+}
+
+fn normalize_required_sha256(raw: &str, file_name: &str) -> Result<String, String> {
+    let trimmed = raw.trim().to_ascii_lowercase();
+    if trimmed.len() != 64 || !trimmed.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return Err(format!(
+            "В манифесте указан некорректный SHA-256 для '{file_name}' (ожидается 64 hex-символа)"
+        ));
+    }
+    Ok(trimmed)
+}
+
+fn build_artifact_candidate_urls(
+    mirrors: &[MirrorConfig],
+    artifact: &KitArtifact,
+) -> Result<Vec<(String, String)>, String> {
+    let mut candidate_urls: Vec<(String, String)> = Vec::new();
+    let mut seen_urls: std::collections::HashSet<String> = std::collections::HashSet::new();
+
+    // 1. Probed mirrors FIRST (fastest reachable regional mirror wins)
+    let file_trimmed = artifact.file_name.trim();
+    if !file_trimmed.is_empty() {
+        if file_trimmed.contains("..") || file_trimmed.contains('\\') || file_trimmed.contains('\0')
+        {
+            return Err(format!(
+                "Небезопасное имя файла артефакта в манифесте: {}",
+                artifact.file_name
+            ));
+        }
+        for mirror in mirrors {
+            let url = build_release_url(&mirror.base_url, file_trimmed);
+            if seen_urls.insert(url.clone()) {
+                candidate_urls.push((mirror.id.clone(), url));
+            }
+        }
+    }
+
+    // 2. Explicit artifact.url LAST as deduplicated fallback
+    if let Some(explicit_url) = artifact
+        .url
+        .as_deref()
+        .map(str::trim)
+        .filter(|u| !u.is_empty())
+    {
+        if explicit_url.starts_with("https://") && seen_urls.insert(explicit_url.to_string()) {
+            candidate_urls.push(("direct".to_string(), explicit_url.to_string()));
+        }
+    }
+
+    Ok(candidate_urls)
+}
+
+#[allow(clippy::too_many_arguments)]
+async fn download_artifact_verified<F>(
+    mirrors: &[MirrorConfig],
+    artifact: &KitArtifact,
+    expected_sha256: &str,
+    dest_file: &Path,
+    label: &str,
+    cancel: &AtomicBool,
+    on_progress: &mut F,
+) -> Result<u64, String>
+where
+    F: FnMut(u64, u64, u64, &str),
+{
+    let candidate_urls = build_artifact_candidate_urls(mirrors, artifact)?;
+
+    if candidate_urls.is_empty() {
+        return Err(format!("Нет URL или зеркал для загрузки {label}"));
+    }
+
+    let client = build_http_client(HTTP_READ_TIMEOUT)?;
+    let mut last_error = String::from("Не удалось скачать файл");
+
+    for (mirror_id, url) in &candidate_urls {
+        for attempt in 0..DOWNLOAD_RETRIES_PER_MIRROR {
+            if cancel.load(Ordering::Relaxed) {
+                return Err("Сборка отменена пользователем (cancelled)".to_string());
+            }
+
+            let detail_connect = format!("Загрузка {label} ({mirror_id})...");
+            on_progress(0, artifact.size_bytes, 0, &detail_connect);
+
+            let resp = match client.get(url).send().await {
+                Ok(r) if r.status().is_success() => r,
+                Ok(r) => {
+                    let status = r.status();
+                    last_error = format!("{mirror_id}: HTTP {status}");
+                    if status == reqwest::StatusCode::NOT_FOUND
+                        || status == reqwest::StatusCode::GONE
+                    {
+                        break; // Do not retry HTTP 404/410; try next mirror immediately
+                    }
+                    tokio::time::sleep(Duration::from_millis(300 * (attempt as u64 + 1))).await;
+                    continue;
+                }
+                Err(e) => {
+                    last_error = format!("{mirror_id}: ошибка сети: {e}");
+                    tokio::time::sleep(Duration::from_millis(300 * (attempt as u64 + 1))).await;
+                    continue;
+                }
+            };
+
+            let total_bytes = resp
+                .content_length()
+                .filter(|&len| len > 0)
+                .unwrap_or(artifact.size_bytes);
+
+            let mut file = File::create(dest_file)
+                .map_err(|e| format!("Не удалось создать временный файл загрузки: {e}"))?;
+            let mut hasher = Sha256::new();
+            let mut downloaded: u64 = 0;
+            let mut stream = resp.bytes_stream();
+            let mut last_emit = Instant::now() - PROGRESS_INTERVAL;
+            let mut samples: VecDeque<(Instant, u64)> = VecDeque::with_capacity(32);
+            samples.push_back((Instant::now(), 0));
+            let mut stream_err: Option<String> = None;
+
+            while let Some(item) = stream.next().await {
+                if cancel.load(Ordering::Relaxed) {
+                    return Err("Сборка отменена пользователем (cancelled)".to_string());
+                }
+                match item {
+                    Ok(chunk) => {
+                        if chunk.is_empty() {
+                            continue;
+                        }
+                        if let Err(e) = file.write_all(&chunk) {
+                            return Err(format!("Ошибка записи загружаемого архива: {e}"));
+                        }
+                        hasher.update(&chunk);
+                        downloaded += chunk.len() as u64;
+
+                        let now = Instant::now();
+                        if now.duration_since(last_emit) >= PROGRESS_INTERVAL {
+                            samples.push_back((now, downloaded));
+                            while samples.len() > 2 {
+                                if let Some(&(ts, _)) = samples.front() {
+                                    if now.duration_since(ts) > SPEED_WINDOW {
+                                        samples.pop_front();
+                                    } else {
+                                        break;
+                                    }
+                                } else {
+                                    break;
+                                }
+                            }
+                            let speed_bps = if let Some(&(oldest_ts, oldest_bytes)) = samples.front()
+                            {
+                                let dt = now.duration_since(oldest_ts).as_secs_f64();
+                                if dt >= 0.05 && downloaded >= oldest_bytes {
+                                    ((downloaded - oldest_bytes) as f64 / dt) as u64
+                                } else {
+                                    0
+                                }
+                            } else {
+                                0
+                            };
+                            on_progress(downloaded, total_bytes, speed_bps, &detail_connect);
+                            last_emit = now;
+                        }
+                    }
+                    Err(e) => {
+                        stream_err = Some(format!("{mirror_id}: обрыв потока: {e}"));
+                        break;
+                    }
+                }
+            }
+
+            if let Some(err) = stream_err {
+                last_error = err;
+                let _ = fs::remove_file(dest_file);
+                tokio::time::sleep(Duration::from_millis(300 * (attempt as u64 + 1))).await;
+                continue;
+            }
+
+            file.flush()
+                .map_err(|e| format!("Ошибка сброса буфера файла: {e}"))?;
+            file.sync_all()
+                .map_err(|e| format!("Ошибка синхронизации файла: {e}"))?;
+            drop(file);
+
+            let actual_sha = hex::encode(hasher.finalize());
+            if actual_sha != expected_sha256 {
+                last_error = format!(
+                    "{mirror_id}: несовпадение SHA-256 для {label} (ожидалось {expected_sha256}, получено {actual_sha})"
+                );
+                let _ = fs::remove_file(dest_file);
+                break; // Try next mirror immediately on checksum mismatch
+            }
+
+            on_progress(downloaded, total_bytes.max(downloaded), 0, &detail_connect);
+            return Ok(downloaded);
+        }
+    }
+
+    Err(format!(
+        "Не удалось загрузить и проверить {label}: {last_error}"
+    ))
+}
+
+fn detect_archive_format(
+    archive_path: &Path,
+    format_hint: Option<&str>,
+    file_name_hint: Option<&str>,
+) -> Result<ArchiveFormat, String> {
+    // 1. Magic byte sniffing (most reliable)
+    let mut magic = [0u8; 4];
+    let n = File::open(archive_path)
+        .and_then(|mut f| f.read(&mut magic))
+        .map_err(|e| format!("Не удалось открыть архив '{}': {e}", archive_path.display()))?;
+
+    if n >= 4 && (magic == [0x50, 0x4B, 0x03, 0x04] || magic == [0x50, 0x4B, 0x05, 0x06]) {
+        return Ok(ArchiveFormat::Zip);
+    }
+    if n >= 4 && magic == [0x28, 0xB5, 0x2F, 0xFD] {
+        return Ok(ArchiveFormat::TarZst);
+    }
+    if n >= 2 && magic[0] == 0x1F && magic[1] == 0x8B {
+        return Ok(ArchiveFormat::TarGz);
+    }
+
+    // 2. Explicit format hint or filename extension fallback
+    let hint = format_hint
+        .or(file_name_hint)
+        .map(str::to_ascii_lowercase)
+        .unwrap_or_else(|| {
+            archive_path
+                .file_name()
+                .and_then(|s| s.to_str())
+                .unwrap_or("")
+                .to_ascii_lowercase()
+        });
+
+    if hint.ends_with(".zip") || hint == "zip" {
+        Ok(ArchiveFormat::Zip)
+    } else if hint.ends_with(".tar.zst") || hint.ends_with(".tzst") || hint == "tar.zst" {
+        Ok(ArchiveFormat::TarZst)
+    } else if hint.ends_with(".tar.gz") || hint.ends_with(".tgz") || hint == "tar.gz" {
+        Ok(ArchiveFormat::TarGz)
+    } else if hint.ends_with(".tar") || hint == "tar" {
+        Ok(ArchiveFormat::Tar)
+    } else {
+        Err(format!(
+            "Неизвестный формат архива '{}' (поддерживаются .tar.zst, .tar.gz, .zip)",
+            archive_path.display()
+        ))
+    }
+}
+
+/// Sanitizes an archive entry path against Zip-Slip / Tar-Slip (`..`, absolute paths,
+/// Windows drive prefixes, NUL bytes) and filters OS metadata junk without stripping
+/// legitimate directory names like `install/`.
+pub(crate) fn sanitize_archive_path(raw_name: &str) -> Result<Option<PathBuf>, String> {
+    if raw_name.contains('\0') {
+        return Err("Архив содержит недопустимый нулевой байт в имени файла".to_string());
+    }
+
+    let normalized = raw_name.replace('\\', "/");
+
+    if normalized.starts_with('/') {
+        return Err(format!(
+            "Обнаружен абсолютный путь в архиве (Zip-Slip / Tar-Slip): {raw_name}"
+        ));
+    }
+    let bytes = normalized.as_bytes();
+    if bytes.len() >= 2 && bytes[0].is_ascii_alphabetic() && bytes[1] == b':' {
+        return Err(format!(
+            "Обнаружен путь с буквой диска в архиве (Zip-Slip / Tar-Slip): {raw_name}"
+        ));
+    }
+
+    let mut segments: Vec<&str> = Vec::new();
+    for seg in normalized.split('/') {
+        if seg.is_empty() || seg == "." {
+            continue;
+        }
+        if seg == ".." {
+            return Err(format!(
+                "Обнаружен выход за пределы каталога в архиве (Zip-Slip / Tar-Slip): {raw_name}"
+            ));
+        }
+        segments.push(seg);
+    }
+
+    if segments.is_empty() {
+        return Ok(None);
+    }
+
+    // Filter macOS & Windows metadata junk
+    if segments.iter().any(|s| s.eq_ignore_ascii_case("__MACOSX")) {
+        return Ok(None);
+    }
+    if let Some(&file_name) = segments.last() {
+        if file_name.eq_ignore_ascii_case(".DS_Store")
+            || file_name.eq_ignore_ascii_case("Thumbs.db")
+            || file_name.starts_with("._")
+        {
+            return Ok(None);
+        }
+    }
+
+    let mut rel = PathBuf::new();
+    for seg in segments {
+        rel.push(seg);
+    }
+
+    for comp in rel.components() {
+        match comp {
+            Component::Normal(_) => {}
+            _ => {
+                return Err(format!(
+                    "Небезопасный компонент пути в архиве (Zip-Slip / Tar-Slip): {raw_name}"
+                ));
+            }
+        }
+    }
+
+    Ok(Some(rel))
+}
+
+/// Validates that a relative symlink target declared at `entry_rel_path` stays inside the archive root.
+fn validate_relative_link_target(entry_rel_path: &Path, raw_target: &str) -> Result<PathBuf, String> {
+    if raw_target.is_empty() || raw_target.contains('\0') {
+        return Err(format!("Некорректная цель ссылки в архиве: {raw_target}"));
+    }
+    let normalized = raw_target.replace('\\', "/");
+    if normalized.starts_with('/') {
+        return Err(format!(
+            "Обнаружена абсолютная символическая ссылка в архиве (Tar-Slip): {raw_target}"
+        ));
+    }
+    let bytes = normalized.as_bytes();
+    if bytes.len() >= 2 && bytes[0].is_ascii_alphabetic() && bytes[1] == b':' {
+        return Err(format!(
+            "Обнаружена ссылка с буквой диска в архиве (Tar-Slip): {raw_target}"
+        ));
+    }
+
+    // Simulate resolving `raw_target` from `entry_rel_path.parent()` inside archive root.
+    let mut stack: Vec<String> = entry_rel_path
+        .parent()
+        .map(|p| {
+            p.components()
+                .filter_map(|c| match c {
+                    Component::Normal(s) => Some(s.to_string_lossy().to_string()),
+                    _ => None,
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+
+    for seg in normalized.split('/') {
+        if seg.is_empty() || seg == "." {
+            continue;
+        }
+        if seg == ".." {
+            if stack.pop().is_none() {
+                return Err(format!(
+                    "Символическая ссылка выходит за пределы каталога назначения (Tar-Slip): {} -> {}",
+                    entry_rel_path.display(),
+                    raw_target
+                ));
+            }
+        } else {
+            stack.push(seg.to_string());
+        }
+    }
+
+    Ok(PathBuf::from(raw_target))
+}
+
+pub(crate) fn extract_archive_safe(
+    archive_path: &Path,
+    dest_dir: &Path,
+    format_hint: Option<&str>,
+    file_name_hint: Option<&str>,
+    cancel: &AtomicBool,
+) -> Result<(), String> {
+    let format = detect_archive_format(archive_path, format_hint, file_name_hint)?;
+    fs::create_dir_all(dest_dir)
+        .map_err(|e| format!("Не удалось создать каталог назначения: {e}"))?;
+
+    match format {
+        ArchiveFormat::Zip => extract_zip_safe(archive_path, dest_dir, cancel),
+        ArchiveFormat::TarGz => {
+            let file = File::open(archive_path)
+                .map_err(|e| format!("Не удалось открыть tar.gz архив: {e}"))?;
+            let decoder = GzDecoder::new(BufReader::new(file));
+            extract_tar_reader_safe(decoder, dest_dir, cancel)
+        }
+        ArchiveFormat::TarZst => {
+            let file = File::open(archive_path)
+                .map_err(|e| format!("Не удалось открыть tar.zst архив: {e}"))?;
+            let decoder = zstd::stream::read::Decoder::new(BufReader::new(file))
+                .map_err(|e| format!("Не удалось инициализировать Zstd-декодер: {e}"))?;
+            extract_tar_reader_safe(decoder, dest_dir, cancel)
+        }
+        ArchiveFormat::Tar => {
+            let file = File::open(archive_path)
+                .map_err(|e| format!("Не удалось открыть tar архив: {e}"))?;
+            extract_tar_reader_safe(BufReader::new(file), dest_dir, cancel)
+        }
+    }
+}
+
+fn extract_tar_reader_safe<R: Read>(
+    reader: R,
+    dest_dir: &Path,
+    cancel: &AtomicBool,
+) -> Result<(), String> {
+    let mut archive = tar::Archive::new(reader);
+    let entries = archive
+        .entries()
+        .map_err(|e| format!("Ошибка чтения заголовков tar-архива: {e}"))?;
+
+    for entry_res in entries {
+        if cancel.load(Ordering::Relaxed) {
+            return Err("Сборка отменена пользователем (cancelled)".to_string());
+        }
+
+        let mut entry =
+            entry_res.map_err(|e| format!("Повреждённая запись в tar-архиве: {e}"))?;
+        let raw_path = entry
+            .path()
+            .map_err(|e| format!("Некорректный путь записи в tar-архиве: {e}"))?
+            .to_string_lossy()
+            .into_owned();
+
+        let Some(clean_rel) = sanitize_archive_path(&raw_path)? else {
+            continue;
+        };
+
+        let out_path = dest_dir.join(&clean_rel);
+        let entry_type = entry.header().entry_type();
+
+        if entry_type.is_dir() {
+            fs::create_dir_all(&out_path).map_err(|e| {
+                format!("Не удалось создать каталог '{}': {e}", out_path.display())
+            })?;
+            continue;
+        }
+
+        if let Some(parent) = out_path.parent() {
+            fs::create_dir_all(parent).map_err(|e| {
+                format!("Не удалось создать родительский каталог '{}': {e}", parent.display())
+            })?;
+        }
+
+        if entry_type.is_file() {
+            if out_path.exists() || out_path.is_symlink() {
+                let _ = fs::remove_file(&out_path);
+            }
+            let mut out_file = File::create(&out_path)
+                .map_err(|e| format!("Не удалось создать файл '{}': {e}", out_path.display()))?;
+            io::copy(&mut entry, &mut out_file)
+                .map_err(|e| format!("Ошибка распаковки '{}': {e}", out_path.display()))?;
+            drop(out_file);
+
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                if let Ok(mode) = entry.header().mode() {
+                    let safe_mode = (mode & 0o777) | 0o600;
+                    let _ = fs::set_permissions(&out_path, fs::Permissions::from_mode(safe_mode));
+                }
+            }
+        } else if entry_type.is_symlink() {
+            let link_name = entry
+                .link_name()
+                .map_err(|e| format!("Некорректная символическая ссылка в tar: {e}"))?
+                .ok_or_else(|| format!("Пустая символическая ссылка в tar: {raw_path}"))?;
+            let link_str = link_name.to_string_lossy().into_owned();
+            let validated_target = validate_relative_link_target(&clean_rel, &link_str)?;
+
+            if out_path.exists() || out_path.is_symlink() {
+                let _ = fs::remove_file(&out_path);
+            }
+            #[cfg(unix)]
+            {
+                std::os::unix::fs::symlink(&validated_target, &out_path).map_err(|e| {
+                    format!(
+                        "Не удалось создать символическую ссылку '{}': {e}",
+                        out_path.display()
+                    )
+                })?;
+            }
+            #[cfg(not(unix))]
+            {
+                let _ = validated_target;
+            }
+        } else if entry_type.is_hard_link() {
+            let link_name = entry
+                .link_name()
+                .map_err(|e| format!("Некорректная жёсткая ссылка в tar: {e}"))?
+                .ok_or_else(|| format!("Пустая жёсткая ссылка в tar: {raw_path}"))?;
+            let link_str = link_name.to_string_lossy().into_owned();
+            let Some(clean_target_rel) = sanitize_archive_path(&link_str)? else {
+                continue;
+            };
+            let target_abs = dest_dir.join(&clean_target_rel);
+            if out_path.exists() || out_path.is_symlink() {
+                let _ = fs::remove_file(&out_path);
+            }
+            if target_abs.exists() {
+                if fs::hard_link(&target_abs, &out_path).is_err() {
+                    let _ = fs::copy(&target_abs, &out_path);
+                }
+            }
+        }
+    }
+
+    Ok(())
+}
+
+fn extract_zip_safe(archive_path: &Path, dest_dir: &Path, cancel: &AtomicBool) -> Result<(), String> {
+    let file =
+        File::open(archive_path).map_err(|e| format!("Не удалось открыть ZIP-архив: {e}"))?;
+    let mut archive = zip::ZipArchive::new(BufReader::new(file))
+        .map_err(|e| format!("Повреждённый ZIP-архив: {e}"))?;
+
+    for idx in 0..archive.len() {
+        if cancel.load(Ordering::Relaxed) {
+            return Err("Сборка отменена пользователем (cancelled)".to_string());
+        }
+
+        let mut entry = archive
+            .by_index(idx)
+            .map_err(|e| format!("Ошибка чтения записи #{idx} из ZIP: {e}"))?;
+
+        let raw_name = entry.name().to_string();
+        let Some(clean_rel) = sanitize_archive_path(&raw_name)? else {
+            continue;
+        };
+
+        let out_path = dest_dir.join(&clean_rel);
+
+        if entry.is_dir() {
+            fs::create_dir_all(&out_path).map_err(|e| {
+                format!("Не удалось создать каталог '{}': {e}", out_path.display())
+            })?;
+            continue;
+        }
+
+        if let Some(parent) = out_path.parent() {
+            fs::create_dir_all(parent).map_err(|e| {
+                format!("Не удалось создать каталог '{}': {e}", parent.display())
+            })?;
+        }
+
+        let unix_mode = entry.unix_mode();
+        let is_symlink = unix_mode.is_some_and(|m| (m & 0o170000) == 0o120000);
+
+        if is_symlink {
+            let mut target_str = String::new();
+            entry
+                .read_to_string(&mut target_str)
+                .map_err(|e| format!("Ошибка чтения ссылки из ZIP '{raw_name}': {e}"))?;
+            let validated_target = validate_relative_link_target(&clean_rel, target_str.trim())?;
+            if out_path.exists() || out_path.is_symlink() {
+                let _ = fs::remove_file(&out_path);
+            }
+            #[cfg(unix)]
+            {
+                std::os::unix::fs::symlink(&validated_target, &out_path).map_err(|e| {
+                    format!(
+                        "Не удалось создать символическую ссылку '{}': {e}",
+                        out_path.display()
+                    )
+                })?;
+            }
+            #[cfg(not(unix))]
+            {
+                let _ = validated_target;
+            }
+            continue;
+        }
+
+        if out_path.exists() || out_path.is_symlink() {
+            let _ = fs::remove_file(&out_path);
+        }
+        let mut out_file = File::create(&out_path)
+            .map_err(|e| format!("Не удалось создать файл '{}': {e}", out_path.display()))?;
+        io::copy(&mut entry, &mut out_file)
+            .map_err(|e| format!("Ошибка распаковки '{}': {e}", out_path.display()))?;
+        drop(out_file);
+
+        #[cfg(unix)]
+        if let Some(mode) = unix_mode {
+            use std::os::unix::fs::PermissionsExt;
+            let perm_bits = mode & 0o777;
+            if perm_bits != 0 {
+                let _ = fs::set_permissions(
+                    &out_path,
+                    fs::Permissions::from_mode(perm_bits | 0o600),
+                );
+            }
+        }
+    }
+
+    Ok(())
+}
+
+/// If an unpacked archive has a single top-level wrapper directory (e.g. `acnh-kit-macos-arm64/`),
+/// promote its contents up one level into `dir`.
+fn unwrap_single_wrapper_dir(dir: &Path) -> Result<(), String> {
+    let known_subtrees = [
+        "python",
+        "devkitpro",
+        "devkitppc",
+        "wut",
+        "tools",
+        "scripts",
+        "runtime",
+        "code",
+        "content",
+        "meta",
+        "templates",
+        "bin",
+        "lib",
+    ];
+
+    let entries: Vec<PathBuf> = fs::read_dir(dir)
+        .map_err(|e| format!("Не удалось прочитать каталог распаковки: {e}"))?
+        .filter_map(Result::ok)
+        .map(|e| e.path())
+        .filter(|p| {
+            p.file_name()
+                .and_then(|n| n.to_str())
+                .map(|n| !n.eq_ignore_ascii_case(".DS_Store") && !n.eq_ignore_ascii_case("__MACOSX"))
+                .unwrap_or(true)
+        })
+        .collect();
+
+    if entries.len() != 1 || !entries[0].is_dir() {
+        return Ok(());
+    }
+
+    let wrapper = &entries[0];
+    if let Some(name) = wrapper.file_name().and_then(|s| s.to_str()) {
+        if known_subtrees.iter().any(|k| k.eq_ignore_ascii_case(name)) {
+            return Ok(());
+        }
+    }
+
+    let tmp_wrapper = dir.join(format!(".unwrap-{}", unique_suffix()));
+    fs::rename(wrapper, &tmp_wrapper)
+        .map_err(|e| format!("Не удалось развернуть корневой каталог архива: {e}"))?;
+
+    for child_res in fs::read_dir(&tmp_wrapper)
+        .map_err(|e| format!("Не удалось прочитать содержимое обёртки архива: {e}"))?
+    {
+        let child = child_res.map_err(|e| format!("Ошибка обхода архива: {e}"))?;
+        let dst = dir.join(child.file_name());
+        fs::rename(child.path(), &dst)
+            .map_err(|e| format!("Не удалось переместить '{}': {e}", child.path().display()))?;
+    }
+    let _ = fs::remove_dir_all(&tmp_wrapper);
+    Ok(())
+}
+
+fn atomic_replace_dir(staging_dir: &Path, final_dir: &Path) -> Result<(), String> {
+    if let Some(parent) = final_dir.parent() {
+        fs::create_dir_all(parent)
+            .map_err(|e| format!("Не удалось создать родительский каталог: {e}"))?;
+    }
+
+    let backup_dir = final_dir.with_file_name(format!(
+        ".{}.old-{}",
+        final_dir
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or("dir"),
+        unique_suffix()
+    ));
+
+    let had_existing = final_dir.exists();
+    if had_existing {
+        fs::rename(final_dir, &backup_dir).map_err(|e| {
+            format!(
+                "Не удалось переместить старый каталог '{}': {e}",
+                final_dir.display()
+            )
+        })?;
+    }
+
+    if let Err(err) = fs::rename(staging_dir, final_dir) {
+        if had_existing && backup_dir.exists() {
+            let _ = fs::rename(&backup_dir, final_dir);
+        }
+        return Err(format!(
+            "Не удалось атомарно установить каталог '{}': {err}",
+            final_dir.display()
+        ));
+    }
+
+    if had_existing && backup_dir.exists() {
+        let _ = fs::remove_dir_all(&backup_dir);
+    }
+
+    Ok(())
+}
+
+fn merge_json_metadata(
+    path: &Path,
+    remove_keys: &[&str],
+    patch: serde_json::Value,
+) -> Result<(), String> {
+    let mut obj = if path.is_file() {
+        fs::read_to_string(path)
+            .ok()
+            .and_then(|s| serde_json::from_str::<serde_json::Value>(&s).ok())
+            .and_then(|v| v.as_object().cloned())
+            .unwrap_or_default()
+    } else {
+        serde_json::Map::new()
+    };
+
+    for &key in remove_keys {
+        obj.remove(key);
+    }
+
+    if let Some(patch_map) = patch.as_object() {
+        for (k, v) in patch_map {
+            obj.insert(k.clone(), v.clone());
+        }
+    }
+
+    let serialized = serde_json::to_string_pretty(&serde_json::Value::Object(obj))
+        .map_err(|e| format!("Ошибка сериализации метаданных: {e}"))?;
+    fs::write(path, serialized)
+        .map_err(|e| format!("Не удалось записать '{}': {e}", path.display()))
+}
+
+fn write_kit_metadata(
+    kit_dir: &Path,
+    kit_version: &str,
+    platform: &str,
+    artifact: &KitArtifact,
+) -> Result<(), String> {
+    merge_json_metadata(
+        &kit_dir.join(KIT_INFO_FILE),
+        &[
+            "kitVersion",
+            "version",
+            "runtimeVersion",
+            "archiveSha256",
+            "archive_sha256",
+            "fileName",
+        ],
+        serde_json::json!({
+            "kit_version": kit_version,
+            "platform": platform,
+            "sha256": artifact.sha256.trim().to_ascii_lowercase(),
+            "file_name": artifact.file_name,
+        }),
+    )
+}
+
+fn write_runtime_metadata(
+    runtime_dir: &Path,
+    runtime_version: &str,
+    artifact: &KitArtifact,
+) -> Result<(), String> {
+    merge_json_metadata(
+        &runtime_dir.join(RUNTIME_MANIFEST_FILE),
+        &[
+            "kitVersion",
+            "version",
+            "runtimeVersion",
+            "archiveSha256",
+            "archive_sha256",
+            "fileName",
+        ],
+        serde_json::json!({
+            "runtime_version": runtime_version,
+            "sha256": artifact.sha256.trim().to_ascii_lowercase(),
+            "file_name": artifact.file_name,
+        }),
+    )
+}
+
+fn write_active_runtime_pointer(
+    runtime_root: &Path,
+    runtime_version: &str,
+    runtime_dir: &Path,
+) -> Result<(), String> {
+    let ptr = ActiveRuntimePointer {
+        runtime_version: runtime_version.to_string(),
+        runtime_dir: runtime_dir.to_string_lossy().to_string(),
+    };
+    let text = serde_json::to_string_pretty(&ptr).map_err(|e| e.to_string())?;
+    fs::write(runtime_root.join(ACTIVE_RUNTIME_POINTER_FILE), text).map_err(|e| e.to_string())
+}
+
+fn first_nonempty_json_str(
+    obj: &serde_json::Map<String, serde_json::Value>,
+    keys: &[&str],
+) -> Option<String> {
+    for &key in keys {
+        if let Some(s) = obj
+            .get(key)
+            .and_then(|v| v.as_str())
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+        {
+            return Some(s.to_string());
+        }
+    }
+    None
+}
+
+pub(crate) fn read_cached_kit_info(kit_dir: &Path) -> Option<CachedKitInfo> {
+    let text = fs::read_to_string(kit_dir.join(KIT_INFO_FILE)).ok()?;
+    let val: serde_json::Value = serde_json::from_str(&text).ok()?;
+    let obj = val.as_object()?;
+    let kit_version = first_nonempty_json_str(obj, &["kit_version", "kitVersion", "version"])?;
+    let platform = first_nonempty_json_str(obj, &["platform"]).unwrap_or_default();
+    let sha256 =
+        first_nonempty_json_str(obj, &["sha256", "archive_sha256", "archiveSha256"])
+            .unwrap_or_default();
+    let file_name =
+        first_nonempty_json_str(obj, &["file_name", "fileName", "filename", "file"])
+            .unwrap_or_default();
+    let pipeline_script = first_nonempty_json_str(obj, &["pipeline_script", "pipelineScript"]);
+
+    Some(CachedKitInfo {
+        kit_version,
+        platform,
+        sha256,
+        file_name,
+        pipeline_script,
+    })
+}
+
+pub(crate) fn read_cached_runtime_info(runtime_dir: &Path) -> Option<CachedRuntimeInfo> {
+    let text = fs::read_to_string(runtime_dir.join(RUNTIME_MANIFEST_FILE)).ok()?;
+    let val: serde_json::Value = serde_json::from_str(&text).ok()?;
+    let obj = val.as_object()?;
+    let runtime_version =
+        first_nonempty_json_str(obj, &["runtime_version", "runtimeVersion", "version"])?;
+    let sha256 =
+        first_nonempty_json_str(obj, &["sha256", "archive_sha256", "archiveSha256"])
+            .unwrap_or_default();
+    let file_name =
+        first_nonempty_json_str(obj, &["file_name", "fileName", "filename", "file"])
+            .unwrap_or_default();
+
+    Some(CachedRuntimeInfo {
+        runtime_version,
+        sha256,
+        file_name,
+    })
+}
+
+pub(crate) fn read_active_runtime_info(workspace_root: &Path) -> Option<(PathBuf, CachedRuntimeInfo)> {
+    let runtime_root = workspace_root.join("runtime");
+    if let Ok(text) = fs::read_to_string(runtime_root.join(ACTIVE_RUNTIME_POINTER_FILE)) {
+        if let Ok(ptr) = serde_json::from_str::<ActiveRuntimePointer>(&text) {
+            let dir = PathBuf::from(&ptr.runtime_dir);
+            if dir.is_dir() {
+                if let Some(info) = read_cached_runtime_info(&dir) {
+                    return Some((dir, info));
+                }
+                return Some((
+                    dir,
+                    CachedRuntimeInfo {
+                        runtime_version: ptr.runtime_version,
+                        sha256: String::new(),
+                        file_name: String::new(),
+                    },
+                ));
+            }
+        }
+    }
+
+    // Fallback: scan `<workspace>/runtime/*/` for most recently modified valid runtime dir
+    let entries = fs::read_dir(&runtime_root).ok()?;
+    let mut best: Option<(SystemTime, PathBuf, CachedRuntimeInfo)> = None;
+    for entry in entries.filter_map(Result::ok) {
+        let path = entry.path();
+        if !path.is_dir() {
+            continue;
+        }
+        if let Some(info) = read_cached_runtime_info(&path) {
+            let mtime = entry
+                .metadata()
+                .and_then(|m| m.modified())
+                .unwrap_or(UNIX_EPOCH);
+            if best.as_ref().map_or(true, |(t, _, _)| mtime > *t) {
+                best = Some((mtime, path, info));
+            }
+        }
+    }
+    best.map(|(_, p, i)| (p, i))
+}
+
+fn is_kit_cache_valid(kit_dir: &Path, expected_version: &str, artifact: &KitArtifact) -> bool {
+    if !kit_dir.is_dir() || locate_pipeline_script(kit_dir).is_err() {
+        return false;
+    }
+    let Some(info) = read_cached_kit_info(kit_dir) else {
+        return false;
+    };
+    if info.kit_version != expected_version {
+        return false;
+    }
+    let expected_sha = artifact.sha256.trim();
+    if !expected_sha.is_empty() && !info.sha256.eq_ignore_ascii_case(expected_sha) {
+        return false;
+    }
+    true
+}
+
+fn is_runtime_cache_valid(
+    runtime_dir: &Path,
+    expected_version: &str,
+    artifact: &KitArtifact,
+) -> bool {
+    if !runtime_dir.is_dir() || !dir_has_runtime_payload(runtime_dir) {
+        return false;
+    }
+    let Some(info) = read_cached_runtime_info(runtime_dir) else {
+        return false;
+    };
+    if info.runtime_version != expected_version {
+        return false;
+    }
+    let expected_sha = artifact.sha256.trim();
+    if !expected_sha.is_empty() && !info.sha256.eq_ignore_ascii_case(expected_sha) {
+        return false;
+    }
+    true
+}
+
+fn dir_has_runtime_payload(dir: &Path) -> bool {
+    if !dir.is_dir() {
+        return false;
+    }
+    if dir.join("acnh.rpx").is_file() || dir.join("code").join("acnh.rpx").is_file() {
+        return true;
+    }
+    if dir.join(RUNTIME_MANIFEST_FILE).is_file() {
+        // Ensure there is at least one file besides runtime_manifest.json
+        if let Ok(entries) = fs::read_dir(dir) {
+            for e in entries.filter_map(Result::ok) {
+                if e.file_name() != RUNTIME_MANIFEST_FILE {
+                    return true;
+                }
+            }
+        }
+    }
+    false
+}
+
+pub(crate) fn bundled_kit_dir() -> Option<PathBuf> {
+    let exe = std::env::current_exe().ok()?;
+    let exe_dir = exe.parent()?;
+    let sibling = exe_dir.join("acnh-kit");
+    if sibling.is_dir() {
+        return Some(sibling);
+    }
+    #[cfg(target_os = "macos")]
+    {
+        if let Some(contents_dir) = exe_dir.parent() {
+            let resources_kit = contents_dir.join("Resources").join("acnh-kit");
+            if resources_kit.is_dir() {
+                return Some(resources_kit);
+            }
+        }
+    }
+    None
+}
+
+fn resolve_local_kit_dir(
+    kit_dir: &Path,
+    fallback_workspace: Option<&Path>,
+) -> Result<ResolvedKit, String> {
+    if !kit_dir.exists() || !kit_dir.is_dir() {
+        return Err(format!(
+            "Локальный каталог компонентов сборки не найден: {}",
+            kit_dir.display()
+        ));
+    }
+
+    let pipeline_script = locate_pipeline_script(kit_dir)?;
+    let python_bin = locate_python_bin(kit_dir)?;
+
+    let kit_version = read_cached_kit_info(kit_dir)
+        .map(|i| i.kit_version)
+        .unwrap_or_else(|| "local".to_string());
+
+    let (runtime_dir, runtime_version) = locate_local_runtime_dir(kit_dir, fallback_workspace)?;
+
+    Ok(ResolvedKit {
+        kit_dir: kit_dir.to_path_buf(),
+        runtime_dir,
+        python_bin,
+        pipeline_script,
+        kit_version,
+        runtime_version,
+    })
+}
+
+fn locate_local_runtime_dir(
+    kit_dir: &Path,
+    fallback_workspace: Option<&Path>,
+) -> Result<(PathBuf, String), String> {
+    // 1. `<kit_dir>/runtime_pack` or `<kit_dir>/runtime` directly or versioned subdir inside it
+    for sub_name in ["runtime_pack", "runtime"] {
+        let direct_rt = kit_dir.join(sub_name);
+        if dir_has_runtime_payload(&direct_rt) {
+            let ver = read_cached_runtime_info(&direct_rt)
+                .map(|i| i.runtime_version)
+                .unwrap_or_else(|| "local".to_string());
+            return Ok((direct_rt, ver));
+        }
+        if direct_rt.is_dir() {
+            if let Ok(entries) = fs::read_dir(&direct_rt) {
+                let mut subdirs: Vec<PathBuf> = entries
+                    .filter_map(Result::ok)
+                    .map(|e| e.path())
+                    .filter(|p| p.is_dir() && dir_has_runtime_payload(p))
+                    .collect();
+                subdirs.sort();
+                if let Some(last) = subdirs.pop() {
+                    let ver = read_cached_runtime_info(&last)
+                        .map(|i| i.runtime_version)
+                        .or_else(|| last.file_name().and_then(|s| s.to_str()).map(String::from))
+                        .unwrap_or_else(|| "local".to_string());
+                    return Ok((last, ver));
+                }
+            }
+        }
+    }
+
+    // 2. Runtime files placed directly in `kit_dir`
+    if dir_has_runtime_payload(kit_dir) {
+        let ver = read_cached_runtime_info(kit_dir)
+            .map(|i| i.runtime_version)
+            .unwrap_or_else(|| "local".to_string());
+        return Ok((kit_dir.to_path_buf(), ver));
+    }
+
+    // 3. Sibling `<kit_dir>/../runtime_pack` or `<kit_dir>/../runtime`
+    if let Some(parent) = kit_dir.parent() {
+        for sub_name in ["runtime_pack", "runtime"] {
+            let sibling_rt = parent.join(sub_name);
+            if dir_has_runtime_payload(&sibling_rt) {
+                let ver = read_cached_runtime_info(&sibling_rt)
+                    .map(|i| i.runtime_version)
+                    .unwrap_or_else(|| "local".to_string());
+                return Ok((sibling_rt, ver));
+            }
+        }
+    }
+
+    // 4. Cached runtime inside workspace
+    if let Some(ws) = fallback_workspace {
+        if let Some((rt_dir, info)) = read_active_runtime_info(ws) {
+            return Ok((rt_dir, info.runtime_version));
+        }
+    }
+
+    Err(format!(
+        "В локальном комплекте '{}' не найден Wii U Runtime (ожидается каталог runtime/ с acnh.rpx)",
+        kit_dir.display()
+    ))
+}
+
+fn resolve_cached_workspace_kit(workspace_root: &Path) -> Result<ResolvedKit, String> {
+    let kit_dir = workspace_root.join("kit");
+    let pipeline_script = locate_pipeline_script(&kit_dir)?;
+    let python_bin = locate_python_bin(&kit_dir)?;
+    let kit_version = read_cached_kit_info(&kit_dir)
+        .map(|i| i.kit_version)
+        .unwrap_or_else(|| "cached".to_string());
+    let (runtime_dir, runtime_version) = match read_active_runtime_info(workspace_root) {
+        Some((dir, info)) => (dir, info.runtime_version),
+        None => {
+            let embedded_rt = kit_dir.join("runtime_pack");
+            if dir_has_runtime_payload(&embedded_rt) {
+                let ver = read_cached_runtime_info(&embedded_rt)
+                    .map(|i| i.runtime_version)
+                    .unwrap_or_else(|| "cached".to_string());
+                (embedded_rt, ver)
+            } else {
+                return Err(
+                    "Кэшированный Wii U Runtime не найден в рабочей папке".to_string(),
+                );
+            }
+        }
+    };
+    Ok(ResolvedKit {
+        kit_dir,
+        runtime_dir,
+        python_bin,
+        pipeline_script,
+        kit_version,
+        runtime_version,
+    })
+}
+
+pub(crate) fn has_installed_kit(workspace_root: &Path) -> (bool, Option<String>) {
+    let ws_kit = workspace_root.join("kit");
+    if locate_pipeline_script(&ws_kit).is_ok() {
+        let ver = read_cached_kit_info(&ws_kit).map(|i| i.kit_version);
+        return (true, ver);
+    }
+    if let Some(bundled) = bundled_kit_dir() {
+        if locate_pipeline_script(&bundled).is_ok() {
+            let ver = read_cached_kit_info(&bundled)
+                .map(|i| i.kit_version)
+                .or_else(|| Some("bundled".to_string()));
+            return (true, ver);
+        }
+    }
+    (false, None)
+}
+
+pub(crate) fn locate_pipeline_script(kit_dir: &Path) -> Result<PathBuf, String> {
+    if let Some(info) = read_cached_kit_info(kit_dir) {
+        if let Some(rel_raw) = info.pipeline_script.as_deref() {
+            if let Ok(Some(clean_rel)) = sanitize_archive_path(rel_raw) {
+                let candidate = kit_dir.join(clean_rel);
+                if candidate.is_file() {
+                    return Ok(candidate);
+                }
+            }
+        }
+    }
+
+    let candidates = [
+        "tools/packaging/acnh_build_pipeline.py",
+        "acnh_build_pipeline.py",
+        "pipeline.py",
+        "build_acnh_wiiu.py",
+        "acnh_pipeline.py",
+        "scripts/pipeline.py",
+        "scripts/build_acnh_wiiu.py",
+        "tools/pipeline.py",
+        "tools/build_acnh_wiiu.py",
+        "tools/cleanroom_pipeline.py",
+        "tools/packaging/build_acnh_wiiu.py",
+    ];
+
+    for rel in candidates {
+        let p = kit_dir.join(rel);
+        if p.is_file() {
+            return Ok(p);
+        }
+    }
+
+    Err(format!(
+        "Скрипт сборки pipeline.py не найден в каталоге комплекта '{}'",
+        kit_dir.display()
+    ))
+}
+
+/// Locates Python inside `kit_dir/python/...` first, then `ACNH_BUILDER_PYTHON` env var,
+/// then falls back to system `python3` / `python` / `py`.
+pub(crate) fn locate_python_bin(kit_dir: &Path) -> Result<PathBuf, String> {
+    #[cfg(target_os = "windows")]
+    let bundled_candidates = [
+        "python/python.exe",
+        "python/Scripts/python.exe",
+        "python/bin/python.exe",
+        "python/bin/python3.exe",
+        ".venv/Scripts/python.exe",
+    ];
+    #[cfg(not(target_os = "windows"))]
+    let bundled_candidates = [
+        "python/bin/python3",
+        "python/bin/python",
+        "python/python3",
+        "python/python",
+        ".venv/bin/python3",
+        ".venv/bin/python",
+    ];
+
+    for rel in bundled_candidates {
+        let p = kit_dir.join(rel);
+        if p.is_file() {
+            return Ok(p);
+        }
+    }
+
+    if let Some(env_py) = std::env::var_os("ACNH_BUILDER_PYTHON") {
+        let env_path = PathBuf::from(&env_py);
+        if env_path.is_file() {
+            return Ok(env_path);
+        }
+        if let Some(found) = find_on_path(&env_path.to_string_lossy()) {
+            return Ok(found);
+        }
+    }
+
+    #[cfg(target_os = "windows")]
+    let system_candidates = ["python.exe", "py.exe", "python3.exe"];
+    #[cfg(not(target_os = "windows"))]
+    let system_candidates = ["python3", "python"];
+
+    for bin in system_candidates {
+        if let Some(found) = find_on_path(bin) {
+            return Ok(found);
+        }
+    }
+
+    Err(
+        "Не найден интерпретатор Python (ни внутри комплекта kit/python/, ни в ACNH_BUILDER_PYTHON, ни в системном PATH)."
+            .to_string(),
+    )
+}
+
+fn find_on_path(binary_name: &str) -> Option<PathBuf> {
+    let path_var = std::env::var_os("PATH")?;
+    for dir in std::env::split_paths(&path_var) {
+        let candidate = dir.join(binary_name);
+        if candidate.is_file() {
+            #[cfg(target_os = "windows")]
+            {
+                // Skip Windows Store stub aliases under WindowsApps unless nothing else exists
+                if candidate
+                    .to_string_lossy()
+                    .to_ascii_lowercase()
+                    .contains("\\microsoft\\windowsapps\\")
+                {
+                    continue;
+                }
+            }
+            return Some(candidate);
+        }
+    }
+    None
+}
+
+/// Formats a runtime version string for user-facing UI messages without exposing internal build tags.
+pub(crate) fn format_runtime_ui_label(version: &str) -> String {
+    let trimmed = version.trim();
+    if trimmed.is_empty()
+        || trimmed.eq_ignore_ascii_case("W.10.3-safe-nolog")
+        || trimmed.to_ascii_lowercase().contains("safe-nolog")
+    {
+        "Wii U Runtime".to_string()
+    } else {
+        format!("Wii U Runtime v{trimmed}")
+    }
+}
+
+fn sanitize_version_component(version: &str) -> Result<String, String> {
+    let trimmed = version.trim();
+    if trimmed.is_empty()
+        || trimmed == "."
+        || trimmed == ".."
+        || trimmed.contains('/')
+        || trimmed.contains('\\')
+        || trimmed.contains(':')
+        || trimmed.contains('\0')
+        || !trimmed.is_ascii()
+    {
+        return Err(format!("Некорректный идентификатор версии: {version}"));
+    }
+    Ok(trimmed.to_string())
+}
+
+fn unique_suffix() -> String {
+    let nanos = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or(0);
+    format!("{}-{nanos}", std::process::id())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use flate2::write::GzEncoder;
+    use flate2::Compression;
+    use tempfile::TempDir;
+
+    #[test]
+    fn platform_key_is_valid() {
+        let key = current_platform_key();
+        assert!(
+            matches!(
+                key,
+                "macos-arm64"
+                    | "macos-x64"
+                    | "windows-x64"
+                    | "windows-arm64"
+                    | "linux-x64"
+                    | "linux-arm64"
+            ),
+            "unexpected platform key: {key}"
+        );
+    }
+
+    #[test]
+    fn ascii_workspace_root_handles_cyrillic_and_cjk() {
+        // Pure ASCII paths are preserved
+        let unix_ok = select_ascii_workspace_root_with_env(
+            Some(PathBuf::from("/Users/nikita/.parhelio/acnh-builder")),
+            false,
+            None,
+            None,
+            501,
+        );
+        assert_eq!(unix_ok, PathBuf::from("/Users/nikita/.parhelio/acnh-builder"));
+
+        let win_ok = select_ascii_workspace_root_with_env(
+            Some(PathBuf::from(r"C:\Users\Nikita\AppData\Local\Parhelio\acnh-builder")),
+            true,
+            Some(r"C:\Users\Public"),
+            Some("C:"),
+            0,
+        );
+        assert_eq!(
+            win_ok,
+            PathBuf::from(r"C:\Users\Nikita\AppData\Local\Parhelio\acnh-builder")
+        );
+
+        // Cyrillic, CJK, and comma-containing paths fall back to guaranteed safe roots
+        let unix_cyr = select_ascii_workspace_root_with_env(
+            Some(PathBuf::from("/Users/Никита/.parhelio/acnh-builder")),
+            false,
+            None,
+            None,
+            501,
+        );
+        assert_eq!(unix_cyr, PathBuf::from("/var/tmp/parhelio-acnh-builder-501"));
+        assert!(is_ascii_safe_path(&unix_cyr));
+
+        let unix_comma = select_ascii_workspace_root_with_env(
+            Some(PathBuf::from("/Users/a,b/.parhelio/acnh-builder")),
+            false,
+            None,
+            None,
+            1000,
+        );
+        assert!(!is_ascii_safe_path(Path::new("/Users/a,b/.parhelio/acnh-builder")));
+        assert_eq!(
+            unix_comma,
+            PathBuf::from("/var/tmp/parhelio-acnh-builder-1000")
+        );
+
+        // Windows prefers %PUBLIC%\ParhelioBuild\acnh-builder, then %SystemDrive%\ParhelioBuild\acnh-builder
+        let win_cyr = select_ascii_workspace_root_with_env(
+            Some(PathBuf::from(r"C:\Users\Никита\AppData\Local\Parhelio\acnh-builder")),
+            true,
+            Some(r"C:\Users\Public"),
+            Some("C:"),
+            0,
+        );
+        assert_eq!(win_cyr, PathBuf::from(r"C:\Users\Public\ParhelioBuild\acnh-builder"));
+        assert!(is_ascii_safe_path(&win_cyr));
+
+        let win_cjk_no_public = select_ascii_workspace_root_with_env(
+            Some(PathBuf::from(r"C:\Users\太郎\AppData\Local\Parhelio\acnh-builder")),
+            true,
+            None,
+            Some("D:"),
+            0,
+        );
+        assert_eq!(
+            win_cjk_no_public,
+            PathBuf::from(r"D:\ParhelioBuild\acnh-builder")
+        );
+
+        // Windows paths containing `,` or longer than 64 chars fall back
+        let win_comma = select_ascii_workspace_root_with_env(
+            Some(PathBuf::from(r"C:\Users\Doe,John\AppData\Local\Parhelio\acnh-builder")),
+            true,
+            Some(r"C:\Users\Public"),
+            Some("C:"),
+            0,
+        );
+        assert_eq!(
+            win_comma,
+            PathBuf::from(r"C:\Users\Public\ParhelioBuild\acnh-builder")
+        );
+
+        let win_long = select_ascii_workspace_root_with_env(
+            Some(PathBuf::from(
+                r"C:\Users\VeryLongWindowsUserAccountName12345\AppData\Local\Parhelio\acnh-builder",
+            )),
+            true,
+            Some(r"C:\Users\Public"),
+            Some("C:"),
+            0,
+        );
+        assert_eq!(
+            win_long,
+            PathBuf::from(r"C:\Users\Public\ParhelioBuild\acnh-builder")
+        );
+
+        // default_workspace_root() must always be ASCII-safe
+        assert!(is_ascii_safe_path(&default_workspace_root()));
+    }
+
+    #[test]
+    fn parses_kit_manifest_snake_and_camel_case() {
+        let snake_json = r#"{
+            "schema_version": 1,
+            "kit_version": "2026.12.1",
+            "runtime_version": "0.9.4",
+            "runtime_pack": {
+                "file_name": "ACNH_WiiU_Runtime_0.9.4.zip",
+                "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "size_bytes": 4404019
+            },
+            "kits": {
+                "macos-arm64": {
+                    "file_name": "acnh-cleanroom-kit-macos-arm64-2026.12.1.tar.zst",
+                    "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                    "size_bytes": 198000000
+                },
+                "windows-x64": {
+                    "file_name": "acnh-cleanroom-kit-windows-x64-2026.12.1.zip",
+                    "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+                    "size_bytes": 215000000
+                }
+            }
+        }"#;
+
+        let parsed: KitManifest = serde_json::from_str(snake_json).expect("snake_case manifest");
+        assert_eq!(parsed.schema_version, 1);
+        assert_eq!(parsed.kit_version, "2026.12.1");
+        assert_eq!(parsed.runtime_version, "0.9.4");
+        assert_eq!(parsed.runtime_pack.file_name, "ACNH_WiiU_Runtime_0.9.4.zip");
+        assert_eq!(parsed.runtime_pack.size_bytes, 4_404_019);
+        assert_eq!(parsed.kits.len(), 2);
+        assert!(parsed.kits.contains_key("macos-arm64"));
+
+        let camel_json = r#"{
+            "schemaVersion": 2,
+            "kitVersion": "2026.12.2",
+            "runtimeVersion": "0.9.5",
+            "runtimePack": {
+                "fileName": "ACNH_WiiU_Runtime_0.9.5.zip",
+                "sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+                "sizeBytes": 4200000
+            },
+            "kits": {
+                "linux-x64": {
+                    "fileName": "acnh-kit-linux-x64.tar.gz",
+                    "sha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+                    "sizeBytes": 180000000
+                }
+            }
+        }"#;
+
+        let parsed_camel: KitManifest =
+            serde_json::from_str(camel_json).expect("camelCase manifest");
+        assert_eq!(parsed_camel.schema_version, 2);
+        assert_eq!(parsed_camel.kit_version, "2026.12.2");
+        assert_eq!(parsed_camel.runtime_version, "0.9.5");
+        assert_eq!(
+            parsed_camel.kits["linux-x64"].file_name,
+            "acnh-kit-linux-x64.tar.gz"
+        );
+    }
+
+    #[test]
+    fn sanitize_archive_path_blocks_zip_and_tar_slip() {
+        assert!(sanitize_archive_path("../evil.txt").is_err());
+        assert!(sanitize_archive_path("a/b/../../../evil.txt").is_err());
+        assert!(sanitize_archive_path("/etc/passwd").is_err());
+        assert!(sanitize_archive_path(r"C:\Windows\evil.dll").is_err());
+        assert!(sanitize_archive_path("foo\0bar").is_err());
+
+        // Junk is skipped cleanly
+        assert_eq!(sanitize_archive_path("__MACOSX/foo").unwrap(), None);
+        assert_eq!(sanitize_archive_path("dir/.DS_Store").unwrap(), None);
+        assert_eq!(sanitize_archive_path("dir/._meta").unwrap(), None);
+
+        // Normal paths (including `install/...`) are preserved intact
+        assert_eq!(
+            sanitize_archive_path("install/tool/bin.exe").unwrap(),
+            Some(PathBuf::from("install/tool/bin.exe"))
+        );
+    }
+
+    #[test]
+    fn tar_gz_extraction_blocks_tar_slip_and_escaping_symlinks() {
+        let tmp = TempDir::new().unwrap();
+        let dest = tmp.path().join("out");
+        let cancel = AtomicBool::new(false);
+
+        // 1. Safe tar.gz extracts cleanly
+        let safe_tar = tmp.path().join("safe.tar.gz");
+        {
+            let f = File::create(&safe_tar).unwrap();
+            let enc = GzEncoder::new(f, Compression::fast());
+            let mut builder = tar::Builder::new(enc);
+            let data = b"print('ok')\n";
+            let mut header = tar::Header::new_gnu();
+            header.set_size(data.len() as u64);
+            header.set_mode(0o755);
+            header.set_cksum();
+            builder
+                .append_data(&mut header, "pipeline.py", &data[..])
+                .unwrap();
+            builder.finish().unwrap();
+        }
+        extract_archive_safe(&safe_tar, &dest, None, None, &cancel).unwrap();
+        assert_eq!(
+            fs::read_to_string(dest.join("pipeline.py")).unwrap(),
+            "print('ok')\n"
+        );
+
+        // 2. Malicious tar.gz with `../escaped.txt` must fail and never write outside dest
+        let evil_tar = tmp.path().join("evil.tar.gz");
+        {
+            let f = File::create(&evil_tar).unwrap();
+            let enc = GzEncoder::new(f, Compression::fast());
+            let mut builder = tar::Builder::new(enc);
+            let data = b"pwned";
+            let mut header = tar::Header::new_gnu();
+            header.set_size(data.len() as u64);
+            header.set_mode(0o644);
+            // Write raw path bytes into GNU header to bypass tar::Builder's own check
+            let path_bytes = b"../escaped.txt";
+            header.as_gnu_mut().unwrap().name[..path_bytes.len()].copy_from_slice(path_bytes);
+            header.set_cksum();
+            builder.append(&header, &data[..]).unwrap();
+            builder.finish().unwrap();
+        }
+        let evil_dest = tmp.path().join("evil_out");
+        let res = extract_archive_safe(&evil_tar, &evil_dest, None, None, &cancel);
+        assert!(res.is_err(), "Tar-Slip archive must be rejected");
+        assert!(!tmp.path().join("escaped.txt").exists());
+
+        // 3. Escaping symlink check
+        assert!(validate_relative_link_target(Path::new("bin/py"), "../../etc/passwd").is_err());
+        assert!(validate_relative_link_target(Path::new("bin/py"), "/etc/passwd").is_err());
+        assert!(validate_relative_link_target(Path::new("bin/python3"), "python3.12").is_ok());
+        assert!(
+            validate_relative_link_target(Path::new("lib/sub/a.so"), "../b.so").is_ok()
+        );
+    }
+
+    #[test]
+    fn zip_and_tar_zst_extraction_and_zip_slip_guard() {
+        let tmp = TempDir::new().unwrap();
+        let cancel = AtomicBool::new(false);
+
+        // 1. Safe tar.zst archive (magic-byte detected even with .bin suffix)
+        let zst_path = tmp.path().join("kit.bin");
+        {
+            let f = File::create(&zst_path).unwrap();
+            let enc = zstd::stream::write::Encoder::new(f, 1).unwrap().auto_finish();
+            let mut builder = tar::Builder::new(enc);
+            let data = b"runtime_ok";
+            let mut header = tar::Header::new_gnu();
+            header.set_size(data.len() as u64);
+            header.set_mode(0o644);
+            header.set_cksum();
+            builder
+                .append_data(&mut header, "acnh-kit-v1/runtime_manifest.json", &data[..])
+                .unwrap();
+            builder.finish().unwrap();
+        }
+        let zst_dest = tmp.path().join("zst_out");
+        extract_archive_safe(&zst_path, &zst_dest, None, None, &cancel).unwrap();
+        unwrap_single_wrapper_dir(&zst_dest).unwrap();
+        assert_eq!(
+            fs::read_to_string(zst_dest.join("runtime_manifest.json")).unwrap(),
+            "runtime_ok"
+        );
+
+        // 2. Malicious ZIP containing `../escape.txt` must be rejected
+        let evil_zip = tmp.path().join("evil.zip");
+        {
+            let f = File::create(&evil_zip).unwrap();
+            let mut zw = zip::ZipWriter::new(f);
+            let opts = zip::write::SimpleFileOptions::default();
+            zw.start_file("../escape.txt", opts).unwrap();
+            zw.write_all(b"bad").unwrap();
+            zw.finish().unwrap();
+        }
+        let zip_dest = tmp.path().join("zip_out");
+        let err = extract_archive_safe(&evil_zip, &zip_dest, None, None, &cancel);
+        assert!(err.is_err(), "Zip-Slip archive must be rejected");
+        assert!(!tmp.path().join("escape.txt").exists());
+    }
+
+    #[test]
+    fn merges_and_recovers_kit_and_runtime_metadata_without_duplicate_fields() {
+        let tmp = TempDir::new().unwrap();
+        let kit_dir = tmp.path().join("kit");
+        let rt_dir = tmp.path().join("runtime");
+        fs::create_dir_all(&kit_dir).unwrap();
+        fs::create_dir_all(&rt_dir).unwrap();
+
+        // 1. build_acnh_kit.py-style kit_info.json (camelCase kitVersion + pipelineScript)
+        fs::write(
+            kit_dir.join(KIT_INFO_FILE),
+            r#"{
+                "schemaVersion": 1,
+                "kitVersion": "1.3.0",
+                "runtimeVersion": "W.10.3-safe-nolog",
+                "pipelineScript": "tools/packaging/acnh_build_pipeline.py",
+                "files": {}
+            }"#,
+        )
+        .unwrap();
+
+        let before_kit = read_cached_kit_info(&kit_dir).expect("reads build_acnh_kit kit_info");
+        assert_eq!(before_kit.kit_version, "1.3.0");
+        assert_eq!(
+            before_kit.pipeline_script.as_deref(),
+            Some("tools/packaging/acnh_build_pipeline.py")
+        );
+
+        let kit_art = KitArtifact {
+            file_name: "acnh-builder-kit-macos-arm64.tar.gz".into(),
+            sha256: "2611b4c53dbf50561b06829b4ba34733d4949e3455a06dd8f42627ab1df295a2".into(),
+            size_bytes: 25_540_867,
+            url: None,
+            format: Some("tar.gz".into()),
+            available: true,
+        };
+        write_kit_metadata(&kit_dir, "1.3.0", "macos-arm64", &kit_art).unwrap();
+
+        // Colliding alias keys must be removed so even strict serde struct parsing succeeds
+        let merged_kit_raw = fs::read_to_string(kit_dir.join(KIT_INFO_FILE)).unwrap();
+        let merged_kit_val: serde_json::Value = serde_json::from_str(&merged_kit_raw).unwrap();
+        let merged_kit_obj = merged_kit_val.as_object().unwrap();
+        assert!(!merged_kit_obj.contains_key("kitVersion"));
+        assert!(!merged_kit_obj.contains_key("version"));
+        assert!(!merged_kit_obj.contains_key("archiveSha256"));
+        assert!(!merged_kit_obj.contains_key("fileName"));
+        assert!(merged_kit_obj.contains_key("files"));
+        assert!(serde_json::from_str::<CachedKitInfo>(&merged_kit_raw).is_ok());
+
+        let after_kit = read_cached_kit_info(&kit_dir).expect("reads merged kit_info");
+        assert_eq!(after_kit.kit_version, "1.3.0");
+        assert_eq!(after_kit.sha256, kit_art.sha256);
+        assert_eq!(
+            after_kit.pipeline_script.as_deref(),
+            Some("tools/packaging/acnh_build_pipeline.py")
+        );
+
+        // 2. build_acnh_kit.py-style runtime_manifest.json (`version`)
+        fs::write(
+            rt_dir.join(RUNTIME_MANIFEST_FILE),
+            r#"{
+                "schemaVersion": 1,
+                "version": "W.10.3-safe-nolog",
+                "titleId": "0005000021AC0001",
+                "files": {}
+            }"#,
+        )
+        .unwrap();
+
+        let before_rt =
+            read_cached_runtime_info(&rt_dir).expect("reads build_acnh_kit runtime_manifest");
+        assert_eq!(before_rt.runtime_version, "W.10.3-safe-nolog");
+
+        let rt_art = KitArtifact {
+            file_name: "ACNH_WiiU_Runtime_W.10.3-safe-nolog.zip".into(),
+            sha256: "bbf4e234efc83b26990db60ebb5a9b634ec794d13759447a1d59f80d65da1a9d".into(),
+            size_bytes: 4_298_178,
+            url: None,
+            format: Some("zip".into()),
+            available: true,
+        };
+        write_runtime_metadata(&rt_dir, "W.10.3-safe-nolog", &rt_art).unwrap();
+
+        let merged_rt_raw = fs::read_to_string(rt_dir.join(RUNTIME_MANIFEST_FILE)).unwrap();
+        let merged_rt_val: serde_json::Value = serde_json::from_str(&merged_rt_raw).unwrap();
+        let merged_rt_obj = merged_rt_val.as_object().unwrap();
+        assert!(!merged_rt_obj.contains_key("version"));
+        assert!(!merged_rt_obj.contains_key("runtimeVersion"));
+        assert!(serde_json::from_str::<CachedRuntimeInfo>(&merged_rt_raw).is_ok());
+
+        let after_rt = read_cached_runtime_info(&rt_dir).expect("reads merged runtime_manifest");
+        assert_eq!(after_rt.runtime_version, "W.10.3-safe-nolog");
+        assert_eq!(after_rt.sha256, rt_art.sha256);
+
+        // 3. Previously polluted files with colliding aliases recover with canonical precedence
+        fs::write(
+            kit_dir.join(KIT_INFO_FILE),
+            r#"{
+                "kitVersion": "old-camel",
+                "version": "old-ver",
+                "kit_version": "canonical-kit",
+                "archiveSha256": "1111111111111111111111111111111111111111111111111111111111111111",
+                "archive_sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+                "sha256": "3333333333333333333333333333333333333333333333333333333333333333",
+                "pipelineScript": "old.py",
+                "pipeline_script": "canonical.py"
+            }"#,
+        )
+        .unwrap();
+        let recovered_kit = read_cached_kit_info(&kit_dir).expect("recovers polluted kit_info");
+        assert_eq!(recovered_kit.kit_version, "canonical-kit");
+        assert_eq!(
+            recovered_kit.sha256,
+            "3333333333333333333333333333333333333333333333333333333333333333"
+        );
+        assert_eq!(recovered_kit.pipeline_script.as_deref(), Some("canonical.py"));
+
+        fs::write(
+            rt_dir.join(RUNTIME_MANIFEST_FILE),
+            r#"{
+                "version": "old-ver",
+                "runtimeVersion": "old-camel",
+                "runtime_version": "canonical-rt",
+                "archiveSha256": "4444444444444444444444444444444444444444444444444444444444444444",
+                "archive_sha256": "5555555555555555555555555555555555555555555555555555555555555555"
+            }"#,
+        )
+        .unwrap();
+        let recovered_rt =
+            read_cached_runtime_info(&rt_dir).expect("recovers polluted runtime_manifest");
+        assert_eq!(recovered_rt.runtime_version, "canonical-rt");
+        assert_eq!(
+            recovered_rt.sha256,
+            "5555555555555555555555555555555555555555555555555555555555555555"
+        );
+    }
+
+    #[test]
+    fn honors_available_flag_created_at_alias_and_mirror_priority() {
+        let manifest_json = r#"{
+            "schemaVersion": 1,
+            "kitVersion": "1.3.0",
+            "runtimeVersion": "W.10.3-safe-nolog",
+            "createdAt": "2026-12-17T08:14:37Z",
+            "runtimePack": {
+                "fileName": "ACNH_WiiU_Runtime_W.10.3-safe-nolog.zip",
+                "sizeBytes": 4298178,
+                "sha256": "bbf4e234efc83b26990db60ebb5a9b634ec794d13759447a1d59f80d65da1a9d",
+                "url": "https://dl.parhelio.ru/releases/ACNH_WiiU_Runtime_W.10.3-safe-nolog.zip"
+            },
+            "kits": {
+                "macos-arm64": {
+                    "available": true,
+                    "format": "tar.gz",
+                    "fileName": "acnh-builder-kit-macos-arm64.tar.gz",
+                    "sizeBytes": 25540867,
+                    "sha256": "2611b4c53dbf50561b06829b4ba34733d4949e3455a06dd8f42627ab1df295a2",
+                    "url": "https://dl.parhelio.ru/releases/acnh-builder-kit-macos-arm64.tar.gz"
+                },
+                "windows-x64": {
+                    "available": false,
+                    "format": "zip",
+                    "fileName": "acnh-builder-kit-windows-x64.zip",
+                    "sizeBytes": 0,
+                    "sha256": "",
+                    "url": "https://dl.parhelio.ru/releases/acnh-builder-kit-windows-x64.zip"
+                },
+                "linux-x64": {
+                    "available": true,
+                    "format": "tar.gz",
+                    "fileName": "acnh-builder-kit-linux-x64.tar.gz",
+                    "sizeBytes": 100,
+                    "sha256": ""
+                }
+            }
+        }"#;
+
+        let manifest: KitManifest = serde_json::from_str(manifest_json).unwrap();
+        assert_eq!(manifest.updated_at.as_deref(), Some("2026-12-17T08:14:37Z"));
+        assert!(manifest.runtime_pack.available);
+        assert!(manifest.kits["macos-arm64"].available);
+        assert!(!manifest.kits["windows-x64"].available);
+
+        // macos-arm64 is available with valid 64-hex sha256
+        let mac = select_platform_kit_artifact(&manifest, "macos-arm64").unwrap();
+        assert_eq!(mac.file_name, "acnh-builder-kit-macos-arm64.tar.gz");
+
+        // windows-x64 is available=false -> rejected cleanly, listing only available platforms
+        let win_err = select_platform_kit_artifact(&manifest, "windows-x64").unwrap_err();
+        assert!(win_err.contains("macos-arm64"), "err={win_err}");
+        assert!(!win_err.contains("доступны: windows-x64"), "err={win_err}");
+
+        // linux-x64 has available=true but empty sha256 -> rejected cleanly
+        let lin_err = select_platform_kit_artifact(&manifest, "linux-x64").unwrap_err();
+        assert!(lin_err.contains("SHA-256"), "err={lin_err}");
+
+        // Probed mirrors MUST come before explicit artifact.url and duplicate URLs are skipped
+        let mirrors = vec![
+            MirrorConfig {
+                id: "ru".into(),
+                name: "RU".into(),
+                region: "RU".into(),
+                base_url: "https://parhelio-dl.s3.cloud.ru".into(),
+                ping_path: "/ping.txt".into(),
+            },
+            MirrorConfig {
+                id: "global".into(),
+                name: "Global".into(),
+                region: "Global".into(),
+                base_url: "https://dl.parhelio.ru".into(),
+                ping_path: "/ping.txt".into(),
+            },
+        ];
+        let urls = build_artifact_candidate_urls(&mirrors, mac).unwrap();
+        assert_eq!(
+            urls,
+            vec![
+                (
+                    "ru".to_string(),
+                    "https://parhelio-dl.s3.cloud.ru/releases/acnh-builder-kit-macos-arm64.tar.gz"
+                        .to_string()
+                ),
+                (
+                    "global".to_string(),
+                    "https://dl.parhelio.ru/releases/acnh-builder-kit-macos-arm64.tar.gz"
+                        .to_string()
+                ),
+            ]
+        );
+
+        // Distinct explicit HTTPS fallback URL is appended LAST
+        let mut custom_art = mac.clone();
+        custom_art.url = Some("https://cdn.example.org/custom/kit.tar.gz".into());
+        let urls_with_fallback = build_artifact_candidate_urls(&mirrors, &custom_art).unwrap();
+        assert_eq!(urls_with_fallback.len(), 3);
+        assert_eq!(urls_with_fallback[0].0, "ru");
+        assert_eq!(urls_with_fallback[1].0, "global");
+        assert_eq!(urls_with_fallback[2].0, "direct");
+        assert_eq!(
+            urls_with_fallback[2].1,
+            "https://cdn.example.org/custom/kit.tar.gz"
+        );
+    }
+
+    #[test]
+    fn formats_runtime_ui_label_without_internal_nolog_tag() {
+        assert_eq!(format_runtime_ui_label("W.10.3-safe-nolog"), "Wii U Runtime");
+        assert_eq!(format_runtime_ui_label(""), "Wii U Runtime");
+        assert_eq!(format_runtime_ui_label("1.4.0"), "Wii U Runtime v1.4.0");
+    }
+}

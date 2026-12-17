@@ -13,6 +13,9 @@ downloads/*
 [sS][eE][eE][pP][rR][oO][mM].[bB][iI][nN]
 launcher/node_modules/
 launcher/dist/
+launcher/dist-acnh/
+launcher/dist-minecraft/
+launcher/dist-buckshot/
 launcher/dist-release/
 launcher/src-tauri/target/
 launcher/src-tauri/gen/

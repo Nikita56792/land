@@ -131,6 +131,9 @@ export interface UiStrings {
   portPageLink: string;
   launcherLead: string;
   launcherVersionHeading: string;
+  acnhBuilderHeading: string;
+  acnhBuilderLead: string;
+  portLauncherLink: string;
   installGuideLink: string;
   mediaSectionAria: string;
   inGameHeading: string;
@@ -202,7 +205,11 @@ const UI_STRINGS: Record<Locale, UiStrings> = {
     portPageLink: "Страница порта",
     launcherLead:
       "Выберите игру, укажите вашу копию и формат пакета. Лаунчер соберёт порт локально и запишет на SD-карту или в выбранную папку.",
-    launcherVersionHeading: "Опубликованная версия 1.3.0",
+    launcherVersionHeading: "Опубликованная версия 1.4.0",
+    acnhBuilderHeading: "Автономный ACNH Wii U Builder 1.4.0",
+    acnhBuilderLead:
+      "Отдельное приложение только для сборки Animal Crossing: New Horizons под Wii U из вашей копии Nintendo Switch v1.0.0. Тот же модуль встроен в Parhelio Launcher 1.4.0.",
+    portLauncherLink: "Собрать через Parhelio Launcher / ACNH Wii U Builder",
     installGuideLink: "Инструкция по установке",
     mediaSectionAria: "Снимки и видео",
     inGameHeading: "В игре",
@@ -272,7 +279,11 @@ const UI_STRINGS: Record<Locale, UiStrings> = {
     portPageLink: "Port page",
     launcherLead:
       "Pick a game, select your copy, and choose a package format. The launcher builds the port locally and writes it to your SD card or a chosen folder.",
-    launcherVersionHeading: "Published version 1.3.0",
+    launcherVersionHeading: "Published version 1.4.0",
+    acnhBuilderHeading: "Standalone ACNH Wii U Builder 1.4.0",
+    acnhBuilderLead:
+      "Dedicated single-game app that builds Animal Crossing: New Horizons for Wii U locally from your Nintendo Switch v1.0.0 copy. The same builder module is also built into Parhelio Launcher 1.4.0.",
+    portLauncherLink: "Build with Parhelio Launcher / ACNH Wii U Builder",
     installGuideLink: "Installation guide",
     mediaSectionAria: "Screenshots and video",
     inGameHeading: "In-game",
@@ -342,7 +353,11 @@ const UI_STRINGS: Record<Locale, UiStrings> = {
     portPageLink: "Port-Seite",
     launcherLead:
       "Wähle ein Spiel, deine Spielkopie und ein Paketformat. Der Launcher erstellt den Port lokal und speichert ihn auf der SD-Karte oder in einem gewählten Ordner.",
-    launcherVersionHeading: "Veröffentlichte Version 1.3.0",
+    launcherVersionHeading: "Veröffentlichte Version 1.4.0",
+    acnhBuilderHeading: "Eigenständiger ACNH Wii U Builder 1.4.0",
+    acnhBuilderLead:
+      "Eigenständige Einzelspiel-App zum lokalen Erstellen von Animal Crossing: New Horizons für Wii U aus deiner Nintendo-Switch-v1.0.0-Kopie. Dasselbe Modul ist auch in Parhelio Launcher 1.4.0 integriert.",
+    portLauncherLink: "Mit Parhelio Launcher / ACNH Wii U Builder erstellen",
     installGuideLink: "Installationsanleitung",
     mediaSectionAria: "Screenshots und Video",
     inGameHeading: "Im Spiel",
@@ -413,7 +428,11 @@ const UI_STRINGS: Record<Locale, UiStrings> = {
     portPageLink: "Page du port",
     launcherLead:
       "Choisissez un jeu, sélectionnez votre copie et le format souhaité. Le lanceur prépare le portage localement sur votre carte SD ou dans un dossier.",
-    launcherVersionHeading: "Version publiée 1.3.0",
+    launcherVersionHeading: "Version publiée 1.4.0",
+    acnhBuilderHeading: "ACNH Wii U Builder 1.4.0 autonome",
+    acnhBuilderLead:
+      "Application dédiée à un seul jeu pour compiler localement Animal Crossing: New Horizons sur Wii U depuis votre copie Nintendo Switch v1.0.0. Le même module est aussi intégré à Parhelio Launcher 1.4.0.",
+    portLauncherLink: "Compiler avec Parhelio Launcher / ACNH Wii U Builder",
     installGuideLink: "Guide d'installation",
     mediaSectionAria: "Captures et vidéo",
     inGameHeading: "En jeu",
@@ -484,7 +503,11 @@ const UI_STRINGS: Record<Locale, UiStrings> = {
     portPageLink: "Página del port",
     launcherLead:
       "Elige un juego, selecciona tu copia y el formato de paquete. El launcher prepara el port localmente en tu tarjeta SD o en la carpeta elegida.",
-    launcherVersionHeading: "Versión publicada 1.3.0",
+    launcherVersionHeading: "Versión publicada 1.4.0",
+    acnhBuilderHeading: "ACNH Wii U Builder 1.4.0 independiente",
+    acnhBuilderLead:
+      "Aplicación dedicada a un solo juego para compilar localmente Animal Crossing: New Horizons para Wii U desde tu copia de Nintendo Switch v1.0.0. El mismo módulo también está integrado en Parhelio Launcher 1.4.0.",
+    portLauncherLink: "Compilar con Parhelio Launcher / ACNH Wii U Builder",
     installGuideLink: "Guía de instalación",
     mediaSectionAria: "Capturas y vídeo",
     inGameHeading: "En juego",
@@ -554,7 +577,11 @@ const UI_STRINGS: Record<Locale, UiStrings> = {
     portPageLink: "ポートページ",
     launcherLead:
       "ゲームとお手元のコピー、パッケージ形式を選ぶと、ローカルでポートを作成して SD カードまたは指定フォルダへ保存します。",
-    launcherVersionHeading: "公開バージョン 1.3.0",
+    launcherVersionHeading: "公開バージョン 1.4.0",
+    acnhBuilderHeading: "単体版 ACNH Wii U Builder 1.4.0",
+    acnhBuilderLead:
+      "お手元の Nintendo Switch v1.0.0 コピーから Animal Crossing: New Horizons の Wii U 向けパッケージをローカルで作成する専用アプリです。同じビルダー機能は Parhelio Launcher 1.4.0 にも内蔵されています。",
+    portLauncherLink: "Parhelio Launcher / ACNH Wii U Builder で作成",
     installGuideLink: "インストール手順",
     mediaSectionAria: "スクリーンショットと動画",
     inGameHeading: "ゲーム画面",
@@ -572,6 +599,7 @@ export interface I18nContextValue {
   t: UiStrings;
   formatDate: (date: string) => string;
   formatSize: (sizeLabel: string) => string;
+  docsUrl: (path?: string) => string;
   portNote: (slug: string) => string;
   portDetail: (game: GamePort) => {
     note: string;
@@ -626,7 +654,12 @@ export function I18nProvider({ children }: { children: ReactNode }) {
     const formatSize = (sizeLabel: string) =>
       locale === "ru"
         ? sizeLabel
-        : sizeLabel.replace(/ГБ/g, "GB").replace(/МБ/g, "MB");
+        : sizeLabel
+            .replace(/ГБ/g, "GB")
+            .replace(/МБ/g, "MB")
+            .replace(/КБ/g, "KB");
+    const docsUrl = (path = "") =>
+      (locale === "ru" ? "./docs/" : "./docs/en/") + path.replace(/^\/+/, "");
 
     const portNote = (slug: string) => {
       if (locale === "ru") return portNotes[slug] ?? "";
@@ -729,6 +762,7 @@ export function I18nProvider({ children }: { children: ReactNode }) {
       t,
       formatDate: (date: string) => formatEditorialDate(date, locale),
       formatSize,
+      docsUrl,
       portNote,
       portDetail,
       appNote,

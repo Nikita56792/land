@@ -6,20 +6,23 @@ Includes ONLY verified clean-room Wii U port artifacts:
 - wiiu_overrides.json (declarative Wii U scene/localization/mesh/audio/texture rules)
 - clean/code/app.xml, clean/code/cos.xml, clean/meta/meta.xml (clean-room XMLs)
 - clean/content/assets/licenses/FidelityFX-CAS.txt (MIT license notice)
-- clean/content/shaders/<22 clean-room GX2 .gsh shaders> + clean-shaders.json
+- clean/content/shaders/<all 28 clean-room GX2 .gsh shaders: 22 original + 6 clean-room GLSL replacements> + clean-shaders.json
 
 Contains ZERO copyrighted Mike Klubnika assets, ZERO transpiled game RPX,
-and ZERO third-party donor packaging files.
+ZERO copyrighted PC .gdshader derivatives, and ZERO third-party donor packaging files.
 """
 
 from __future__ import annotations
 
 import hashlib
 import json
+import re
+import struct
 import zipfile
 from pathlib import Path
 
 PACK_DIR = Path(__file__).resolve().parent
+LOCAL_SHADER_DIR = PACK_DIR / "shaders"
 TITLE_DIR = Path(
     "/Users/nikitasyzdykov/Kraken Disk/Downloads/openbr-wiiu-work/build/title/OpenBuckshotRoulette_WiiU"
 )
@@ -40,9 +43,9 @@ def clean_app_xml() -> bytes:
         '  <os_version type="hexBinary" length="8">000500101000400A</os_version>\n'
         f'  <title_id type="hexBinary" length="8">{TITLE_ID}</title_id>\n'
         f'  <title_version type="hexBinary" length="2">{TITLE_VERSION:04X}</title_version>\n'
-        '  <sdk_version type="unsignedInt" length="4">21213</sdk_version>\n'
+        '  <sdk_version type="unsignedInt" length="4">21301</sdk_version>\n'
         '  <app_type type="hexBinary" length="4">80000000</app_type>\n'
-        '  <group_id type="hexBinary" length="4">00001337</group_id>\n'
+        '  <group_id type="hexBinary" length="4">00010000</group_id>\n'
         f'  <os_mask type="hexBinary" length="32">{"0" * 64}</os_mask>\n'
         '  <common_id type="hexBinary" length="8">0000000000000000</common_id>\n'
         '</app>\n'
@@ -51,17 +54,42 @@ def clean_app_xml() -> bytes:
 
 
 def clean_cos_xml() -> bytes:
+    perms = [
+        (1, "000000000000FF00"),
+        (3, "0000000000000007"),
+        (9, "FFFFFFFFFFFFFFFF"),
+        (12, "0000000000000001"),
+        (11, "0000000030BB3001"),
+        (13, "0000000000000011"),
+        (14, "0000000000004000"),
+        (15, "0000000000000003"),
+        (16, "0000000000000003"),
+        (17, "0000000000000001"),
+        (18, "0000000000000001"),
+        (19, "0000000000000001"),
+        (20, "0000000000000003"),
+        (21, "0000000000000001"),
+        (22, "0000000000000001"),
+    ]
+    perm_lines = "\n".join(
+        f'    <p{idx} type="complex"><group type="unsignedInt" length="4">{grp}</group><mask type="hexBinary" length="8">{mask}</mask></p{idx}>'
+        for idx, (grp, mask) in enumerate(perms)
+    )
     xml = (
         '<?xml version="1.0" encoding="utf-8"?>\n'
         '<app type="complex" access="777">\n'
-        '  <version type="unsignedInt" length="4">19</version>\n'
+        '  <version type="unsignedInt" length="4">20</version>\n'
         '  <cmdFlags type="unsignedInt" length="4">0</cmdFlags>\n'
         '  <argstr type="string" length="4096">game.rpx</argstr>\n'
         '  <avail_size type="hexBinary" length="4">00000000</avail_size>\n'
         '  <codegen_size type="hexBinary" length="4">00000000</codegen_size>\n'
         '  <codegen_core type="hexBinary" length="4">00000001</codegen_core>\n'
-        '  <max_size type="hexBinary" length="4">40000000</max_size>\n'
-        '  <max_codesize type="hexBinary" length="4">0E000000</max_codesize>\n'
+        '  <max_size type="hexBinary" length="4">80000000</max_size>\n'
+        '  <max_codesize type="hexBinary" length="4">0e000000</max_codesize>\n'
+        '  <overlay_arena type="hexBinary" length="4">00000000</overlay_arena>\n'
+        '  <permissions type="complex">\n'
+        f'{perm_lines}\n'
+        '  </permissions>\n'
         '  <default_stack0_size type="hexBinary" length="4">00000000</default_stack0_size>\n'
         '  <default_stack1_size type="hexBinary" length="4">00000000</default_stack1_size>\n'
         '  <default_stack2_size type="hexBinary" length="4">00000000</default_stack2_size>\n'
@@ -71,10 +99,8 @@ def clean_cos_xml() -> bytes:
         '  <exception_stack0_size type="hexBinary" length="4">00001000</exception_stack0_size>\n'
         '  <exception_stack1_size type="hexBinary" length="4">00001000</exception_stack1_size>\n'
         '  <exception_stack2_size type="hexBinary" length="4">00001000</exception_stack2_size>\n'
-        '  <permissions type="complex" length="19">\n'
-        '    <p0 type="complex"><group type="hexBinary" length="4">00000400</group><mask type="hexBinary" length="8">FFFFFFFFFFFFFFFF</mask></p0>\n'
-        '    <p1 type="complex"><group type="hexBinary" length="4">00001000</group><mask type="hexBinary" length="8">0000000000000001</mask></p1>\n'
-        '  </permissions>\n'
+        '  <num_codearea_heap_blocks type="unsignedInt" length="4">0</num_codearea_heap_blocks>\n'
+        '  <num_workarea_heap_blocks type="unsignedInt" length="4">0</num_workarea_heap_blocks>\n'
         '</app>\n'
     )
     return xml.encode("utf-8")
@@ -101,7 +127,7 @@ def clean_meta_xml() -> bytes:
         '  <closing_msg type="unsignedInt" length="4">0</closing_msg>',
         f'  <title_version type="unsignedInt" length="4">{TITLE_VERSION}</title_version>',
         f'  <title_id type="hexBinary" length="8">{TITLE_ID}</title_id>',
-        '  <group_id type="hexBinary" length="4">00001337</group_id>',
+        '  <group_id type="hexBinary" length="4">00010000</group_id>',
         '  <boss_id type="hexBinary" length="8">0000000000000000</boss_id>',
         '  <os_version type="hexBinary" length="8">000500101000400A</os_version>',
         '  <app_size type="hexBinary" length="8">0000000000000000</app_size>',
@@ -112,19 +138,20 @@ def clean_meta_xml() -> bytes:
         '  <save_no_rollback type="unsignedInt" length="4">0</save_no_rollback>',
         '  <join_game_id type="hexBinary" length="4">00000000</join_game_id>',
         '  <join_game_mode_mask type="hexBinary" length="8">0000000000000000</join_game_mode_mask>',
-        '  <bg_daemon_enable type="unsignedInt" length="4">0</bg_daemon_enable>',
+        '  <bg_daemon_enable type="unsignedInt" length="4">1</bg_daemon_enable>',
         '  <olv_accesskey type="unsignedInt" length="4">0</olv_accesskey>',
         '  <wood_tin type="unsignedInt" length="4">0</wood_tin>',
         '  <e_manual type="unsignedInt" length="4">0</e_manual>',
         '  <e_manual_version type="unsignedInt" length="4">0</e_manual_version>',
-        '  <region type="hexBinary" length="4">000000FF</region>',
+        '  <region type="hexBinary" length="4">FFFFFFFF</region>',
         '  <drc_use type="unsignedInt" length="4">1</drc_use>',
         '  <network_use type="unsignedInt" length="4">0</network_use>',
         '  <online_account_use type="unsignedInt" length="4">0</online_account_use>',
         '  <direct_boot type="unsignedInt" length="4">0</direct_boot>',
-        '  <reserved_flag0 type="hexBinary" length="4">00010001</reserved_flag0>',
-        '  <ext_dev_nunchaku type="unsignedInt" length="4">1</ext_dev_nunchaku>',
-        '  <ext_dev_classic type="unsignedInt" length="4">1</ext_dev_classic>',
+        '  <reserved_flag0 type="hexBinary" length="4">00000000</reserved_flag0>',
+        '  <reserved_flag6 type="hexBinary" length="4">00000003</reserved_flag6>',
+        '  <ext_dev_nunchaku type="unsignedInt" length="4">0</ext_dev_nunchaku>',
+        '  <ext_dev_classic type="unsignedInt" length="4">0</ext_dev_classic>',
         '  <ext_dev_urcc type="unsignedInt" length="4">1</ext_dev_urcc>',
         '  <ext_dev_board type="unsignedInt" length="4">0</ext_dev_board>',
         '  <ext_dev_usb_keyboard type="unsignedInt" length="4">0</ext_dev_usb_keyboard>',
@@ -134,7 +161,7 @@ def clean_meta_xml() -> bytes:
     ]
     for lang in langs:
         lines.append(f'  <longname_{lang} type="string" length="512">{LONG_NAME}</longname_{lang}>')
-        lines.append(f'  <shortname_{lang} type="string" length="512">{SHORT_NAME}</shortname_{lang}>')
+        lines.append(f'  <shortname_{lang} type="string" length="256">{SHORT_NAME}</shortname_{lang}>')
         lines.append(f'  <publisher_{lang} type="string" length="256">{PUBLISHER}</publisher_{lang}>')
     lines.append("</menu>")
     return ("\n".join(lines) + "\n").encode("utf-8")
@@ -177,8 +204,13 @@ def main() -> None:
         },
     ]
 
+    replaced = set(overrides.get("cleanRoomReplacedShaders", []))
     for gsh_name in overrides["cleanShaders"]:
-        src = shader_dir / gsh_name
+        if gsh_name in replaced:
+            src = LOCAL_SHADER_DIR / gsh_name
+            assert src.is_file(), f"Missing clean-room compiled shader {src}"
+        else:
+            src = shader_dir / gsh_name
         payload = src.read_bytes()
         assert payload[:4] == b"Gfx2", f"Invalid GFD header in {gsh_name}"
         pack_entry = f"clean/content/shaders/{gsh_name}"
@@ -192,16 +224,33 @@ def main() -> None:
         )
         if gsh_name.startswith("native-") and gsh_name.endswith(".gsh"):
             short_key = gsh_name[len("native-") : -len(".gsh")]
-            if short_key in native_manifest_raw["shaders"]:
+            if gsh_name in replaced:
+                vs_name = "sky.vert" if short_key == "procedural-sky" else "post.vert"
+                src_text = (LOCAL_SHADER_DIR / vs_name).read_text("utf-8") + "\0" + (LOCAL_SHADER_DIR / f"{short_key}.frag").read_text("utf-8")
+                clean_shader_manifest["shaders"][short_key] = {
+                    "source_sha256": hashlib.sha256(src_text.encode("utf-8")).hexdigest(),
+                    "sha256": hashlib.sha256(payload).hexdigest(),
+                    "bytes": len(payload),
+                    "clean_room_rewrite": True,
+                }
+            elif short_key in native_manifest_raw["shaders"]:
                 clean_shader_manifest["shaders"][short_key] = native_manifest_raw["shaders"][short_key]
 
     clean_shader_manifest_bytes = (json.dumps(clean_shader_manifest, indent=2) + "\n").encode("utf-8")
     clean_files["clean/content/shaders/clean-shaders.json"] = clean_shader_manifest_bytes
+    clean_files["clean/content/shaders/native-shaders.json"] = clean_shader_manifest_bytes
     operations.append(
         {
             "op": "overlay_clean",
             "pack_entry": "clean/content/shaders/clean-shaders.json",
             "output_path": "content/shaders/clean-shaders.json",
+        }
+    )
+    operations.append(
+        {
+            "op": "overlay_clean",
+            "pack_entry": "clean/content/shaders/native-shaders.json",
+            "output_path": "content/shaders/native-shaders.json",
         }
     )
 
@@ -210,8 +259,8 @@ def main() -> None:
         "gameId": "buckshot-roulette",
         "portVersion": "Build 127 v55 (clean-room overlay)",
         "description": (
-            "100% clean-room Wii U shaders (22 GFD pairs), clean XML templates, "
-            "and declarative Wii U BYOA override rules. Zero Mike Klubnika assets or transpiled RPX."
+            "100% clean-room Wii U shaders (all 28 GFD pairs: 22 original + 6 clean-room GLSL replacements), "
+            "clean XML templates, and declarative Wii U BYOA override rules. Zero Mike Klubnika assets or transpiled RPX."
         ),
         "requiredSources": [],
         "operations": operations,
@@ -219,6 +268,7 @@ def main() -> None:
         "extra": {
             "cleanRoomOnly": True,
             "cleanShaderCount": len(overrides["cleanShaders"]),
+            "cleanRoomReplacedShaderCount": len(replaced),
             "excludedDerivedShaderCount": len(overrides["excludedDerivedShaders"]),
             "rpxStatus": "blocked_pending_clean_room_vm_or_user_local_rpx",
             "titleId": TITLE_ID,

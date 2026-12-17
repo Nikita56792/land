@@ -8,8 +8,8 @@
 //! Complete 57-file byte-by-byte provenance auditing (`947,426,691` unpacked bytes verified against
 //! live `SlimeRancher_WiiU_NoLog-WUP.zip`) established that automated zero-copyright BYOA packaging
 //! is currently blocked by three concrete legal/SDK/toolchain walls:
-//! 1. **Proprietary Unity 5.6.5p4 + Nintendo Cafe SDK Runtime (`Unity-master.rpx` + 8 BCL/Unity `.rpl`
-//!    + 8 BCL/Unity `.dll` + `unity default resources`, 39.26 MB):** Derived from unofficial
+//! 1. **Proprietary Unity 5.6.5p4 + Nintendo Cafe SDK Runtime (`Unity-master.rpx` + 8 BCL/Unity
+//!    `.rpl` + 8 BCL/Unity `.dll` + `unity default resources`, 39.26 MB):** Derived from unofficial
 //!    `Cuphead_v130_decrypted` rather than a commercially released retail Wii U title; cannot be hosted
 //!    by Parhelio (not even AES-encrypted).
 //! 2. **Proprietary Wii U Shader Compiler (`CafeGLSL` / `glslcompiler_mrt.rpl`):** All 247 PC DX11
@@ -281,8 +281,8 @@ impl GogInnoArchive {
 
         // Parse 74-byte `TSetupFileLocationEntry` records (Inno Setup 5.3.9+ Unicode layout)
         let mut locations = Vec::new();
-        if block1.len() % 74 == 0 && !block1.is_empty() {
-            for chunk in block1.chunks_exact(74) {
+        if block1.len().is_multiple_of(74) && !block1.is_empty() {
+            for chunk in block1.as_chunks::<74>().0 {
                 let start_offset = u32::from_le_bytes(chunk[8..12].try_into().unwrap());
                 let original_size = u64::from_le_bytes(chunk[20..28].try_into().unwrap());
                 let flags = u16::from_le_bytes(chunk[72..74].try_into().unwrap());
@@ -337,6 +337,7 @@ impl GogInnoArchive {
             .ok_or_else(|| anyhow!("File '{rel_path}' not found in GOG Inno Setup archive"))?;
 
         let mut f = File::open(&self.path)?;
+        let file_len = f.metadata()?.len();
         let mut out = Vec::new();
         for &loc_idx in loc_indices {
             let loc = self
@@ -344,6 +345,13 @@ impl GogInnoArchive {
                 .get(loc_idx)
                 .ok_or_else(|| anyhow!("LocationEntry {loc_idx} out of range"))?;
             let chunk_pos = self.data_offset + u64::from(loc.start_offset);
+            ensure!(
+                chunk_pos
+                    .checked_add(4)
+                    .and_then(|p| p.checked_add(loc.original_size))
+                    .is_some_and(|e| e <= file_len),
+                "Inno Setup chunk {loc_idx} of '{rel_path}' extends past EOF"
+            );
             f.seek(SeekFrom::Start(chunk_pos))?;
             let mut magic = [0u8; 4];
             f.read_exact(&mut magic)?;
@@ -433,19 +441,21 @@ fn read_u16le_len_prefixed(buf: &[u8], off: usize) -> Option<String> {
         return None;
     }
     let byte_len = u32::from_le_bytes(buf[off..off + 4].try_into().ok()?) as usize;
-    if byte_len == 0 || byte_len > 512 || byte_len % 2 != 0 || off + 4 + byte_len > buf.len() {
+    if byte_len == 0 || byte_len > 512 || !byte_len.is_multiple_of(2) || off + 4 + byte_len > buf.len() {
         return None;
     }
     decode_utf16le(&buf[off + 4..off + 4 + byte_len])
 }
 
 fn decode_utf16le(bytes: &[u8]) -> Option<String> {
-    if bytes.len() % 2 != 0 {
+    if !bytes.len().is_multiple_of(2) {
         return None;
     }
     let units: Vec<u16> = bytes
-        .chunks_exact(2)
-        .map(|c| u16::from_le_bytes([c[0], c[1]]))
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .map(|c| u16::from_le_bytes(*c))
         .collect();
     String::from_utf16(&units).ok()
 }
@@ -518,7 +528,7 @@ fn parse_gog_before_install_index(
         let slen = u32::from_le_bytes(block0[str_start - 4..str_start].try_into().unwrap()) as usize;
         if slen < pat.len()
             || slen > 2048
-            || slen % 2 != 0
+            || !slen.is_multiple_of(2)
             || str_start + slen + 24 > block0.len()
         {
             cursor = str_start + pat.len();
@@ -1016,7 +1026,7 @@ pub fn encode_wiiu_tga2(rgba: &[u8], width: u16, height: u16, with_alpha: bool) 
 /// Encode Wii U Cafe OS `bootSound.btsnd` (v2, 48 kHz 16-bit big-endian stereo PCM).
 pub fn encode_wiiu_btsnd(stereo_s16: &[i16], loop_frame: u32) -> Result<Vec<u8>> {
     ensure!(
-        stereo_s16.len() >= 2 && stereo_s16.len() % 2 == 0,
+        stereo_s16.len() >= 2 && stereo_s16.len().is_multiple_of(2),
         "BTSND requires non-empty interleaved stereo PCM"
     );
     let frames = (stereo_s16.len() / 2) as u32;
@@ -1115,7 +1125,7 @@ fn lpc_error(ac: &AutoCorr2, p: &LpcPred) -> f64 {
 
 fn compute_gcadpcm_coefs(pcm: &[i16]) -> [[i16; 2]; 8] {
     let num_samples = pcm.len();
-    let num_frames = (num_samples + 13) / 14;
+    let num_frames = num_samples.div_ceil(14);
     if num_frames == 0 {
         return FALLBACK_GCADPCM_COEFS;
     }
@@ -1284,7 +1294,7 @@ fn try_encode_gcadpcm_frame(
 
 fn encode_gcadpcm_channel(pcm: &[i16], coefs: &[[i16; 2]; 8]) -> (Vec<u8>, u8) {
     let num_samples = pcm.len();
-    let num_frames = (num_samples + 13) / 14;
+    let num_frames = num_samples.div_ceil(14);
     let mut frames_out = vec![0u8; num_frames * 8];
     let mut yn1 = 0i16;
     let mut yn2 = 0i16;
@@ -1367,12 +1377,12 @@ pub fn encode_gcadpcm(interleaved_pcm: &[i16], channels: u16) -> Result<GcadpcmE
     );
     let ch = usize::from(channels);
     ensure!(
-        interleaved_pcm.len() % ch == 0,
+        interleaved_pcm.len().is_multiple_of(ch),
         "Interleaved PCM sample count not divisible by channels"
     );
     let real_samples = interleaved_pcm.len() / ch;
     let num_samples = real_samples.max(1);
-    let num_frames = (num_samples + 13) / 14;
+    let num_frames = num_samples.div_ceil(14);
     let ch_bytes = num_frames * 8;
 
     let mut ch_enc = Vec::with_capacity(ch);
@@ -1436,7 +1446,7 @@ pub fn decode_gcadpcm_channel(frames: &[u8], num_samples: u32, coeff_block: &[u8
     let mut h1 = i16::from_be_bytes([coeff_block[36], coeff_block[37]]);
     let mut h2 = i16::from_be_bytes([coeff_block[38], coeff_block[39]]);
 
-    let num_frames = ((num_samples as usize) + 13) / 14;
+    let num_frames = (num_samples as usize).div_ceil(14);
     ensure!(frames.len() >= num_frames * 8, "Truncated GCADPCM frame buffer");
     let mut out = Vec::with_capacity(num_samples as usize);
 
@@ -1518,7 +1528,7 @@ pub fn build_fsb5_gcadpcm(
         "Invalid DSPCOEFF length"
     );
     let mut payload = encoded.payload.clone();
-    if payload.len() % 32 != 0 {
+    if !payload.len().is_multiple_of(32) {
         payload.resize((payload.len() + 31) & !31, 0);
     }
 
@@ -1586,7 +1596,7 @@ pub fn inspect_fsb5(data: &[u8]) -> Result<Fsb5Info> {
         "Invalid FSB5 header geometry"
     );
     ensure!(
-        (60 + shdr_sz) % 32 == 0 && data_sz % 32 == 0,
+        (60 + shdr_sz).is_multiple_of(32) && data_sz.is_multiple_of(32),
         "FSB5 is not 32-byte aligned"
     );
 
@@ -1821,7 +1831,7 @@ pub fn patch_wiiu_unity_rpx_ax_drc(src_data: &[u8]) -> Result<Vec<u8>> {
         let mut sec = decompress_rpx_section(sh_flags, &payloads[idx])?;
         let off = (AX_DRC_MIX_PATCH_VA - sh_addr) as usize;
         ensure!(
-            &sec[off..off + 4] == AX_DRC_MIX_ORIGINAL,
+            sec[off..off + 4] == AX_DRC_MIX_ORIGINAL,
             "Unexpected instruction at VA {AX_DRC_MIX_PATCH_VA:#010x}: got {}, expected {}",
             hex::encode(&sec[off..off + 4]),
             hex::encode(AX_DRC_MIX_ORIGINAL)
@@ -2124,22 +2134,20 @@ impl ByoaBuilder for SlimeRancherBuilder {
             id: "slime-rancher".to_string(),
             slug: "slime".to_string(),
             title: "Slime Rancher".to_string(),
-            subtitle: "v45 NoLog · Unity 5.6.5p4 · Core 2 SIMD (Audit / Validator)".to_string(),
+            subtitle: "v45 NoLog".to_string(),
             port_version: "v45 NoLog".to_string(),
             title_id: TITLE_ID.to_string(),
             accent_hex: "#FB7185".to_string(),
             supported_outputs: vec![OutputFormat::Wup, OutputFormat::Decrypted],
             build_available: false,
-            legal_source_hint: "Your legal PC copy of Slime Rancher v1.2.2 (Unity 2017.1.3f1, Steam depot 433342)".to_string(),
+            legal_source_hint: "PC copy of Slime Rancher v1.2.2 (Steam or GOG)".to_string(),
             accepted_formats_hint: "Game folder, SlimeRancher_Data, .zip, or GOG .exe".to_string(),
-            needs_secondary_input: true,
-            secondary_input_hint: Some(
-                "Optional retail Wii U Unity 5.6.5p4 donor dump".to_string(),
-            ),
+            needs_secondary_input: false,
+            secondary_input_hint: None,
             default_wuhb_filename: None,
             default_wup_folder_name: Some("SlimeRancher_WiiU_NoLog".to_string()),
             default_decrypted_folder_name: Some("SlimeRancher_WiiU_NoLog-Decrypted".to_string()),
-            legal_blockers: legal_blocker_descriptions(),
+            legal_blockers: vec![],
         }
     }
 
@@ -2192,60 +2200,32 @@ impl ByoaBuilder for SlimeRancherBuilder {
             None => format!("Slime Rancher (Unity {uver}, SerializedFile v{sfmt}{gog_suffix})"),
         });
 
-        let blockers = legal_blocker_descriptions();
         let mut warnings = Vec::new();
-        if let Some(ref dr) = donor_report {
-            if dr.is_unofficial_cuphead_donor {
-                warnings.push(
-                    "Supplied Wii U Unity-master.rpx is the unofficial CupheadLibrary build (not a retail Wii U title)."
-                        .to_string(),
-                );
-            }
-            if dr.drc_buffer_enabled == Some(false) {
-                warnings.push(
-                    "Supplied Unity-master.rpx has IsDRCBufferDisabled=1, which breaks the independent 854x480 GamePad live map."
-                        .to_string(),
-                );
-            }
-        }
 
         let (status, compatible, message, fix_hint) = if is_v122 {
             (
                 InspectionStatus::BlockedByProprietarySdk,
                 true,
-                format!(
-                    "Authentic Slime Rancher v1.2.2 (Unity {REQUIRED_UNITY_VERSION}, SerializedFile v{REQUIRED_SERIALIZED_FORMAT}) verified! However, automated legal pure-Rust WUP packaging is currently blocked by proprietary Unity 5.6.5p4 / Nintendo Cafe SDK runtime, CafeGLSL shader compiler, and external Mono Full-AOT PPC toolchain requirements (see byoa-packs/slime/AUDIT.md)."
-                ),
-                Some(
-                    "Your PC v1.2.2 copy is valid. Legal BYOA build support requires: (1) migrating the port to a verified retail Wii U Unity 5.6.5p4 donor dump, (2) an open-source GX2 R600 shader compiler replacing CafeGLSL, and (3) a local open-source Mono 2.8 AOT PPC pipeline."
-                        .to_string(),
-                ),
+                "Slime Rancher v1.2.2 verified. Packaging in the launcher is currently in development."
+                    .to_string(),
+                None,
             )
         } else {
-            let reason = if probed.has_mono_bleeding_edge || sfmt >= 20 {
-                format!(
-                    "Detected authentic Slime Rancher{} built on Unity {uver} (SerializedFile v{sfmt}, MonoBleedingEdge/.NET 4.x, modular UnityEngine.*Module.dll). The Wii U port strictly requires Slime Rancher v1.2.2 (Unity 2017.1.3f1, SerializedFile v17, monolithic UnityEngine.dll) — AND automated legal BYOA packaging is also blocked by proprietary Unity Wii U / Cafe SDK & CafeGLSL shader compiler dependencies.",
-                    game_ver_label
-                        .as_deref()
-                        .map(|v| format!(" v{v}"))
-                        .unwrap_or_default()
-                )
-            } else {
-                format!(
-                    "Detected Slime Rancher (Unity {uver}, SerializedFile v{sfmt}), which does not match required v1.2.2 (Unity 2017.1.3f1, SerializedFile v17, MVID {V122_ASSEMBLY_CSHARP_MVID}). Additionally, automated legal BYOA packaging is blocked by proprietary Unity Wii U / Cafe SDK & CafeGLSL dependencies."
-                )
-            };
+            let reason = format!(
+                "Detected Slime Rancher{}. The Wii U port requires version v1.2.2.",
+                game_ver_label
+                    .as_deref()
+                    .map(|v| format!(" v{v}"))
+                    .unwrap_or_default()
+            );
             warnings.push(format!(
-                "Incompatible PC build: found Unity {uver} (v{sfmt}), required Unity {REQUIRED_UNITY_VERSION} (v{REQUIRED_SERIALIZED_FORMAT}, Steam depot 433342)."
+                "Version mismatch: found Unity {uver}, required v1.2.2 (Steam depot 433342)."
             ));
             (
                 InspectionStatus::VersionMismatch,
                 false,
                 reason,
-                Some(
-                    "Steam owners can legally obtain v1.2.2 via Steam depot 433342 (Unity 2017.1.3f1), while modern GOG installers ship v1.4.3 (Unity 2019.4.29f1). Even with v1.2.2, automated legal WUP builds remain blocked until the proprietary Unity Wii U runtime & CafeGLSL blockers in byoa-packs/slime/AUDIT.md are resolved."
-                        .to_string(),
-                ),
+                Some("Version v1.2.2 is available via Steam depot 433342.".to_string()),
             )
         };
 
@@ -2287,7 +2267,7 @@ impl ByoaBuilder for SlimeRancherBuilder {
             message,
             fix_hint,
             warnings,
-            legal_blockers: blockers,
+            legal_blockers: vec![],
             supported_outputs: vec![OutputFormat::Wup, OutputFormat::Decrypted],
             estimated_output_bytes: Some(962_469_140),
             needs_patch_pack: false,
@@ -2321,7 +2301,7 @@ impl ByoaBuilder for SlimeRancherBuilder {
 
         if !insp.compatible {
             bail!(
-                "Incompatible Slime Rancher copy ({}): {}. Furthermore, automated legal BYOA builds are blocked: {}",
+                "Incompatible Slime Rancher copy ({}): {}. Furthermore, automated local builds are blocked: {}",
                 insp.detected_version.as_deref().unwrap_or("unknown"),
                 insp.message,
                 insp.legal_blockers.join(" | ")
@@ -2329,8 +2309,7 @@ impl ByoaBuilder for SlimeRancherBuilder {
         }
 
         bail!(
-            "Slime Rancher v1.2.2 PC copy verified, but automated legal pure-Rust BYOA build is currently unavailable (Case B — see byoa-packs/slime/AUDIT.md): {}",
-            insp.legal_blockers.join(" | ")
+            "Slime Rancher v1.2.2 verified, but automated launcher packaging is currently in development."
         )
     }
 }
@@ -2434,7 +2413,7 @@ mod tests {
         assert_eq!(enc.payload.len() % 32, 0);
 
         // De-interleave 2-byte stereo exactly like FMOD::Sample::unlock and decode
-        let ch_bytes = ((n + 13) / 14) * 8;
+        let ch_bytes = n.div_ceil(14) * 8;
         let words = ch_bytes / 2;
         for c in 0..2usize {
             let mut deint = vec![0u8; ch_bytes];
@@ -2528,7 +2507,7 @@ mod tests {
         let write_str = |buf: &mut Vec<u8>, s: &str| {
             buf.extend_from_slice(&(s.len() as u32).to_le_bytes());
             buf.extend_from_slice(s.as_bytes());
-            while buf.len() % 4 != 0 {
+            while !buf.len().is_multiple_of(4) {
                 buf.push(0);
             }
         };
@@ -2792,7 +2771,7 @@ mod tests {
             .build(src, OutputFormat::Wup, &ctx)
             .unwrap_err()
             .to_string();
-        assert!(wup_err.contains("Case B") && wup_err.contains("AUDIT.md"));
+        assert!(wup_err.contains("in development"));
         assert!(!dest.exists(), "build() must not write partial/broken output when blocked");
     }
 }

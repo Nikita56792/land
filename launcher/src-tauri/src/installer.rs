@@ -220,7 +220,9 @@ pub async fn install_package(
     cancel_flag: Arc<AtomicBool>,
 ) -> Result<InstallResult, String> {
     let started_at = Instant::now();
-    cancel_flag.store(false, Ordering::SeqCst);
+    if cancel_flag.load(Ordering::Relaxed) {
+        return Err("Установка отменена пользователем (cancelled)".to_string());
+    }
 
     let target_root = PathBuf::from(request.target_path.trim());
     if request.target_path.trim().is_empty() {
@@ -240,6 +242,19 @@ pub async fn install_package(
         &request.file_name,
     )?;
     let dest_display = destination.to_string_lossy().to_string();
+    if request.format.eq_ignore_ascii_case("wuhb") && destination.is_dir() {
+        return Err(format!(
+            "Целевой путь является папкой и не может быть перезаписан файлом: {dest_display}"
+        ));
+    }
+    if request.format.eq_ignore_ascii_case("wup")
+        && request.target_mode != "decrypt"
+        && destination.is_file()
+    {
+        return Err(format!(
+            "Целевой путь является файлом вместо папки установки: {dest_display}"
+        ));
+    }
     if request.target_mode == "decrypt" {
         if request.title_id.len() != 16 || !request.title_id.bytes().all(|b| b.is_ascii_hexdigit())
         {
@@ -348,7 +363,29 @@ pub async fn install_package(
     };
 
     if cancel_flag.load(Ordering::Relaxed) {
-        return Err("Установка отменена пользователем (cancelled)".to_string());
+        let err = "Установка отменена пользователем (cancelled)".to_string();
+        let _ = app.emit(
+            "install-progress",
+            InstallProgress {
+                game_id: request.game_id.clone(),
+                package_id: request.package_id.clone(),
+                phase: "cancelled".to_string(),
+                percent: 0.0,
+                downloaded_bytes: 0,
+                total_bytes: dl.total_bytes,
+                speed_bytes_per_sec: 0,
+                eta_seconds: None,
+                active_streams: 0,
+                mirror_id: dl.mirror_id,
+                mirror_name: dl.mirror_used,
+                extract_current: 0,
+                extract_total: 0,
+                current_file: String::new(),
+                destination_path: dest_display,
+                message: err.clone(),
+            },
+        );
+        return Err(err);
     }
 
     // Step 2: Decrypt WUP contents, copy Aroma or extract WUP to the destination.
@@ -501,13 +538,18 @@ async fn copy_wuhb_to_destination(
             .map_err(|e| format!("Не удалось прочитать размер временного файла: {e}"))?
             .len();
 
-        // Remove any previous copy first so nearly-full SD cards don't fail on atomic rename
+        // Only remove previous copy before staging if SD free space needs its reclamation
         if dest_file.exists() {
-            let _ = fs::remove_file(&dest_file);
+            let need_reclaim = available_space_for_path(&dest_file)
+                .is_some_and(|free| free < total_bytes.saturating_add(SAFETY_SPACE_MARGIN_BYTES));
+            if need_reclaim {
+                let _ = fs::remove_file(&dest_file);
+            }
         }
 
         let dest_str = dest_file.to_string_lossy().to_string();
-        let staging_dest = dest_file.with_extension("wuhb.parhelio.tmp");
+        let staging_dest = PathBuf::from(format!("{}.parhelio.tmp", dest_file.display()));
+        let _staging_guard = TempFileGuard(staging_dest.clone());
         let mut reader = File::open(&src_temp)
             .map_err(|e| format!("Не удалось открыть загруженный файл: {e}"))?;
         let mut writer = File::create(&staging_dest)
@@ -585,6 +627,9 @@ async fn copy_wuhb_to_destination(
             .map_err(|e| format!("Ошибка синхронизации данных на накопитель: {e}"))?;
         drop(writer);
 
+        if dest_file.exists() {
+            let _ = fs::remove_file(&dest_file);
+        }
         fs::rename(&staging_dest, &dest_file).map_err(|e| {
             let _ = fs::remove_file(&staging_dest);
             format!(
@@ -656,6 +701,19 @@ async fn extract_wup_zip_to_destination(
             return Err("ZIP-архив не содержит файлов для установки".to_string());
         }
 
+        if total_uncompressed > 0 {
+            if let Some(dest_free) = available_space_for_path(&extract_root) {
+                let needed = total_uncompressed.saturating_add(SAFETY_SPACE_MARGIN_BYTES);
+                if dest_free < needed {
+                    return Err(format!(
+                        "Недостаточно места на накопителе после распаковки: нужно {}, доступно {}",
+                        format_bytes_human(needed),
+                        format_bytes_human(dest_free)
+                    ));
+                }
+            }
+        }
+
         // If archive contains bare WUP files at root and we know `wup_folder_name`, wrap them in that folder
         let effective_prefix: Option<PathBuf> = if all_bare_root_files {
             request
@@ -690,12 +748,17 @@ async fn extract_wup_zip_to_destination(
         let extract_start = Instant::now();
         let mut last_emit = Instant::now() - PROGRESS_EMIT_INTERVAL;
 
+        let stage_dir = tempfile::Builder::new()
+            .prefix(".parhelio-stage-")
+            .tempdir_in(&extract_root)
+            .map_err(|e| format!("Не удалось создать временную папку распаковки: {e}"))?;
+
         for (file_idx, (zip_idx, rel_path, _entry_size)) in planned_entries.iter().enumerate() {
             if cancel_flag.load(Ordering::Relaxed) {
                 return Err("Установка отменена пользователем (cancelled)".to_string());
             }
 
-            let out_path = extract_root.join(rel_path);
+            let out_path = stage_dir.path().join(rel_path);
             if let Some(parent) = out_path.parent() {
                 fs::create_dir_all(parent)
                     .map_err(|e| format!("Не удалось создать папку {}: {e}", parent.display()))?;
@@ -711,8 +774,6 @@ async fn extract_wup_zip_to_destination(
 
             loop {
                 if cancel_flag.load(Ordering::Relaxed) {
-                    drop(out_file);
-                    let _ = fs::remove_file(&out_path);
                     return Err("Установка отменена пользователем (cancelled)".to_string());
                 }
 
@@ -766,6 +827,68 @@ async fn extract_wup_zip_to_destination(
                     extract_total,
                     &display_file,
                 );
+            }
+        }
+
+        if cancel_flag.load(Ordering::Relaxed) {
+            return Err("Установка отменена пользователем (cancelled)".to_string());
+        }
+
+        // Atomically promote staged files/folder into extract_root
+        if top_level_dirs.len() == 1 {
+            let only_top = top_level_dirs.iter().next().unwrap();
+            let staged_top = stage_dir.path().join(only_top);
+            let final_top = extract_root.join(only_top);
+            let backup = if final_top.exists() {
+                let bak = extract_root.join(format!(
+                    ".parhelio-old-{}-{}",
+                    only_top,
+                    SystemTime::now()
+                        .duration_since(UNIX_EPOCH)
+                        .map(|d| d.as_millis())
+                        .unwrap_or(0)
+                ));
+                fs::rename(&final_top, &bak).map_err(|e| {
+                    format!(
+                        "Не удалось подготовить обновление {}: {e}",
+                        final_top.display()
+                    )
+                })?;
+                Some(bak)
+            } else {
+                None
+            };
+            if let Err(e) = fs::rename(&staged_top, &final_top) {
+                if let Some(ref bak) = backup {
+                    let _ = fs::rename(bak, &final_top);
+                }
+                return Err(format!(
+                    "Не удалось сохранить папку {}: {e}",
+                    final_top.display()
+                ));
+            }
+            if let Some(bak) = backup {
+                if bak.is_dir() {
+                    let _ = fs::remove_dir_all(&bak);
+                } else {
+                    let _ = fs::remove_file(&bak);
+                }
+            }
+        } else {
+            for (_, rel_path, _) in &planned_entries {
+                let src = stage_dir.path().join(rel_path);
+                let dst = extract_root.join(rel_path);
+                if let Some(parent) = dst.parent() {
+                    fs::create_dir_all(parent).map_err(|e| {
+                        format!("Не удалось создать папку {}: {e}", parent.display())
+                    })?;
+                }
+                if dst.exists() {
+                    let _ = fs::remove_file(&dst);
+                }
+                fs::rename(&src, &dst).map_err(|e| {
+                    format!("Не удалось сохранить файл {}: {e}", dst.display())
+                })?;
             }
         }
 
@@ -868,7 +991,7 @@ pub fn scan_installed_packages(target_path: &Path, target_mode: &str) -> Vec<Str
                 resolve_destination(target_mode, "wup", target_path, &pkg.file_name)
                     .ok()
                     .and_then(|root| pkg.wup_folder_name.map(|folder| root.join(folder)))
-                    .map(|dir| dir.is_dir())
+                    .map(|dir| dir.is_dir() && dir.join("title.tmd").is_file())
                     .unwrap_or(false)
             } else {
                 false

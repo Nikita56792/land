@@ -1,0 +1,45 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "ACNH Wii U Builder",
+  "version": "1.4.0",
+  "identifier": "ru.parhelio.acnh-builder",
+  "build": {
+    "beforeDevCommand": "npm run dev:acnh",
+    "devUrl": "http://127.0.0.1:1421",
+    "beforeBuildCommand": "npm run build:acnh",
+    "frontendDist": "../dist-acnh"
+  },
+  "app": {
+    "windows": [
+      {
+        "title": "ACNH Wii U Builder",
+        "width": 1000,
+        "height": 680,
+        "minWidth": 780,
+        "minHeight": 560,
+        "resizable": true,
+        "center": true
+      }
+    ],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "windows": {
+      "nsis": {
+        "installerIcon": "icons/icon.ico",
+        "uninstallerIcon": "icons/icon.ico"
+      }
+    },
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ]
+  }
+}

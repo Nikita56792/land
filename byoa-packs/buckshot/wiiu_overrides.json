@@ -234,14 +234,21 @@
     "native-sky.gsh",
     "native-sky-copy.gsh",
     "native-post-native-envonly.gsh",
-    "native-post-cas-light-envonly.gsh"
-  ],
-  "excludedDerivedShaders": [
+    "native-post-cas-light-envonly.gsh",
     "native-post-native.gsh",
     "native-post-cas.gsh",
     "native-post-cas-light.gsh",
     "native-procedural-sky.gsh",
     "native-lobby-bleed.gsh",
     "native-lobby-grain.gsh"
-  ]
+  ],
+  "cleanRoomReplacedShaders": [
+    "native-post-native.gsh",
+    "native-post-cas.gsh",
+    "native-post-cas-light.gsh",
+    "native-procedural-sky.gsh",
+    "native-lobby-bleed.gsh",
+    "native-lobby-grain.gsh"
+  ],
+  "excludedDerivedShaders": []
 }

@@ -19,7 +19,7 @@ export function GameMedia({ game }: { game: GamePort }) {
             className="screen"
             controls
             src={game.videoUrl}
-            poster={shots[0].src}
+            poster={shots[0]?.src}
             preload="metadata"
             aria-label={t.gameplayVideoAria(game.title)}
           />

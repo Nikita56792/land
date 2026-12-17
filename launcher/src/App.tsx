@@ -1,5 +1,6 @@
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { SupportLinks } from "../../shared/SupportLinks";
+import AcnhBuilderPanel from "./AcnhBuilderPanel";
 import ByoaModal, { byoaPhaseLabel } from "./ByoaModal";
 import { catalogRefreshMs, fetchLatestCatalog, initialCatalog } from "./catalog";
 import React, {
@@ -66,8 +67,6 @@ interface ToastMessage {
 interface CompletionModalState {
   title: string;
   path: string;
-  summary: string;
-  sha256?: string | null;
   canEject: boolean;
 }
 
@@ -116,7 +115,7 @@ const PREVIEW_BYOA_GAMES: ByoaGameInfo[] = [
     id: "slime-rancher",
     slug: "slime",
     title: "Slime Rancher",
-    subtitle: "v45 NoLog · Unity 5.6.5p4 · Core 2 SIMD",
+    subtitle: "v45 NoLog · Core 2 SIMD",
     portVersion: "v45 NoLog",
     titleId: "0005000021000002",
     accentHex: "#FB7185",
@@ -125,13 +124,11 @@ const PREVIEW_BYOA_GAMES: ByoaGameInfo[] = [
     legalSourceHint: "Legal PC copy of Slime Rancher v1.2.2 (Steam / GOG)",
     acceptedFormatsHint: "Folder, SlimeRancher_Data, .zip, GOG .exe",
     needsSecondaryInput: false,
-    secondaryInputHint: "Optional retail Wii U Unity 5.6.5p4 donor dump",
+    secondaryInputHint: null,
     defaultWuhbFilename: null,
     defaultWupFolderName: "SlimeRancher_WiiU_NoLog",
     defaultDecryptedFolderName: "SlimeRancher_WiiU_NoLog-Decrypted",
-    legalBlockers: [
-      "Proprietary Unity 5.6.5p4 Wii U / Nintendo Cafe SDK runtime & GX2 shader compiler cannot be hosted.",
-    ],
+    legalBlockers: [],
   },
 ];
 
@@ -205,6 +202,7 @@ export default function App() {
   const [modalCompletedByGame, setModalCompletedByGame] = useState<
     Record<string, ByoaHistoryItem | null>
   >({});
+  const [acnhBuildBusy, setAcnhBuildBusy] = useState<boolean>(false);
 
   const [completionModal, setCompletionModal] =
     useState<CompletionModalState | null>(null);
@@ -308,12 +306,27 @@ export default function App() {
     };
   }, [inTauri]);
 
+  const isBuilding = activeBuild !== null || acnhBuildBusy;
+  const isBuildingRef = useRef(isBuilding);
+  useEffect(() => {
+    isBuildingRef.current = isBuilding;
+  }, [isBuilding]);
+
+  const activeModalGame = useMemo(
+    () =>
+      openModalGameId
+        ? catalog.games.find((g) => g.id === openModalGameId) ?? null
+        : null,
+    [catalog.games, openModalGameId],
+  );
+
   const loadCatalog = useCallback(async () => {
-    if (refreshInProgress.current) return;
+    if (refreshInProgress.current || isBuildingRef.current) return;
     refreshInProgress.current = true;
     setCatalogLoading(true);
     try {
       const latest = await fetchLatestCatalog(inTauri, catalogRef.current);
+      if (isBuildingRef.current) return;
       if (latest && latest !== catalogRef.current) {
         catalogRef.current = latest;
         setCatalog(latest);
@@ -329,6 +342,7 @@ export default function App() {
   }, [inTauri]);
 
   useEffect(() => {
+    if (isBuilding) return;
     const refresh = () => {
       void loadCatalog();
     };
@@ -346,7 +360,7 @@ export default function App() {
       window.removeEventListener("focus", refreshWhileVisible);
       document.removeEventListener("visibilitychange", refreshWhileVisible);
     };
-  }, [loadCatalog]);
+  }, [isBuilding, loadCatalog]);
 
   const refreshDrives = useCallback(
     async (silent = false) => {
@@ -381,10 +395,11 @@ export default function App() {
     [inTauri, showToast, t.toastDrivesFailed],
   );
 
-  const isBuilding = activeBuild !== null;
+  const shouldPollDrives =
+    targetMode === "sd_auto" || Boolean(activeModalGame);
 
   useEffect(() => {
-    if (!inTauri || targetMode !== "sd_auto" || isBuilding || ejectingDrive) {
+    if (!inTauri || !shouldPollDrives || isBuilding || ejectingDrive) {
       return;
     }
     const scan = () => {
@@ -399,7 +414,7 @@ export default function App() {
       window.removeEventListener("focus", scan);
       document.removeEventListener("visibilitychange", scan);
     };
-  }, [inTauri, targetMode, isBuilding, ejectingDrive, refreshDrives]);
+  }, [inTauri, shouldPollDrives, isBuilding, ejectingDrive, refreshDrives]);
 
   const selectedDrive = useMemo(
     () => drives.find((d) => d.id === selectedDriveId) ?? null,
@@ -413,7 +428,9 @@ export default function App() {
     const q = searchQuery.trim().toLowerCase();
     return catalog.games.filter((game) => {
       const info = byoaMap.get(game.id);
-      const isReady = info ? info.buildAvailable : false;
+      const isReady =
+        game.builder?.engine === "acnh-wiiu-v1" ||
+        (info ? info.buildAvailable : false);
       if (filter === "ready" && !isReady) return false;
       if (filter === "wip" && isReady) return false;
       if (!q) return true;
@@ -421,7 +438,7 @@ export default function App() {
         game.title.toLowerCase().includes(q) ||
         game.subtitle.toLowerCase().includes(q) ||
         game.titleId.toLowerCase().includes(q) ||
-        game.summary.toLowerCase().includes(q) ||
+        (t.gameSummaries[game.id] ?? game.summary).toLowerCase().includes(q) ||
         game.version.toLowerCase().includes(q)
       );
     });
@@ -458,7 +475,7 @@ export default function App() {
         });
         if (typeof picked === "string" && picked.trim()) {
           setFolderPath(picked);
-          if (switchToFolderMode && targetMode === "sd_auto") {
+          if (switchToFolderMode) {
             setTargetMode("folder");
           }
         }
@@ -466,7 +483,7 @@ export default function App() {
         showToast(t.toastFolderPickerFailed(String(err)), "error");
       }
     },
-    [inTauri, showToast, t, targetMode],
+    [inTauri, showToast, t],
   );
 
   const handleEjectDrive = useCallback(
@@ -525,7 +542,7 @@ export default function App() {
         showToast(t.byoaDesktopOnly, "info");
         return;
       }
-      if (activeBuild) {
+      if (activeBuild || acnhBuildBusy) {
         showToast(t.activityOtherBuildBusy, "warning");
         return;
       }
@@ -561,7 +578,7 @@ export default function App() {
         bytesDone: 0,
         bytesTotal: draft.inspection?.estimatedOutputBytes ?? 0,
         currentFile: "",
-        message: t.byoaPhaseInspecting,
+        message: "",
       });
 
       const request: ByoaBuildRequest = {
@@ -607,8 +624,6 @@ export default function App() {
           setCompletionModal({
             title: game.title,
             path: result.destinationPath,
-            summary: result.summary,
-            sha256: result.verifiedSha256,
             canEject: canEjectAfter,
           });
         }
@@ -633,6 +648,10 @@ export default function App() {
         if (cancelled) {
           showToast(t.byoaBuildCancelledToast, "warning");
         } else {
+          setModalCompletedByGame((prev) => ({
+            ...prev,
+            [game.id]: historyItem,
+          }));
           showToast(`${t.byoaBuildErrorToast}: ${msg}`, "error");
         }
       } finally {
@@ -643,6 +662,7 @@ export default function App() {
     [
       inTauri,
       activeBuild,
+      acnhBuildBusy,
       resolvedTargetPath,
       draftsByGame,
       targetMode,
@@ -661,14 +681,6 @@ export default function App() {
       console.error("byoa_cancel failed:", err);
     }
   }, [inTauri, activeBuild]);
-
-  const activeModalGame = useMemo(
-    () =>
-      openModalGameId
-        ? catalog.games.find((g) => g.id === openModalGameId) ?? null
-        : null,
-    [catalog.games, openModalGameId],
-  );
 
   const activePercent = buildProgress
     ? Math.min(100, Math.max(0, Math.round(buildProgress.percent)))
@@ -737,9 +749,10 @@ export default function App() {
               className="icon-btn"
               aria-label={t.refreshCatalog}
               title={t.refreshCatalog}
-              disabled={catalogLoading}
+              disabled={catalogLoading || isBuilding}
               onClick={async () => {
-                if ((await loadCatalog()) === false) {
+                const res = await loadCatalog();
+                if (res === false) {
                   showToast(t.catalogRefreshFailed, "warning");
                 }
               }}
@@ -819,6 +832,9 @@ export default function App() {
               <div className="game-list">
                 {filteredGames.map((game) => {
                   const byoaInfo = byoaMap.get(game.id) ?? null;
+                  const isAcnhBuilder = game.builder?.engine === "acnh-wiiu-v1";
+                  const isDownloadable =
+                    isAcnhBuilder || Boolean(byoaInfo?.buildAvailable);
                   const isThisBuilding = activeBuild?.gameId === game.id;
 
                   const localCover = bundledCovers.has(game.slug)
@@ -870,7 +886,9 @@ export default function App() {
                           </div>
                         </div>
 
-                        <p className="game-byoa-sub">{game.summary}</p>
+                        <p className="game-byoa-sub">
+                          {t.gameSummaries[game.id] ?? game.summary}
+                        </p>
 
                         {/* Inline Live Build Progress inside Card when running in background */}
                         {isThisBuilding && buildProgress ? (
@@ -908,14 +926,14 @@ export default function App() {
                               <button
                                 type="button"
                                 className={
-                                  byoaInfo?.buildAvailable
+                                  isDownloadable
                                     ? "install-now-btn"
                                     : "queue-toggle-btn"
                                 }
                                 onClick={() => setOpenModalGameId(game.id)}
                               >
                                 <span>
-                                  {byoaInfo?.buildAvailable
+                                  {isDownloadable
                                     ? t.cardBuildFromCopy
                                     : byoaInfo
                                       ? t.cardInspectCopy
@@ -937,11 +955,11 @@ export default function App() {
         {/* RIGHT/SIDEBAR COLUMN: Target SD/Folder + Persistent Build Activity */}
         <aside className="sidebar">
           {/* Card 1: Target SD / Folder */}
-          {isBuilding ? (
+          {activeBuild ? (
             <section className="panel active-target">
               <HardDrive size={15} />
-              <span className="mono truncate" title={resolvedTargetPath}>
-                {resolvedTargetPath}
+              <span className="mono truncate" title={activeBuild.targetPath}>
+                {activeBuild.targetPath}
               </span>
             </section>
           ) : (
@@ -988,9 +1006,7 @@ export default function App() {
                   role="tab"
                   aria-selected={targetMode !== "sd_auto"}
                   className={`seg-tab ${targetMode !== "sd_auto" ? "is-active" : ""}`}
-                  onClick={() =>
-                    targetMode === "sd_auto" && setTargetMode("folder")
-                  }
+                  onClick={() => setTargetMode("folder")}
                   disabled={isBuilding}
                 >
                   {t.tabFolder}
@@ -1176,7 +1192,16 @@ export default function App() {
                   <button
                     type="button"
                     className="ghost-mini-btn"
-                    onClick={() => setBuildHistory([])}
+                    onClick={() => {
+                      setBuildHistory([]);
+                      setModalCompletedByGame((prev) => {
+                        const next = { ...prev };
+                        for (const key of Object.keys(next)) {
+                          if (next[key]?.state === "error") next[key] = null;
+                        }
+                        return next;
+                      });
+                    }}
                   >
                     <Trash2 size={12} />
                     <span>{t.activityClearHistory}</span>
@@ -1293,62 +1318,92 @@ export default function App() {
         />
       </footer>
 
-      {/* Per-Game BYOA Build Modal */}
-      {activeModalGame && (() => {
-        const byoaInfo = byoaMap.get(activeModalGame.id) ?? null;
-        const localCover = bundledCovers.has(activeModalGame.slug)
-          ? "./covers/" + activeModalGame.slug + "-cover.webp"
-          : "";
-        const coverUrl = failedCovers[activeModalGame.coverUrl]
-          ? localCover
-          : activeModalGame.coverUrl;
-        const coverBroken = !coverUrl || failedCovers[coverUrl];
-        const draft =
-          draftsByGame[activeModalGame.id] ?? createEmptyDraft(byoaInfo);
-
-        return (
-          <ByoaModal
+      {/* Per-Game Build Modal (ACNH uses dedicated 3-step builder; other games use ByoaModal) */}
+      {activeModalGame &&
+        (activeModalGame.builder?.engine === "acnh-wiiu-v1" ? (
+          <AcnhBuilderPanel
+            key={activeModalGame.id}
+            mode="modal"
             game={activeModalGame}
-            byoaInfo={byoaInfo}
-            coverUrl={coverUrl}
-            coverBroken={coverBroken}
-            onCoverError={() =>
-              setFailedCovers((prev) => ({
-                ...prev,
-                [coverUrl]: true,
-              }))
-            }
-            inTauri={inTauri}
+            builderConfig={activeModalGame.builder}
             t={t}
-            targetMode={targetMode}
-            resolvedTargetPath={resolvedTargetPath}
-            selectedDrive={selectedDrive}
-            onPickTargetFolder={() => void handlePickFolder(true)}
-            draft={draft}
-            onUpdateDraft={(updater) =>
-              updateDraftForGame(activeModalGame.id, updater)
-            }
-            activeBuild={activeBuild}
-            buildProgress={buildProgress}
-            latestCompleted={modalCompletedByGame[activeModalGame.id] ?? null}
-            onDismissCompleted={() =>
-              setModalCompletedByGame((prev) => ({
-                ...prev,
-                [activeModalGame.id]: null,
-              }))
-            }
-            donations={catalog.donations}
+            inTauri={inTauri}
+            drives={drives}
+            loadingDrives={loadingDrives}
+            onRefreshDrives={refreshDrives}
+            onEjectDrive={handleEjectDrive}
             ejectingDrive={ejectingDrive}
-            onStartBuild={(g, info, fmt) => void handleStartBuild(g, info, fmt)}
-            onCancelBuild={() => void handleCancelBuild()}
-            onClose={() => setOpenModalGameId(null)}
-            onOpenFolder={(p) => void handleOpenFolder(p)}
-            onEjectDrive={(d) => void handleEjectDrive(d)}
-            onOpenExternalUrl={openExternalUrl}
+            onOpenFolder={handleOpenFolder}
             onShowToast={showToast}
+            initialTargetMode={targetMode}
+            initialDriveId={selectedDriveId}
+            initialFolderPath={folderPath}
+            onClose={() => {
+              setAcnhBuildBusy(false);
+              setOpenModalGameId(null);
+            }}
+            onBuildBusyChange={setAcnhBuildBusy}
           />
-        );
-      })()}
+        ) : (
+          (() => {
+            const byoaInfo = byoaMap.get(activeModalGame.id) ?? null;
+            const localCover = bundledCovers.has(activeModalGame.slug)
+              ? "./covers/" + activeModalGame.slug + "-cover.webp"
+              : "";
+            const coverUrl = failedCovers[activeModalGame.coverUrl]
+              ? localCover
+              : activeModalGame.coverUrl;
+            const coverBroken = !coverUrl || failedCovers[coverUrl];
+            const draft =
+              draftsByGame[activeModalGame.id] ?? createEmptyDraft(byoaInfo);
+
+            return (
+              <ByoaModal
+                key={activeModalGame.id}
+                game={activeModalGame}
+                byoaInfo={byoaInfo}
+                coverUrl={coverUrl}
+                coverBroken={coverBroken}
+                onCoverError={() =>
+                  setFailedCovers((prev) => ({
+                    ...prev,
+                    [coverUrl]: true,
+                  }))
+                }
+                inTauri={inTauri}
+                t={t}
+                targetMode={targetMode}
+                resolvedTargetPath={resolvedTargetPath}
+                selectedDrive={selectedDrive}
+                onPickTargetFolder={() => void handlePickFolder(true)}
+                draft={draft}
+                onUpdateDraft={(updater) =>
+                  updateDraftForGame(activeModalGame.id, updater)
+                }
+                activeBuild={activeBuild}
+                buildProgress={buildProgress}
+                latestCompleted={modalCompletedByGame[activeModalGame.id] ?? null}
+                onDismissCompleted={() =>
+                  setModalCompletedByGame((prev) => ({
+                    ...prev,
+                    [activeModalGame.id]: null,
+                  }))
+                }
+                donations={catalog.donations}
+                ejectingDrive={ejectingDrive}
+                onStartBuild={(g, info, fmt) =>
+                  void handleStartBuild(g, info, fmt)
+                }
+                onCancelBuild={() => void handleCancelBuild()}
+                onClose={() => setOpenModalGameId(null)}
+                onOpenFolder={(p) => void handleOpenFolder(p)}
+                onEjectDrive={(d) => void handleEjectDrive(d)}
+                onOpenExternalUrl={openExternalUrl}
+                onShowToast={showToast}
+              />
+            );
+          })()
+        ))}
 
       {/* Minimalist Background Build Completion Modal (shown when build completes while minimized) */}
       {completionModal && (

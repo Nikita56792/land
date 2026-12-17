@@ -59,7 +59,7 @@ fn contents(tmd: &[u8], title_id: &str) -> Result<Vec<Content>> {
         "WUP: повреждена TMD"
     );
     let mut verified = 0;
-    for group in info.chunks_exact(36) {
+    for group in info.as_chunks::<36>().0 {
         let start = u16::from_be_bytes([group[0], group[1]]) as usize;
         let len = u16::from_be_bytes([group[2], group[3]]) as usize;
         if len == 0 {
@@ -75,7 +75,7 @@ fn contents(tmd: &[u8], title_id: &str) -> Result<Vec<Content>> {
     }
     ensure!(verified == count, "WUP: пропущены записи TMD");
     let mut entries = Vec::with_capacity(count);
-    for row in records.chunks_exact(48) {
+    for row in records.as_chunks::<48>().0 {
         let index = u16::from_be_bytes([row[4], row[5]]);
         let size = u64::from_be_bytes(row[8..16].try_into()?);
         let hashed = row[7] & 2 != 0;
@@ -98,7 +98,7 @@ fn contents(tmd: &[u8], title_id: &str) -> Result<Vec<Content>> {
 }
 
 fn decrypt(cipher: &mut AesCbc, bytes: &mut [u8]) {
-    for chunk in bytes.chunks_exact_mut(16) {
+    for chunk in bytes.as_chunks_mut::<16>().0 {
         cipher.decrypt_block_mut(chunk.into());
     }
 }
@@ -113,7 +113,7 @@ fn hashed_block<'a>(block: &'a mut [u8], n: usize, h3: &[u8]) -> Result<&'a [u8]
     let h1 = 0x140 + n / 16 % 16 * 20;
     let h2 = 0x280 + n / 256 % 16 * 20;
     let root = n / 4096 * 20;
-    let data_iv = (&hashes[h0..h0 + 16]).try_into()?;
+    let data_iv = (&hashes[h0..h0 + 16]).into();
     decrypt(&mut AesCbc::new(CONTENT_KEY.into(), data_iv), data);
     ensure!(
         Sha1::digest(&*data)[..] == hashes[h0..h0 + 20]
@@ -295,7 +295,9 @@ impl Output<'_> {
             if stop < file.offset + file.len {
                 break;
             }
-            self.current = None;
+            if let Some(done_file) = self.current.take() {
+                done_file.sync_all()?;
+            }
             self.files = &self.files[1..];
         }
         self.pos = end;
@@ -387,7 +389,7 @@ pub fn prepare(
     check_cancel(cancel)?;
     ensure!(
         !destination.try_exists()?,
-        "Не указана папка назначения уже занята"
+        "Папка назначения уже занята"
     );
     fs::rename(root, destination).context("Не удалось сохранить папку игры")?;
     Ok((destination.to_owned(), written, file_count))

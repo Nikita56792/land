@@ -30,9 +30,10 @@ Our byte-level audit of all **472 files** in Build 127 v55 proves:
    - `app.xml.in`, `cos.xml.in`, and `meta.xml.in` were copied from a **Subnautica Wii U** template (`WUP-P-SUBN`, `Unity-master.rpx`, `Unknown Worlds`).
    - `bootLogoTex.tga` (`28,604` B) and `bootMovie.h264` (`80,696` B) were copied verbatim from that donor package.
    - **Resolved in BYOA:** `byoa-packs/buckshot/` and `buckshot.rs` generate **100% clean-room Parhelio XMLs** (`000500001337B001`, `WUP-P-OBR0`, v55, zero Subnautica strings), omit donor `bootLogoTex.tga` / `bootMovie.h264` completely (Aroma `.wuhb` never uses them; WUP `wup_pack.rs` handles optional boot media cleanly), and synthesize `iconTex.tga`, `bootTvTex.tga`, `bootDrcTex.tga`, and `bootSound.btsnd` locally from the user's PC copy.
-4. **🚨 GENUINE LEGAL WALL #3 — 6 of 28 `.gsh` Shaders Derive from PC `.gdshader` Files:**
-   - **22 `.gsh` shaders are 100% clean-room original Wii U GX2 shaders** (`mesh.gsh`, `ui.gsh`, 14× `native-mesh*.gsh`, 2× `native-ui*.gsh`, `native-sky.gsh`, `native-sky-copy.gsh`, `native-post-native-envonly.gsh`, `native-post-cas-light-envonly.gsh`) and are legally hosted in `buckshot-wiiu-clean-v55.ppack`.
-   - **6 `.gsh` shaders derive from PC `.gdshader` files** (`native-post-native.gsh`, `native-post-cas.gsh`, `native-post-cas-light.gsh` from `vignette.gdshader`/`posterization test.gdshader`; `native-procedural-sky.gsh` from `mp_shader_sky.gdshader`; `native-lobby-bleed.gsh` & `native-lobby-grain.gsh` from `vhs_shader.gdshader`/`vhs3.gdshader`). These 6 are **excluded** from `buckshot-wiiu-clean-v55.ppack` until replaced with clean-room GLSL equivalents compiled via MIT-licensed CafeGLSL.
+4. **✅ LEGAL WALL #3 — RESOLVED via Clean-Room GLSL Rewrites (All 28 `.gsh` Shaders Now Clean-Room):**
+   - **22 `.gsh` shaders** were already 100% clean-room original Wii U GX2 shaders (`mesh.gsh`, `ui.gsh`, 14× `native-mesh*.gsh`, 2× `native-ui*.gsh`, `native-sky.gsh`, `native-sky-copy.gsh`, `native-post-native-envonly.gsh`, `native-post-cas-light-envonly.gsh`).
+   - **6 previously excluded `.gsh` shaders** (`native-post-native.gsh`, `native-post-cas.gsh`, `native-post-cas-light.gsh`, `native-procedural-sky.gsh`, `native-lobby-bleed.gsh`, `native-lobby-grain.gsh`) originally derived from PC `.gdshader` files (`vignette.gdshader`, `posterization test.gdshader`, `mp_shader_sky.gdshader`, `vhs_shader.gdshader`, `vhs3.gdshader`).
+   - **Clean-room replacement shipped in `byoa-packs/buckshot/shaders/`:** Rewritten from scratch in GLSL `#version 450` strictly against the C++ UBO/sampler ABIs in `gx2_renderer.h` (`PostUniforms`, `SkyUniforms`, `LobbyUniforms`) plus MIT AMD FidelityFX CAS (`ffx_a.h` + `ffx_cas.h`), compiled with CafeGLSL `--uniform-mode block`, verified R700-safe (`ps_stack=0`, zero `ELSE`, zero UBO `VFETCH`), so **all 26 `native-*.gsh` precompiled pairs (+2 legacy = 28 `.gsh`)** ship cleanly with zero fallback to `glslcompiler.rpl`!
 
 ---
 
@@ -52,7 +53,7 @@ Our byte-level audit of all **472 files** in Build 127 v55 proves:
 | `content/assets/avatars/*.tga` | 780 KB | 3 | 256×256 BGRA32 TGA 2.0 (`mp_avatar_head_{2,3,4}.tga`) | Rendered from MP player head meshes | **Derived locally** from user's PC copy (never hosted) |
 | `content/assets/fonts_test/` | 308 KB | 3 | Unused test fontatlas/tga | Unused debug relic | Omitted cleanly |
 | `content/localization/*.loc` | 216 KB | 17 | **`BRLOC1` LITTLE-ENDIAN** (17 locales, 247 keys) | Mike Klubnika `multiplayer24` + `Sheet47` + Wii U `VIBRATION` row | **Pure-Rust converter** (`.csv` + `.translation` `OptimizedTranslation` + SMAZ) — **100% bit-exact SHA-256 verified!** |
-| `content/shaders/*.gsh` + `native-shaders.json` | 180 KB | 29 | Nintendo GFD (`Gfx2`/`BLK{`) CafeGLSL R700 shaders | **22 clean-room GX2 shaders** + **6 PC `.gdshader` derivatives** | **22 clean-room `.gsh` hosted in `.ppack`**; 6 PC-derived shaders flagged for clean-room rewrite |
+| `content/shaders/*.gsh` + `clean-shaders.json` | ~180 KB | 30 | Nintendo GFD (`Gfx2`/`BLK{`) CafeGLSL R700 shaders | **22 clean-room GX2 shaders** + **6 clean-room GLSL rewrites** | **All 28 clean-room `.gsh` + manifests hosted in `.ppack`** |
 | `content/ui/font.bmp` | 49 KB | 1 | 128×128 24-bit RGB BMP (16×16 8×8 cells on `#FF00FF`) | Rasterized from `DOTMATRI.TTF` | **Pure-Rust `fontdue` rasterizer** from user's `DOTMATRI.TTF` |
 | `content/resources/default_gambling.json` | 2.7 KB | 1 | UTF-8 JSON | Mike Klubnika round balance table | **Direct extract** from user's PC copy (**100% bit-exact SHA-256 verified!**) |
 | `content/assets/licenses/FidelityFX-CAS.txt` | 1.3 KB | 1 | MIT License text | AMD FidelityFX CAS (MIT) | **Hosted in `.ppack`** |
@@ -78,5 +79,5 @@ Hosted on Parhelio mirrors (`Cloud.ru` + `Cloudflare R2`) and verified by SHA-25
 - `wiiu_overrides.json` (all clean declarative Wii U scene/localization/mesh/texture/font/audio rules)
 - `clean/code/app.xml`, `clean/code/cos.xml`, `clean/meta/meta.xml` (100% clean-room Parhelio XMLs)
 - `clean/content/assets/licenses/FidelityFX-CAS.txt` (MIT)
-- `clean/content/shaders/` (ONLY the **22 verified clean-room GX2 `.gsh` shaders** + `clean-shaders.json`)
+- `clean/content/shaders/` (**ALL 28 verified clean-room GX2 `.gsh` shaders**: 22 original + 6 clean-room GLSL replacements, plus `clean-shaders.json` & `native-shaders.json`)
 - **Copyrighted third-party bytes inside `.ppack`: `0` bytes.**

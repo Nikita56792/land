@@ -13,7 +13,7 @@ const route = () =>
   location.hash.slice(1).replace(/^\/+|\/+$/g, "") || "home";
 
 export default function App() {
-  const { locale, setLocale, t, articleTitle } = useI18n();
+  const { locale, setLocale, t, docsUrl, articleTitle } = useI18n();
   const [path, setPath] = useState(route);
   const main = useRef<HTMLElement>(null);
   const [section, id] = path.split("/");
@@ -116,7 +116,7 @@ export default function App() {
               </a>
             ))}
           </nav>
-          <a href="./docs/" className="doc-link" aria-label={t.docs}>
+          <a href={docsUrl()} className="doc-link" aria-label={t.docs}>
             <BookOpen size={17} />
             <span>{t.docs}</span>
           </a>

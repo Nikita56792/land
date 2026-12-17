@@ -135,9 +135,119 @@ fn check_cancel(cancel: &AtomicBool) -> Result<()> {
 }
 
 fn encrypt_in_place(cipher: &mut AesCbcEnc, data: &mut [u8]) {
-    for block in data.chunks_exact_mut(16) {
+    for block in data.as_chunks_mut::<16>().0 {
         cipher.encrypt_block_mut(block.into());
     }
+}
+
+fn write_bytes_synced(path: &Path, data: &[u8]) -> Result<()> {
+    let mut f = File::create(path)
+        .with_context(|| format!("Failed to create {}", path.display()))?;
+    f.write_all(data)?;
+    f.sync_all()
+        .with_context(|| format!("Failed to flush {}", path.display()))?;
+    Ok(())
+}
+
+fn validate_fat32_segment(seg: &str) -> Result<()> {
+    ensure!(
+        !seg.is_empty()
+            && seg != "."
+            && seg != ".."
+            && !seg.ends_with(['.', ' '])
+            && !seg.chars().any(|c| {
+                matches!(c, '<' | '>' | ':' | '"' | '/' | '\\' | '|' | '?' | '*') || c.is_control()
+            }),
+        "Path segment '{}' contains characters unsupported on FAT32/SD cards",
+        seg
+    );
+    let stem = seg.split('.').next().unwrap_or(seg).to_ascii_uppercase();
+    ensure!(
+        !matches!(
+            stem.as_str(),
+            "CON"
+                | "PRN"
+                | "AUX"
+                | "NUL"
+                | "COM1"
+                | "COM2"
+                | "COM3"
+                | "COM4"
+                | "COM5"
+                | "COM6"
+                | "COM7"
+                | "COM8"
+                | "COM9"
+                | "LPT1"
+                | "LPT2"
+                | "LPT3"
+                | "LPT4"
+                | "LPT5"
+                | "LPT6"
+                | "LPT7"
+                | "LPT8"
+                | "LPT9"
+        ),
+        "Path segment '{}' uses a reserved FAT32/Windows device name",
+        seg
+    );
+    Ok(())
+}
+
+fn create_staging_dir(output_dir: &Path) -> Result<tempfile::TempDir> {
+    let parent = match output_dir.parent() {
+        Some(p) if !p.as_os_str().is_empty() => p,
+        _ => Path::new("."),
+    };
+    fs::create_dir_all(parent)
+        .with_context(|| format!("Failed to create parent directory {}", parent.display()))?;
+    tempfile::Builder::new()
+        .prefix(".parhelio-stage-")
+        .tempdir_in(parent)
+        .with_context(|| format!("Failed to create staging directory in {}", parent.display()))
+}
+
+fn promote_staging_dir(stage: tempfile::TempDir, output_dir: &Path) -> Result<()> {
+    let stage_path = stage.path().to_path_buf();
+    let backup_path = if output_dir.exists() {
+        let parent = match output_dir.parent() {
+            Some(p) if !p.as_os_str().is_empty() => p,
+            _ => Path::new("."),
+        };
+        let dir_name = output_dir
+            .file_name()
+            .and_then(|s| s.to_str())
+            .unwrap_or("output");
+        let nonce = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_millis())
+            .unwrap_or(0);
+        let bak = parent.join(format!(".parhelio-old-{dir_name}-{nonce}"));
+        fs::rename(output_dir, &bak).with_context(|| {
+            format!("Failed to prepare existing target {}", output_dir.display())
+        })?;
+        Some(bak)
+    } else {
+        None
+    };
+
+    if let Err(err) = fs::rename(&stage_path, output_dir) {
+        if let Some(ref bak) = backup_path {
+            let _ = fs::rename(bak, output_dir);
+        }
+        return Err(err).with_context(|| format!("Failed to commit {}", output_dir.display()));
+    }
+
+    // Disarm TempDir drop only after rename succeeded so stage_path isn't deleted after move
+    let _ = stage.keep();
+    if let Some(bak) = backup_path {
+        if bak.is_dir() {
+            let _ = fs::remove_dir_all(&bak);
+        } else {
+            let _ = fs::remove_file(&bak);
+        }
+    }
+    Ok(())
 }
 
 fn align_up(val: u64, align: u64) -> u64 {
@@ -417,7 +527,7 @@ fn write_hashed_content(
         check_cancel(cancel)?;
         let batch_n = remaining_blocks.min(BATCH_BLOCKS);
         let active_plain = &mut batch_plain[..batch_n * HASHED_DATA_SIZE];
-        for slot in active_plain.chunks_exact_mut(HASHED_DATA_SIZE) {
+        for slot in active_plain.as_chunks_mut::<HASHED_DATA_SIZE>().0 {
             let _ = chunker1.next_chunk(slot)?;
         }
         let batch_h0: Vec<[u8; 20]> = active_plain
@@ -439,7 +549,7 @@ fn write_hashed_content(
                 h0_table[i * 20..(i + 1) * 20].copy_from_slice(&h0_hashes[idx]);
             }
         }
-        h1_hashes.push(Sha1::digest(&h0_table).into());
+        h1_hashes.push(Sha1::digest(h0_table).into());
     }
 
     let num_h1_groups = num_h0_groups.div_ceil(16);
@@ -452,7 +562,7 @@ fn write_hashed_content(
                 h1_table[i * 20..(i + 1) * 20].copy_from_slice(&h1_hashes[idx]);
             }
         }
-        h2_hashes.push(Sha1::digest(&h1_table).into());
+        h2_hashes.push(Sha1::digest(h1_table).into());
     }
 
     let num_h2_groups = num_h1_groups.div_ceil(16);
@@ -465,11 +575,11 @@ fn write_hashed_content(
                 h2_table[i * 20..(i + 1) * 20].copy_from_slice(&h2_hashes[idx]);
             }
         }
-        let h3_entry: [u8; 20] = Sha1::digest(&h2_table).into();
+        let h3_entry: [u8; 20] = Sha1::digest(h2_table).into();
         h3_bytes.extend_from_slice(&h3_entry);
     }
 
-    fs::write(output_dir.join(&h3_name), &h3_bytes)?;
+    write_bytes_synced(&output_dir.join(&h3_name), &h3_bytes)?;
     content.sha1 = Sha1::digest(&h3_bytes).into();
 
     // Pass 2: batched parallel AES-128-CBC encryption of 0x400 header + 0xFC00 data -> 0x10000 blocks
@@ -488,7 +598,7 @@ fn write_hashed_content(
         let active_enc = &mut batch_enc[..batch_n * HASHED_BLOCK_SIZE];
 
         // Fill plaintext data payload slice of each 0x10000 block sequentially
-        for blk in active_enc.chunks_exact_mut(HASHED_BLOCK_SIZE) {
+        for blk in active_enc.as_chunks_mut::<HASHED_BLOCK_SIZE>().0 {
             let _ = chunker2.next_chunk(&mut blk[HASH_HEADER_SIZE..])?;
         }
 
@@ -789,8 +899,11 @@ pub fn pack_wup_dir(
     on_progress: &(dyn Fn(u64, u64, &str) + Send + Sync),
 ) -> Result<WupPackStats> {
     check_cancel(cancel)?;
-    fs::create_dir_all(output_dir)
-        .with_context(|| format!("Failed to create WUP directory {}", output_dir.display()))?;
+    if let Some(dir_name) = output_dir.file_name().and_then(|s| s.to_str()) {
+        validate_fat32_segment(dir_name)?;
+    }
+    let stage = create_staging_dir(output_dir)?;
+    let stage_dir = stage.path().to_path_buf();
 
     let mut code_app_xml: Option<(String, EntryPayload)> = None;
     let mut code_cos_xml: Option<(String, EntryPayload)> = None;
@@ -968,13 +1081,13 @@ pub fn pack_wup_dir(
     let mut total_written = 0u64;
     let mut files_written = 0usize;
 
-    // Encode contents 1..N
+    // Encode contents 1..N into staging dir (auto-cleaned on cancel/error)
     for c in contents.iter_mut().skip(1) {
         if c.hashed {
             total_written += write_hashed_content(
                 c,
                 &options.content_key,
-                output_dir,
+                &stage_dir,
                 cancel,
                 &mut bytes_done,
                 est_total_bytes,
@@ -985,7 +1098,7 @@ pub fn pack_wup_dir(
             total_written += write_unhashed_content(
                 c,
                 &options.content_key,
-                output_dir,
+                &stage_dir,
                 cancel,
                 &mut bytes_done,
                 est_total_bytes,
@@ -1019,7 +1132,7 @@ pub fn pack_wup_dir(
     let zero_iv = [0u8; 16];
     let mut fst_cipher = AesCbcEnc::new((&options.content_key).into(), (&zero_iv).into());
     encrypt_in_place(&mut fst_cipher, &mut fst_bytes);
-    fs::write(output_dir.join("00000000.app"), &fst_bytes)?;
+    write_bytes_synced(&stage_dir.join("00000000.app"), &fst_bytes)?;
     total_written += fst_bytes.len() as u64;
     files_written += 1;
 
@@ -1032,11 +1145,14 @@ pub fn pack_wup_dir(
     );
     let cert = synthesize_stub_cert();
 
-    fs::write(output_dir.join("title.tmd"), &tmd)?;
-    fs::write(output_dir.join("title.tik"), &tik)?;
-    fs::write(output_dir.join("title.cert"), &cert)?;
+    write_bytes_synced(&stage_dir.join("title.tmd"), &tmd)?;
+    write_bytes_synced(&stage_dir.join("title.tik"), &tik)?;
+    write_bytes_synced(&stage_dir.join("title.cert"), &cert)?;
     total_written += (tmd.len() + tik.len() + cert.len()) as u64;
     files_written += 3;
+
+    check_cancel(cancel)?;
+    promote_staging_dir(stage, output_dir)?;
 
     Ok(WupPackStats {
         output_dir: output_dir.to_path_buf(),
@@ -1047,7 +1163,7 @@ pub fn pack_wup_dir(
     })
 }
 
-/// Stream-write a Decrypted Loadiine / Cemu title directory (`code/`, `content/`, `meta/`).
+/// Stream-write a Decrypted title directory (`code/`, `content/`, `meta/`) atomically.
 pub fn write_decrypted_title(
     entries: Vec<WupEntry>,
     output_dir: &Path,
@@ -1055,7 +1171,12 @@ pub fn write_decrypted_title(
     on_progress: &(dyn Fn(u64, u64, &str) + Send + Sync),
 ) -> Result<WupPackStats> {
     check_cancel(cancel)?;
-    fs::create_dir_all(output_dir)?;
+    if let Some(dir_name) = output_dir.file_name().and_then(|s| s.to_str()) {
+        validate_fat32_segment(dir_name)?;
+    }
+
+    let stage = create_staging_dir(output_dir)?;
+    let stage_dir = stage.path().to_path_buf();
 
     let total_bytes: u64 = entries.iter().map(|e| e.payload.size()).sum();
     let mut done_bytes = 0u64;
@@ -1065,7 +1186,10 @@ pub fn write_decrypted_title(
     for entry in entries {
         check_cancel(cancel)?;
         let norm = normalize_wup_path(&entry.path)?;
-        let out_path = output_dir.join(&norm);
+        for seg in norm.split('/') {
+            validate_fat32_segment(seg)?;
+        }
+        let out_path = stage_dir.join(&norm);
         if let Some(parent) = out_path.parent() {
             fs::create_dir_all(parent)?;
         }
@@ -1081,9 +1205,13 @@ pub fn write_decrypted_title(
             done_bytes = done_bytes.saturating_add(n as u64);
         }
         writer.flush()?;
+        writer.into_inner()?.sync_all()?;
         files_written += 1;
         on_progress(done_bytes, total_bytes, &norm);
     }
+
+    check_cancel(cancel)?;
+    promote_staging_dir(stage, output_dir)?;
 
     Ok(WupPackStats {
         output_dir: output_dir.to_path_buf(),
@@ -1218,6 +1346,37 @@ mod tests {
         assert_eq!(vsrc.read_file("code/app.xml")?, app_xml);
         assert_eq!(vsrc.read_file("content/assets/big.bin")?, big_asset);
         assert_eq!(vsrc.read_range("content/readme.txt", 6, 8)?, b"parhelio");
+        Ok(())
+    }
+
+    #[test]
+    fn fat32_validation_and_atomic_cancel_leave_no_artifacts() -> Result<()> {
+        for bad in ["CON", "NUL.txt", "COM1", "bad.", "bad ", "foo:bar", "a?b"] {
+            assert!(
+                validate_fat32_segment(bad).is_err(),
+                "expected FAT32 validator to reject {bad}"
+            );
+        }
+        assert!(validate_fat32_segment("Minecraft_WiiU").is_ok());
+
+        let tmp = tempfile::tempdir()?;
+        let out_dir = tmp.path().join("Minecraft_WiiU");
+        fs::create_dir_all(&out_dir)?;
+        fs::write(out_dir.join("marker.txt"), b"keep_existing_on_cancel")?;
+
+        let app_xml = br#"<app><title_id type="hexBinary" length="8">000500001337F00D</title_id></app>"#;
+        let meta = WupTitleMetadata::from_app_xml(app_xml)?;
+        let opts = WupPackOptions::new(meta);
+        let cancel = AtomicBool::new(true);
+        let err = pack_wup_dir(Vec::new(), &opts, &out_dir, &cancel, &|_, _, _| {})
+            .expect_err("pre-cancelled pack_wup_dir must fail");
+        assert!(err.to_string().to_ascii_lowercase().contains("cancel"));
+        assert_eq!(fs::read(out_dir.join("marker.txt"))?, b"keep_existing_on_cancel");
+        let leftovers: Vec<_> = fs::read_dir(tmp.path())?
+            .filter_map(|e| e.ok())
+            .map(|e| e.file_name().to_string_lossy().to_string())
+            .collect();
+        assert_eq!(leftovers, vec!["Minecraft_WiiU".to_string()]);
         Ok(())
     }
 }

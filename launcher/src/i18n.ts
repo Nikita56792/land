@@ -17,7 +17,6 @@ export const LOCALE_OPTIONS: ReadonlyArray<{
 
 export interface LauncherStrings {
   // Topbar
-  brandSub: string;
   browserPreview: string;
   switchToDark: string;
   switchToLight: string;
@@ -25,7 +24,6 @@ export interface LauncherStrings {
   languageAria: string;
 
   // Catalog
-  libraryEyebrow: string;
   libraryHeading: string;
   filterAria: string;
   filterAll: string;
@@ -38,19 +36,6 @@ export interface LauncherStrings {
   catalogRefreshFailed: string;
   noSearchResults: (query: string) => string;
 
-  // Game card
-  copyTitleIdHint: string;
-  packageFormatAria: string;
-  formatWuhb: string;
-  formatWup: string;
-  wupOnlyCfwNote: string;
-  wipNoFiles: string;
-  inQueue: string;
-  downloaded: string;
-  addToQueue: string;
-  installNow: string;
-  installNowHint: string;
-
   // Target panel
   targetPanelTitle: string;
   refreshDrives: string;
@@ -58,21 +43,13 @@ export interface LauncherStrings {
   tabSdAuto: string;
   tabFolder: string;
   folderTitle: string;
-  decryptOption: string;
-  folderExplain: string;
-  decryptExplain: string;
   emptyDrivesSubTauri: string;
-  downloadAndDecrypt: string;
-  phaseDecrypting: string;
-  decryptComplete: string;
-  decryptWupOnly: string;
   emptyDrivesTitleTauri: string;
   emptyDrivesTitleBrowser: string;
   emptyDrivesSubBrowser: string;
   wiiuSdBadge: string;
   freeLabel: (free: string) => string;
   ofTotalLabel: (total: string) => string;
-  installGamePlaceholder: string;
   openSd: string;
   ejectSd: string;
   ejectSdHint: string;
@@ -82,34 +59,13 @@ export interface LauncherStrings {
   openInFileManager: string;
   folderNotSelected: string;
 
-  // Queue & transfer
-  queuePanelTitle: string;
-  clearQueue: string;
-  emptyQueuePrefix: string;
-  emptyQueueAction: string;
-  removeFromQueueAria: (title: string) => string;
-  totalSize: string;
-  insufficientSpaceAlert: string;
-  tightSpaceAlert: string;
-
-  // Transfer phases & metrics
-  phaseConnecting: string;
-  phaseDownloadingStreams: (streams: number) => string;
-  phaseDownloadingSingle: string;
-  phaseExtracting: string;
-  phaseCopying: string;
-  phaseVerifying: string;
+  // Status & actions
   phaseDone: string;
   phaseCancelled: string;
   phaseError: string;
   phaseProcessing: string;
-  filesProgress: (current: number, total: number) => string;
-  statusDone: string;
   openFolder: string;
   safeEjectSd: string;
-  cancelInstall: string;
-  installToSd: string;
-  installToFolder: string;
 
   // Footer & support
   backToLauncherPage: string;
@@ -125,19 +81,12 @@ export interface LauncherStrings {
   toastFinishBeforeEject: string;
   toastEjected: (name: string) => string;
   toastEjectFailed: (err: string) => string;
-  toastInstallDesktopOnly: string;
   toastSelectTargetFirst: string;
   toastInsufficientSpace: string;
-  toastAddedBrowserOnly: string;
-  toastAddedSelectTarget: string;
   toastExternalLinkFailed: string;
-  toastInstallCancelled: string;
-  toastInstallError: string;
   closeNotificationAria: string;
 
   // Completion modal
-  modalTitle: string;
-  modalSummary: (count: number) => string;
   modalSupportText: string;
   modalClose: string;
 
@@ -148,12 +97,7 @@ export interface LauncherStrings {
   hourShort: string;
   minShort: string;
 
-  // BYOA (Bring Your Own Copy)
-  modeCatalog: string;
-  modeByoa: string;
-  byoaEyebrow: string;
-  byoaHeading: string;
-  byoaSubtitle: string;
+  // Local copy builder
   byoaDropTitle: string;
   byoaDropSub: string;
   byoaPickFile: string;
@@ -178,17 +122,16 @@ export interface LauncherStrings {
   byoaPatchPackLabel: string;
   byoaPickPatchPack: string;
   byoaCommonKeyLabel: string;
+  byoaCommonKeyShort: string;
   byoaCommonKeyPlaceholder: string;
   byoaPickKeysFile: string;
+  byoaChangeKey: string;
+  gameSummaries: Record<string, string>;
   byoaReinspect: string;
   byoaBuildToSd: string;
   byoaBuildToFolder: string;
   byoaCancelBuild: string;
-  byoaSelectTargetHint: string;
   byoaDesktopOnly: string;
-  byoaSupportedGames: string;
-  byoaBadgeReady: string;
-  byoaBadgeBlocked: string;
   byoaBlockersHeading: string;
   byoaPhaseInspecting: string;
   byoaPhaseDownloadingPatch: string;
@@ -204,15 +147,12 @@ export interface LauncherStrings {
   byoaBuildErrorToast: string;
   byoaEstimatedSize: string;
 
-  // Per-Game BYOA Modal, Card & Background Activity
+  // Per-Game Modal, Card & Background Activity
   cardBuildFromCopy: string;
   cardInspectCopy: string;
   cardComingSoon: string;
   cardBuildingBtn: (pct: number) => string;
-  cardBuiltBadge: string;
-  cardInstalledBadge: string;
   activityPanelTitle: string;
-  activityEmpty: string;
   activityOpenProgress: string;
   activityCancel: string;
   activityClearHistory: string;
@@ -236,18 +176,134 @@ export interface LauncherStrings {
       notes: string;
     }
   >;
+
+  // ACNH Builder
+  acnhBuilderPill: string;
+  acnhAcceptedFormatsHint: string;
+  acnhOpenBuilderBtn: string;
+  acnhStandaloneTitle: string;
+  acnhStandaloneSub: string;
+  acnhStandaloneIntro: string;
+  acnhModalTitle: string;
+  acnhModalSubtitle: string;
+  acnhCloseBuilderAria: string;
+  acnhCloseWarningActive: string;
+
+  // Fast Update & Cache
+  acnhFastCardTitle: string;
+  acnhFastCardSub: string;
+  acnhFastUseCacheBtn: string;
+  acnhFastUsingCacheBadge: string;
+  acnhFastSwitchToCopyBtn: string;
+  acnhFastUpdateBtn: string;
+  acnhCacheStatusMeta: (size: string) => string;
+  acnhClearCacheBtn: string;
+  acnhClearCacheDone: string;
+  acnhClearCacheFailed: (err: string) => string;
+
+  // Step 1: Game Copy
+  acnhStep1Title: string;
+  acnhDropTitle: string;
+  acnhDropTitleActive: string;
+  acnhDropFormats: string;
+  acnhPickFileBtn: string;
+  acnhPickFolderBtn: string;
+  acnhPickFileDialogTitle: string;
+  acnhPickFolderDialogTitle: string;
+  acnhChangeSourceBtn: string;
+  acnhInspectingSource: string;
+  acnhSourceValidBadge: string;
+  acnhSourceInvalidBadge: string;
+  acnhSourceNeedsKeysBadge: string;
+  acnhEstimatedSizeLabel: (size: string) => string;
+  acnhFormatLabel: (fmt: string) => string;
+  acnhInspectError: (err: string) => string;
+  acnhDesktopOnlyNotice: string;
+
+  // Switch prod.keys
+  acnhProdKeysTitle: string;
+  acnhProdKeysAutoDetected: string;
+  acnhProdKeysMissingHint: string;
+  acnhProdKeysBrowseBtn: string;
+  acnhProdKeysDialogTitle: string;
+  acnhProdKeysPlaceholder: string;
+
+  // Step 2: Target & Wii U Key
+  acnhStep2Title: string;
+  acnhStep2LockedBtn: string;
+  acnhStep2LockedHint: string;
+  acnhTargetTabSd: string;
+  acnhTargetTabFolder: string;
+  acnhUnpackedOption: string;
+  acnhTargetSdHint: (folderName: string) => string;
+  acnhTargetFolderHint: (folderName: string) => string;
+  acnhTargetUnpackedHint: string;
+  acnhPackageWupLabel: string;
+  acnhPackageUnpackedLabel: string;
+  acnhOtpTitle: string;
+  acnhOtpHint: string;
+  acnhOtpAutoFound: string;
+  acnhOtpBrowseBtn: string;
+  acnhOtpDialogTitle: string;
+  acnhOtpModeFile: string;
+  acnhOtpModeHex: string;
+  acnhOtpFilePlaceholder: string;
+  acnhOtpHexPlaceholder: string;
+  acnhOtpShowKeyAria: string;
+  acnhOtpHideKeyAria: string;
+  acnhOtpInvalidHex: string;
+  acnhOtpReady: string;
+  acnhOtpEditBtn: string;
+  acnhInsufficientSdSpace: (need: string, free: string) => string;
+
+  // Step 3: Build Action & Progress Stages
+  acnhStep3Title: string;
+  acnhStep3LockedHint: string;
+  acnhStartBuildBtn: string;
+  acnhStartBuildUnpackedBtn: string;
+  acnhCancelBuildBtn: string;
+  acnhCancellingBtn: string;
+  acnhBuildRunningNote: string;
+  acnhFastRunningNote: string;
+  acnhElapsedLabel: string;
+  acnhStageInspecting: string;
+  acnhStageDownloadingKit: string;
+  acnhStageExtractingSwitch: string;
+  acnhStageLiftingCode: string;
+  acnhStageCompilingRpls: string;
+  acnhStageCompilingShaders: string;
+  acnhStageConvertingRomfs: string;
+  acnhStageStagingTitle: string;
+  acnhStagePackingWup: string;
+  acnhStageVerifyingWup: string;
+  acnhStageCopyingSd: string;
+  acnhStageCopyingFiles: string;
+  acnhStageDone: string;
+  acnhStageCancelled: string;
+  acnhStageError: string;
+  acnhStageUnknown: string;
+
+  // Build Result & Toasts
+  acnhBuildDoneTitle: string;
+  acnhBuildDoneRuntimeUpdate: string;
+  acnhBuildDoneMeta: (files: number, size: string, elapsed: string) => string;
+  acnhBuildErrorTitle: string;
+  acnhBuildCancelledTitle: string;
+  acnhBuildAgainBtn: string;
+  acnhToastBuildCancelled: string;
+  acnhToastBuildDone: string;
+  acnhToastBuildFailed: string;
+  acnhToastPickFailed: (err: string) => string;
 }
 
 export const TRANSLATIONS: Record<Locale, LauncherStrings> = {
   ru: {
-    brandSub: "Загрузка портов Wii U",
     browserPreview: "В браузере",
     switchToDark: "Переключить на тёмную тему",
     switchToLight: "Переключить на светлую тему",
     toggleThemeAria: "Переключить тему",
     languageAria: "Язык интерфейса",
 
-    libraryEyebrow: "Nintendo Wii U",
     libraryHeading: "Библиотека портов",
     filterAria: "Фильтр каталога",
     filterAll: "Все",
@@ -260,40 +316,20 @@ export const TRANSLATIONS: Record<Locale, LauncherStrings> = {
     catalogRefreshFailed: "Не удалось получить свежий каталог. Показана сохранённая версия.",
     noSearchResults: (q) => `Ничего не найдено по запросу «${q}»`,
 
-    copyTitleIdHint: "Нажмите, чтобы скопировать Title ID",
-    packageFormatAria: "Формат пакета",
-    formatWuhb: ".wuhb (Aroma)",
-    formatWup: "WUP GX2 (.zip)",
-    wupOnlyCfwNote: "Только WUP · нужен CFW с sigpatches",
-    wipNoFiles: "В разработке · файлов пока нет",
-    inQueue: "В очереди",
-    downloaded: "Загружено",
-    addToQueue: "В очередь",
-    installNow: "Скачать",
-    installNowHint: "Скачать этот пакет сейчас",
-
     targetPanelTitle: "Куда сохранить",
     refreshDrives: "Обновить",
     refreshDrivesHint: "Обновить список подключённых SD-карт",
     tabSdAuto: "SD-карта",
     tabFolder: "Выбрать путь",
     folderTitle: "Выберите папку назначения",
-    decryptOption: "Расшифровать содержимое",
-    folderExplain: "Файлы .wuhb сохраняются здесь, WUP распаковываются в папки игр.",
-    decryptExplain: "Лаунчер выберет формат WUP и сохранит файлы каждой игры в отдельной папке.",
     emptyDrivesSubTauri: "Вставьте SD-карту Wii U (FAT32) или выберите путь вручную.",
-    downloadAndDecrypt: "Скачать и расшифровать",
-    phaseDecrypting: "Расшифровка и проверка WUP",
-    decryptComplete: "Содержимое расшифровано.",
-    decryptWupOnly: "Расшифровка доступна только для пакетов WUP.",
     emptyDrivesTitleTauri: "SD-карта не обнаружена",
     emptyDrivesTitleBrowser: "Запись на SD доступна в приложении",
     emptyDrivesSubBrowser:
-      "В браузере можно выбрать формат пакета и собрать очередь.",
+      "В браузере можно выбрать формат пакета и проверить локальную сборку.",
     wiiuSdBadge: "Wii U SD",
     freeLabel: (free) => `Свободно ${free}`,
     ofTotalLabel: (total) => `из ${total}`,
-    installGamePlaceholder: "install/<Игра>/",
     openSd: "Открыть SD",
     ejectSd: "Извлечь SD",
     ejectSdHint: "Безопасно размонтировать и извлечь SD-карту",
@@ -303,34 +339,12 @@ export const TRANSLATIONS: Record<Locale, LauncherStrings> = {
     openInFileManager: "Открыть в проводнике / Finder",
     folderNotSelected: "Папка пока не выбрана",
 
-    queuePanelTitle: "Очередь",
-    clearQueue: "Очистить",
-    emptyQueuePrefix: "Выберите пакет в библиотеке и нажмите ",
-    emptyQueueAction: "«В очередь»",
-    removeFromQueueAria: (title) => `Удалить ${title} из очереди`,
-    totalSize: "Общий размер",
-    insufficientSpaceAlert:
-      "На SD-карте недостаточно места для выбранных игр.",
-    tightSpaceAlert:
-      "Места впритык: распаковка WUP требует небольшой запас на SD.",
-
-    phaseConnecting: "Подготовка загрузки…",
-    phaseDownloadingStreams: (n) => `Загрузка · ${n} потоков`,
-    phaseDownloadingSingle: "Загрузка файла",
-    phaseExtracting: "Распаковка WUP",
-    phaseCopying: "Копирование .wuhb",
-    phaseVerifying: "Проверка целостности",
     phaseDone: "Готово",
     phaseCancelled: "Отменено",
     phaseError: "Ошибка загрузки",
     phaseProcessing: "Обработка…",
-    filesProgress: (cur, tot) => `${cur}/${tot} ф.`,
-    statusDone: "Готово",
     openFolder: "Открыть папку",
     safeEjectSd: "Безопасно извлечь SD",
-    cancelInstall: "Отменить загрузку",
-    installToSd: "Скачать на SD-карту",
-    installToFolder: "Скачать в папку",
 
     backToLauncherPage: "К странице лаунчера",
     supportLabel: "Поддержать проект",
@@ -347,25 +361,12 @@ export const TRANSLATIONS: Record<Locale, LauncherStrings> = {
     toastFinishBeforeEject: "Сначала завершите или отмените загрузку",
     toastEjected: (name) => `Накопитель «${name}» безопасно извлечён`,
     toastEjectFailed: (err) => `Не удалось извлечь SD: ${err}`,
-    toastInstallDesktopOnly: "Скачивание доступно в приложении",
     toastSelectTargetFirst: "Сначала выберите SD-карту или папку назначения",
     toastInsufficientSpace:
       "Недостаточно свободного места на выбранной SD-карте",
-    toastAddedBrowserOnly:
-      "Пакет добавлен в очередь. Реальная загрузка и запись на SD работают в десктоп-приложении.",
-    toastAddedSelectTarget:
-      "Пакет добавлен в очередь — выберите SD-карту или папку",
     toastExternalLinkFailed: "Не удалось открыть ссылку в браузере",
-    toastInstallCancelled: "Загрузка отменена",
-    toastInstallError: "Не удалось загрузить пакет",
     closeNotificationAria: "Закрыть уведомление",
 
-    modalTitle: "Загрузка завершена",
-    modalSummary: (count) => {
-      const form = new Intl.PluralRules("ru").select(count);
-      if (form === "one") return `Загружен ${count} пакет.`;
-      return `Загружено ${count} ${form === "few" ? "пакета" : "пакетов"}.`;
-    },
     modalSupportText:
       "Проект развивается независимо. Поддержать на кофе и серверы:",
     modalClose: "Закрыть",
@@ -376,12 +377,6 @@ export const TRANSLATIONS: Record<Locale, LauncherStrings> = {
     hourShort: "ч",
     minShort: "м",
 
-    modeCatalog: "Библиотека",
-    modeByoa: "Сборка",
-    byoaEyebrow: "",
-    byoaHeading: "Установка из копии",
-    byoaSubtitle:
-      "Перетащите или выберите копию игры — лаунчер проверит её и подготовит пакет для Wii U.",
     byoaDropTitle: "Перетащите файл или папку с игрой сюда",
     byoaDropSub: "Папки, .zip, .wua, WUP, .pck, .exe, .app, .wuhb",
     byoaPickFile: "Выбрать файл…",
@@ -406,17 +401,25 @@ export const TRANSLATIONS: Record<Locale, LauncherStrings> = {
     byoaPatchPackLabel: "Патч-пак (.ppack, необязательно)",
     byoaPickPatchPack: "Выбрать .ppack…",
     byoaCommonKeyLabel: "Wii U Common Key (32 hex) или keys.txt / otp.bin",
+    byoaCommonKeyShort: "Ключ Wii U",
     byoaCommonKeyPlaceholder: "32 hex-символа (необязательно)",
     byoaPickKeysFile: "Выбрать keys.txt / otp.bin",
+    byoaChangeKey: "Изменить",
+    gameSummaries: {
+      "minecraft-wiiu":
+        "Два независимых экрана (TV 1080p CAS + GamePad 480p), масштабированный тач-UI и раздельный звук AX на Core 2.",
+      "buckshot-roulette":
+        "Нативный C++20/WUT рантайм, 28 шейдеров GX2, 720p→1080p AMD CAS, звук AX IMA-ADPCM, локальный 1v1, вибрация VPAD/WPAD и динамик Wii Remote.",
+      "slime-rancher":
+        "100% Full-AOT (50 736 методов), 4 184 шейдера GX2, WPVS-окклюзия, аппаратный GCADPCM, OnscreenTV-CAS и живая карта 854×480 на GamePad.",
+      "animal-crossing-nh":
+        "Сборка на вашем ПК из вашей копии Nintendo Switch v1.0.0 в установочный или распакованный пакет для Wii U.",
+    },
     byoaReinspect: "Проверить снова",
     byoaBuildToSd: "Записать на SD",
     byoaBuildToFolder: "Сохранить в папку",
     byoaCancelBuild: "Отменить",
-    byoaSelectTargetHint: "Выберите SD-карту или папку назначения справа.",
     byoaDesktopOnly: "Доступно в приложении Parhelio Launcher.",
-    byoaSupportedGames: "Поддерживаемые игры",
-    byoaBadgeReady: "Доступно",
-    byoaBadgeBlocked: "Ограничение SDK",
     byoaBlockersHeading: "Причины ограничения:",
     byoaPhaseInspecting: "Проверка файлов…",
     byoaPhaseDownloadingPatch: "Загрузка патча…",
@@ -436,10 +439,7 @@ export const TRANSLATIONS: Record<Locale, LauncherStrings> = {
     cardInspectCopy: "Подробнее",
     cardComingSoon: "Скоро",
     cardBuildingBtn: () => "Открыть",
-    cardBuiltBadge: "Готово",
-    cardInstalledBadge: "Установлено",
     activityPanelTitle: "Загрузки",
-    activityEmpty: "",
     activityOpenProgress: "Открыть",
     activityCancel: "Отменить",
     activityClearHistory: "Очистить",
@@ -475,27 +475,145 @@ export const TRANSLATIONS: Record<Locale, LauncherStrings> = {
         versions: "Требуется v1.2.2 (Steam depot 433342); также поддерживается проверка GOG .exe",
         formats: "Папка игры, SlimeRancher_Data, .zip или GOG .exe",
         notes:
-          "Сейчас доступна проверка копии. Автоматическая сборка пакета для Wii U пока ограничена рантаймом Unity 5.6.5p4 Wii U.",
+          "Сейчас доступна проверка копии. Сборка в лаунчере находится в разработке.",
       },
       "animal-crossing-nh": {
         requiredCopy: "Копия Animal Crossing: New Horizons для Nintendo Switch",
         versions: "Switch v1.0.0",
-        formats: "В разработке",
+        formats: ".xci, .nsp, .nsz, .xcz, .nca, .zip, .7z или папка",
         notes:
-          "Поддержка сборки из вашей копии готовится и появится здесь автоматически после обновления.",
+          "Сборка из вашей копии Nintendo Switch v1.0.0 в установочный пакет WUP или папку для Wii U.",
       },
     },
+
+    acnhBuilderPill: "Сборка из копии v1.0.0",
+    acnhAcceptedFormatsHint: "XCI · NSP · NSZ · XCZ · NCA · ZIP · 7Z · Папка",
+    acnhOpenBuilderBtn: "Собрать",
+    acnhStandaloneTitle: "ACNH Wii U Builder",
+    acnhStandaloneSub: "Сборка для Wii U",
+    acnhStandaloneIntro:
+      "Сборка из вашей копии Nintendo Switch v1.0.0 в пакет для Wii U.",
+    acnhModalTitle: "Animal Crossing: New Horizons",
+    acnhModalSubtitle: "Сборка из вашей копии Nintendo Switch v1.0.0",
+    acnhCloseBuilderAria: "Закрыть окно сборки",
+    acnhCloseWarningActive:
+      "Идёт сборка. Сначала отмените её или дождитесь завершения.",
+
+    acnhFastCardTitle: "Быстрое обновление (~10 сек)",
+    acnhFastCardSub:
+      "Файлы игры уже сохранены в кэше — можно обновить сборку без повторного выбора копии.",
+    acnhFastUseCacheBtn: "Использовать кэш",
+    acnhFastUsingCacheBadge: "Из кэша",
+    acnhFastSwitchToCopyBtn: "Выбрать копию",
+    acnhFastUpdateBtn: "Быстро обновить",
+    acnhCacheStatusMeta: (size) => `Кэш сборки: ${size}`,
+    acnhClearCacheBtn: "Очистить кэш",
+    acnhClearCacheDone: "Кэш сборки очищен",
+    acnhClearCacheFailed: (err) => `Не удалось очистить кэш: ${err}`,
+
+    acnhStep1Title: "Копия игры",
+    acnhDropTitle: "Перетащите файл или папку сюда",
+    acnhDropTitleActive: "Отпустите для проверки",
+    acnhDropFormats: ".xci · .nsp · .nsz · .xcz · .nca · .zip · .7z",
+    acnhPickFileBtn: "Выбрать файл",
+    acnhPickFolderBtn: "Выбрать папку",
+    acnhPickFileDialogTitle: "Выберите файл копии Switch v1.0.0",
+    acnhPickFolderDialogTitle: "Выберите папку с копией Switch v1.0.0",
+    acnhChangeSourceBtn: "Изменить",
+    acnhInspectingSource: "Проверка файлов…",
+    acnhSourceValidBadge: "v1.0.0 подтверждена",
+    acnhSourceInvalidBadge: "Неподходящая версия",
+    acnhSourceNeedsKeysBadge: "Нужен prod.keys",
+    acnhEstimatedSizeLabel: (size) => `~${size}`,
+    acnhFormatLabel: (fmt) => fmt,
+    acnhInspectError: (err) => `Ошибка проверки: ${err}`,
+    acnhDesktopOnlyNotice:
+      "Сборка и выбор файлов доступны в десктоп-приложении.",
+
+    acnhProdKeysTitle: "Ключи Switch (prod.keys)",
+    acnhProdKeysAutoDetected: "Найден автоматически",
+    acnhProdKeysMissingHint:
+      "Выберите файл prod.keys для чтения копии Switch. Используется только локально.",
+    acnhProdKeysBrowseBtn: "Выбрать prod.keys…",
+    acnhProdKeysDialogTitle: "Выберите файл prod.keys",
+    acnhProdKeysPlaceholder: "Файл prod.keys не выбран",
+
+    acnhStep2Title: "Куда сохранить",
+    acnhStep2LockedBtn: "Выбрать место",
+    acnhStep2LockedHint: "Сначала выберите копию игры",
+    acnhTargetTabSd: "SD-карта",
+    acnhTargetTabFolder: "Папка",
+    acnhUnpackedOption: "Папка",
+    acnhTargetSdHint: (folder) => `Сохранит в sd:/install/${folder}/`,
+    acnhTargetFolderHint: (folder) => `Сохранит установочный пакет в ${folder}/`,
+    acnhTargetUnpackedHint:
+      "Сохранит папки code/, content/, meta/ — ключ Wii U не требуется.",
+    acnhPackageWupLabel: "Установочный пакет",
+    acnhPackageUnpackedLabel: "Папка",
+    acnhOtpTitle: "Ключ Wii U",
+    acnhOtpHint:
+      "Выберите otp.bin или введите 32-символьный ключ (только локально).",
+    acnhOtpAutoFound: "Найденные otp.bin:",
+    acnhOtpBrowseBtn: "Выбрать otp.bin…",
+    acnhOtpDialogTitle: "Выберите файл otp.bin",
+    acnhOtpModeFile: "Файл otp.bin",
+    acnhOtpModeHex: "Ключ (32 hex)",
+    acnhOtpFilePlaceholder: "Файл otp.bin не выбран",
+    acnhOtpHexPlaceholder: "32 hex-символа",
+    acnhOtpShowKeyAria: "Показать ключ",
+    acnhOtpHideKeyAria: "Скрыть ключ",
+    acnhOtpInvalidHex: "Введите ровно 32 hex-символа (0–9, A–F)",
+    acnhOtpReady: "Ключ задан",
+    acnhOtpEditBtn: "Изменить",
+    acnhInsufficientSdSpace: (need, free) =>
+      `Недостаточно места на SD: нужно ~${need}, свободно ${free}.`,
+
+    acnhStep3Title: "Сборка",
+    acnhStep3LockedHint: "Выберите копию и место сохранения",
+    acnhStartBuildBtn: "Собрать",
+    acnhStartBuildUnpackedBtn: "Собрать в папку",
+    acnhCancelBuildBtn: "Отменить",
+    acnhCancellingBtn: "Отмена…",
+    acnhBuildRunningNote: "Первая сборка занимает ~10–20 мин.",
+    acnhFastRunningNote: "Обновление из кэша займёт ~10 сек.",
+    acnhElapsedLabel: "Прошло",
+    acnhStageInspecting: "Проверка файлов",
+    acnhStageDownloadingKit: "Загрузка компонентов сборки",
+    acnhStageExtractingSwitch: "Распаковка копии игры",
+    acnhStageLiftingCode: "Подготовка кода",
+    acnhStageCompilingRpls: "Компиляция кода",
+    acnhStageCompilingShaders: "Компиляция шейдеров",
+    acnhStageConvertingRomfs: "Конвертация ресурсов",
+    acnhStageStagingTitle: "Сборка файлов игры",
+    acnhStagePackingWup: "Упаковка пакета",
+    acnhStageVerifyingWup: "Проверка целостности",
+    acnhStageCopyingSd: "Копирование на SD-карту",
+    acnhStageCopyingFiles: "Копирование файлов",
+    acnhStageDone: "Сборка завершена",
+    acnhStageCancelled: "Сборка отменена",
+    acnhStageError: "Ошибка сборки",
+    acnhStageUnknown: "Обработка…",
+
+    acnhBuildDoneTitle: "Сборка завершена",
+    acnhBuildDoneRuntimeUpdate: "Сборка обновлена",
+    acnhBuildDoneMeta: (files, size, elapsed) =>
+      `${files} ф. · ${size} · ${elapsed}`,
+    acnhBuildErrorTitle: "Не удалось завершить сборку",
+    acnhBuildCancelledTitle: "Сборка отменена",
+    acnhBuildAgainBtn: "Собрать ещё раз",
+    acnhToastBuildCancelled: "Сборка отменена",
+    acnhToastBuildDone: "Сборка успешно завершена",
+    acnhToastBuildFailed: "Ошибка сборки",
+    acnhToastPickFailed: (err) => `Не удалось открыть выбор файла: ${err}`,
   },
 
   en: {
-    brandSub: "Wii U downloads",
     browserPreview: "Web Preview",
     switchToDark: "Switch to dark theme",
     switchToLight: "Switch to light theme",
     toggleThemeAria: "Toggle theme",
     languageAria: "Interface language",
 
-    libraryEyebrow: "Nintendo Wii U",
     libraryHeading: "Port Library",
     filterAria: "Catalog filter",
     filterAll: "All",
@@ -508,40 +626,20 @@ export const TRANSLATIONS: Record<Locale, LauncherStrings> = {
     catalogRefreshFailed: "Could not update the catalog. Showing the saved version.",
     noSearchResults: (q) => `No results for “${q}”`,
 
-    copyTitleIdHint: "Click to copy Title ID",
-    packageFormatAria: "Package format",
-    formatWuhb: ".wuhb (Aroma)",
-    formatWup: "WUP GX2 (.zip)",
-    wupOnlyCfwNote: "WUP only · requires CFW with sigpatches",
-    wipNoFiles: "In development · no files yet",
-    inQueue: "Queued",
-    downloaded: "Downloaded",
-    addToQueue: "Add to Queue",
-    installNow: "Download",
-    installNowHint: "Download this package now",
-
     targetPanelTitle: "Save to",
     refreshDrives: "Refresh",
     refreshDrivesHint: "Refresh connected SD cards",
     tabSdAuto: "SD Card",
     tabFolder: "Custom path",
     folderTitle: "Choose a destination folder",
-    decryptOption: "Decrypt contents",
-    folderExplain: "Save .wuhb files here and extract each WUP to its own game folder.",
-    decryptExplain: "The launcher selects WUP and saves each game’s files in a separate folder.",
     emptyDrivesSubTauri: "Insert a Wii U SD card (FAT32) or choose a custom path.",
-    downloadAndDecrypt: "Download and decrypt",
-    phaseDecrypting: "Decrypting and verifying WUP",
-    decryptComplete: "Contents decrypted.",
-    decryptWupOnly: "Only WUP packages can be decrypted.",
     emptyDrivesTitleTauri: "No SD card detected",
     emptyDrivesTitleBrowser: "SD card writing requires desktop app",
     emptyDrivesSubBrowser:
-      "In browser preview you can pick formats and assemble a queue.",
+      "In browser preview you can browse ports and inspect local setup.",
     wiiuSdBadge: "Wii U SD",
     freeLabel: (free) => `${free} free`,
     ofTotalLabel: (total) => `of ${total}`,
-    installGamePlaceholder: "install/<Game>/",
     openSd: "Open SD",
     ejectSd: "Eject SD",
     ejectSdHint: "Safely unmount and eject SD card",
@@ -551,34 +649,12 @@ export const TRANSLATIONS: Record<Locale, LauncherStrings> = {
     openInFileManager: "Open in File Manager",
     folderNotSelected: "No folder selected yet",
 
-    queuePanelTitle: "Queue",
-    clearQueue: "Clear",
-    emptyQueuePrefix: "Choose a package in the library and click ",
-    emptyQueueAction: "“Add to Queue”",
-    removeFromQueueAria: (title) => `Remove ${title} from queue`,
-    totalSize: "Total size",
-    insufficientSpaceAlert:
-      "Not enough free space on the selected SD card for these games.",
-    tightSpaceAlert:
-      "Space is tight: WUP extraction requires a small free margin on the SD card.",
-
-    phaseConnecting: "Preparing download…",
-    phaseDownloadingStreams: (n) => `Downloading · ${n} streams`,
-    phaseDownloadingSingle: "Downloading file",
-    phaseExtracting: "Extracting WUP",
-    phaseCopying: "Copying .wuhb",
-    phaseVerifying: "Verifying files",
     phaseDone: "Done",
     phaseCancelled: "Cancelled",
     phaseError: "Download failed",
     phaseProcessing: "Processing…",
-    filesProgress: (cur, tot) => `${cur}/${tot} files`,
-    statusDone: "Done",
     openFolder: "Open Folder",
     safeEjectSd: "Safely Eject SD",
-    cancelInstall: "Cancel download",
-    installToSd: "Download to SD card",
-    installToFolder: "Download to folder",
 
     backToLauncherPage: "Back to Launcher Page",
     supportLabel: "Support the project",
@@ -594,19 +670,11 @@ export const TRANSLATIONS: Record<Locale, LauncherStrings> = {
     toastFinishBeforeEject: "Finish or cancel the download first",
     toastEjected: (name) => `Drive “${name}” safely ejected`,
     toastEjectFailed: (err) => `Failed to eject SD: ${err}`,
-    toastInstallDesktopOnly: "Downloads are available in the desktop app",
     toastSelectTargetFirst: "Select an SD card or destination folder first",
     toastInsufficientSpace: "Not enough free space on the selected SD card",
-    toastAddedBrowserOnly:
-      "Added to queue. Real downloads and SD writing require the desktop app.",
-    toastAddedSelectTarget: "Added to queue — select an SD card or folder",
     toastExternalLinkFailed: "Failed to open link in browser",
-    toastInstallCancelled: "Download cancelled",
-    toastInstallError: "Package download failed",
     closeNotificationAria: "Close notification",
 
-    modalTitle: "Downloads finished",
-    modalSummary: (count) => count === 1 ? "1 package downloaded." : `${count} packages downloaded.`,
     modalSupportText:
       "This project is developed independently. Support coffee and servers:",
     modalClose: "Close",
@@ -617,12 +685,6 @@ export const TRANSLATIONS: Record<Locale, LauncherStrings> = {
     hourShort: "h",
     minShort: "m",
 
-    modeCatalog: "Library",
-    modeByoa: "Build",
-    byoaEyebrow: "",
-    byoaHeading: "Install from Your Copy",
-    byoaSubtitle:
-      "Drop or pick your game copy to prepare a ready-to-play Wii U package.",
     byoaDropTitle: "Drop your game file or folder here",
     byoaDropSub: "Folders, .zip, .wua, WUP, .pck, .exe, .app, .wuhb",
     byoaPickFile: "Pick File…",
@@ -647,17 +709,25 @@ export const TRANSLATIONS: Record<Locale, LauncherStrings> = {
     byoaPatchPackLabel: "Patch pack (.ppack, optional)",
     byoaPickPatchPack: "Choose .ppack…",
     byoaCommonKeyLabel: "Wii U Common Key (32 hex) or keys.txt / otp.bin",
+    byoaCommonKeyShort: "Wii U Key",
     byoaCommonKeyPlaceholder: "32-char hex key (optional)",
     byoaPickKeysFile: "Pick keys.txt / otp.bin",
+    byoaChangeKey: "Change",
+    gameSummaries: {
+      "minecraft-wiiu":
+        "Two independent screens (TV 1080p CAS + GamePad 480p), scaled touch UI, and split Core 2 AX audio.",
+      "buckshot-roulette":
+        "Native C++20/WUT runtime, 28 GX2 shaders, 720p→1080p AMD CAS, AX IMA-ADPCM audio, local 1v1, VPAD/WPAD rumble, and Wii Remote speaker.",
+      "slime-rancher":
+        "100% Full-AOT (50,736 methods), 4,184 GX2 shaders, WPVS occlusion, hardware GCADPCM audio, OnscreenTV-CAS, and live 854×480 GamePad map.",
+      "animal-crossing-nh":
+        "Builds locally on your PC from your Nintendo Switch v1.0.0 copy into an installable or unpacked Wii U package.",
+    },
     byoaReinspect: "Re-verify",
     byoaBuildToSd: "Install to SD",
     byoaBuildToFolder: "Save to Folder",
     byoaCancelBuild: "Cancel",
-    byoaSelectTargetHint: "Select an SD card or destination folder on the right.",
     byoaDesktopOnly: "Requires the desktop Parhelio Launcher app.",
-    byoaSupportedGames: "Supported Games",
-    byoaBadgeReady: "Available",
-    byoaBadgeBlocked: "SDK restriction",
     byoaBlockersHeading: "Restrictions:",
     byoaPhaseInspecting: "Checking files…",
     byoaPhaseDownloadingPatch: "Downloading patch…",
@@ -677,10 +747,7 @@ export const TRANSLATIONS: Record<Locale, LauncherStrings> = {
     cardInspectCopy: "Details",
     cardComingSoon: "Coming soon",
     cardBuildingBtn: () => "Open",
-    cardBuiltBadge: "Done",
-    cardInstalledBadge: "Installed",
     activityPanelTitle: "Activity",
-    activityEmpty: "",
     activityOpenProgress: "Open",
     activityCancel: "Cancel",
     activityClearHistory: "Clear",
@@ -716,27 +783,145 @@ export const TRANSLATIONS: Record<Locale, LauncherStrings> = {
         versions: "Requires v1.2.2 (Steam depot 433342); also checks GOG .exe installers",
         formats: "Game folder, SlimeRancher_Data, .zip, or GOG .exe",
         notes:
-          "Copy validation is available now. Automated Wii U packaging is currently blocked by the proprietary Unity 5.6.5p4 Wii U runtime.",
+          "Copy validation is available now. Launcher packaging is currently in development.",
       },
       "animal-crossing-nh": {
         requiredCopy: "Nintendo Switch copy of Animal Crossing: New Horizons",
         versions: "Switch v1.0.0",
-        formats: "In progress",
+        formats: ".xci, .nsp, .nsz, .xcz, .nca, .zip, .7z, or folder",
         notes:
-          "Support for building from your copy is in progress and will appear here automatically once ready.",
+          "Builds from your Nintendo Switch v1.0.0 copy into an installable WUP package or unpacked folder for Wii U.",
       },
     },
+
+    acnhBuilderPill: "Build from v1.0.0 copy",
+    acnhAcceptedFormatsHint: "XCI · NSP · NSZ · XCZ · NCA · ZIP · 7Z · Folder",
+    acnhOpenBuilderBtn: "Build",
+    acnhStandaloneTitle: "ACNH Wii U Builder",
+    acnhStandaloneSub: "Wii U Builder",
+    acnhStandaloneIntro:
+      "Builds your Nintendo Switch v1.0.0 copy locally into a Wii U package.",
+    acnhModalTitle: "Animal Crossing: New Horizons",
+    acnhModalSubtitle: "Local build from your Nintendo Switch v1.0.0 copy",
+    acnhCloseBuilderAria: "Close builder",
+    acnhCloseWarningActive:
+      "A build is currently running. Cancel it or wait for it to finish first.",
+
+    acnhFastCardTitle: "Fast update (~10 sec)",
+    acnhFastCardSub:
+      "Game files are already cached — update the build without selecting your copy again.",
+    acnhFastUseCacheBtn: "Use cache",
+    acnhFastUsingCacheBadge: "From cache",
+    acnhFastSwitchToCopyBtn: "Choose copy",
+    acnhFastUpdateBtn: "Fast update",
+    acnhCacheStatusMeta: (size) => `Build cache: ${size}`,
+    acnhClearCacheBtn: "Clear cache",
+    acnhClearCacheDone: "Build cache cleared",
+    acnhClearCacheFailed: (err) => `Failed to clear cache: ${err}`,
+
+    acnhStep1Title: "Game copy",
+    acnhDropTitle: "Drop your file or folder here",
+    acnhDropTitleActive: "Release to verify",
+    acnhDropFormats: ".xci · .nsp · .nsz · .xcz · .nca · .zip · .7z",
+    acnhPickFileBtn: "Select file",
+    acnhPickFolderBtn: "Select folder",
+    acnhPickFileDialogTitle: "Select Switch v1.0.0 file",
+    acnhPickFolderDialogTitle: "Select Switch v1.0.0 folder",
+    acnhChangeSourceBtn: "Change",
+    acnhInspectingSource: "Checking files…",
+    acnhSourceValidBadge: "v1.0.0 verified",
+    acnhSourceInvalidBadge: "Incompatible version",
+    acnhSourceNeedsKeysBadge: "prod.keys required",
+    acnhEstimatedSizeLabel: (size) => `~${size}`,
+    acnhFormatLabel: (fmt) => fmt,
+    acnhInspectError: (err) => `Verification failed: ${err}`,
+    acnhDesktopOnlyNotice:
+      "Local building and file access require the desktop app.",
+
+    acnhProdKeysTitle: "Switch keys (prod.keys)",
+    acnhProdKeysAutoDetected: "Auto-detected",
+    acnhProdKeysMissingHint:
+      "Select your prod.keys file to read this Switch copy. Used locally only.",
+    acnhProdKeysBrowseBtn: "Choose prod.keys…",
+    acnhProdKeysDialogTitle: "Select prod.keys",
+    acnhProdKeysPlaceholder: "No prod.keys selected",
+
+    acnhStep2Title: "Target",
+    acnhStep2LockedBtn: "Select target",
+    acnhStep2LockedHint: "Select a game copy first",
+    acnhTargetTabSd: "SD Card",
+    acnhTargetTabFolder: "Folder",
+    acnhUnpackedOption: "Unpacked folder",
+    acnhTargetSdHint: (folder) => `Saves to sd:/install/${folder}/`,
+    acnhTargetFolderHint: (folder) => `Saves installable package to ${folder}/`,
+    acnhTargetUnpackedHint:
+      "Saves code/, content/, meta/ folders — no Wii U key required.",
+    acnhPackageWupLabel: "Installable package",
+    acnhPackageUnpackedLabel: "Unpacked folder",
+    acnhOtpTitle: "Wii U Key",
+    acnhOtpHint:
+      "Choose otp.bin or enter the 32-char hex key (used locally only).",
+    acnhOtpAutoFound: "Detected otp.bin:",
+    acnhOtpBrowseBtn: "Choose otp.bin…",
+    acnhOtpDialogTitle: "Select otp.bin",
+    acnhOtpModeFile: "otp.bin file",
+    acnhOtpModeHex: "Key (32 hex)",
+    acnhOtpFilePlaceholder: "No otp.bin selected",
+    acnhOtpHexPlaceholder: "32 hex characters",
+    acnhOtpShowKeyAria: "Show key",
+    acnhOtpHideKeyAria: "Hide key",
+    acnhOtpInvalidHex: "Enter exactly 32 hex characters (0–9, A–F)",
+    acnhOtpReady: "Key set",
+    acnhOtpEditBtn: "Change",
+    acnhInsufficientSdSpace: (need, free) =>
+      `Not enough SD free space: needs ~${need}, only ${free} available.`,
+
+    acnhStep3Title: "Build",
+    acnhStep3LockedHint: "Select copy and destination first",
+    acnhStartBuildBtn: "Build",
+    acnhStartBuildUnpackedBtn: "Build unpacked folder",
+    acnhCancelBuildBtn: "Cancel",
+    acnhCancellingBtn: "Cancelling…",
+    acnhBuildRunningNote: "First build takes ~10–20 min.",
+    acnhFastRunningNote: "Cached update takes ~10 sec.",
+    acnhElapsedLabel: "Elapsed",
+    acnhStageInspecting: "Checking files",
+    acnhStageDownloadingKit: "Downloading build tools",
+    acnhStageExtractingSwitch: "Extracting game copy",
+    acnhStageLiftingCode: "Preparing code",
+    acnhStageCompilingRpls: "Compiling code",
+    acnhStageCompilingShaders: "Compiling shaders",
+    acnhStageConvertingRomfs: "Converting assets",
+    acnhStageStagingTitle: "Assembling game files",
+    acnhStagePackingWup: "Packing package",
+    acnhStageVerifyingWup: "Verifying integrity",
+    acnhStageCopyingSd: "Copying to SD card",
+    acnhStageCopyingFiles: "Copying files",
+    acnhStageDone: "Build complete",
+    acnhStageCancelled: "Build cancelled",
+    acnhStageError: "Build failed",
+    acnhStageUnknown: "Building…",
+
+    acnhBuildDoneTitle: "Build complete",
+    acnhBuildDoneRuntimeUpdate: "Build updated",
+    acnhBuildDoneMeta: (files, size, elapsed) =>
+      `${files} files · ${size} · ${elapsed}`,
+    acnhBuildErrorTitle: "Build failed",
+    acnhBuildCancelledTitle: "Build cancelled",
+    acnhBuildAgainBtn: "Build again",
+    acnhToastBuildCancelled: "Build cancelled",
+    acnhToastBuildDone: "Build completed",
+    acnhToastBuildFailed: "Build failed",
+    acnhToastPickFailed: (err) => `Failed to open picker: ${err}`,
   },
 
   de: {
-    brandSub: "Wii U-Downloads",
     browserPreview: "Web-Vorschau",
     switchToDark: "Zum dunklen Design wechseln",
     switchToLight: "Zum hellen Design wechseln",
     toggleThemeAria: "Design wechseln",
     languageAria: "Oberflächensprache",
 
-    libraryEyebrow: "Nintendo Wii U",
     libraryHeading: "Port-Bibliothek",
     filterAria: "Katalogfilter",
     filterAll: "Alle",
@@ -749,40 +934,20 @@ export const TRANSLATIONS: Record<Locale, LauncherStrings> = {
     catalogRefreshFailed: "Der Katalog konnte nicht aktualisiert werden. Die gespeicherte Version wird angezeigt.",
     noSearchResults: (q) => `Keine Treffer für „${q}“`,
 
-    copyTitleIdHint: "Klicken, um die Title ID zu kopieren",
-    packageFormatAria: "Paketformat",
-    formatWuhb: ".wuhb (Aroma)",
-    formatWup: "WUP GX2 (.zip)",
-    wupOnlyCfwNote: "Nur WUP · erfordert CFW mit Sigpatches",
-    wipNoFiles: "In Entwicklung · noch keine Dateien",
-    inQueue: "In Warteschlange",
-    downloaded: "Heruntergeladen",
-    addToQueue: "In Warteschlange",
-    installNow: "Herunterladen",
-    installNowHint: "Dieses Paket jetzt herunterladen",
-
     targetPanelTitle: "Speicherort",
     refreshDrives: "Aktualisieren",
     refreshDrivesHint: "Verbundene SD-Karten aktualisieren",
     tabSdAuto: "SD-Karte",
     tabFolder: "Pfad wählen",
     folderTitle: "Zielordner auswählen",
-    decryptOption: "Inhalt entschlüsseln",
-    folderExplain: ".wuhb-Dateien landen hier, WUPs in eigenen Spielordnern.",
-    decryptExplain: "Der Launcher wählt WUP und speichert jedes Spiel in einem eigenen Ordner.",
     emptyDrivesSubTauri: "Lege eine Wii U-SD-Karte (FAT32) ein oder wähle einen Pfad.",
-    downloadAndDecrypt: "Herunterladen und entschlüsseln",
-    phaseDecrypting: "WUP entschlüsseln und prüfen",
-    decryptComplete: "Inhalt entschlüsselt.",
-    decryptWupOnly: "Nur WUP-Pakete können entschlüsselt werden.",
     emptyDrivesTitleTauri: "Keine SD-Karte erkannt",
     emptyDrivesTitleBrowser: "SD-Schreibzugriff nur in der Desktop-App",
     emptyDrivesSubBrowser:
-      "In der Browser-Vorschau kannst du Formate wählen und eine Warteschlange zusammenstellen.",
+      "In der Browser-Vorschau kannst du Ports ansehen und Eingaben prüfen.",
     wiiuSdBadge: "Wii U SD",
     freeLabel: (free) => `${free} frei`,
     ofTotalLabel: (total) => `von ${total}`,
-    installGamePlaceholder: "install/<Spiel>/",
     openSd: "SD öffnen",
     ejectSd: "SD auswerfen",
     ejectSdHint: "SD-Karte sicher aushängen und auswerfen",
@@ -792,34 +957,12 @@ export const TRANSLATIONS: Record<Locale, LauncherStrings> = {
     openInFileManager: "Im Dateimanager öffnen",
     folderNotSelected: "Noch kein Ordner gewählt",
 
-    queuePanelTitle: "Warteschlange",
-    clearQueue: "Leeren",
-    emptyQueuePrefix: "Wähle ein Paket in der Bibliothek und klicke auf ",
-    emptyQueueAction: "„In Warteschlange“",
-    removeFromQueueAria: (title) => `${title} aus der Warteschlange entfernen`,
-    totalSize: "Gesamtgröße",
-    insufficientSpaceAlert:
-      "Auf der gewählten SD-Karte ist nicht genug Speicherplatz frei.",
-    tightSpaceAlert:
-      "Wenig Speicherplatz: Das Entpacken von WUP benötigt etwas freien Puffer.",
-
-    phaseConnecting: "Download wird vorbereitet…",
-    phaseDownloadingStreams: (n) => `Download · ${n} Streams`,
-    phaseDownloadingSingle: "Datei wird geladen",
-    phaseExtracting: "WUP entpacken",
-    phaseCopying: ".wuhb kopieren",
-    phaseVerifying: "Dateien werden geprüft",
     phaseDone: "Fertig",
     phaseCancelled: "Abgebrochen",
     phaseError: "Download fehlgeschlagen",
     phaseProcessing: "Verarbeitung…",
-    filesProgress: (cur, tot) => `${cur}/${tot} Dat.`,
-    statusDone: "Fertig",
     openFolder: "Ordner öffnen",
     safeEjectSd: "SD sicher auswerfen",
-    cancelInstall: "Download abbrechen",
-    installToSd: "Auf SD-Karte laden",
-    installToFolder: "In Ordner laden",
 
     backToLauncherPage: "Zur Launcher-Seite",
     supportLabel: "Projekt unterstützen",
@@ -836,21 +979,12 @@ export const TRANSLATIONS: Record<Locale, LauncherStrings> = {
     toastFinishBeforeEject: "Download zuerst abschließen oder abbrechen",
     toastEjected: (name) => `Laufwerk „${name}“ sicher ausgeworfen`,
     toastEjectFailed: (err) => `Auswerfen fehlgeschlagen: ${err}`,
-    toastInstallDesktopOnly: "Downloads sind in der Desktop-App verfügbar",
     toastSelectTargetFirst:
       "Bitte zuerst eine SD-Karte oder einen Zielordner wählen",
     toastInsufficientSpace: "Nicht genug freier Speicher auf der SD-Karte",
-    toastAddedBrowserOnly:
-      "Zur Warteschlange hinzugefügt. Echte Downloads laufen in der Desktop-App.",
-    toastAddedSelectTarget:
-      "Zur Warteschlange hinzugefügt — wähle eine SD-Karte oder einen Ordner",
     toastExternalLinkFailed: "Link konnte nicht im Browser geöffnet werden",
-    toastInstallCancelled: "Download abgebrochen",
-    toastInstallError: "Paketdownload fehlgeschlagen",
     closeNotificationAria: "Benachrichtigung schließen",
 
-    modalTitle: "Download abgeschlossen",
-    modalSummary: (count) => count === 1 ? "1 Paket heruntergeladen." : `${count} Pakete heruntergeladen.`,
     modalSupportText:
       "Dieses Projekt entsteht unabhängig. Kaffee und Server unterstützen:",
     modalClose: "Schließen",
@@ -861,12 +995,6 @@ export const TRANSLATIONS: Record<Locale, LauncherStrings> = {
     hourShort: "Std",
     minShort: "Min",
 
-    modeCatalog: "Bibliothek",
-    modeByoa: "Erstellen",
-    byoaEyebrow: "",
-    byoaHeading: "Aus eigener Kopie installieren",
-    byoaSubtitle:
-      "Ziehe deine Spielkopie hierher, um ein spielbereites Wii U-Paket zu erstellen.",
     byoaDropTitle: "Spieldatei oder -ordner hier ablegen",
     byoaDropSub: "Ordner, .zip, .wua, WUP, .pck, .exe, .app, .wuhb",
     byoaPickFile: "Datei wählen…",
@@ -891,17 +1019,25 @@ export const TRANSLATIONS: Record<Locale, LauncherStrings> = {
     byoaPatchPackLabel: "Patch-Paket (.ppack, optional)",
     byoaPickPatchPack: ".ppack wählen…",
     byoaCommonKeyLabel: "Wii U Common Key (32 Hex) oder keys.txt / otp.bin",
+    byoaCommonKeyShort: "Wii U-Schlüssel",
     byoaCommonKeyPlaceholder: "32 Hex-Zeichen (optional)",
     byoaPickKeysFile: "keys.txt / otp.bin wählen",
+    byoaChangeKey: "Ändern",
+    gameSummaries: {
+      "minecraft-wiiu":
+        "Zwei unabhängige Bildschirme (TV 1080p CAS + GamePad 480p), skaliertes Touch-UI und getrenntes Core-2-AX-Audio.",
+      "buckshot-roulette":
+        "Nativer C++20/WUT-Runtime, 28 GX2-Shader, 720p→1080p AMD CAS, AX IMA-ADPCM-Audio, lokales 1v1, VPAD/WPAD-Rumble und Wii-Remote-Lautsprecher.",
+      "slime-rancher":
+        "100 % Full-AOT (50.736 Methoden), 4.184 GX2-Shader, WPVS-Okklusion, Hardware-GCADPCM-Audio, OnscreenTV-CAS und Live-Karte 854×480 auf dem GamePad.",
+      "animal-crossing-nh":
+        "Erstellt lokal aus Ihrer Nintendo-Switch-v1.0.0-Kopie ein installierbares oder entpacktes Wii-U-Paket.",
+    },
     byoaReinspect: "Erneut prüfen",
     byoaBuildToSd: "Auf SD speichern",
     byoaBuildToFolder: "In Ordner speichern",
     byoaCancelBuild: "Abbrechen",
-    byoaSelectTargetHint: "Wähle rechts eine SD-Karte oder einen Zielordner aus.",
     byoaDesktopOnly: "In der Desktop-App Parhelio Launcher verfügbar.",
-    byoaSupportedGames: "Unterstützte Spiele",
-    byoaBadgeReady: "Verfügbar",
-    byoaBadgeBlocked: "SDK-Sperre",
     byoaBlockersHeading: "Gründe für die Beschränkung:",
     byoaPhaseInspecting: "Dateien werden geprüft…",
     byoaPhaseDownloadingPatch: "Patch wird geladen…",
@@ -921,10 +1057,7 @@ export const TRANSLATIONS: Record<Locale, LauncherStrings> = {
     cardInspectCopy: "Details",
     cardComingSoon: "Bald",
     cardBuildingBtn: () => "Öffnen",
-    cardBuiltBadge: "Fertig",
-    cardInstalledBadge: "Installiert",
     activityPanelTitle: "Aktivität",
-    activityEmpty: "",
     activityOpenProgress: "Öffnen",
     activityCancel: "Abbrechen",
     activityClearHistory: "Leeren",
@@ -960,27 +1093,146 @@ export const TRANSLATIONS: Record<Locale, LauncherStrings> = {
         versions: "Benötigt v1.2.2 (Steam Depot 433342); prüft auch GOG .exe",
         formats: "Spielordner, SlimeRancher_Data, .zip oder GOG .exe",
         notes:
-          "Kopie-Prüfung ist verfügbar. Automatische Wii U-Paketierung ist derzeit durch die proprietäre Unity 5.6.5p4 Wii U-Runtime beschränkt.",
+          "Kopie-Prüfung ist verfügbar. Die Paketierung im Launcher befindet sich in Entwicklung.",
       },
       "animal-crossing-nh": {
         requiredCopy: "Nintendo Switch-Kopie von Animal Crossing: New Horizons",
         versions: "Switch v1.0.0",
-        formats: "In Vorbereitung",
+        formats: ".xci, .nsp, .nsz, .xcz, .nca, .zip, .7z oder Ordner",
         notes:
-          "Unterstützung für die Erstellung aus deiner Kopie ist in Vorbereitung und erscheint hier automatisch.",
+          "Erstellt aus deiner Nintendo Switch v1.0.0-Kopie ein WUP-Installationspaket oder einen entpackten Ordner für Wii U.",
       },
     },
+
+    acnhBuilderPill: "Build aus v1.0.0-Kopie",
+    acnhAcceptedFormatsHint: "XCI · NSP · NSZ · XCZ · NCA · ZIP · 7Z · Ordner",
+    acnhOpenBuilderBtn: "Bauen",
+    acnhStandaloneTitle: "ACNH Wii U Builder",
+    acnhStandaloneSub: "Wii U Builder",
+    acnhStandaloneIntro:
+      "Erstellt lokal aus deiner Switch v1.0.0-Kopie ein Wii U-Paket.",
+    acnhModalTitle: "Animal Crossing: New Horizons",
+    acnhModalSubtitle: "Lokaler Build aus deiner Switch v1.0.0-Kopie",
+    acnhCloseBuilderAria: "Builder schließen",
+    acnhCloseWarningActive:
+      "Der Build läuft gerade. Bitte zuerst abbrechen oder abwarten.",
+
+    acnhFastCardTitle: "Schnelles Update (~10 Sek.)",
+    acnhFastCardSub:
+      "Spieldateien sind bereits im Cache — aktualisiere ohne erneute Dateiauswahl.",
+    acnhFastUseCacheBtn: "Cache nutzen",
+    acnhFastUsingCacheBadge: "Aus Cache",
+    acnhFastSwitchToCopyBtn: "Kopie wählen",
+    acnhFastUpdateBtn: "Schnell aktualisieren",
+    acnhCacheStatusMeta: (size) => `Build-Cache: ${size}`,
+    acnhClearCacheBtn: "Cache leeren",
+    acnhClearCacheDone: "Build-Cache geleert",
+    acnhClearCacheFailed: (err) => `Cache konnte nicht geleert werden: ${err}`,
+
+    acnhStep1Title: "Spielkopie",
+    acnhDropTitle: "Datei oder Ordner hier ablegen",
+    acnhDropTitleActive: "Loslassen zum Prüfen",
+    acnhDropFormats: ".xci · .nsp · .nsz · .xcz · .nca · .zip · .7z",
+    acnhPickFileBtn: "Datei wählen",
+    acnhPickFolderBtn: "Ordner wählen",
+    acnhPickFileDialogTitle: "Switch v1.0.0-Datei wählen",
+    acnhPickFolderDialogTitle: "Switch v1.0.0-Ordner wählen",
+    acnhChangeSourceBtn: "Ändern",
+    acnhInspectingSource: "Dateien werden geprüft…",
+    acnhSourceValidBadge: "v1.0.0 verifiziert",
+    acnhSourceInvalidBadge: "Nicht kompatibel",
+    acnhSourceNeedsKeysBadge: "prod.keys erforderlich",
+    acnhEstimatedSizeLabel: (size) => `~${size}`,
+    acnhFormatLabel: (fmt) => fmt,
+    acnhInspectError: (err) => `Prüfung fehlgeschlagen: ${err}`,
+    acnhDesktopOnlyNotice:
+      "Lokaler Build und Dateizugriff sind nur in der Desktop-App verfügbar.",
+
+    acnhProdKeysTitle: "Switch-Schlüssel (prod.keys)",
+    acnhProdKeysAutoDetected: "Automatisch erkannt",
+    acnhProdKeysMissingHint:
+      "Wähle deine prod.keys-Datei zum lokalen Lesen der Kopie.",
+    acnhProdKeysBrowseBtn: "prod.keys wählen…",
+    acnhProdKeysDialogTitle: "prod.keys auswählen",
+    acnhProdKeysPlaceholder: "Keine prod.keys gewählt",
+
+    acnhStep2Title: "Zielort",
+    acnhStep2LockedBtn: "Ziel wählen",
+    acnhStep2LockedHint: "Zuerst Spielkopie auswählen",
+    acnhTargetTabSd: "SD-Karte",
+    acnhTargetTabFolder: "Ordner",
+    acnhUnpackedOption: "Ordner",
+    acnhTargetSdHint: (folder) => `Speichert unter sd:/install/${folder}/`,
+    acnhTargetFolderHint: (folder) =>
+      `Speichert das Installationspaket unter ${folder}/`,
+    acnhTargetUnpackedHint:
+      "Speichert code/, content/, meta/ — kein Wii U-Schlüssel nötig.",
+    acnhPackageWupLabel: "Installationspaket",
+    acnhPackageUnpackedLabel: "Ordner",
+    acnhOtpTitle: "Wii U-Schlüssel",
+    acnhOtpHint:
+      "Wähle otp.bin oder gib den 32-stelligen Hex-Schlüssel ein (nur lokal).",
+    acnhOtpAutoFound: "Gefundene otp.bin:",
+    acnhOtpBrowseBtn: "otp.bin wählen…",
+    acnhOtpDialogTitle: "otp.bin auswählen",
+    acnhOtpModeFile: "otp.bin-Datei",
+    acnhOtpModeHex: "Schlüssel (32 Hex)",
+    acnhOtpFilePlaceholder: "Keine otp.bin gewählt",
+    acnhOtpHexPlaceholder: "32 Hex-Zeichen",
+    acnhOtpShowKeyAria: "Schlüssel anzeigen",
+    acnhOtpHideKeyAria: "Schlüssel verbergen",
+    acnhOtpInvalidHex: "Genau 32 Hex-Zeichen eingeben (0–9, A–F)",
+    acnhOtpReady: "Schlüssel gesetzt",
+    acnhOtpEditBtn: "Ändern",
+    acnhInsufficientSdSpace: (need, free) =>
+      `Zu wenig Speicher auf der SD: benötigt ~${need}, frei ${free}.`,
+
+    acnhStep3Title: "Erstellen",
+    acnhStep3LockedHint: "Zuerst Kopie und Zielort wählen",
+    acnhStartBuildBtn: "Erstellen",
+    acnhStartBuildUnpackedBtn: "In Ordner erstellen",
+    acnhCancelBuildBtn: "Abbrechen",
+    acnhCancellingBtn: "Wird abgebrochen…",
+    acnhBuildRunningNote: "Erster Build dauert ca. 10–20 Min.",
+    acnhFastRunningNote: "Update aus Cache dauert ca. 10 Sek.",
+    acnhElapsedLabel: "Dauer",
+    acnhStageInspecting: "Dateien werden geprüft",
+    acnhStageDownloadingKit: "Build-Komponenten werden geladen",
+    acnhStageExtractingSwitch: "Spielkopie wird entpackt",
+    acnhStageLiftingCode: "Code wird vorbereitet",
+    acnhStageCompilingRpls: "Code wird kompiliert",
+    acnhStageCompilingShaders: "Shader werden kompiliert",
+    acnhStageConvertingRomfs: "Ressourcen werden konvertiert",
+    acnhStageStagingTitle: "Spieldateien werden erstellt",
+    acnhStagePackingWup: "Paket wird gepackt",
+    acnhStageVerifyingWup: "Integrität wird geprüft",
+    acnhStageCopyingSd: "Kopiere auf SD-Karte",
+    acnhStageCopyingFiles: "Dateien werden kopiert",
+    acnhStageDone: "Build abgeschlossen",
+    acnhStageCancelled: "Build abgebrochen",
+    acnhStageError: "Build fehlgeschlagen",
+    acnhStageUnknown: "Wird erstellt…",
+
+    acnhBuildDoneTitle: "Build abgeschlossen",
+    acnhBuildDoneRuntimeUpdate: "Build aktualisiert",
+    acnhBuildDoneMeta: (files, size, elapsed) =>
+      `${files} Dat. · ${size} · ${elapsed}`,
+    acnhBuildErrorTitle: "Build fehlgeschlagen",
+    acnhBuildCancelledTitle: "Build abgebrochen",
+    acnhBuildAgainBtn: "Erneut erstellen",
+    acnhToastBuildCancelled: "Build abgebrochen",
+    acnhToastBuildDone: "Build abgeschlossen",
+    acnhToastBuildFailed: "Build fehlgeschlagen",
+    acnhToastPickFailed: (err) => `Dateiauswahl fehlgeschlagen: ${err}`,
   },
 
   fr: {
-    brandSub: "Téléchargements Wii U",
     browserPreview: "Aperçu web",
     switchToDark: "Passer au thème sombre",
     switchToLight: "Passer au thème clair",
     toggleThemeAria: "Changer de thème",
     languageAria: "Langue de l’interface",
 
-    libraryEyebrow: "Nintendo Wii U",
     libraryHeading: "Bibliothèque de ports",
     filterAria: "Filtre du catalogue",
     filterAll: "Tous",
@@ -993,40 +1245,20 @@ export const TRANSLATIONS: Record<Locale, LauncherStrings> = {
     catalogRefreshFailed: "Impossible d’actualiser le catalogue. La version enregistrée reste affichée.",
     noSearchResults: (q) => `Aucun résultat pour « ${q} »`,
 
-    copyTitleIdHint: "Cliquer pour copier le Title ID",
-    packageFormatAria: "Format du paquet",
-    formatWuhb: ".wuhb (Aroma)",
-    formatWup: "WUP GX2 (.zip)",
-    wupOnlyCfwNote: "WUP uniquement · nécessite un CFW avec sigpatches",
-    wipNoFiles: "En développement · aucun fichier pour l’instant",
-    inQueue: "En file",
-    downloaded: "Téléchargé",
-    addToQueue: "Ajouter à la file",
-    installNow: "Télécharger",
-    installNowHint: "Télécharger ce paquet maintenant",
-
     targetPanelTitle: "Enregistrer dans",
     refreshDrives: "Actualiser",
     refreshDrivesHint: "Actualiser les cartes SD connectées",
     tabSdAuto: "Carte SD",
     tabFolder: "Choisir un dossier",
     folderTitle: "Choisir le dossier de destination",
-    decryptOption: "Déchiffrer le contenu",
-    folderExplain: "Les .wuhb sont enregistrés ici, les WUP dans un dossier par jeu.",
-    decryptExplain: "Le lanceur sélectionne le format WUP et crée un dossier par jeu.",
     emptyDrivesSubTauri: "Insérez une carte SD Wii U (FAT32) ou choisissez un dossier.",
-    downloadAndDecrypt: "Télécharger et déchiffrer",
-    phaseDecrypting: "Déchiffrement et vérification du WUP",
-    decryptComplete: "Contenu déchiffré.",
-    decryptWupOnly: "Seuls les paquets WUP peuvent être déchiffrés.",
     emptyDrivesTitleTauri: "Aucune carte SD détectée",
     emptyDrivesTitleBrowser: "L’écriture SD nécessite l’application bureau",
     emptyDrivesSubBrowser:
-      "Dans l’aperçu web, vous pouvez choisir les formats et préparer une file.",
+      "Dans l’aperçu web, vous pouvez parcourir les ports et l’interface.",
     wiiuSdBadge: "Wii U SD",
     freeLabel: (free) => `${free} libres`,
     ofTotalLabel: (total) => `sur ${total}`,
-    installGamePlaceholder: "install/<Jeu>/",
     openSd: "Ouvrir SD",
     ejectSd: "Éjecter SD",
     ejectSdHint: "Démonter et éjecter la carte SD en toute sécurité",
@@ -1036,34 +1268,12 @@ export const TRANSLATIONS: Record<Locale, LauncherStrings> = {
     openInFileManager: "Ouvrir dans le gestionnaire de fichiers",
     folderNotSelected: "Aucun dossier sélectionné",
 
-    queuePanelTitle: "File d’attente",
-    clearQueue: "Vider",
-    emptyQueuePrefix: "Choisissez un paquet dans la bibliothèque et cliquez sur ",
-    emptyQueueAction: "« Ajouter à la file »",
-    removeFromQueueAria: (title) => `Retirer ${title} de la file`,
-    totalSize: "Taille totale",
-    insufficientSpaceAlert:
-      "Espace libre insuffisant sur la carte SD sélectionnée.",
-    tightSpaceAlert:
-      "Espace juste : l’extraction WUP demande une petite marge libre sur la SD.",
-
-    phaseConnecting: "Préparation du téléchargement…",
-    phaseDownloadingStreams: (n) => `Téléchargement · ${n} flux`,
-    phaseDownloadingSingle: "Téléchargement du fichier",
-    phaseExtracting: "Extraction du WUP",
-    phaseCopying: "Copie du .wuhb",
-    phaseVerifying: "Vérification des fichiers",
     phaseDone: "Terminé",
     phaseCancelled: "Annulé",
     phaseError: "Échec du téléchargement",
     phaseProcessing: "Traitement…",
-    filesProgress: (cur, tot) => `${cur}/${tot} fich.`,
-    statusDone: "Terminé",
     openFolder: "Ouvrir le dossier",
     safeEjectSd: "Éjecter la SD",
-    cancelInstall: "Annuler le téléchargement",
-    installToSd: "Télécharger sur la carte SD",
-    installToFolder: "Télécharger dans le dossier",
 
     backToLauncherPage: "Retour à la page du launcher",
     supportLabel: "Soutenir le projet",
@@ -1080,21 +1290,12 @@ export const TRANSLATIONS: Record<Locale, LauncherStrings> = {
     toastFinishBeforeEject: "Terminez ou annulez d’abord le téléchargement",
     toastEjected: (name) => `Volume « ${name} » éjecté en toute sécurité`,
     toastEjectFailed: (err) => `Échec de l’éjection : ${err}`,
-    toastInstallDesktopOnly: "Téléchargement disponible dans l’application",
     toastSelectTargetFirst:
       "Sélectionnez d’abord une carte SD ou un dossier de destination",
     toastInsufficientSpace: "Espace libre insuffisant sur la carte SD",
-    toastAddedBrowserOnly:
-      "Ajouté à la file. Le téléchargement réel fonctionne dans l’application bureau.",
-    toastAddedSelectTarget:
-      "Ajouté à la file — sélectionnez une carte SD ou un dossier",
     toastExternalLinkFailed: "Impossible d’ouvrir le lien dans le navigateur",
-    toastInstallCancelled: "Téléchargement annulé",
-    toastInstallError: "Échec du téléchargement du paquet",
     closeNotificationAria: "Fermer la notification",
 
-    modalTitle: "Téléchargements terminés",
-    modalSummary: (count) => count === 1 ? "1 paquet téléchargé." : `${count} paquets téléchargés.`,
     modalSupportText:
       "Projet développé indépendamment. Soutenir le café et les serveurs :",
     modalClose: "Fermer",
@@ -1105,12 +1306,6 @@ export const TRANSLATIONS: Record<Locale, LauncherStrings> = {
     hourShort: "h",
     minShort: "min",
 
-    modeCatalog: "Bibliothèque",
-    modeByoa: "Créer",
-    byoaEyebrow: "",
-    byoaHeading: "Installer depuis votre copie",
-    byoaSubtitle:
-      "Déposez ou choisissez votre copie du jeu pour préparer un paquet Wii U.",
     byoaDropTitle: "Déposez le fichier ou dossier du jeu ici",
     byoaDropSub: "Dossiers, .zip, .wua, WUP, .pck, .exe, .app, .wuhb",
     byoaPickFile: "Choisir un fichier…",
@@ -1135,17 +1330,25 @@ export const TRANSLATIONS: Record<Locale, LauncherStrings> = {
     byoaPatchPackLabel: "Patch pack (.ppack, facultatif)",
     byoaPickPatchPack: "Choisir .ppack…",
     byoaCommonKeyLabel: "Wii U Common Key (32 hex) ou keys.txt / otp.bin",
+    byoaCommonKeyShort: "Clé Wii U",
     byoaCommonKeyPlaceholder: "Clé hex 32 caractères (facultatif)",
     byoaPickKeysFile: "Choisir keys.txt / otp.bin",
+    byoaChangeKey: "Modifier",
+    gameSummaries: {
+      "minecraft-wiiu":
+        "Deux écrans indépendants (TV 1080p CAS + GamePad 480p), interface tactile mise à l’échelle et audio AX séparé sur Core 2.",
+      "buckshot-roulette":
+        "Runtime natif C++20/WUT, 28 shaders GX2, AMD CAS 720p→1080p, audio AX IMA-ADPCM, 1v1 local, vibrations VPAD/WPAD et haut-parleur Wii Remote.",
+      "slime-rancher":
+        "100 % Full-AOT (50 736 méthodes), 4 184 shaders GX2, occlusion WPVS, audio matériel GCADPCM, OnscreenTV-CAS et carte 854×480 en direct sur GamePad.",
+      "animal-crossing-nh":
+        "Assemble localement sur votre PC un paquet Wii U installable ou décompressé à partir de votre copie Nintendo Switch v1.0.0.",
+    },
     byoaReinspect: "Revérifier",
     byoaBuildToSd: "Enregistrer sur la SD",
     byoaBuildToFolder: "Enregistrer dans le dossier",
     byoaCancelBuild: "Annuler",
-    byoaSelectTargetHint: "Sélectionnez une carte SD ou un dossier cible à droite.",
     byoaDesktopOnly: "Disponible dans l’application bureau Parhelio Launcher.",
-    byoaSupportedGames: "Jeux pris en charge",
-    byoaBadgeReady: "Disponible",
-    byoaBadgeBlocked: "Blocage SDK",
     byoaBlockersHeading: "Raisons de la restriction :",
     byoaPhaseInspecting: "Vérification des fichiers…",
     byoaPhaseDownloadingPatch: "Téléchargement du patch…",
@@ -1165,10 +1368,7 @@ export const TRANSLATIONS: Record<Locale, LauncherStrings> = {
     cardInspectCopy: "Détails",
     cardComingSoon: "Bientôt",
     cardBuildingBtn: () => "Ouvrir",
-    cardBuiltBadge: "Terminé",
-    cardInstalledBadge: "Installé",
     activityPanelTitle: "Activité",
-    activityEmpty: "",
     activityOpenProgress: "Ouvrir",
     activityCancel: "Annuler",
     activityClearHistory: "Effacer",
@@ -1204,27 +1404,146 @@ export const TRANSLATIONS: Record<Locale, LauncherStrings> = {
         versions: "Requiert v1.2.2 (Steam depot 433342) ; vérifie aussi l’installeur GOG .exe",
         formats: "Dossier du jeu, SlimeRancher_Data, .zip ou GOG .exe",
         notes:
-          "La vérification de la copie est disponible. La génération automatique Wii U est limitée par le runtime propriétaire Unity 5.6.5p4 Wii U.",
+          "La vérification de la copie est disponible. La création dans le lanceur est en développement.",
       },
       "animal-crossing-nh": {
         requiredCopy: "Copie Nintendo Switch d’Animal Crossing: New Horizons",
         versions: "Switch v1.0.0",
-        formats: "En cours",
+        formats: ".xci, .nsp, .nsz, .xcz, .nca, .zip, .7z ou dossier",
         notes:
-          "La préparation depuis votre copie est en cours et s’activera ici automatiquement dès qu’elle sera prête.",
+          "Compile depuis votre copie Nintendo Switch v1.0.0 en paquet d’installation WUP ou en dossier pour Wii U.",
       },
     },
+
+    acnhBuilderPill: "Compiler depuis v1.0.0",
+    acnhAcceptedFormatsHint: "XCI · NSP · NSZ · XCZ · NCA · ZIP · 7Z · Dossier",
+    acnhOpenBuilderBtn: "Compiler",
+    acnhStandaloneTitle: "ACNH Wii U Builder",
+    acnhStandaloneSub: "Wii U Builder",
+    acnhStandaloneIntro:
+      "Compile localement votre copie Switch v1.0.0 en paquet pour Wii U.",
+    acnhModalTitle: "Animal Crossing: New Horizons",
+    acnhModalSubtitle: "Compilation locale depuis votre copie Switch v1.0.0",
+    acnhCloseBuilderAria: "Fermer",
+    acnhCloseWarningActive:
+      "Une compilation est en cours. Annulez-la ou attendez la fin.",
+
+    acnhFastCardTitle: "Mise à jour rapide (~10 s)",
+    acnhFastCardSub:
+      "Les fichiers du jeu sont déjà en cache — mettez à jour sans re-sélectionner votre copie.",
+    acnhFastUseCacheBtn: "Utiliser le cache",
+    acnhFastUsingCacheBadge: "Depuis le cache",
+    acnhFastSwitchToCopyBtn: "Choisir une copie",
+    acnhFastUpdateBtn: "Mise à jour rapide",
+    acnhCacheStatusMeta: (size) => `Cache : ${size}`,
+    acnhClearCacheBtn: "Vider le cache",
+    acnhClearCacheDone: "Cache vidé",
+    acnhClearCacheFailed: (err) => `Échec du nettoyage du cache : ${err}`,
+
+    acnhStep1Title: "Copie du jeu",
+    acnhDropTitle: "Déposez votre fichier ou dossier ici",
+    acnhDropTitleActive: "Relâchez pour vérifier",
+    acnhDropFormats: ".xci · .nsp · .nsz · .xcz · .nca · .zip · .7z",
+    acnhPickFileBtn: "Choisir un fichier",
+    acnhPickFolderBtn: "Choisir un dossier",
+    acnhPickFileDialogTitle: "Sélectionner un fichier Switch v1.0.0",
+    acnhPickFolderDialogTitle: "Sélectionner un dossier Switch v1.0.0",
+    acnhChangeSourceBtn: "Changer",
+    acnhInspectingSource: "Vérification des fichiers…",
+    acnhSourceValidBadge: "v1.0.0 vérifiée",
+    acnhSourceInvalidBadge: "Version incompatible",
+    acnhSourceNeedsKeysBadge: "prod.keys requis",
+    acnhEstimatedSizeLabel: (size) => `~${size}`,
+    acnhFormatLabel: (fmt) => fmt,
+    acnhInspectError: (err) => `Erreur de vérification : ${err}`,
+    acnhDesktopOnlyNotice:
+      "La compilation locale nécessite l’application de bureau.",
+
+    acnhProdKeysTitle: "Clés Switch (prod.keys)",
+    acnhProdKeysAutoDetected: "Détecté automatiquement",
+    acnhProdKeysMissingHint:
+      "Sélectionnez votre fichier prod.keys pour lire cette copie localement.",
+    acnhProdKeysBrowseBtn: "Choisir prod.keys…",
+    acnhProdKeysDialogTitle: "Sélectionner prod.keys",
+    acnhProdKeysPlaceholder: "Aucun prod.keys sélectionné",
+
+    acnhStep2Title: "Destination",
+    acnhStep2LockedBtn: "Choisir la destination",
+    acnhStep2LockedHint: "Sélectionnez d’abord la copie du jeu",
+    acnhTargetTabSd: "Carte SD",
+    acnhTargetTabFolder: "Dossier",
+    acnhUnpackedOption: "Dossier",
+    acnhTargetSdHint: (folder) => `Enregistre dans sd:/install/${folder}/`,
+    acnhTargetFolderHint: (folder) =>
+      `Enregistre le paquet d’installation dans ${folder}/`,
+    acnhTargetUnpackedHint:
+      "Enregistre code/, content/, meta/ — aucune clé Wii U requise.",
+    acnhPackageWupLabel: "Paquet d’installation",
+    acnhPackageUnpackedLabel: "Dossier",
+    acnhOtpTitle: "Clé Wii U",
+    acnhOtpHint:
+      "Choisissez otp.bin ou saisissez la clé de 32 caractères hex (local uniquement).",
+    acnhOtpAutoFound: "otp.bin détectés :",
+    acnhOtpBrowseBtn: "Choisir otp.bin…",
+    acnhOtpDialogTitle: "Sélectionner otp.bin",
+    acnhOtpModeFile: "Fichier otp.bin",
+    acnhOtpModeHex: "Clé (32 hex)",
+    acnhOtpFilePlaceholder: "Aucun otp.bin sélectionné",
+    acnhOtpHexPlaceholder: "32 caractères hex",
+    acnhOtpShowKeyAria: "Afficher la clé",
+    acnhOtpHideKeyAria: "Masquer la clé",
+    acnhOtpInvalidHex: "Saisissez exactement 32 caractères hex (0–9, A–F)",
+    acnhOtpReady: "Clé définie",
+    acnhOtpEditBtn: "Changer",
+    acnhInsufficientSdSpace: (need, free) =>
+      `Espace insuffisant sur la SD : ~${need} requis, ${free} libres.`,
+
+    acnhStep3Title: "Compilation",
+    acnhStep3LockedHint: "Choisissez la copie et la destination",
+    acnhStartBuildBtn: "Compiler",
+    acnhStartBuildUnpackedBtn: "Compiler dans un dossier",
+    acnhCancelBuildBtn: "Annuler",
+    acnhCancellingBtn: "Annulation…",
+    acnhBuildRunningNote: "La première compilation prend ~10–20 min.",
+    acnhFastRunningNote: "La mise à jour depuis le cache prend ~10 s.",
+    acnhElapsedLabel: "Écoulé",
+    acnhStageInspecting: "Vérification des fichiers",
+    acnhStageDownloadingKit: "Téléchargement des outils",
+    acnhStageExtractingSwitch: "Extraction de la copie",
+    acnhStageLiftingCode: "Préparation du code",
+    acnhStageCompilingRpls: "Compilation du code",
+    acnhStageCompilingShaders: "Compilation des shaders",
+    acnhStageConvertingRomfs: "Conversion des ressources",
+    acnhStageStagingTitle: "Assemblage des fichiers",
+    acnhStagePackingWup: "Empaquetage",
+    acnhStageVerifyingWup: "Vérification de l’intégrité",
+    acnhStageCopyingSd: "Copie sur la carte SD",
+    acnhStageCopyingFiles: "Copie des fichiers",
+    acnhStageDone: "Compilation terminée",
+    acnhStageCancelled: "Compilation annulée",
+    acnhStageError: "Échec de la compilation",
+    acnhStageUnknown: "Compilation…",
+
+    acnhBuildDoneTitle: "Compilation terminée",
+    acnhBuildDoneRuntimeUpdate: "Compilation mise à jour",
+    acnhBuildDoneMeta: (files, size, elapsed) =>
+      `${files} fich. · ${size} · ${elapsed}`,
+    acnhBuildErrorTitle: "Échec de la compilation",
+    acnhBuildCancelledTitle: "Compilation annulée",
+    acnhBuildAgainBtn: "Recompiler",
+    acnhToastBuildCancelled: "Compilation annulée",
+    acnhToastBuildDone: "Compilation terminée",
+    acnhToastBuildFailed: "Échec de la compilation",
+    acnhToastPickFailed: (err) => `Erreur de sélection : ${err}`,
   },
 
   es: {
-    brandSub: "Descargas de Wii U",
     browserPreview: "Vista web",
     switchToDark: "Cambiar a tema oscuro",
     switchToLight: "Cambiar a tema claro",
     toggleThemeAria: "Cambiar tema",
     languageAria: "Idioma de la interfaz",
 
-    libraryEyebrow: "Nintendo Wii U",
     libraryHeading: "Biblioteca de ports",
     filterAria: "Filtro del catálogo",
     filterAll: "Todos",
@@ -1237,40 +1556,20 @@ export const TRANSLATIONS: Record<Locale, LauncherStrings> = {
     catalogRefreshFailed: "No se pudo actualizar el catálogo. Se muestra la versión guardada.",
     noSearchResults: (q) => `Sin resultados para «${q}»`,
 
-    copyTitleIdHint: "Haz clic para copiar el Title ID",
-    packageFormatAria: "Formato del paquete",
-    formatWuhb: ".wuhb (Aroma)",
-    formatWup: "WUP GX2 (.zip)",
-    wupOnlyCfwNote: "Solo WUP · requiere CFW con sigpatches",
-    wipNoFiles: "En desarrollo · aún sin archivos",
-    inQueue: "En cola",
-    downloaded: "Descargado",
-    addToQueue: "Añadir a la cola",
-    installNow: "Descargar",
-    installNowHint: "Descargar este paquete ahora",
-
     targetPanelTitle: "Guardar en",
     refreshDrives: "Actualizar",
     refreshDrivesHint: "Actualizar tarjetas SD conectadas",
     tabSdAuto: "Tarjeta SD",
     tabFolder: "Elegir ruta",
     folderTitle: "Elige la carpeta de destino",
-    decryptOption: "Descifrar contenido",
-    folderExplain: "Los .wuhb se guardan aquí y cada WUP se extrae en su propia carpeta.",
-    decryptExplain: "El lanzador selecciona el formato WUP y guarda cada juego en su propia carpeta.",
     emptyDrivesSubTauri: "Inserta una tarjeta SD de Wii U (FAT32) o elige una ruta.",
-    downloadAndDecrypt: "Descargar y descifrar",
-    phaseDecrypting: "Descifrando y verificando el WUP",
-    decryptComplete: "Contenido descifrado.",
-    decryptWupOnly: "Solo se pueden descifrar paquetes WUP.",
     emptyDrivesTitleTauri: "No se detectó ninguna tarjeta SD",
     emptyDrivesTitleBrowser: "Escribir en SD requiere la app de escritorio",
     emptyDrivesSubBrowser:
-      "En la vista web puedes elegir formatos y preparar la cola.",
+      "En la vista web puedes explorar los ports e inspeccionar opciones.",
     wiiuSdBadge: "Wii U SD",
     freeLabel: (free) => `${free} libres`,
     ofTotalLabel: (total) => `de ${total}`,
-    installGamePlaceholder: "install/<Juego>/",
     openSd: "Abrir SD",
     ejectSd: "Expulsar SD",
     ejectSdHint: "Desmontar y expulsar la tarjeta SD con seguridad",
@@ -1280,34 +1579,12 @@ export const TRANSLATIONS: Record<Locale, LauncherStrings> = {
     openInFileManager: "Abrir en el gestor de archivos",
     folderNotSelected: "Aún no se eligió carpeta",
 
-    queuePanelTitle: "Cola",
-    clearQueue: "Vaciar",
-    emptyQueuePrefix: "Elige un paquete en la biblioteca y pulsa ",
-    emptyQueueAction: "«Añadir a la cola»",
-    removeFromQueueAria: (title) => `Quitar ${title} de la cola`,
-    totalSize: "Tamaño total",
-    insufficientSpaceAlert:
-      "No hay suficiente espacio libre en la tarjeta SD seleccionada.",
-    tightSpaceAlert:
-      "Espacio justo: extraer WUP requiere un pequeño margen libre en la SD.",
-
-    phaseConnecting: "Preparando descarga…",
-    phaseDownloadingStreams: (n) => `Descargando · ${n} flujos`,
-    phaseDownloadingSingle: "Descargando archivo",
-    phaseExtracting: "Extrayendo WUP",
-    phaseCopying: "Copiando .wuhb",
-    phaseVerifying: "Verificando archivos",
     phaseDone: "Listo",
     phaseCancelled: "Cancelado",
     phaseError: "Error de descarga",
     phaseProcessing: "Procesando…",
-    filesProgress: (cur, tot) => `${cur}/${tot} arch.`,
-    statusDone: "Listo",
     openFolder: "Abrir carpeta",
     safeEjectSd: "Expulsar SD con seguridad",
-    cancelInstall: "Cancelar descarga",
-    installToSd: "Descargar en la tarjeta SD",
-    installToFolder: "Descargar en la carpeta",
 
     backToLauncherPage: "Volver a la página del launcher",
     supportLabel: "Apoyar el proyecto",
@@ -1324,21 +1601,12 @@ export const TRANSLATIONS: Record<Locale, LauncherStrings> = {
     toastFinishBeforeEject: "Termina o cancela primero la descarga",
     toastEjected: (name) => `Unidad «${name}» expulsada con seguridad`,
     toastEjectFailed: (err) => `No se pudo expulsar la SD: ${err}`,
-    toastInstallDesktopOnly: "Las descargas están disponibles en la aplicación",
     toastSelectTargetFirst:
       "Selecciona primero una tarjeta SD o carpeta de destino",
     toastInsufficientSpace: "No hay suficiente espacio libre en la tarjeta SD",
-    toastAddedBrowserOnly:
-      "Añadido a la cola. Las descargas reales funcionan en la app de escritorio.",
-    toastAddedSelectTarget:
-      "Añadido a la cola — elige una tarjeta SD o carpeta",
     toastExternalLinkFailed: "No se pudo abrir el enlace en el navegador",
-    toastInstallCancelled: "Descarga cancelada",
-    toastInstallError: "No se pudo descargar el paquete",
     closeNotificationAria: "Cerrar notificación",
 
-    modalTitle: "Descargas finalizadas",
-    modalSummary: (count) => count === 1 ? "1 paquete descargado." : `${count} paquetes descargados.`,
     modalSupportText:
       "Proyecto desarrollado de forma independiente. Apoyar café y servidores:",
     modalClose: "Cerrar",
@@ -1349,12 +1617,6 @@ export const TRANSLATIONS: Record<Locale, LauncherStrings> = {
     hourShort: "h",
     minShort: "m",
 
-    modeCatalog: "Biblioteca",
-    modeByoa: "Crear",
-    byoaEyebrow: "",
-    byoaHeading: "Instalar desde tu copia",
-    byoaSubtitle:
-      "Arrastra o elige tu copia del juego para preparar un paquete de Wii U.",
     byoaDropTitle: "Arrastra aquí el archivo o carpeta del juego",
     byoaDropSub: "Carpetas, .zip, .wua, WUP, .pck, .exe, .app, .wuhb",
     byoaPickFile: "Elegir archivo…",
@@ -1379,17 +1641,25 @@ export const TRANSLATIONS: Record<Locale, LauncherStrings> = {
     byoaPatchPackLabel: "Archivo .ppack (opcional)",
     byoaPickPatchPack: "Elegir .ppack…",
     byoaCommonKeyLabel: "Wii U Common Key (32 hex) o keys.txt / otp.bin",
+    byoaCommonKeyShort: "Clave Wii U",
     byoaCommonKeyPlaceholder: "Clave hex de 32 caracteres (opcional)",
     byoaPickKeysFile: "Elegir keys.txt / otp.bin",
+    byoaChangeKey: "Cambiar",
+    gameSummaries: {
+      "minecraft-wiiu":
+        "Dos pantallas independientes (TV 1080p CAS + GamePad 480p), interfaz táctil escalada y audio AX separado en Core 2.",
+      "buckshot-roulette":
+        "Runtime nativo C++20/WUT, 28 shaders GX2, AMD CAS 720p→1080p, audio AX IMA-ADPCM, 1v1 local, vibración VPAD/WPAD y altavoz de Wii Remote.",
+      "slime-rancher":
+        "100 % Full-AOT (50 736 métodos), 4 184 shaders GX2, oclusión WPVS, audio por hardware GCADPCM, OnscreenTV-CAS y mapa en vivo 854×480 en GamePad.",
+      "animal-crossing-nh":
+        "Compila localmente en tu PC un paquete Wii U instalable o descomprimido a partir de tu copia de Nintendo Switch v1.0.0.",
+    },
     byoaReinspect: "Volver a verificar",
     byoaBuildToSd: "Guardar en SD",
     byoaBuildToFolder: "Guardar en carpeta",
     byoaCancelBuild: "Cancelar",
-    byoaSelectTargetHint: "Selecciona una tarjeta SD o carpeta de destino a la derecha.",
     byoaDesktopOnly: "Requiere la app de escritorio Parhelio Launcher.",
-    byoaSupportedGames: "Juegos compatibles",
-    byoaBadgeReady: "Disponible",
-    byoaBadgeBlocked: "Bloqueo SDK",
     byoaBlockersHeading: "Motivos de la restricción:",
     byoaPhaseInspecting: "Verificando archivos…",
     byoaPhaseDownloadingPatch: "Descargando parche…",
@@ -1409,10 +1679,7 @@ export const TRANSLATIONS: Record<Locale, LauncherStrings> = {
     cardInspectCopy: "Detalles",
     cardComingSoon: "Pronto",
     cardBuildingBtn: () => "Abrir",
-    cardBuiltBadge: "Listo",
-    cardInstalledBadge: "Instalado",
     activityPanelTitle: "Actividad",
-    activityEmpty: "",
     activityOpenProgress: "Abrir",
     activityCancel: "Cancelar",
     activityClearHistory: "Vaciar",
@@ -1448,27 +1715,146 @@ export const TRANSLATIONS: Record<Locale, LauncherStrings> = {
         versions: "Requiere v1.2.2 (Steam depot 433342); también verifica instaladores GOG .exe",
         formats: "Carpeta del juego, SlimeRancher_Data, .zip o GOG .exe",
         notes:
-          "La verificación de copia está disponible. El empaquetado automático para Wii U está limitado por el runtime propietario Unity 5.6.5p4 Wii U.",
+          "La verificación de copia está disponible. El empaquetado en el launcher está en desarrollo.",
       },
       "animal-crossing-nh": {
         requiredCopy: "Copia de Nintendo Switch de Animal Crossing: New Horizons",
         versions: "Switch v1.0.0",
-        formats: "En desarrollo",
+        formats: ".xci, .nsp, .nsz, .xcz, .nca, .zip, .7z o carpeta",
         notes:
-          "El soporte para preparar desde tu copia está en desarrollo y aparecerá aquí automáticamente.",
+          "Compila desde tu copia de Nintendo Switch v1.0.0 en un paquete WUP o una carpeta para Wii U.",
       },
     },
+
+    acnhBuilderPill: "Compilar desde v1.0.0",
+    acnhAcceptedFormatsHint: "XCI · NSP · NSZ · XCZ · NCA · ZIP · 7Z · Carpeta",
+    acnhOpenBuilderBtn: "Compilar",
+    acnhStandaloneTitle: "ACNH Wii U Builder",
+    acnhStandaloneSub: "Wii U Builder",
+    acnhStandaloneIntro:
+      "Compila localmente tu copia de Switch v1.0.0 en un paquete para Wii U.",
+    acnhModalTitle: "Animal Crossing: New Horizons",
+    acnhModalSubtitle: "Compilación local desde tu copia de Switch v1.0.0",
+    acnhCloseBuilderAria: "Cerrar",
+    acnhCloseWarningActive:
+      "Hay una compilación en curso. Cancélala o espera a que termine.",
+
+    acnhFastCardTitle: "Actualización rápida (~10 s)",
+    acnhFastCardSub:
+      "Los archivos del juego ya están en caché — actualiza sin volver a elegir tu copia.",
+    acnhFastUseCacheBtn: "Usar caché",
+    acnhFastUsingCacheBadge: "Desde caché",
+    acnhFastSwitchToCopyBtn: "Elegir copia",
+    acnhFastUpdateBtn: "Actualización rápida",
+    acnhCacheStatusMeta: (size) => `Caché: ${size}`,
+    acnhClearCacheBtn: "Limpiar caché",
+    acnhClearCacheDone: "Caché limpiada",
+    acnhClearCacheFailed: (err) => `No se pudo limpiar la caché: ${err}`,
+
+    acnhStep1Title: "Copia del juego",
+    acnhDropTitle: "Arrastra tu archivo o carpeta aquí",
+    acnhDropTitleActive: "Suelta para verificar",
+    acnhDropFormats: ".xci · .nsp · .nsz · .xcz · .nca · .zip · .7z",
+    acnhPickFileBtn: "Elegir archivo",
+    acnhPickFolderBtn: "Elegir carpeta",
+    acnhPickFileDialogTitle: "Elige el archivo Switch v1.0.0",
+    acnhPickFolderDialogTitle: "Elige la carpeta Switch v1.0.0",
+    acnhChangeSourceBtn: "Cambiar",
+    acnhInspectingSource: "Comprobando archivos…",
+    acnhSourceValidBadge: "v1.0.0 verificada",
+    acnhSourceInvalidBadge: "Versión no compatible",
+    acnhSourceNeedsKeysBadge: "Requiere prod.keys",
+    acnhEstimatedSizeLabel: (size) => `~${size}`,
+    acnhFormatLabel: (fmt) => fmt,
+    acnhInspectError: (err) => `Error al verificar: ${err}`,
+    acnhDesktopOnlyNotice:
+      "La compilación local y lectura de archivos requieren la app de escritorio.",
+
+    acnhProdKeysTitle: "Claves Switch (prod.keys)",
+    acnhProdKeysAutoDetected: "Detectado automáticamente",
+    acnhProdKeysMissingHint:
+      "Selecciona tu archivo prod.keys para leer esta copia localmente.",
+    acnhProdKeysBrowseBtn: "Elegir prod.keys…",
+    acnhProdKeysDialogTitle: "Seleccionar prod.keys",
+    acnhProdKeysPlaceholder: "Ningún prod.keys seleccionado",
+
+    acnhStep2Title: "Destino",
+    acnhStep2LockedBtn: "Elegir destino",
+    acnhStep2LockedHint: "Elige primero la copia del juego",
+    acnhTargetTabSd: "Tarjeta SD",
+    acnhTargetTabFolder: "Carpeta",
+    acnhUnpackedOption: "Carpeta",
+    acnhTargetSdHint: (folder) => `Guarda en sd:/install/${folder}/`,
+    acnhTargetFolderHint: (folder) =>
+      `Guarda el paquete de instalación en ${folder}/`,
+    acnhTargetUnpackedHint:
+      "Guarda code/, content/, meta/ — no necesita clave de Wii U.",
+    acnhPackageWupLabel: "Paquete de instalación",
+    acnhPackageUnpackedLabel: "Carpeta",
+    acnhOtpTitle: "Clave de Wii U",
+    acnhOtpHint:
+      "Elige otp.bin o introduce la clave de 32 hex (solo local).",
+    acnhOtpAutoFound: "otp.bin detectados:",
+    acnhOtpBrowseBtn: "Elegir otp.bin…",
+    acnhOtpDialogTitle: "Seleccionar otp.bin",
+    acnhOtpModeFile: "Archivo otp.bin",
+    acnhOtpModeHex: "Clave (32 hex)",
+    acnhOtpFilePlaceholder: "Ningún otp.bin seleccionado",
+    acnhOtpHexPlaceholder: "32 caracteres hex",
+    acnhOtpShowKeyAria: "Mostrar clave",
+    acnhOtpHideKeyAria: "Ocultar clave",
+    acnhOtpInvalidHex: "Introduce exactamente 32 caracteres hex (0–9, A–F)",
+    acnhOtpReady: "Clave configurada",
+    acnhOtpEditBtn: "Cambiar",
+    acnhInsufficientSdSpace: (need, free) =>
+      `Espacio insuficiente en la SD: requiere ~${need}, libres ${free}.`,
+
+    acnhStep3Title: "Compilar",
+    acnhStep3LockedHint: "Elige copia y destino primero",
+    acnhStartBuildBtn: "Compilar",
+    acnhStartBuildUnpackedBtn: "Compilar en carpeta",
+    acnhCancelBuildBtn: "Cancelar",
+    acnhCancellingBtn: "Cancelando…",
+    acnhBuildRunningNote: "La primera compilación tarda ~10–20 min.",
+    acnhFastRunningNote: "La actualización desde caché tarda ~10 s.",
+    acnhElapsedLabel: "Tiempo",
+    acnhStageInspecting: "Comprobando archivos",
+    acnhStageDownloadingKit: "Descargando herramientas",
+    acnhStageExtractingSwitch: "Extrayendo copia del juego",
+    acnhStageLiftingCode: "Preparando código",
+    acnhStageCompilingRpls: "Compilando código",
+    acnhStageCompilingShaders: "Compilando shaders",
+    acnhStageConvertingRomfs: "Convirtiendo recursos",
+    acnhStageStagingTitle: "Ensamblando archivos",
+    acnhStagePackingWup: "Empaquetando",
+    acnhStageVerifyingWup: "Verificando integridad",
+    acnhStageCopyingSd: "Copiando a la tarjeta SD",
+    acnhStageCopyingFiles: "Copiando archivos",
+    acnhStageDone: "Compilación completada",
+    acnhStageCancelled: "Compilación cancelada",
+    acnhStageError: "Error de compilación",
+    acnhStageUnknown: "Compilando…",
+
+    acnhBuildDoneTitle: "Compilación completada",
+    acnhBuildDoneRuntimeUpdate: "Compilación actualizada",
+    acnhBuildDoneMeta: (files, size, elapsed) =>
+      `${files} arch. · ${size} · ${elapsed}`,
+    acnhBuildErrorTitle: "Error de compilación",
+    acnhBuildCancelledTitle: "Compilación cancelada",
+    acnhBuildAgainBtn: "Compilar de nuevo",
+    acnhToastBuildCancelled: "Compilación cancelada",
+    acnhToastBuildDone: "Compilación completada",
+    acnhToastBuildFailed: "Error al compilar",
+    acnhToastPickFailed: (err) => `Error al abrir selector: ${err}`,
   },
 
   ja: {
-    brandSub: "Wii U ダウンロード",
     browserPreview: "Webプレビュー",
     switchToDark: "ダークテーマに切替",
     switchToLight: "ライトテーマに切替",
     toggleThemeAria: "テーマ切替",
     languageAria: "表示言語",
 
-    libraryEyebrow: "Nintendo Wii U",
     libraryHeading: "ポートライブラリ",
     filterAria: "カタログフィルター",
     filterAll: "すべて",
@@ -1481,40 +1867,20 @@ export const TRANSLATIONS: Record<Locale, LauncherStrings> = {
     catalogRefreshFailed: "カタログを更新できませんでした。保存済みのバージョンを表示しています。",
     noSearchResults: (q) => `「${q}」に一致する項目はありません`,
 
-    copyTitleIdHint: "クリックして Title ID をコピー",
-    packageFormatAria: "パッケージ形式",
-    formatWuhb: ".wuhb (Aroma)",
-    formatWup: "WUP GX2 (.zip)",
-    wupOnlyCfwNote: "WUP専用 · sigpatches対応CFWが必要",
-    wipNoFiles: "開発中 · 配布ファイル準備中",
-    inQueue: "キュー済み",
-    downloaded: "ダウンロード済み",
-    addToQueue: "キューに追加",
-    installNow: "ダウンロード",
-    installNowHint: "このパッケージを今すぐダウンロード",
-
     targetPanelTitle: "保存先",
     refreshDrives: "更新",
     refreshDrivesHint: "接続中のSDカード一覧を更新",
     tabSdAuto: "SDカード",
     tabFolder: "保存先を指定",
     folderTitle: "保存先フォルダーを選択",
-    decryptOption: "内容を復号する",
-    folderExplain: ".wuhb はここに保存し、WUP はゲーム別に展開します。",
-    decryptExplain: "WUP 形式を選択し、ゲームごとに別のフォルダーに保存します。",
     emptyDrivesSubTauri: "Wii U の SD カード（FAT32）を挿入するか、保存先を指定してください。",
-    downloadAndDecrypt: "ダウンロードして復号",
-    phaseDecrypting: "WUPを復号・検証中",
-    decryptComplete: "内容を復号しました。",
-    decryptWupOnly: "復号できるのは WUP パッケージのみです。",
     emptyDrivesTitleTauri: "SDカードが見つかりません",
     emptyDrivesTitleBrowser: "SD書き込みはデスクトップ版で利用可能",
     emptyDrivesSubBrowser:
-      "ブラウザ版では形式の選択とキューの作成を確認できます。",
+      "ブラウザ版ではポート一覧と対応状況を確認できます。",
     wiiuSdBadge: "Wii U SD",
     freeLabel: (free) => `空き ${free}`,
     ofTotalLabel: (total) => `/ ${total}`,
-    installGamePlaceholder: "install/<ゲーム>/",
     openSd: "SDを開く",
     ejectSd: "SDを取り出す",
     ejectSdHint: "SDカードを安全に取り外す",
@@ -1524,34 +1890,12 @@ export const TRANSLATIONS: Record<Locale, LauncherStrings> = {
     openInFileManager: "ファイルマネージャーで開く",
     folderNotSelected: "フォルダが未選択です",
 
-    queuePanelTitle: "キュー",
-    clearQueue: "クリア",
-    emptyQueuePrefix: "ライブラリからパッケージを選び、",
-    emptyQueueAction: "「キューに追加」を押してください",
-    removeFromQueueAria: (title) => `${title} をキューから削除`,
-    totalSize: "合計サイズ",
-    insufficientSpaceAlert:
-      "選択したSDカードの空き容量が不足しています。",
-    tightSpaceAlert:
-      "空き容量がわずかです：WUPの展開には少し余裕が必要です。",
-
-    phaseConnecting: "ダウンロード準備中…",
-    phaseDownloadingStreams: (n) => `ダウンロード中 · ${n}並列`,
-    phaseDownloadingSingle: "ダウンロード中",
-    phaseExtracting: "WUP を展開中",
-    phaseCopying: ".wuhb をコピー中",
-    phaseVerifying: "整合性を確認中",
     phaseDone: "完了",
     phaseCancelled: "キャンセル",
     phaseError: "ダウンロード失敗",
     phaseProcessing: "処理中…",
-    filesProgress: (cur, tot) => `${cur}/${tot} 件`,
-    statusDone: "完了",
     openFolder: "フォルダを開く",
     safeEjectSd: "SDを安全に取り出す",
-    cancelInstall: "ダウンロードを中止",
-    installToSd: "SD カードにダウンロード",
-    installToFolder: "フォルダーにダウンロード",
 
     backToLauncherPage: "ランチャーページへ戻る",
     supportLabel: "プロジェクトを支援",
@@ -1567,20 +1911,11 @@ export const TRANSLATIONS: Record<Locale, LauncherStrings> = {
     toastFinishBeforeEject: "先にダウンロードを完了または中止してください",
     toastEjected: (name) => `「${name}」を安全に取り外しました`,
     toastEjectFailed: (err) => `SDの取り外しに失敗しました: ${err}`,
-    toastInstallDesktopOnly: "ダウンロードにはデスクトップアプリが必要です",
     toastSelectTargetFirst: "先にSDカードまたは保存先フォルダを選択してください",
     toastInsufficientSpace: "選択したSDカードの空き容量が不足しています",
-    toastAddedBrowserOnly:
-      "キューに追加しました。実際のダウンロードとSD書き込みはデスクトップ版で行えます。",
-    toastAddedSelectTarget:
-      "キューに追加しました — SDカードまたはフォルダを選択してください",
     toastExternalLinkFailed: "ブラウザでリンクを開けませんでした",
-    toastInstallCancelled: "ダウンロードを中止しました",
-    toastInstallError: "パッケージのダウンロードに失敗しました",
     closeNotificationAria: "通知を閉じる",
 
-    modalTitle: "ダウンロード完了",
-    modalSummary: (count) => `${count} 件のパッケージをダウンロードしました。`,
     modalSupportText:
       "本プロジェクトは個人で開発・運営しています。コーヒー代・サーバー代の支援:",
     modalClose: "閉じる",
@@ -1591,12 +1926,6 @@ export const TRANSLATIONS: Record<Locale, LauncherStrings> = {
     hourShort: "時間",
     minShort: "分",
 
-    modeCatalog: "ライブラリ",
-    modeByoa: "作成",
-    byoaEyebrow: "",
-    byoaHeading: "コピーからインストール",
-    byoaSubtitle:
-      "お手持ちのゲームデータをドラッグ＆ドロップまたは選択すると、Wii U 用パッケージを作成します。",
     byoaDropTitle: "ゲームのファイルまたはフォルダをここにドロップ",
     byoaDropSub: "フォルダ、.zip、.wua、WUP、.pck、.exe、.app、.wuhb",
     byoaPickFile: "ファイルを選択…",
@@ -1621,17 +1950,25 @@ export const TRANSLATIONS: Record<Locale, LauncherStrings> = {
     byoaPatchPackLabel: "パッチパック (.ppack・任意)",
     byoaPickPatchPack: ".ppack を選択…",
     byoaCommonKeyLabel: "Wii U Common Key（32桁HEX）または keys.txt / otp.bin",
+    byoaCommonKeyShort: "Wii U キー",
     byoaCommonKeyPlaceholder: "32桁のHEXキー（任意）",
     byoaPickKeysFile: "keys.txt / otp.bin を選択",
+    byoaChangeKey: "変更",
+    gameSummaries: {
+      "minecraft-wiiu":
+        "2画面独立表示（TV 1080p CAS + GamePad 480p）、スケーリング済みタッチUI、Core 2 分離 AX オーディオ。",
+      "buckshot-roulette":
+        "ネイティブ C++20/WUT ランタイム、GX2 シェーダー 28 本、720p→1080p AMD CAS、AX IMA-ADPCM 音声、ローカル 1v1、VPAD/WPAD 振動、Wii リモコンスピーカー対応。",
+      "slime-rancher":
+        "100% Full-AOT（50,736 メソッド）、GX2 シェーダー 4,184 本、WPVS オクルージョン、ハードウェア GCADPCM 音声、OnscreenTV-CAS、GamePad 854×480 ライブマップ。",
+      "animal-crossing-nh":
+        "お持ちの Nintendo Switch v1.0.0 コピーから、Wii U 用のインストール形式または展開済みパッケージを PC 上でローカル生成します。",
+    },
     byoaReinspect: "再確認",
     byoaBuildToSd: "SD に保存",
     byoaBuildToFolder: "フォルダに保存",
     byoaCancelBuild: "中止",
-    byoaSelectTargetHint: "右側で保存先のSDカードまたはフォルダを選択してください。",
     byoaDesktopOnly: "デスクトップ版 Parhelio Launcher で利用できます。",
-    byoaSupportedGames: "対応タイトル",
-    byoaBadgeReady: "利用可能",
-    byoaBadgeBlocked: "SDK制限あり",
     byoaBlockersHeading: "制限の理由:",
     byoaPhaseInspecting: "ファイルを確認中…",
     byoaPhaseDownloadingPatch: "パッチを取得中…",
@@ -1651,10 +1988,7 @@ export const TRANSLATIONS: Record<Locale, LauncherStrings> = {
     cardInspectCopy: "詳細",
     cardComingSoon: "近日公開",
     cardBuildingBtn: () => "開く",
-    cardBuiltBadge: "完了",
-    cardInstalledBadge: "保存済み",
     activityPanelTitle: "進行状況",
-    activityEmpty: "",
     activityOpenProgress: "開く",
     activityCancel: "中止",
     activityClearHistory: "履歴を消去",
@@ -1690,16 +2024,137 @@ export const TRANSLATIONS: Record<Locale, LauncherStrings> = {
         versions: "v1.2.2（Steam depot 433342）が必要。GOG .exe の確認にも対応",
         formats: "ゲームフォルダ、SlimeRancher_Data、.zip、GOG .exe",
         notes:
-          "コピーの検証に対応しています。Wii U 用パッケージの自動生成は Unity 5.6.5p4 Wii U ランタイムの制限により現在保留中です。",
+          "コピーの検証に対応しています。ランチャーでの作成機能は開発中です。",
       },
       "animal-crossing-nh": {
         requiredCopy: "Nintendo Switch 版 あつまれ どうぶつの森",
         versions: "Switch v1.0.0",
-        formats: "準備中",
+        formats: ".xci、.nsp、.nsz、.xcz、.nca、.zip、.7z、フォルダ",
         notes:
-          "お手元のコピーからの作成機能は準備中で、対応完了後に自動で有効になります。",
+          "Switch v1.0.0 のコピーから Wii U 用の WUP パッケージまたはフォルダを作成します。",
       },
     },
+
+    acnhBuilderPill: "v1.0.0 からビルド",
+    acnhAcceptedFormatsHint: "XCI · NSP · NSZ · XCZ · NCA · ZIP · 7Z · フォルダ",
+    acnhOpenBuilderBtn: "ビルド",
+    acnhStandaloneTitle: "ACNH Wii U Builder",
+    acnhStandaloneSub: "Wii U ビルダー",
+    acnhStandaloneIntro:
+      "お手持ちの Switch v1.0.0 コピーから Wii U パッケージをローカルでビルドします。",
+    acnhModalTitle: "Animal Crossing: New Horizons",
+    acnhModalSubtitle: "Switch v1.0.0 コピーからのローカルビルド",
+    acnhCloseBuilderAria: "閉じる",
+    acnhCloseWarningActive:
+      "ビルドを実行中です。先にキャンセルするか完了をお待ちください。",
+
+    acnhFastCardTitle: "高速アップデート（約10秒）",
+    acnhFastCardSub:
+      "ゲームファイルはキャッシュ済みです — コピーを再選択せずに更新できます。",
+    acnhFastUseCacheBtn: "キャッシュを使う",
+    acnhFastUsingCacheBadge: "キャッシュ使用",
+    acnhFastSwitchToCopyBtn: "コピーを選ぶ",
+    acnhFastUpdateBtn: "高速更新",
+    acnhCacheStatusMeta: (size) => `キャッシュ: ${size}`,
+    acnhClearCacheBtn: "キャッシュ削除",
+    acnhClearCacheDone: "キャッシュを削除しました",
+    acnhClearCacheFailed: (err) => `キャッシュ削除に失敗しました: ${err}`,
+
+    acnhStep1Title: "ゲームコピー",
+    acnhDropTitle: "ファイルまたはフォルダをここにドロップ",
+    acnhDropTitleActive: "ドロップして確認",
+    acnhDropFormats: ".xci · .nsp · .nsz · .xcz · .nca · .zip · .7z",
+    acnhPickFileBtn: "ファイルを選択",
+    acnhPickFolderBtn: "フォルダを選択",
+    acnhPickFileDialogTitle: "Switch v1.0.0 ファイルを選択",
+    acnhPickFolderDialogTitle: "Switch v1.0.0 フォルダを選択",
+    acnhChangeSourceBtn: "変更",
+    acnhInspectingSource: "ファイルを確認中…",
+    acnhSourceValidBadge: "v1.0.0 確認済み",
+    acnhSourceInvalidBadge: "非対応バージョン",
+    acnhSourceNeedsKeysBadge: "prod.keys が必要",
+    acnhEstimatedSizeLabel: (size) => `約${size}`,
+    acnhFormatLabel: (fmt) => fmt,
+    acnhInspectError: (err) => `検証エラー: ${err}`,
+    acnhDesktopOnlyNotice:
+      "ローカルビルドとファイル選択はデスクトップ版で利用できます。",
+
+    acnhProdKeysTitle: "Switch キー (prod.keys)",
+    acnhProdKeysAutoDetected: "自動検出",
+    acnhProdKeysMissingHint:
+      "ローカルでコピーを読み込むため prod.keys を選択してください。",
+    acnhProdKeysBrowseBtn: "prod.keys を選択…",
+    acnhProdKeysDialogTitle: "prod.keys を選択",
+    acnhProdKeysPlaceholder: "prod.keys 未選択",
+
+    acnhStep2Title: "保存先",
+    acnhStep2LockedBtn: "保存先を選択",
+    acnhStep2LockedHint: "先にゲームコピーを選択してください",
+    acnhTargetTabSd: "SDカード",
+    acnhTargetTabFolder: "フォルダ",
+    acnhUnpackedOption: "フォルダ",
+    acnhTargetSdHint: (folder) => `sd:/install/${folder}/ に保存します`,
+    acnhTargetFolderHint: (folder) =>
+      `インストール用パッケージを ${folder}/ に保存します`,
+    acnhTargetUnpackedHint:
+      "code/・content/・meta/ を直接保存 — Wii U キーは不要です。",
+    acnhPackageWupLabel: "インストール用パッケージ",
+    acnhPackageUnpackedLabel: "フォルダ",
+    acnhOtpTitle: "Wii U キー",
+    acnhOtpHint:
+      "otp.bin を選ぶか 32桁の hex キーを入力（ローカルのみ使用）。",
+    acnhOtpAutoFound: "検出された otp.bin:",
+    acnhOtpBrowseBtn: "otp.bin を選択…",
+    acnhOtpDialogTitle: "otp.bin を選択",
+    acnhOtpModeFile: "otp.bin ファイル",
+    acnhOtpModeHex: "キー (32 hex)",
+    acnhOtpFilePlaceholder: "otp.bin 未選択",
+    acnhOtpHexPlaceholder: "32文字の hex",
+    acnhOtpShowKeyAria: "キーを表示",
+    acnhOtpHideKeyAria: "キーを隠す",
+    acnhOtpInvalidHex: "ちょうど32文字の hex（0–9, A–F）を入力してください",
+    acnhOtpReady: "キー設定済み",
+    acnhOtpEditBtn: "変更",
+    acnhInsufficientSdSpace: (need, free) =>
+      `SDの空き容量不足（必要: 約${need} / 空き: ${free}）。`,
+
+    acnhStep3Title: "ビルド",
+    acnhStep3LockedHint: "先にコピーと保存先を選択",
+    acnhStartBuildBtn: "ビルド",
+    acnhStartBuildUnpackedBtn: "フォルダにビルド",
+    acnhCancelBuildBtn: "中止",
+    acnhCancellingBtn: "中止中…",
+    acnhBuildRunningNote: "初回ビルドは約10〜20分かかります。",
+    acnhFastRunningNote: "キャッシュ更新は約10秒です。",
+    acnhElapsedLabel: "経過",
+    acnhStageInspecting: "ファイルを確認中",
+    acnhStageDownloadingKit: "ツールを取得中",
+    acnhStageExtractingSwitch: "ゲームを展開中",
+    acnhStageLiftingCode: "コードを準備中",
+    acnhStageCompilingRpls: "コードをコンパイル中",
+    acnhStageCompilingShaders: "シェーダーをコンパイル中",
+    acnhStageConvertingRomfs: "リソースを変換中",
+    acnhStageStagingTitle: "ファイル構成を作成中",
+    acnhStagePackingWup: "パッケージを作成中",
+    acnhStageVerifyingWup: "整合性を検証中",
+    acnhStageCopyingSd: "SDカードへコピー中",
+    acnhStageCopyingFiles: "ファイルをコピー中",
+    acnhStageDone: "ビルド完了",
+    acnhStageCancelled: "ビルド中止",
+    acnhStageError: "ビルド失敗",
+    acnhStageUnknown: "ビルド中…",
+
+    acnhBuildDoneTitle: "ビルド完了",
+    acnhBuildDoneRuntimeUpdate: "ビルドを更新しました",
+    acnhBuildDoneMeta: (files, size, elapsed) =>
+      `${files} 件 · ${size} · ${elapsed}`,
+    acnhBuildErrorTitle: "ビルドに失敗しました",
+    acnhBuildCancelledTitle: "ビルドを中止しました",
+    acnhBuildAgainBtn: "もう一度ビルド",
+    acnhToastBuildCancelled: "ビルドを中止しました",
+    acnhToastBuildDone: "ビルドが完了しました",
+    acnhToastBuildFailed: "ビルドに失敗しました",
+    acnhToastPickFailed: (err) => `選択に失敗しました: ${err}`,
   },
 };
 

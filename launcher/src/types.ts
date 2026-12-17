@@ -1,9 +1,5 @@
 import type { SupportLink } from "../../shared/SupportLinks";
 
-export type PackageFormat = 'wuhb' | 'wup';
-
-export type GameStatus = 'ready' | 'playable' | 'wip';
-
 export type TargetMode = 'sd_auto' | 'folder' | 'decrypt';
 
 export type ThemeMode = 'light' | 'dark';
@@ -18,7 +14,7 @@ export interface MirrorDef {
 
 export interface GamePackage {
   id: string;
-  format: PackageFormat;
+  format: 'wuhb' | 'wup';
   label: string;
   fileName: string;
   sizeBytes: number;
@@ -28,6 +24,18 @@ export interface GamePackage {
   installHint: string;
 }
 
+export interface GameBuilderConfig {
+  engine: string;
+  titleId: string;
+  wupFolderName: string;
+  runtimeVersion: string;
+  expectedMainSha256: string;
+  expectedSdkSha256: string;
+  kitManifestFileName: string;
+  requiredFreeBytes: number;
+  acceptedInputs: string[];
+}
+
 export interface GameEntry {
   id: string;
   slug: string;
@@ -35,12 +43,13 @@ export interface GameEntry {
   subtitle: string;
   version: string;
   titleId: string;
-  status: GameStatus;
+  status: 'ready' | 'playable' | 'wip';
   statusLabel: string;
   accentHex: string;
   coverUrl: string;
   summary: string;
   packages: GamePackage[];
+  builder?: GameBuilderConfig | null;
 }
 
 export interface Catalog {
@@ -62,70 +71,6 @@ export interface DriveInfo {
   hasWiiuApps: boolean;
   hasInstallDir: boolean;
   isLikelyWiiuSd: boolean;
-}
-
-export interface InstallRequest {
-  gameId: string;
-  gameTitle: string;
-  titleId: string;
-  packageId: string;
-  format: PackageFormat;
-  fileName: string;
-  sizeBytes: number;
-  wupFolderName?: string | null;
-  targetMode: TargetMode;
-  targetPath: string;
-}
-
-export interface InstallResult {
-  packageId: string;
-  destinationPath: string;
-  mirrorId: string;
-  mirrorName: string;
-  bytesWritten: number;
-  filesExtracted: number;
-  elapsedSeconds: number;
-}
-
-export type InstallPhase =
-  | 'connecting'
-  | 'downloading'
-  | 'decrypting'
-  | 'extracting'
-  | 'copying'
-  | 'verifying'
-  | 'done'
-  | 'cancelled'
-  | 'error'
-  | string;
-
-export interface InstallProgress {
-  packageId: string;
-  phase: InstallPhase;
-  mirrorId: string;
-  mirrorName: string;
-  downloadedBytes: number;
-  totalBytes: number;
-  speedBytesPerSec: number;
-  etaSeconds: number | null;
-  activeStreams: number;
-  extractCurrent: number;
-  extractTotal: number;
-  currentFile: string;
-  destinationPath: string;
-  message: string;
-}
-
-export interface QueueItem {
-  gameId: string;
-  gameTitle: string;
-  titleId: string;
-  gameAccent: string;
-  pkg: GamePackage;
-  originalPackages?: GamePackage[];
-  state: 'queued' | 'installing' | 'done' | 'error' | 'cancelled';
-  destinationPath?: string;
-  errorMessage?: string;
 }
 
 export function isTauriRuntime(): boolean {
@@ -286,4 +231,70 @@ export interface ByoaHistoryItem {
   summary?: string;
   errorMessage?: string;
   finishedAt: number;
+}
+
+// =============================================================================
+// ACNH Switch -> Wii U Builder Types
+// =============================================================================
+
+export interface SwitchSourceInspection {
+  sourcePath: string;
+  detectedFormat: string;
+  needsProdKeys: boolean;
+  detectedProdKeysPath: string | null;
+  isValidV100: boolean;
+  hasControlIcon: boolean;
+  mainSha256: string | null;
+  sdkSha256: string | null;
+  estimatedRomfsBytes: number;
+  message: string;
+  verificationDeferred?: boolean;
+}
+
+export interface AcnhBuildRequest {
+  sourcePath: string;
+  prodKeysPath: string | null;
+  otpOrCommonKey: string | null;
+  targetMode: TargetMode;
+  targetPath: string;
+  wupFolderName: string | null;
+  runtimeOnlyUpdate: boolean;
+  localKitDir: string | null;
+  jobs: number | null;
+  kitManifestFile: string | null;
+}
+
+export interface AcnhBuildProgress {
+  stage: string;
+  percent: number;
+  stageCurrent: number;
+  stageTotal: number;
+  speedBytesPerSec: number;
+  detail: string;
+  elapsedSeconds: number;
+  destinationPath: string;
+}
+
+export interface AcnhBuildResult {
+  destinationPath: string;
+  targetMode: string;
+  runtimeVersion: string;
+  wasRuntimeOnlyUpdate: boolean;
+  bytesWritten: number;
+  filesWritten: number;
+  elapsedSeconds: number;
+  tmdSha256: string | null;
+}
+
+export interface AcnhCacheStatus {
+  workspaceDir: string;
+  hasKit: boolean;
+  kitVersion: string | null;
+  runtimeVersion: string | null;
+  hasCachedGameBuild: boolean;
+  cachedRplsCount: number;
+  hasCachedShaders: boolean;
+  hasCachedRomfs: boolean;
+  canFastUpdateRuntime: boolean;
+  workspaceBytes: number;
 }

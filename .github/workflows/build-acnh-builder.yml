@@ -1,0 +1,250 @@
+name: Build ACNH Wii U Builder (GUI + CLI)
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "launcher/**"
+      - "shared/**"
+      - "public/launcher-catalog.json"
+      - ".github/workflows/build-acnh-builder.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-acnh-builder-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build GUI & CLI (${{ matrix.os_label }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            os_label: macOS Apple Silicon
+            target: aarch64-apple-darwin
+            bundle: app
+            gui_artifact_name: ACNH-WiiU-Builder-1.4.0-macos-arm64.dmg
+            cli_artifact_name: acnh-wiiu-builder-1.4.0-macos-arm64
+            cli_bin_name: acnh-wiiu-builder
+          - os: windows-latest
+            os_label: Windows x64
+            target: x86_64-pc-windows-msvc
+            bundle: nsis
+            gui_artifact_name: ACNH-WiiU-Builder-1.4.0-windows-x64.exe
+            cli_artifact_name: acnh-wiiu-builder-1.4.0-windows-x64.exe
+            cli_bin_name: acnh-wiiu-builder.exe
+          - os: ubuntu-22.04
+            os_label: Linux x64
+            target: x86_64-unknown-linux-gnu
+            bundle: appimage
+            gui_artifact_name: ACNH-WiiU-Builder-1.4.0-linux-x64.AppImage
+            cli_artifact_name: acnh-wiiu-builder-1.4.0-linux-x64
+            cli_bin_name: acnh-wiiu-builder
+
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: launcher/package-lock.json
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - name: Cache Rust build artifacts
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: launcher/src-tauri -> target
+
+      - name: Install Linux Tauri system dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev \
+            libgtk-3-dev \
+            libayatana-appindicator3-dev \
+            librsvg2-dev \
+            libxdo-dev \
+            patchelf \
+            squashfs-tools \
+            libssl-dev \
+            pkg-config \
+            file \
+            xdg-utils
+
+      - name: Install root and launcher npm dependencies
+        run: npm ci && npm --prefix launcher ci
+
+      - name: Build standalone ACNH Wii U Builder GUI (${{ matrix.target }})
+        working-directory: launcher
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: "1"
+          NO_STRIP: "true"
+        run: npm run tauri build -- --config src-tauri/tauri.acnh.conf.json --target ${{ matrix.target }} --bundles ${{ matrix.bundle }}
+
+      - name: Build standalone headless CLI (${{ matrix.target }})
+        working-directory: launcher/src-tauri
+        run: cargo build --release --no-default-features --features cli-bins --bin acnh-wiiu-builder --target ${{ matrix.target }}
+
+      - name: Normalize release artifacts & checksums (macOS / Linux)
+        if: runner.os != 'Windows'
+        shell: bash
+        working-directory: launcher
+        run: |
+          set -euo pipefail
+          mkdir -p dist-release
+          BUNDLE_DIR="src-tauri/target/${{ matrix.target }}/release/bundle"
+
+          # 1. Standalone single-game GUI app
+          if [[ "${{ matrix.bundle }}" == "app" ]]; then
+            APP_BUNDLE="$(find "$BUNDLE_DIR/macos" -maxdepth 1 -type d -name '*.app' | head -n 1)"
+            if [[ -z "${APP_BUNDLE:-}" || ! -d "$APP_BUNDLE" ]]; then
+              echo "ERROR: Expected .app bundle not found in $BUNDLE_DIR/macos" >&2
+              exit 1
+            fi
+            BUNDLE_ID="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP_BUNDLE/Contents/Info.plist" 2>/dev/null || echo 'ru.parhelio.acnh-builder')"
+            # Replace linker-only signature with a valid deep ad-hoc bundle signature (binds Info.plist & CodeResources)
+            xattr -cr "$APP_BUNDLE"
+            codesign --force --deep --sign - --identifier "$BUNDLE_ID" "$APP_BUNDLE"
+            codesign --verify --deep --strict --verbose=2 "$APP_BUNDLE"
+
+            DMG_STAGE="$(mktemp -d)"
+            cp -R "$APP_BUNDLE" "$DMG_STAGE/"
+            ln -s /Applications "$DMG_STAGE/Applications"
+            hdiutil create -volname "ACNH Wii U Builder" -srcfolder "$DMG_STAGE" -ov -format UDZO "dist-release/${{ matrix.gui_artifact_name }}"
+            rm -rf "$DMG_STAGE"
+          else
+            BIN_FILE="src-tauri/target/${{ matrix.target }}/release/parhelio-launcher"
+            if [[ -f "$BIN_FILE" ]]; then
+              echo "GLIBC symbols required by $BIN_FILE:"
+              objdump -T "$BIN_FILE" | grep -oE 'GLIBC_[0-9]+\.[0-9]+' | sort -Vu | tail -n 10 || true
+            fi
+            SRC_FILE="$(find "$BUNDLE_DIR/appimage" -maxdepth 1 -type f -name '*.AppImage' | head -n 1)"
+            if [[ -z "${SRC_FILE:-}" || ! -f "$SRC_FILE" ]]; then
+              echo "ERROR: Expected AppImage bundle not found in $BUNDLE_DIR" >&2
+              find "$BUNDLE_DIR" -maxdepth 3 -ls || true
+              exit 1
+            fi
+            cp "$SRC_FILE" "dist-release/${{ matrix.gui_artifact_name }}"
+            chmod +x "dist-release/${{ matrix.gui_artifact_name }}"
+          fi
+
+          # 2. Standalone headless CLI binary
+          CLI_SRC="src-tauri/target/${{ matrix.target }}/release/${{ matrix.cli_bin_name }}"
+          if [[ ! -f "$CLI_SRC" ]]; then
+            echo "ERROR: Expected CLI binary not found at $CLI_SRC" >&2
+            exit 1
+          fi
+          if [[ "${{ runner.os }}" == "Linux" ]]; then
+            echo "GLIBC symbols required by $CLI_SRC:"
+            objdump -T "$CLI_SRC" | grep -oE 'GLIBC_[0-9]+\.[0-9]+' | sort -Vu | tail -n 10 || true
+          fi
+          cp "$CLI_SRC" "dist-release/${{ matrix.cli_artifact_name }}"
+          chmod +x "dist-release/${{ matrix.cli_artifact_name }}"
+          if [[ "${{ runner.os }}" == "macOS" ]]; then
+            xattr -cr "dist-release/${{ matrix.cli_artifact_name }}"
+            codesign --force --sign - --identifier "ru.parhelio.acnh-builder.cli" "dist-release/${{ matrix.cli_artifact_name }}"
+            codesign --verify --strict --verbose=2 "dist-release/${{ matrix.cli_artifact_name }}"
+          fi
+
+          # 3. SHA-256 checksums for every artifact
+          (
+            cd dist-release
+            shasum -a 256 "${{ matrix.gui_artifact_name }}" > "${{ matrix.gui_artifact_name }}.sha256"
+            shasum -a 256 "${{ matrix.cli_artifact_name }}" > "${{ matrix.cli_artifact_name }}.sha256"
+          )
+          ls -lh dist-release
+
+      - name: Normalize release artifacts & checksums (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        working-directory: launcher
+        run: |
+          $ErrorActionPreference = "Stop"
+          New-Item -ItemType Directory -Force -Path "dist-release" | Out-Null
+
+          # 1. Standalone single-game GUI NSIS installer
+          $bundleDir = "src-tauri/target/${{ matrix.target }}/release/bundle/nsis"
+          $guiSrc = Get-ChildItem -Path $bundleDir -Filter "*.exe" | Select-Object -First 1
+          if (-not $guiSrc) {
+            Write-Error "Expected NSIS installer .exe not found in $bundleDir"
+            exit 1
+          }
+          $guiDst = "dist-release/${{ matrix.gui_artifact_name }}"
+          Copy-Item -Path $guiSrc.FullName -Destination $guiDst -Force
+          $guiHash = (Get-FileHash -Path $guiDst -Algorithm SHA256).Hash.ToLower()
+          "$guiHash  ${{ matrix.gui_artifact_name }}" | Out-File -FilePath "$guiDst.sha256" -Encoding ascii
+
+          # 2. Standalone headless CLI binary
+          $cliSrc = "src-tauri/target/${{ matrix.target }}/release/${{ matrix.cli_bin_name }}"
+          if (-not (Test-Path -Path $cliSrc -PathType Leaf)) {
+            Write-Error "Expected CLI binary not found at $cliSrc"
+            exit 1
+          }
+          $cliDst = "dist-release/${{ matrix.cli_artifact_name }}"
+          Copy-Item -Path $cliSrc -Destination $cliDst -Force
+          $cliHash = (Get-FileHash -Path $cliDst -Algorithm SHA256).Hash.ToLower()
+          "$cliHash  ${{ matrix.cli_artifact_name }}" | Out-File -FilePath "$cliDst.sha256" -Encoding ascii
+
+          Get-ChildItem -Path "dist-release"
+
+      - name: Upload GUI artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.gui_artifact_name }}
+          path: |
+            launcher/dist-release/${{ matrix.gui_artifact_name }}
+            launcher/dist-release/${{ matrix.gui_artifact_name }}.sha256
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload CLI artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.cli_artifact_name }}
+          path: |
+            launcher/dist-release/${{ matrix.cli_artifact_name }}
+            launcher/dist-release/${{ matrix.cli_artifact_name }}.sha256
+          if-no-files-found: error
+          retention-days: 30
+
+  checksums:
+    name: Aggregate SHA-256 Checksums
+    needs: build
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Download all built artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-artifacts
+
+      - name: Generate combined SHA256SUMS.txt
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist-sums
+          find release-artifacts -type f -name '*.sha256' | sort | xargs cat > dist-sums/ACNH-WiiU-Builder-1.4.0-SHA256SUMS.txt
+          cat dist-sums/ACNH-WiiU-Builder-1.4.0-SHA256SUMS.txt
+
+      - name: Upload combined checksum manifest
+        uses: actions/upload-artifact@v4
+        with:
+          name: ACNH-WiiU-Builder-1.4.0-SHA256SUMS
+          path: dist-sums/ACNH-WiiU-Builder-1.4.0-SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 30

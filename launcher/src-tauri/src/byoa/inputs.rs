@@ -74,36 +74,51 @@ pub fn parse_user_keys(opts: &OpenOptions) -> Result<UserKeys> {
     };
 
     if let Some(ref kp) = opts.keys_path {
-        if kp.is_file() {
-            let bytes = fs::read(kp)
-                .with_context(|| format!("Failed to read keys file {}", kp.display()))?;
-            if bytes.len() == 1024 && kp.extension().is_some_and(|e| e.eq_ignore_ascii_case("bin")) {
-                // Wii U console otp.bin: Wii U Common Key resides at offset 0xE0..0xF0
-                let mut key = [0u8; 16];
-                key.copy_from_slice(&bytes[0xE0..0xF0]);
-                if key != [0u8; 16] && out.wiiu_common_key.is_none() {
-                    out.wiiu_common_key = Some(key);
+        ensure!(kp.is_file(), "Keys file not found: {}", kp.display());
+        let bytes = fs::read(kp)
+            .with_context(|| format!("Failed to read keys file {}", kp.display()))?;
+        let looks_binary_otp = bytes.len() == 1024
+            && (kp
+                .extension()
+                .is_some_and(|e| e.eq_ignore_ascii_case("bin"))
+                || std::str::from_utf8(&bytes).is_err());
+        if looks_binary_otp {
+            // Wii U console otp.bin: Wii U Common Key resides at offset 0xE0..0xF0
+            let mut key = [0u8; 16];
+            key.copy_from_slice(&bytes[0xE0..0xF0]);
+            if key != [0u8; 16] && out.wiiu_common_key.is_none() {
+                out.wiiu_common_key = Some(key);
+            }
+        } else if let Ok(text) = std::str::from_utf8(&bytes) {
+            for raw_line in text.lines() {
+                let trimmed = raw_line.trim_start_matches('\u{FEFF}').trim();
+                if trimmed.is_empty() || trimmed.starts_with('#') || trimmed.starts_with("//") {
+                    continue;
                 }
-            } else if let Ok(text) = std::str::from_utf8(&bytes) {
-                for line in text.lines() {
-                    let trimmed = line.trim();
-                    if trimmed.is_empty() || trimmed.starts_with('#') || trimmed.starts_with("//") {
-                        continue;
-                    }
-                    let (hex_part, comment_part) = trimmed
-                        .split_once('#')
-                        .unwrap_or((trimmed, ""));
-                    let candidate = hex_part.trim();
-                    if candidate.len() == 32 && candidate.bytes().all(|b| b.is_ascii_hexdigit()) {
-                        if let Ok(raw) = hex::decode(candidate) {
-                            let mut key = [0u8; 16];
-                            key.copy_from_slice(&raw);
-                            let c_low = comment_part.to_ascii_lowercase();
-                            if c_low.contains("common key") && out.wiiu_common_key.is_none() {
-                                out.wiiu_common_key = Some(key);
-                            } else {
-                                out.disc_keys.push(key);
-                            }
+                let (hex_part, comment_part) = if let Some((l, r)) = trimmed.split_once('#') {
+                    (l, r)
+                } else if let Some((l, r)) = trimmed.split_once("//") {
+                    (l, r)
+                } else {
+                    (trimmed, "")
+                };
+                let candidate = hex_part
+                    .trim()
+                    .trim_start_matches("0x")
+                    .trim_start_matches("0X");
+                if candidate.len() == 32 && candidate.bytes().all(|b| b.is_ascii_hexdigit()) {
+                    if let Ok(raw) = hex::decode(candidate) {
+                        let mut key = [0u8; 16];
+                        key.copy_from_slice(&raw);
+                        let c_low = comment_part.to_ascii_lowercase();
+                        if (c_low.contains("common key")
+                            || c_low.contains("common_key")
+                            || c_low.contains("commonkey"))
+                            && out.wiiu_common_key.is_none()
+                        {
+                            out.wiiu_common_key = Some(key);
+                        } else {
+                            out.disc_keys.push(key);
                         }
                     }
                 }
@@ -114,12 +129,17 @@ pub fn parse_user_keys(opts: &OpenOptions) -> Result<UserKeys> {
     Ok(out)
 }
 
-/// Normalize a virtual relative path (`/` separators, no leading `/`, no `..`).
+/// Normalize a virtual relative path (`/` separators, no leading `/`, no `..`, no drive letters).
 pub fn normalize_rel_path(raw: &str) -> Result<String> {
     if raw.contains('\0') {
         bail!("Path contains null byte");
     }
     let normalized = raw.replace('\\', "/");
+    let check_drive = normalized.trim_start_matches('/');
+    let bytes = check_drive.as_bytes();
+    if bytes.len() >= 2 && bytes[0].is_ascii_alphabetic() && bytes[1] == b':' {
+        bail!("Drive letter path rejected: {raw}");
+    }
     let mut parts = Vec::new();
     for seg in normalized.split('/') {
         if seg.is_empty() || seg == "." {
@@ -301,11 +321,8 @@ pub fn detect_input_kind(path: &Path) -> InputKind {
                     }
                 }
             }
-            if len >= 12 && f.seek(SeekFrom::End(-4)).is_ok() {
-                let mut tail4 = [0u8; 4];
-                if f.read_exact(&mut tail4).is_ok() && &tail4 == b"GDPC" {
-                    return InputKind::GodotPck;
-                }
+            if find_embedded_godot_pck_offset(&mut f, len).is_some() {
+                return InputKind::GodotPck;
             }
             if len == 25_025_314_816 || ext == "wud" {
                 return InputKind::Wud;
@@ -331,6 +348,179 @@ pub fn detect_input_kind(path: &Path) -> InputKind {
         "exe" => InputKind::WindowsExe,
         _ => InputKind::SingleFile,
     }
+}
+
+fn looks_like_mz(path: &Path) -> bool {
+    let mut head = [0u8; 2];
+    File::open(path)
+        .and_then(|mut f| f.read_exact(&mut head))
+        .is_ok()
+        && &head == b"MZ"
+}
+
+fn find_embedded_godot_pck_offset(f: &mut File, file_len: u64) -> Option<u64> {
+    if file_len < 32 {
+        return None;
+    }
+    let mut orig_head4 = [0u8; 4];
+    if f.seek(SeekFrom::Start(0)).is_err() || f.read_exact(&mut orig_head4).is_err() {
+        return None;
+    }
+    if &orig_head4 == b"GDPC" {
+        return Some(0);
+    }
+
+    let mut probe = [0u8; 4];
+
+    // 1. Standard Godot appended trailer: [PCK][u64 LE pck_size]["GDPC"]
+    if file_len >= 44 && f.seek(SeekFrom::End(-12)).is_ok() {
+        let mut trailer = [0u8; 12];
+        if f.read_exact(&mut trailer).is_ok() && &trailer[8..12] == b"GDPC" {
+            let pck_size = u64::from_le_bytes(trailer[0..8].try_into().ok()?);
+            if let Some(pck_start) = pck_size.checked_add(12).and_then(|t| file_len.checked_sub(t)) {
+                if f.seek(SeekFrom::Start(pck_start)).is_ok()
+                    && f.read_exact(&mut probe).is_ok()
+                    && &probe == b"GDPC"
+                {
+                    return Some(pck_start);
+                }
+            }
+        }
+    }
+
+    // 2. Windows PE section named "pck" or ".pck"
+    if &orig_head4[..2] == b"MZ" && file_len >= 0x40 && f.seek(SeekFrom::Start(0x3C)).is_ok() {
+        let mut pe_off_b = [0u8; 4];
+        if f.read_exact(&mut pe_off_b).is_ok() {
+            let pe_off = u32::from_le_bytes(pe_off_b) as u64;
+            if pe_off.checked_add(24).is_some_and(|e| e <= file_len)
+                && f.seek(SeekFrom::Start(pe_off)).is_ok()
+            {
+                let mut coff = [0u8; 24];
+                if f.read_exact(&mut coff).is_ok() && &coff[0..4] == b"PE\0\0" {
+                    let num_sections = u16::from_le_bytes([coff[6], coff[7]]) as usize;
+                    let opt_sz = u16::from_le_bytes([coff[20], coff[21]]) as u64;
+                    let sec_table = pe_off + 24 + opt_sz;
+                    for i in 0..num_sections.min(96) {
+                        let s_off = sec_table + (i as u64) * 40;
+                        if s_off + 40 > file_len || f.seek(SeekFrom::Start(s_off)).is_err() {
+                            break;
+                        }
+                        let mut sh = [0u8; 40];
+                        if f.read_exact(&mut sh).is_err() {
+                            break;
+                        }
+                        let name = &sh[0..8];
+                        let trimmed = name
+                            .split(|&b| b == 0)
+                            .next()
+                            .unwrap_or(&[]);
+                        if trimmed == b"pck" || trimmed == b".pck" {
+                            let raw_sz = u32::from_le_bytes(sh[16..20].try_into().ok()?) as u64;
+                            let raw_ptr = u32::from_le_bytes(sh[20..24].try_into().ok()?) as u64;
+                            if raw_ptr > 0
+                                && raw_sz >= 32
+                                && raw_ptr.checked_add(raw_sz).is_some_and(|e| e <= file_len)
+                                && f.seek(SeekFrom::Start(raw_ptr)).is_ok()
+                                && f.read_exact(&mut probe).is_ok()
+                                && &probe == b"GDPC"
+                            {
+                                return Some(raw_ptr);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // 3. Linux ELF section named "pck" or ".pck" (ELF32 / ELF64 little-endian)
+    if &orig_head4 == b"\x7fELF" && file_len >= 64 && f.seek(SeekFrom::Start(0)).is_ok() {
+        let mut eh = [0u8; 64];
+        if f.read_exact(&mut eh).is_ok() && eh[5] == 1 {
+            let is_64 = eh[4] == 2;
+            let (shoff, shentsize, shnum, shstrndx) = if is_64 {
+                (
+                    u64::from_le_bytes(eh[40..48].try_into().ok()?),
+                    u16::from_le_bytes([eh[58], eh[59]]) as u64,
+                    u16::from_le_bytes([eh[60], eh[61]]) as usize,
+                    u16::from_le_bytes([eh[62], eh[63]]) as usize,
+                )
+            } else if eh[4] == 1 {
+                (
+                    u32::from_le_bytes(eh[32..36].try_into().ok()?) as u64,
+                    u16::from_le_bytes([eh[46], eh[47]]) as u64,
+                    u16::from_le_bytes([eh[48], eh[49]]) as usize,
+                    u16::from_le_bytes([eh[50], eh[51]]) as usize,
+                )
+            } else {
+                return None;
+            };
+            let expected_shent = if is_64 { 64 } else { 40 };
+            if shentsize == expected_shent
+                && shoff > 0
+                && shnum > 0
+                && shnum <= 512
+                && shstrndx < shnum
+                && shoff
+                    .checked_add((shnum as u64) * shentsize)
+                    .is_some_and(|e| e <= file_len)
+            {
+                let mut table = vec![0u8; shnum * (shentsize as usize)];
+                if f.seek(SeekFrom::Start(shoff)).is_ok() && f.read_exact(&mut table).is_ok() {
+                    let read_sh_pair = |idx: usize| -> (u64, u64) {
+                        let b = &table[idx * (shentsize as usize)..(idx + 1) * (shentsize as usize)];
+                        if is_64 {
+                            (
+                                u64::from_le_bytes(b[24..32].try_into().unwrap()),
+                                u64::from_le_bytes(b[32..40].try_into().unwrap()),
+                            )
+                        } else {
+                            (
+                                u32::from_le_bytes(b[16..20].try_into().unwrap()) as u64,
+                                u32::from_le_bytes(b[20..24].try_into().unwrap()) as u64,
+                            )
+                        }
+                    };
+                    let (str_off, str_sz) = read_sh_pair(shstrndx);
+                    if str_sz > 0
+                        && str_sz <= 1024 * 1024
+                        && str_off.checked_add(str_sz).is_some_and(|e| e <= file_len)
+                        && f.seek(SeekFrom::Start(str_off)).is_ok()
+                    {
+                        let mut shstr = vec![0u8; str_sz as usize];
+                        if f.read_exact(&mut shstr).is_ok() {
+                            for i in 0..shnum {
+                                let b = &table
+                                    [i * (shentsize as usize)..(i + 1) * (shentsize as usize)];
+                                let name_off = u32::from_le_bytes(b[0..4].try_into().unwrap()) as usize;
+                                if let Some(tail) = shstr.get(name_off..) {
+                                    let end = tail.iter().position(|&c| c == 0).unwrap_or(tail.len());
+                                    let sname = &tail[..end];
+                                    if sname == b"pck" || sname == b".pck" {
+                                        let (sec_off, sec_sz) = read_sh_pair(i);
+                                        if sec_off > 0
+                                            && sec_sz >= 32
+                                            && sec_off
+                                                .checked_add(sec_sz)
+                                                .is_some_and(|e| e <= file_len)
+                                            && f.seek(SeekFrom::Start(sec_off)).is_ok()
+                                            && f.read_exact(&mut probe).is_ok()
+                                            && &probe == b"GDPC"
+                                        {
+                                            return Some(sec_off);
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    None
 }
 
 fn looks_like_inno_setup(path: &Path) -> bool {
@@ -364,12 +554,23 @@ pub fn open_virtual_source(path: &Path, opts: &OpenOptions) -> Result<Arc<dyn Vi
         InputKind::GodotPck => {
             match GodotPckSource::open(path) {
                 Ok(pck) => Ok(Arc::new(pck)),
-                Err(_) => Ok(Arc::new(SingleFileSource::open(path, InputKind::SingleFile)?)),
+                Err(_) => {
+                    let fallback_kind = if looks_like_mz(path) {
+                        if looks_like_inno_setup(path) {
+                            InputKind::InnoSetupExe
+                        } else {
+                            InputKind::WindowsExe
+                        }
+                    } else {
+                        InputKind::SingleFile
+                    };
+                    Ok(Arc::new(SingleFileSource::open(path, fallback_kind)?))
+                }
             }
         }
         InputKind::Wud | InputKind::Wux => {
             bail!(
-                "NEEDS_DISC_KEY: Detected Wii U disc image ({:?}). Direct WUD/WUX decryption requires the console/disc keys (`keys.txt`), or convert to a `.wua` / decrypted Loadiine folder in Cemu first.",
+                "NEEDS_DISC_KEY: Detected Wii U disc image ({:?}). Direct WUD/WUX decryption requires your console/disc keys (`keys.txt`), or an unpacked game folder / `.wua` archive.",
                 kind
             );
         }
@@ -522,8 +723,8 @@ struct ZipSource {
 impl ZipSource {
     fn open(path: &Path) -> Result<Self> {
         let mut archive = ZipArchive::new(File::open(path)?)?;
-        let mut entries = Vec::new();
-        let mut index = HashMap::new();
+        let mut entries: Vec<VirtualEntry> = Vec::new();
+        let mut index: HashMap<String, (usize, usize)> = HashMap::new();
         for idx in 0..archive.len() {
             let entry = archive.by_index(idx)?;
             if entry.is_dir() {
@@ -532,12 +733,17 @@ impl ZipSource {
             let Some(norm) = sanitize_zip_rel_path(entry.name())? else {
                 continue;
             };
-            let eidx = entries.len();
-            entries.push(VirtualEntry {
-                path: norm.clone(),
-                size: entry.size(),
-            });
-            index.insert(norm, (idx, eidx));
+            if let Some(&(_, old_eidx)) = index.get(&norm) {
+                entries[old_eidx].size = entry.size();
+                index.insert(norm, (idx, old_eidx));
+            } else {
+                let eidx = entries.len();
+                entries.push(VirtualEntry {
+                    path: norm.clone(),
+                    size: entry.size(),
+                });
+                index.insert(norm, (idx, eidx));
+            }
         }
         Ok(Self {
             root: path.to_path_buf(),
@@ -658,6 +864,35 @@ impl VirtualSource for ZipSource {
             }))
         }
     }
+
+    fn read_range(&self, rel_path: &str, offset: u64, len: usize) -> Result<Vec<u8>> {
+        let norm = normalize_rel_path(rel_path)?;
+        let &(zidx, eidx) = self
+            .index
+            .get(&norm)
+            .ok_or_else(|| anyhow!("ZIP entry not found: {norm}"))?;
+        let size = self.entries[eidx].size;
+        if offset >= size || len == 0 {
+            return Ok(Vec::new());
+        }
+        let avail = (size - offset).min(len as u64) as usize;
+        let mut archive = ZipArchive::new(File::open(&self.root)?)?;
+        let mut entry = archive.by_index(zidx)?;
+        if entry.compression() == zip::CompressionMethod::Stored {
+            let data_start = entry.data_start();
+            drop(entry);
+            drop(archive);
+            let mut f = File::open(&self.root)?;
+            f.seek(SeekFrom::Start(data_start + offset))?;
+            let mut out = vec![0u8; avail];
+            f.read_exact(&mut out)?;
+            return Ok(out);
+        }
+        std::io::copy(&mut (&mut entry).take(offset), &mut std::io::sink())?;
+        let mut out = vec![0u8; avail];
+        entry.read_exact(&mut out)?;
+        Ok(out)
+    }
 }
 
 // ============================================================================
@@ -709,11 +944,15 @@ impl ZArchiveShared {
 
         let mut rel_off = rec.base_offset;
         for i in 0..sub_idx {
-            rel_off += u64::from(rec.sizes[i]) + 1;
+            rel_off = rel_off
+                .checked_add(u64::from(rec.sizes[i]) + 1)
+                .context("ZArchive block offset overflow")?;
         }
         let comp_size = usize::from(rec.sizes[sub_idx]) + 1;
         ensure!(
-            rel_off + comp_size as u64 <= self.compressed_data_size,
+            rel_off
+                .checked_add(comp_size as u64)
+                .is_some_and(|e| e <= self.compressed_data_size),
             "ZArchive compressed block exceeds compressed data section"
         );
 
@@ -833,18 +1072,33 @@ impl ZArchiveSource {
         ensure!(magic == ZARCHIVE_MAGIC, "Invalid ZArchive magic");
         ensure!(version == ZARCHIVE_VERSION1, "Unsupported ZArchive version");
         ensure!(total_size == file_size, "ZArchive totalSize mismatch");
-        ensure!(rec_sz % 40 == 0 && tree_sz % 16 == 0, "Corrupt ZArchive section alignment");
+        ensure!(
+            rec_sz.is_multiple_of(40) && tree_sz.is_multiple_of(16),
+            "Corrupt ZArchive section alignment"
+        );
+        let data_limit = file_size - 144;
+        for (label, off, sz, max_sz) in [
+            ("compressed", comp_off, comp_sz, data_limit),
+            ("offset_records", rec_off, rec_sz, 256 * 1024 * 1024),
+            ("name_table", name_off, name_sz, 256 * 1024 * 1024),
+            ("file_tree", tree_off, tree_sz, 256 * 1024 * 1024),
+        ] {
+            ensure!(
+                sz <= max_sz && off.checked_add(sz).is_some_and(|e| e <= data_limit),
+                "ZArchive {label} section out of bounds"
+            );
+        }
 
         // Read offset records (40 bytes each)
         let mut rec_raw = vec![0u8; rec_sz as usize];
         f.seek(SeekFrom::Start(rec_off))?;
         f.read_exact(&mut rec_raw)?;
         let mut offset_records = Vec::with_capacity(rec_raw.len() / 40);
-        for chunk in rec_raw.chunks_exact(40) {
+        for chunk in rec_raw.as_chunks::<40>().0 {
             let base_offset = u64::from_be_bytes(chunk[0..8].try_into()?);
             let mut sizes = [0u16; ZARCHIVE_ENTRIES_PER_REC];
-            for i in 0..ZARCHIVE_ENTRIES_PER_REC {
-                sizes[i] = u16::from_be_bytes(chunk[8 + i * 2..10 + i * 2].try_into()?);
+            for (slot, s_bytes) in sizes.iter_mut().zip(chunk[8..40].as_chunks::<2>().0) {
+                *slot = u16::from_be_bytes(*s_bytes);
             }
             offset_records.push(ZOffsetRecord { base_offset, sizes });
         }
@@ -859,7 +1113,9 @@ impl ZArchiveSource {
         f.seek(SeekFrom::Start(tree_off))?;
         f.read_exact(&mut tree_raw)?;
         let nodes: Vec<[u32; 4]> = tree_raw
-            .chunks_exact(16)
+            .as_chunks::<16>()
+            .0
+            .iter()
             .map(|c| {
                 [
                     u32::from_be_bytes(c[0..4].try_into().unwrap()),
@@ -905,7 +1161,15 @@ impl ZArchiveSource {
         let name = if node_idx == 0 {
             String::new()
         } else {
-            Self::read_name(name_table, n[0] & 0x7FFF_FFFF)?
+            let raw_name = Self::read_name(name_table, n[0] & 0x7FFF_FFFF)?;
+            ensure!(
+                !raw_name.is_empty()
+                    && raw_name != "."
+                    && raw_name != ".."
+                    && !raw_name.contains(['/', '\\', '\0']),
+                "ZArchive contains unsafe entry name '{raw_name}'"
+            );
+            raw_name
         };
 
         let full = if prefix.is_empty() {
@@ -979,7 +1243,8 @@ impl VirtualSource for ZArchiveSource {
             .get(&norm)
             .ok_or_else(|| anyhow!("ZArchive entry not found: {norm}"))?;
         let f = &self.files[idx];
-        let mut out = vec![0u8; f.size as usize];
+        let alloc_sz = usize::try_from(f.size).context("ZArchive file exceeds memory")?;
+        let mut out = vec![0u8; alloc_sz];
         let n = self.shared.read_at(f.offset, f.size, 0, &mut out)?;
         out.truncate(n);
         Ok(out)
@@ -1116,7 +1381,7 @@ struct EncryptedWupSource {
 
 fn aes_decrypt_in_place(key: &[u8; 16], iv: &[u8; 16], data: &mut [u8]) {
     let mut cipher = AesCbcDec::new(key.into(), iv.into());
-    for block in data.chunks_exact_mut(16) {
+    for block in data.as_chunks_mut::<16>().0 {
         cipher.decrypt_block_mut(block.into());
     }
 }
@@ -1163,17 +1428,26 @@ impl EncryptedWupSource {
             });
         }
 
-        // Candidate title keys: first try user's Wii U Common Key -> title.tik, then public homebrew 0x1337...
+        // Candidate title keys: try user's Wii U Common Key -> title.tik, then any extra keys from keys.txt, then public homebrew 0x1337...
         let mut candidates: Vec<[u8; 16]> = Vec::new();
-        if let (Some(ck), Ok(tik)) = (user_keys.wiiu_common_key, fs::read(dir.join("title.tik"))) {
-            if let Ok(tk) = Self::decrypt_title_key_from_tik(&tik, &ck) {
-                candidates.push(tk);
+        if let Ok(tik) = fs::read(dir.join("title.tik")) {
+            if let Some(ck) = user_keys.wiiu_common_key {
+                if let Ok(tk) = Self::decrypt_title_key_from_tik(&tik, &ck) {
+                    candidates.push(tk);
+                }
+            }
+            for dk in &user_keys.disc_keys {
+                if let Ok(tk) = Self::decrypt_title_key_from_tik(&tik, dk) {
+                    if !candidates.contains(&tk) {
+                        candidates.push(tk);
+                    }
+                }
             }
         }
         candidates.push(HOMEBREW_CONTENT_KEY);
 
         let fst_raw = fs::read(&contents[0].app_path)?;
-        ensure!(fst_raw.len() >= 32 && fst_raw.len() % 16 == 0, "Invalid WUP FST size");
+        ensure!(fst_raw.len() >= 32 && fst_raw.len().is_multiple_of(16), "Invalid WUP FST size");
 
         let mut chosen_key = None;
         let mut fst_plain = Vec::new();
@@ -1190,7 +1464,7 @@ impl EncryptedWupSource {
 
         let Some(title_key) = chosen_key else {
             bail!(
-                "NEEDS_WIIU_COMMON_KEY: This encrypted retail WUP folder requires your Wii U Common Key (or Cemu keys.txt / console otp.bin) to decrypt."
+                "NEEDS_WIIU_COMMON_KEY: This encrypted retail WUP folder requires your Wii U Common Key (or `keys.txt` / console `otp.bin`) to decrypt."
             );
         };
 
@@ -1219,6 +1493,13 @@ impl EncryptedWupSource {
             let tail = strings.get(name_off..).context("WUP FST name OOB")?;
             let end = tail.iter().position(|&b| b == 0).context("WUP FST unterminated name")?;
             let name = std::str::from_utf8(&tail[..end])?;
+            ensure!(
+                !name.is_empty()
+                    && name != "."
+                    && name != ".."
+                    && !name.contains(['/', '\\', '\0']),
+                "WUP FST contains unsafe entry name '{name}'"
+            );
             let parent_prefix = &stack.last().unwrap().1;
             let full = if parent_prefix.is_empty() {
                 name.to_string()
@@ -1268,7 +1549,7 @@ impl EncryptedWupSource {
             // AES-128-CBC random access: read 1 preceding 16-byte ciphertext block as IV (or content IV if block 0)
             let aligned_start = (logical_start / 16) * 16;
             let skip = (logical_start - aligned_start) as usize;
-            let aligned_len = ((skip + want + 15) / 16) * 16;
+            let aligned_len = (skip + want).div_ceil(16) * 16;
             let mut iv = [0u8; 16];
             if aligned_start == 0 {
                 iv[..2].copy_from_slice(&content.index.to_be_bytes());
@@ -1438,20 +1719,8 @@ impl GodotPckSource {
         let file_len = f.metadata()?.len();
         ensure!(file_len >= 32, "Too small for Godot PCK");
 
-        let mut magic = [0u8; 4];
-        f.read_exact(&mut magic)?;
-        let pck_start: u64 = if &magic == b"GDPC" {
-            0
-        } else {
-            f.seek(SeekFrom::End(-12))?;
-            let mut footer = [0u8; 12];
-            f.read_exact(&mut footer)?;
-            ensure!(&footer[8..12] == b"GDPC", "No embedded Godot PCK footer");
-            let pck_size = u64::from_le_bytes(footer[0..8].try_into()?);
-            file_len
-                .checked_sub(pck_size + 12)
-                .context("Invalid embedded PCK size")?
-        };
+        let pck_start = find_embedded_godot_pck_offset(&mut f, file_len)
+            .context("No Godot PCK header or embedded PE/ELF PCK section found")?;
 
         f.seek(SeekFrom::Start(pck_start))?;
         let mut hdr = [0u8; 20];
@@ -1530,14 +1799,30 @@ impl GodotPckSource {
                 f.read_exact(&mut fflags)?;
             }
 
-            let abs_offset = base_add.saturating_add(off);
-            let idx = entries.len();
-            entries.push(PckEntry {
-                path: norm.clone(),
-                abs_offset,
-                size: sz,
-            });
-            index.insert(norm, idx);
+            let abs_offset = base_add
+                .checked_add(off)
+                .context("Godot PCK entry offset overflow")?;
+            ensure!(
+                abs_offset
+                    .checked_add(sz)
+                    .is_some_and(|e| e <= file_len),
+                "Godot PCK entry '{norm}' extends past EOF"
+            );
+            if let Some(&old_idx) = index.get(&norm) {
+                entries[old_idx] = PckEntry {
+                    path: norm.clone(),
+                    abs_offset,
+                    size: sz,
+                };
+            } else {
+                let idx = entries.len();
+                entries.push(PckEntry {
+                    path: norm.clone(),
+                    abs_offset,
+                    size: sz,
+                });
+                index.insert(norm, idx);
+            }
         }
 
         Ok(Self {
@@ -1658,8 +1943,8 @@ impl SingleFileSource {
     }
 
     fn matches(&self, rel_path: &str) -> bool {
-        let norm = rel_path.trim().trim_start_matches('/');
-        norm.is_empty() || norm == self.file_name
+        let norm = rel_path.trim().trim_start_matches(['/', '\\']);
+        norm.is_empty() || norm.eq_ignore_ascii_case(&self.file_name)
     }
 }
 
@@ -1881,6 +2166,155 @@ mod tests {
             ..Default::default()
         })?;
         assert_eq!(parsed_otp.wiiu_common_key, Some([0xAA; 16]));
+
+        Ok(())
+    }
+
+    #[test]
+    fn input_edge_cases_paths_keys_zip_and_pe_elf_pck() -> Result<()> {
+        let tmp = tempfile::tempdir()?;
+
+        // 1. normalize_rel_path rejects Windows drive-letter paths & normalizes backslashes
+        assert!(normalize_rel_path(r"C:\Windows\system32").is_err());
+        assert!(normalize_rel_path("c:/foo/bar").is_err());
+        assert!(normalize_rel_path("../secret").is_err());
+        assert_eq!(
+            normalize_rel_path(r"content\Data\level.dat")?,
+            "content/Data/level.dat"
+        );
+
+        // 2. parse_user_keys: missing path errors, BOM + 0x + // comments work, renamed otp.dat works
+        let missing = tmp.path().join("does_not_exist.txt");
+        assert!(parse_user_keys(&OpenOptions {
+            keys_path: Some(missing),
+            ..Default::default()
+        })
+        .is_err());
+
+        let bom_keys = tmp.path().join("bom_keys.txt");
+        fs::write(
+            &bom_keys,
+            "\u{FEFF}// header comment\n0x112233445566778899aabbccddeeff00 // Common Key\n",
+        )?;
+        let parsed_bom = parse_user_keys(&OpenOptions {
+            keys_path: Some(bom_keys),
+            ..Default::default()
+        })?;
+        assert_eq!(
+            parsed_bom.wiiu_common_key,
+            Some([
+                0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88, 0x99, 0xAA, 0xBB, 0xCC, 0xDD, 0xEE,
+                0xFF, 0x00
+            ])
+        );
+
+        let renamed_otp = tmp.path().join("otp_backup.dat");
+        let mut otp = vec![0xFFu8; 1024];
+        otp[0xE0..0xF0].copy_from_slice(&[0x5C; 16]);
+        fs::write(&renamed_otp, &otp)?;
+        let parsed_renamed_otp = parse_user_keys(&OpenOptions {
+            keys_path: Some(renamed_otp),
+            ..Default::default()
+        })?;
+        assert_eq!(parsed_renamed_otp.wiiu_common_key, Some([0x5C; 16]));
+
+        // 3. ZipSource: deduplicates entries and reads Stored ranges cleanly
+        let zp = tmp.path().join("dupes_stored.zip");
+        {
+            let mut zw = zip::ZipWriter::new(File::create(&zp)?);
+            let opts = zip::write::SimpleFileOptions::default()
+                .compression_method(zip::CompressionMethod::Stored);
+            zw.start_file("sub\\asset.bin", opts)?;
+            zw.write_all(b"OLD_BYTES")?;
+            zw.start_file("sub/asset.bin", opts)?;
+            zw.write_all(b"0123456789ABCDEF")?;
+            zw.finish()?;
+        }
+        let zs = open_virtual_source(&zp, &OpenOptions::default())?;
+        assert_eq!(zs.list_entries()?.len(), 1);
+        assert_eq!(zs.read_range("sub/asset.bin", 4, 6)?, b"456789");
+
+        // Helper minimal PCK v2 payload
+        let make_pck = |payload: &[u8]| -> Vec<u8> {
+            let file_base = 256u64;
+            let mut pck = Vec::new();
+            pck.extend_from_slice(b"GDPC");
+            pck.extend_from_slice(&2u32.to_le_bytes()); // format_ver = 2
+            pck.extend_from_slice(&4u32.to_le_bytes());
+            pck.extend_from_slice(&2u32.to_le_bytes());
+            pck.extend_from_slice(&0u32.to_le_bytes());
+            pck.extend_from_slice(&2u32.to_le_bytes()); // PACK_REL_FILEBASE
+            pck.extend_from_slice(&file_base.to_le_bytes());
+            pck.resize(96, 0); // reserved
+            pck.extend_from_slice(&1u32.to_le_bytes()); // file_count
+            let path_bytes = b"res://game.cfg\0";
+            pck.extend_from_slice(&(path_bytes.len() as u32).to_le_bytes());
+            pck.extend_from_slice(path_bytes);
+            pck.extend_from_slice(&0u64.to_le_bytes());
+            pck.extend_from_slice(&(payload.len() as u64).to_le_bytes());
+            pck.extend_from_slice(&[0u8; 16]);
+            pck.extend_from_slice(&0u32.to_le_bytes());
+            if pck.len() < file_base as usize {
+                pck.resize(file_base as usize, 0);
+            }
+            pck.extend_from_slice(payload);
+            pck
+        };
+
+        // 4. Godot PCK inside synthetic Windows PE `.pck` section (without EOF trailer)
+        let pe_pck_path = tmp.path().join("pe_section.exe");
+        {
+            let pck = make_pck(b"PE_PCK_PAYLOAD");
+            let mut pe = vec![0u8; 0x200];
+            pe[0..2].copy_from_slice(b"MZ");
+            pe[0x3C..0x40].copy_from_slice(&0x80u32.to_le_bytes()); // pe_off = 0x80
+            pe[0x80..0x84].copy_from_slice(b"PE\0\0");
+            pe[0x86..0x88].copy_from_slice(&1u16.to_le_bytes()); // num_sections = 1
+            pe[0x94..0x96].copy_from_slice(&0u16.to_le_bytes()); // opt_sz = 0
+            // Section 0 at 0x98
+            pe[0x98..0x9C].copy_from_slice(b".pck");
+            pe[0x98 + 16..0x98 + 20].copy_from_slice(&(pck.len() as u32).to_le_bytes());
+            pe[0x98 + 20..0x98 + 24].copy_from_slice(&0x200u32.to_le_bytes());
+            pe.extend_from_slice(&pck);
+            fs::write(&pe_pck_path, &pe)?;
+        }
+        let pe_src = open_virtual_source(&pe_pck_path, &OpenOptions::default())?;
+        assert_eq!(pe_src.kind(), InputKind::GodotPck);
+        assert_eq!(pe_src.read_file("game.cfg")?, b"PE_PCK_PAYLOAD");
+
+        // 5. Godot PCK inside synthetic Linux ELF64 `pck` section (without EOF trailer)
+        let elf_pck_path = tmp.path().join("elf_section.x86_64");
+        {
+            let pck = make_pck(b"ELF_PCK_PAYLOAD");
+            let shstr = b"\0.shstrtab\0pck\0";
+            let pck_off = 64u64;
+            let shstr_off = pck_off + pck.len() as u64;
+            let shoff = shstr_off + shstr.len() as u64;
+            let mut elf = vec![0u8; shoff as usize + 3 * 64];
+            elf[0..4].copy_from_slice(b"\x7fELF");
+            elf[4] = 2; // ELF64
+            elf[5] = 1; // little-endian
+            elf[40..48].copy_from_slice(&shoff.to_le_bytes());
+            elf[58..60].copy_from_slice(&64u16.to_le_bytes()); // shentsize
+            elf[60..62].copy_from_slice(&3u16.to_le_bytes()); // shnum
+            elf[62..64].copy_from_slice(&1u16.to_le_bytes()); // shstrndx = 1
+            elf[pck_off as usize..pck_off as usize + pck.len()].copy_from_slice(&pck);
+            elf[shstr_off as usize..shstr_off as usize + shstr.len()].copy_from_slice(shstr);
+            // Section 1: .shstrtab
+            let s1 = shoff as usize + 64;
+            elf[s1..s1 + 4].copy_from_slice(&1u32.to_le_bytes());
+            elf[s1 + 24..s1 + 32].copy_from_slice(&shstr_off.to_le_bytes());
+            elf[s1 + 32..s1 + 40].copy_from_slice(&(shstr.len() as u64).to_le_bytes());
+            // Section 2: pck
+            let s2 = shoff as usize + 128;
+            elf[s2..s2 + 4].copy_from_slice(&11u32.to_le_bytes()); // offset of "pck\0" in shstr
+            elf[s2 + 24..s2 + 32].copy_from_slice(&pck_off.to_le_bytes());
+            elf[s2 + 32..s2 + 40].copy_from_slice(&(pck.len() as u64).to_le_bytes());
+            fs::write(&elf_pck_path, &elf)?;
+        }
+        let elf_src = open_virtual_source(&elf_pck_path, &OpenOptions::default())?;
+        assert_eq!(elf_src.kind(), InputKind::GodotPck);
+        assert_eq!(elf_src.read_file("game.cfg")?, b"ELF_PCK_PAYLOAD");
 
         Ok(())
     }

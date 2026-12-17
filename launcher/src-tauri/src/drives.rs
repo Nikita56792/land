@@ -104,6 +104,14 @@ pub(crate) fn is_banned_mount_path(mount_path: &str) -> bool {
         || trimmed.starts_with("/sys")
         || trimmed == "/boot"
         || trimmed.starts_with("/boot/")
+        || matches!(
+            trimmed,
+            "/home" | "/var" | "/usr" | "/opt" | "/tmp" | "/etc" | "/srv" | "/nix" | "/snap"
+        )
+        || trimmed.starts_with("/var/")
+        || trimmed.starts_with("/usr/")
+        || trimmed.starts_with("/nix/")
+        || trimmed.starts_with("/snap/")
     {
         return true;
     }
@@ -360,6 +368,7 @@ fn is_excluded_linux_dev_name(name: &str) -> bool {
         || name.starts_with("ram")
         || name.starts_with("nbd")
         || name.starts_with("fd")
+        || (name.starts_with("mmcblk") && (name.contains("boot") || name.contains("rpmb")))
 }
 
 #[cfg(any(target_os = "linux", test))]
@@ -491,6 +500,10 @@ pub(crate) fn parse_windows_drives_json(json_val: &Value) -> Vec<ParsedDriveCand
         }
 
         let drive_type = json_as_u64(item.get("DriveType"));
+        let is_system_drive = json_as_bool(item.get("IsSystemDrive")).unwrap_or(false);
+        if is_system_drive {
+            continue;
+        }
         let is_allowed_bus = matches!(bus_lower.as_str(), "sd" | "mmc" | "usb");
         let is_removable_logical = drive_type == Some(2)
             && !matches!(
@@ -815,15 +828,16 @@ fn discover_platform_drives() -> Vec<ParsedDriveCandidate> {
     let script = r#"
 $results = @()
 $seen = @{}
+$sysLetter = if ($env:SystemDrive) { ($env:SystemDrive -replace ':.*$', '').ToUpperInvariant() } else { 'C' }
 try {
   Get-Disk | Where-Object { -not $_.IsReadOnly -and $_.BusType -in @('SD','MMC','USB') } | ForEach-Object {
     $disk = $_
-    Get-Partition -DiskNumber $disk.Number -ErrorAction SilentlyContinue | Where-Object { $_.DriveLetter -and $_.DriveLetter -ne 'C' } | ForEach-Object {
+    Get-Partition -DiskNumber $disk.Number -ErrorAction SilentlyContinue | Where-Object { $_.DriveLetter -and -not $_.IsBoot -and -not $_.IsSystem } | ForEach-Object {
       $part = $_
-      $vol = Get-Volume -Partition $part -ErrorAction SilentlyContinue
-      if ($vol) {
-        $letter = [string]$part.DriveLetter
-        if (-not $seen.ContainsKey($letter)) {
+      $letter = ([string]$part.DriveLetter).Trim([char]0).ToUpperInvariant()
+      if ($letter -and $letter -ne 'C' -and $letter -ne $sysLetter) {
+        $vol = Get-Volume -Partition $part -ErrorAction SilentlyContinue
+        if ($vol -and -not $seen.ContainsKey($letter)) {
           $seen[$letter] = $true
           $results += [PSCustomObject]@{
             DriveLetter   = $letter
@@ -833,6 +847,7 @@ try {
             Size          = [uint64]$vol.Size
             SizeRemaining = [uint64]$vol.SizeRemaining
             IsReadOnly    = [bool]$disk.IsReadOnly
+            IsSystemDrive = $false
             DriveType     = 2
           }
         }
@@ -843,17 +858,23 @@ try {
 try {
   Get-CimInstance Win32_LogicalDisk -Filter "DriveType=2" -ErrorAction SilentlyContinue | ForEach-Object {
     $ld = $_
-    $letter = ([string]$ld.DeviceID).TrimEnd(':')
-    if ($letter -and $letter -ne 'C' -and -not $seen.ContainsKey($letter)) {
+    $letter = ([string]$ld.DeviceID).TrimEnd(':').ToUpperInvariant()
+    if ($letter -and $letter -ne 'C' -and $letter -ne $sysLetter -and -not $seen.ContainsKey($letter)) {
       $bus = ''
+      $ro = $false
+      $sysPart = $false
       try {
         $part = Get-Partition -DriveLetter $letter -ErrorAction SilentlyContinue
         if ($part) {
+          if ($part.IsBoot -or $part.IsSystem) { $sysPart = $true }
           $d = Get-Disk -Number $part.DiskNumber -ErrorAction SilentlyContinue
-          if ($d) { $bus = [string]$d.BusType }
+          if ($d) {
+            $bus = [string]$d.BusType
+            $ro = [bool]$d.IsReadOnly
+          }
         }
       } catch {}
-      if ($bus -notmatch 'Virtual|File Backed') {
+      if (-not $sysPart -and -not $ro -and $bus -notmatch 'Virtual|File Backed') {
         $seen[$letter] = $true
         $results += [PSCustomObject]@{
           DriveLetter   = $letter
@@ -862,7 +883,8 @@ try {
           BusType       = $bus
           Size          = [uint64]$ld.Size
           SizeRemaining = [uint64]$ld.FreeSpace
-          IsReadOnly    = $false
+          IsReadOnly    = $ro
+          IsSystemDrive = $false
           DriveType     = 2
         }
       }
@@ -956,6 +978,20 @@ fn discover_platform_drives() -> Vec<ParsedDriveCandidate> {
         .collect()
 }
 
+fn strip_windows_verbatim_prefix(p: PathBuf) -> PathBuf {
+    #[cfg(target_os = "windows")]
+    {
+        let s = p.to_string_lossy();
+        if let Some(rest) = s.strip_prefix(r"\\?\UNC\") {
+            return PathBuf::from(format!(r"\\{rest}"));
+        }
+        if let Some(rest) = s.strip_prefix(r"\\?\") {
+            return PathBuf::from(rest);
+        }
+    }
+    p
+}
+
 /// Finds available free bytes on the filesystem hosting `path` (or its closest existing ancestor).
 pub fn available_space_for_path(path: &Path) -> Option<u64> {
     let mut existing: PathBuf = path.to_path_buf();
@@ -964,17 +1000,24 @@ pub fn available_space_for_path(path: &Path) -> Option<u64> {
             break;
         }
     }
-    let resolved = std::fs::canonicalize(&existing).unwrap_or(existing);
+    if existing.as_os_str().is_empty() {
+        existing = PathBuf::from(".");
+    }
+    let resolved = strip_windows_verbatim_prefix(
+        std::fs::canonicalize(&existing).unwrap_or(existing),
+    );
 
     let disks = Disks::new_with_refreshed_list();
     let mut best_match: Option<(usize, u64)> = None;
 
     for disk in disks.list() {
         let mount = disk.mount_point();
-        let mount_resolved = std::fs::canonicalize(mount).unwrap_or_else(|_| mount.to_path_buf());
+        let mount_resolved = strip_windows_verbatim_prefix(
+            std::fs::canonicalize(mount).unwrap_or_else(|_| mount.to_path_buf()),
+        );
         if resolved.starts_with(&mount_resolved) {
             let depth = mount_resolved.as_os_str().len();
-            if best_match.map_or(true, |(best_depth, _)| depth > best_depth) {
+            if best_match.is_none_or(|(best_depth, _)| depth > best_depth) {
                 best_match = Some((depth, disk.available_space()));
             }
         }
@@ -1064,6 +1107,8 @@ async fn eject_drive_os(mount_path: &str) -> Result<(), String> {
 
 #[cfg(target_os = "windows")]
 async fn eject_drive_os(mount_path: &str) -> Result<(), String> {
+    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+
     let first_char = mount_path
         .chars()
         .next()
@@ -1080,6 +1125,7 @@ async fn eject_drive_os(mount_path: &str) -> Result<(), String> {
 
     let output = tokio::process::Command::new("powershell")
         .args(["-NoProfile", "-NonInteractive", "-Command", &script])
+        .creation_flags(CREATE_NO_WINDOW)
         .output()
         .await
         .map_err(|e| format!("Failed to run PowerShell eject: {e}"))?;
@@ -1437,6 +1483,49 @@ mod tests {
         let res2 = parse_windows_drives_json(&mixed);
         assert_eq!(res2.len(), 1);
         assert_eq!(res2[0].mount_path, "F:\\");
+
+        let sys_flagged = json!([
+            {
+                "DriveLetter": "D",
+                "Label": "SystemOnUsb",
+                "FileSystem": "NTFS",
+                "BusType": "USB",
+                "Size": 100000000000u64,
+                "SizeRemaining": 50000000000u64,
+                "IsReadOnly": false,
+                "IsSystemDrive": true,
+                "DriveType": 2
+            },
+            {
+                "DriveLetter": "G",
+                "Label": "LockedSD",
+                "FileSystem": "FAT32",
+                "BusType": "SD",
+                "Size": 32000000000u64,
+                "SizeRemaining": 16000000000u64,
+                "IsReadOnly": true,
+                "IsSystemDrive": false,
+                "DriveType": 2
+            }
+        ]);
+        assert!(parse_windows_drives_json(&sys_flagged).is_empty());
+    }
+
+    #[test]
+    fn linux_mount_and_emmc_boot_filters_work() {
+        assert!(is_banned_mount_path("/home"));
+        assert!(is_banned_mount_path("/var/log"));
+        assert!(is_banned_mount_path("/usr/local"));
+        assert!(is_banned_mount_path("/nix/store"));
+        assert!(!is_banned_mount_path("/home/deck/sd"));
+        assert!(!is_banned_mount_path("/media/user/WIIU"));
+        assert!(!is_banned_mount_path("/run/media/deck/SDCARD"));
+
+        assert!(is_excluded_linux_dev_name("mmcblk0boot0"));
+        assert!(is_excluded_linux_dev_name("mmcblk1rpmb"));
+        assert!(is_excluded_linux_dev_name("zram0"));
+        assert!(!is_excluded_linux_dev_name("mmcblk0p1"));
+        assert!(!is_excluded_linux_dev_name("sda1"));
     }
 
     #[cfg(target_os = "macos")]

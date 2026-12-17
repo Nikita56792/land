@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-17T09:10:00Z",
+  "updatedAt": "2026-12-17T11:25:00Z",
   "mirrors": [
     {
       "id": "ru",
@@ -124,27 +124,26 @@
       "id": "animal-crossing-nh",
       "slug": "acnh",
       "title": "Animal Crossing: New Horizons",
-      "subtitle": "Switch v1.0.0 → Wii U · PowerPC32 / GX2",
-      "version": "Wave W.10.3-safe",
+      "subtitle": "Nintendo Switch v1.0.0 → Wii U",
+      "version": "v1.0.0",
       "titleId": "0005000021AC0001",
       "status": "ready",
-      "statusLabel": "Готов к установке",
+      "statusLabel": "Сборка из копии v1.0.0",
       "accentHex": "#1BB59B",
       "coverUrl": "https://parhelio.ru/media/art/acnh-cover.webp",
-      "summary": "Все сцены работают на Wii U (18.7–21.8 FPS, 37 мин без вылетов): 13 модулей Cafe OS, 3-ядерный SMP, 2 278 C HLE, 7 459 шейдеров GX2 с FXAA 3.11 и 3 пакета WRFX v2.",
-      "packages": [
-        {
-          "id": "acnh-wup",
-          "format": "wup",
-          "label": "WUP Installer (.zip)",
-          "fileName": "ACNH_WiiU_NoLog-WUP.zip",
-          "sizeBytes": 3802936766,
-          "sizeLabel": "3.54 ГБ",
-          "defaultSubdir": "install",
-          "wupFolderName": "ACNH_WiiU_WUP_NoLog",
-          "installHint": "Распаковывается в sd:/install/ACNH_WiiU_WUP_NoLog/ для WUP Installer GX2 (нужен CFW с sigpatches)"
-        }
-      ]
+      "summary": "Сборка на вашем ПК из вашей копии Nintendo Switch v1.0.0 в установочный или распакованный пакет для Wii U.",
+      "packages": [],
+      "builder": {
+        "engine": "acnh-wiiu-v1",
+        "titleId": "0005000021AC0001",
+        "wupFolderName": "ACNH_WiiU_WUP_NoLog",
+        "runtimeVersion": "W.10.3-safe-nolog",
+        "expectedMainSha256": "f8d248109ff72999b4600ae3749f8c7397fb960f7ad3ab8dee3018ae9e14e900",
+        "expectedSdkSha256": "31ce67e8701584ba812dceeae9b590d7a6ad642bcb5aa74d2fe3ea5c5474250d",
+        "kitManifestFileName": "acnh-builder-kit-manifest.json",
+        "requiredFreeBytes": 16106127360,
+        "acceptedInputs": ["xci", "nsp", "nsz", "xcz", "nca", "folder", "zip", "7z"]
+      }
     }
   ]
 }

@@ -1,0 +1,171 @@
+name: Build Standalone Wii U Game Builders
+
+on:
+  workflow_dispatch:
+    inputs:
+      game:
+        description: "Which standalone game builder to build (all, minecraft, buckshot)"
+        required: true
+        default: "all"
+        type: choice
+        options:
+          - all
+          - minecraft
+          - buckshot
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build ${{ matrix.app_name }} (${{ matrix.os_label }})
+    strategy:
+      fail-fast: false
+      matrix:
+        game:
+          - id: minecraft
+            app_name: Minecraft Wii U Builder
+            config: src-tauri/tauri.minecraft.conf.json
+            identifier: ru.parhelio.minecraft-builder
+            prefix: Minecraft-WiiU-Builder-1.4.0
+            cli_bin: parhelio-minecraft-builder
+          - id: buckshot
+            app_name: Buckshot Roulette Wii U Builder
+            config: src-tauri/tauri.buckshot.conf.json
+            identifier: ru.parhelio.buckshot-builder
+            prefix: Buckshot-Roulette-WiiU-Builder-1.4.0
+            cli_bin: parhelio-buckshot-builder
+        platform:
+          - os: macos-latest
+            os_label: macOS Apple Silicon
+            target: aarch64-apple-darwin
+            bundle: app
+            ext: macos-arm64.dmg
+            cli_ext: macos-arm64
+          - os: windows-latest
+            os_label: Windows x64
+            target: x86_64-pc-windows-msvc
+            bundle: nsis
+            ext: windows-x64.exe
+            cli_ext: windows-x64.exe
+          - os: ubuntu-22.04
+            os_label: Linux x64
+            target: x86_64-unknown-linux-gnu
+            bundle: appimage
+            ext: linux-x64.AppImage
+            cli_ext: linux-x64
+
+    if: ${{ github.event.inputs.game == 'all' || github.event.inputs.game == matrix.game.id }}
+    runs-on: ${{ matrix.platform.os }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: launcher/package-lock.json
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.platform.target }}
+
+      - name: Cache Rust build artifacts
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: launcher/src-tauri -> target
+
+      - name: Install Linux Tauri system dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev \
+            libgtk-3-dev \
+            libayatana-appindicator3-dev \
+            librsvg2-dev \
+            libxdo-dev \
+            patchelf \
+            squashfs-tools \
+            libssl-dev \
+            pkg-config \
+            file \
+            xdg-utils
+
+      - name: Install root and launcher npm dependencies
+        run: npm ci && npm --prefix launcher ci
+
+      - name: Build standalone GUI (${{ matrix.game.app_name }})
+        working-directory: launcher
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: "1"
+          NO_STRIP: "true"
+        run: npm run tauri build -- --config ${{ matrix.game.config }} --target ${{ matrix.platform.target }} --bundles ${{ matrix.platform.bundle }}
+
+      - name: Build standalone headless CLI (${{ matrix.game.cli_bin }})
+        working-directory: launcher/src-tauri
+        run: cargo build --release --no-default-features --features cli-bins --bin ${{ matrix.game.cli_bin }} --target ${{ matrix.platform.target }}
+
+      - name: Normalize release artifacts (macOS / Linux)
+        if: runner.os != 'Windows'
+        shell: bash
+        working-directory: launcher
+        run: |
+          set -euo pipefail
+          OUT="dist-release/${{ matrix.game.id }}"
+          mkdir -p "$OUT"
+          BUNDLE_DIR="src-tauri/target/${{ matrix.platform.target }}/release/bundle"
+          GUI_ART="${{ matrix.game.prefix }}-${{ matrix.platform.ext }}"
+          CLI_ART="${{ matrix.game.cli_bin }}-1.4.0-${{ matrix.platform.cli_ext }}"
+
+          if [[ "${{ matrix.platform.bundle }}" == "app" ]]; then
+            APP_BUNDLE="$(find "$BUNDLE_DIR/macos" -maxdepth 1 -type d -name '*.app' | head -n 1)"
+            xattr -cr "$APP_BUNDLE"
+            codesign --force --deep --sign - --identifier "${{ matrix.game.identifier }}" "$APP_BUNDLE"
+            codesign --verify --deep --strict --verbose=2 "$APP_BUNDLE"
+            DMG_STAGE="$(mktemp -d)"
+            cp -R "$APP_BUNDLE" "$DMG_STAGE/"
+            ln -s /Applications "$DMG_STAGE/Applications"
+            hdiutil create -volname "${{ matrix.game.app_name }}" -srcfolder "$DMG_STAGE" -ov -format UDZO "$OUT/$GUI_ART"
+            rm -rf "$DMG_STAGE"
+          else
+            SRC_FILE="$(find "$BUNDLE_DIR/appimage" -maxdepth 1 -type f -name '*.AppImage' | head -n 1)"
+            cp "$SRC_FILE" "$OUT/$GUI_ART"
+          fi
+
+          cp "src-tauri/target/${{ matrix.platform.target }}/release/${{ matrix.game.cli_bin }}" "$OUT/$CLI_ART"
+          chmod +x "$OUT/$CLI_ART"
+          (cd "$OUT" && shasum -a 256 "$GUI_ART" > "$GUI_ART.sha256" && shasum -a 256 "$CLI_ART" > "$CLI_ART.sha256")
+          ls -lh "$OUT"
+
+      - name: Normalize release artifacts (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        working-directory: launcher
+        run: |
+          $ErrorActionPreference = "Stop"
+          $out = "dist-release/${{ matrix.game.id }}"
+          New-Item -ItemType Directory -Force -Path $out | Out-Null
+          $bundleDir = "src-tauri/target/${{ matrix.platform.target }}/release/bundle/nsis"
+          $srcFile = Get-ChildItem -Path $bundleDir -Filter "*.exe" | Select-Object -First 1
+          $guiArt = "${{ matrix.game.prefix }}-${{ matrix.platform.ext }}"
+          $cliArt = "${{ matrix.game.cli_bin }}-1.4.0-${{ matrix.platform.cli_ext }}"
+          Copy-Item -Path $srcFile.FullName -Destination "$out/$guiArt" -Force
+          Copy-Item -Path "src-tauri/target/${{ matrix.platform.target }}/release/${{ matrix.game.cli_bin }}.exe" -Destination "$out/$cliArt" -Force
+          foreach ($f in @($guiArt, $cliArt)) {
+            $hash = (Get-FileHash -Path "$out/$f" -Algorithm SHA256).Hash.ToLower()
+            "$hash  $f" | Out-File -FilePath "$out/$f.sha256" -Encoding ascii
+          }
+          Get-ChildItem -Path $out
+
+      - name: Upload normalized artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.game.prefix }}-${{ matrix.platform.cli_ext }}
+          path: launcher/dist-release/${{ matrix.game.id }}/*
+          if-no-files-found: error
+          retention-days: 30

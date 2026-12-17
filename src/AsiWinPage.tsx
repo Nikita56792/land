@@ -27,7 +27,6 @@ export const asiwinIcon = new URL(
 const wallpaper = new URL("./assets/asiwin/insider-blue.webp", import.meta.url)
   .href;
 const artworkSource = "https://microsoft.design/wallpapers/";
-const documentationUrl = "./docs/macwin/architecture/";
 const windowsImageUrl =
   "https://www.microsoft.com/software-download/windows11arm64";
 
@@ -61,7 +60,8 @@ export function AsiWinHomeBanner() {
 }
 
 export function AsiWinPage() {
-  const { locale } = useI18n();
+  const { locale, docsUrl } = useI18n();
+  const documentationUrl = docsUrl("macwin/architecture/");
   const copy = ASIWIN_PRESENTATION[locale];
   const technical = ASIWIN_COPY[locale];
   const size = new Intl.NumberFormat(locale, {

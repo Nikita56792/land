@@ -1,6 +1,6 @@
 [package]
 name = "parhelio-launcher"
-version = "1.3.0"
+version = "1.4.0"
 description = "Parhelio Launcher — быстрый загрузчик и установщик игр Wii U на SD-карту (macOS / Windows / Linux)"
 authors = ["Parhelio <help@parhelio.ru>"]
 edition = "2021"
@@ -18,17 +18,26 @@ required-features = ["gui"]
 [[bin]]
 name = "parhelio-byoa-cli"
 path = "src/bin/parhelio-byoa-cli.rs"
+required-features = ["cli-bins"]
 
 [[bin]]
 name = "parhelio-minecraft-builder"
 path = "src/bin/parhelio-minecraft-builder.rs"
+required-features = ["cli-bins"]
 
 [[bin]]
 name = "parhelio-buckshot-builder"
 path = "src/bin/parhelio-buckshot-builder.rs"
+required-features = ["cli-bins"]
+
+[[bin]]
+name = "acnh-wiiu-builder"
+path = "src/bin/acnh_wiiu_builder.rs"
+required-features = ["cli-bins"]
 
 [features]
 default = ["gui"]
+cli-bins = []
 gui = [
     "dep:tauri",
     "dep:tauri-plugin-dialog",
@@ -71,6 +80,13 @@ image = { version = "0.25", default-features = false, features = ["png", "jpeg",
 symphonia = { version = "0.5", default-features = false, features = ["ogg", "vorbis", "wav", "pcm", "adpcm", "mp3"] }
 fontdue = "0.9"
 rayon = "1.10"
+
+# Pure-Rust ACNH Clean-Room Builder crates (Switch .nsp/.xci/.nsz/.xcz/.7z ingest + kit tar.gz/zstd + WUP packer)
+ctr = "0.9"
+zstd = "0.13"
+tar = "0.4"
+rand = "0.8"
+sevenz-rust = { version = "0.6", default-features = false }
 
 [profile.release]
 opt-level = 3

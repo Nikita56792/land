@@ -8,10 +8,10 @@ description: "Техническая документация статическ
 
 # Animal Crossing: New Horizons (Wii U) — статическая рекомпиляция AArch64 → PPC32
 
-:::info Опубликованный релиз · Wave W.10.3-safe
-Опубликована финальная WUP-сборка **`ACNH_WiiU_NoLog-WUP.zip`** (`3,54 ГБ` / `3 802 936 766 Б`, путь установки `sd:/install/ACNH_WiiU_WUP_NoLog/`, Title ID `0005000021AC0001`, 31 файл: `22 .app` + `6 .h3` + `title.tmd`/`title.tik`/`title.cert`). Прямая установка WUP выполняется через **WUP Installer GX2** или **NUSspli** на Wii U с CFW и sigpatches (начиная с **Parhelio Launcher 1.3.0** интерфейс лаунчера переведён на локальную сборку из пользовательской копии, а модуль сборки для ACNH находится в подготовке).
+:::info Опубликованный релиз · Wave W.10.3-safe и Clean-Room Builder
+Опубликована финальная WUP-сборка **`ACNH_WiiU_NoLog-WUP.zip`** (`3,54 ГБ` / `3 802 936 766 Б`, путь установки `sd:/install/ACNH_WiiU_WUP_NoLog/`, Title ID `0005000021AC0001`, 31 файл: `22 .app` + `6 .h3` + `title.tmd`/`title.tik`/`title.cert`). Прямая установка WUP выполняется через **WUP Installer GX2** или **NUSspli** на Wii U с CFW и sigpatches. Также доступен clean-room конвейер локальной сборки из пользовательской копии Switch `v1.0.0` — встроенный модуль в **Parhelio Launcher 1.4.0**, отдельное приложение **ACNH Wii U Builder 1.4.0** и headless CLI **`acnh-wiiu-builder`** (раздел 7).
 
-Сборка основана на ядре **Wave W.9**, дополнена 4 пользовательскими исправлениями **W.10.2-safe** и исправлением UI Draw/Worker1 при выходе из палатки (**W.10.3-safe**). В 37-минутном непрерывном прогоне на физической Wii U зафиксированы: `18,70 FPS` в среднем на открытом острове `MainField` (до `20,55 FPS`), `21,75 FPS` в помещениях/палатке, `21,10 FPS` на титульном экране, `0` вылетов и `23 МиБ` свободной MEM2 (`0 ORANGE`).
+Сборка основана на ядре **Wave W.9**, дополнена 4 пользовательскими исправлениями **W.10.2-safe**, исправлением UI Draw/Worker1 при выходе из палатки (**W.10.3-safe**) и правкой бюджета памяти `[partitions.cemu]` для запуска Cemu на `30 FPS` по умолчанию. В 37-минутном непрерывном прогоне на физической Wii U зафиксированы: `18,70 FPS` в среднем на открытом острове `MainField` (до `20,55 FPS`), `21,75 FPS` в помещениях/палатке, `21,10 FPS` на титульном экране, `0` вылетов и `23 МиБ` свободной MEM2 (`0 ORANGE`).
 :::
 
 ## 1. Паспорт проекта и аппаратный контекст
@@ -28,7 +28,7 @@ description: "Техническая документация статическ
 | **Исполняемые модули (`code/`)** | `13` модулей Cafe OS (`acnh.rpx` + 12 `.rpl`); `149 716` поднятых функций; удалено `5 648 639` мёртвых релокаций `R_PPC_NONE` (`92,03 %`, `-64,64 МиБ` boot zlib); `100 %` покрытие vtable (`76 042 / 76 042`) |
 | **Нативные HLE и шейдеры** | `2 278` уникальных нативных C HLE (`0-ULP` Unicorn, `5 655+` Paired-Singles SIMD); `7 459` транслированных шейдеров GX2 (`0` ошибок R600-аудита) |
 | **Объём RomFS / релиза WUP** | `66 793` файла в 3 паках `WRFX v2` (`3 352,8 МиБ`) → **`ACNH_WiiU_NoLog-WUP.zip`** (`3,54 ГБ` / `3 802 936 766 Б`) |
-| **Структура и установка WUP** | `31` файл (`22 .app` + `6 .h3` + `title.tmd`/`title.tik`/`title.cert`), путь `sd:/install/ACNH_WiiU_WUP_NoLog/`, WUP Installer GX2 / NUSspli (CFW + sigpatches); модуль BYOA для Parhelio Launcher 1.3.0 в подготовке |
+| **Структура и установка WUP** | `31` файл (`22 .app` + `6 .h3` + `title.tmd`/`title.tik`/`title.cert`), путь `sd:/install/ACNH_WiiU_WUP_NoLog/`, WUP Installer GX2 / NUSspli (CFW + sigpatches); локальная clean-room сборка через **Parhelio Launcher 1.4.0**, **ACNH Wii U Builder 1.4.0** или CLI **`acnh-wiiu-builder`** |
 | **Репозиторий порта** | [Nikita56792/acnh-wiiu-recomp](https://github.com/Nikita56792/acnh-wiiu-recomp) (исходники порта ACNH, рантайм, HLE, NVN→GX2, WLZ4, без дампов Switch) |
 | **Инструментарий рекомпиляции** | [Nikita56792/switch-wiiu-recomp](https://github.com/Nikita56792/switch-wiiu-recomp) (переиспользуемый тулкит Switch AArch64/NVN → Wii U PPC32/GX2, ~165 файлов / ~183K LOC, GPL-3.0) |
 
@@ -235,10 +235,9 @@ __asm__ volatile (
 ### 6.1 Модель Hardware-Twin, установка релиза и переиспользуемый тулкит
 
 1. **Предиктивная модель Hardware-Twin (`RMSE = 0,611 FPS`)**: поскольку профилирование каждой итерации на физической консоли требует переупаковки и установки WUP, для инженерного цикла построена калиброванная модель Hardware-Twin с погрешностью **`RMSE = 0,611 FPS`** относительно замеров на розничной Wii U. Это позволяет оценивать влияние оптимизаций HLE, кэша L2 и DRS до выкладки на консоль.
-2. **Установка опубликованной сборки `ACNH_WiiU_NoLog-WUP.zip`**:
-   - распаковать архив (`3,54 ГБ` / `3 802 936 766 Б`) на SD-карту в каталог `sd:/install/ACNH_WiiU_WUP_NoLog/`;
-   - установить титул (`Title ID: 0005000021AC0001`, 31 файл: `22 .app` + `6 .h3` + `title.tmd`/`title.tik`/`title.cert`) через **WUP Installer GX2** или **NUSspli** (в **Parhelio Launcher 1.3.0** прямая загрузка WUP в интерфейсе заменена локальной сборкой из копии пользователя; модуль ACNH для хука `byoa::register_external_builder` находится в подготовке);
-   - для запуска требуется Wii U с активной CFW и включёнными sigpatches.
+2. **Установка опубликованной сборки `ACNH_WiiU_NoLog-WUP.zip` или локальная сборка из копии Switch `v1.0.0`**:
+   - готовый архив (`3,54 ГБ` / `3 802 936 766 Б`) распаковывается на SD-карту в каталог `sd:/install/ACNH_WiiU_WUP_NoLog/` и устанавливается (`Title ID: 0005000021AC0001`, 31 файл: `22 .app` + `6 .h3` + `title.tmd`/`title.tik`/`title.cert`) через **WUP Installer GX2** или **NUSspli** (требуется Wii U с CFW и sigpatches);
+   - либо соберите установочный пакет WUP или распакованную папку `code/`/`content/`/`meta/` локально из вашей легальной копии Switch `v1.0.0` через **Parhelio Launcher 1.4.0**, автономное приложение **ACNH Wii U Builder 1.4.0** или CLI **`acnh-wiiu-builder`** (подробности в разделе 7).
 3. **Переиспользуемый инструментарий**: универсальная часть статического рекомпилятора Switch AArch64/NVN → Wii U PPC32/GX2 вынесена в отдельный репозиторий [Nikita56792/switch-wiiu-recomp](https://github.com/Nikita56792/switch-wiiu-recomp) (~165 файлов / ~183K LOC, GPL-3.0), отдельно от игрового репозитория [Nikita56792/acnh-wiiu-recomp](https://github.com/Nikita56792/acnh-wiiu-recomp).
 
 ### 6.2 Инженерные критерии приёмки релиза Wave W.10.3-safe
@@ -257,3 +256,46 @@ __asm__ volatile (
 6. Релизный пакет WUP: ACNH_WiiU_NoLog-WUP.zip (3,54 ГБ / 3 802 936 766 Б), Title ID 0005000021AC0001,
    31 файл (22 .app + 6 .h3 + title.tmd/tik/cert), sd:/install/ACNH_WiiU_WUP_NoLog/.
 ```
+
+---
+
+## 7. Чистый локальный сборщик (Parhelio Launcher 1.4.0, ACNH Wii U Builder и CLI)
+
+Для сборки порта напрямую из пользовательской легальной копии *Animal Crossing: New Horizons* `v1.0.0` без распространения проприетарных игровых файлов реализован clean-room конвейер в трёх вариантах поставки поверх общего ядра `launcher/src-tauri/src/acnh_builder/`:
+
+| Вариант запуска | Идентификатор / таргет | Интерфейс и назначение |
+|---|---|---|
+| **Parhelio Launcher 1.4.0** | `ru.parhelio.launcher` | Встроенная панель `AcnhBuilderPanel.tsx` внутри библиотеки лаунчера; переиспользует общие модули сканирования SD-карт, очереди и зеркал |
+| **ACNH Wii U Builder 1.4.0** | `ru.parhelio.acnh-builder` (`tauri.acnh.conf.json`) | Отдельное одноигровое настольное приложение (`ACNH-WiiU-Builder-1.4.0-{macos-arm64.dmg, windows-x64.exe, linux-x64.AppImage}`) |
+| **`acnh-wiiu-builder` CLI** | `--no-default-features --bin acnh-wiiu-builder` | Автономный headless-бинарник без Tauri/WebView: команды `inspect`, `build`, `update-runtime`, `cache-status`, `clear-cache`, `drives`, `eject` и потоковый `--json` (NDJSON) |
+
+### 7.1 Разделение clean-room китов и матрица сборки
+
+Инструмент упаковки `tools/packaging/build_acnh_kit.py` отделяет чистый инструментарий от игровых бинарников Nintendo и прогоняет встроенный гейт `--audit` перед финализацией каждого архива (блокирует файлы ExeFS/RomFS, ключи, сгенерированные игровые `.rpl`, заголовки `NSO0`/`Yaz0`/`SARC`/`BNTX`/`FRES`/`BARS`/`FSAR`/`WSPK`/`WCB1`/`BIMA`/`WRFX` и пути разработчика):
+
+- **Runtime Pack (`ACNH_WiiU_Runtime_W.10.3-safe-nolog.zip`, `4,11 МиБ` / `4 309 331 Б`, SHA-256 `a7035b4d746777b90339e48271758c2ea84971ea4772336c669539f3ca0e7a61`)**: `58` файлов — скомпилированный рантайм `acnh.rpx` (`4 090 226 Б`), мост `acnh_rt.rpl` (`122 830 Б`), таблица экспортов `acnh_rt.def` (`1 961 Б`), `51` заголовок рантайма (`include/**/*.h`, включая `include/generated/memory_budget_gen.h`), чистые XML-шаблоны `templates/{app.xml, cos.xml, meta.xml}` и `runtime_manifest.json`.
+- **Платформенные Builder Kits (`acnh-builder-kit-<os>-<arch>`)**: включают Python-инструменты `tools/{recomp,shaders,assets,packaging}/`, проверенные hex-списки адресов (`hot_main_addrs.txt`, `sdk_reachable_addrs.txt`), побайтную копию `runtime_pack/`, нативные хост-утилиты (`texdecode_cli`, `bars_ima_baker`, `maxwell_cli`, CafeGLSL `glslcompiler`) и минимальный релоцируемый `devkitPPC` (`GCC 15.2.0`) + `wut-tools` (`elf2rpl`, `rplexportgen`, `rplimportgen`, `readrpl`).
+  - Локально в `acnh-wiiu/build/cleanroom_kit_release/` уже собраны `ACNH_WiiU_Runtime_W.10.3-safe-nolog.zip` (`4 309 331 Б`), `acnh-builder-kit-macos-arm64.tar.gz` (`25 559 222 Б`, SHA-256 `b359d5d8b975d8a0cb0fdfd87ec343eb338a4f5f892902fbf1a5d55f4a99dd73`, `devkitpro: true`) и `acnh-builder-kit-manifest.json` (`1 774 Б`).
+  - Сборки под Windows (`acnh-builder-kit-windows-x64.zip` — MSYS2 MinGW-w64 статические хост-утилиты, `dkp-windows` devkitPPC/WUT, портативный Python 3.12.10, `objdump -p` проверка DLL) и Linux (`acnh-builder-kit-linux-x64.tar.gz` — извлечение тулчейна из `devkitpro/devkitppc:latest` + хост-утилиты) описаны в GitHub Actions workflow `.github/workflows/build-acnh-kit.yml` с итоговым слиянием манифеста в задаче `merge-manifest`.
+
+### 7.2 Чистый Rust-импорт Switch v1.0.0 (`switch_ingest.rs`) и упаковщик WUP без Java (`wup_pack.rs`)
+
+1. **Чтение копии Nintendo Switch на чистом Rust (`switch_ingest.rs`)**:
+   - Не требует внешних утилит (`hactool`/`nstool`) и никогда не логирует ключи шифрования.
+   - Принимает распакованные каталоги (`exefs/` + `romfs/` или `0/` + `1/`), образы `.nsp`, `.xci`, `.nsz`, `.xcz`, отдельные файлы/папки `.nca`/`.ncz`, а также архивы `.zip` и `.7z` (через `sevenz-rust`).
+   - Автоматически находит или принимает пользовательский `prod.keys` / `title.keys` и сверяет извлечённый ExeFS с эталонными хэшами `v1.0.0`:
+     - `main`: `f8d248109ff72999b4600ae3749f8c7397fb960f7ad3ab8dee3018ae9e14e900`
+     - `sdk`: `31ce67e8701584ba812dceeae9b590d7a6ad642bcb5aa74d2fe3ea5c5474250d`
+2. **Упаковщик WUP на чистом Rust без Java (`wup_pack.rs`)**:
+   - Полностью заменяет Java `NUSPacker`: выполняет потоковое шифрование AES-128-CBC и хэширование SHA-1 (`title.tmd`, `title.tik`, `title.cert`, `.app`, `.h3`) без создания многогигабайтных временных `.dec`-файлов (`32 КиБ` ОЗУ для неподписанных контентов `0x2001`, `64 КиБ` + H0–H3 для контентов `0x2003`).
+   - Проверяет SHA-256 сертификата (`title.cert`) и аппаратные лимиты Cafe OS (защита от ошибки `157-9999`: `staged_files <= 256`, `00000000.app <= 32 768 Б`, `content_count <= 256`, каждый `.app < 4 GiB`).
+   - Принимает `1024`-байтный `otp.bin` консоли (автопоиск или ручной выбор; читает `bytes[0xE0..0xF0]`) либо 32-символьный hex Common Key без записи секретов в логи; в режиме распакованного пакета (`decrypt`) создаёт `code/`, `content/`, `meta/` для Cemu или Loadiine вообще без ключей Wii U.
+
+### 7.3 10-секундное обновление рантайма (`~4,1 МБ`), сплэш-экран 16:9, `BGM_Title.bwav` и фикс памяти Cemu 30 FPS
+
+- **Быстрое обновление рантайма за ~10 секунд (`--runtime-only` / `update-runtime`)**: после первой полной сборки в ASCII-безопасном рабочем каталоге кэшируются 11 игровых `.rpl`, `wiiu_shaders.pak`, 3 пакета `WRFX v2`, ExeFS и `meta/`. При совпадении ABI SHA-256 `acnh_rt.def` последующие обновления скачивают только `ACNH_WiiU_Runtime_<ver>.zip` (`~4,11 МиБ` / `4,31 МБ`), подменяют `acnh.rpx` + `acnh_rt.rpl` + XML-шаблоны, пересчитывают `cos.xml max_codesize` и переупаковывают релиз примерно за **10 секунд** без повторного лифтинга кода и перекодирования RomFS.
+- **Сплэш-экран 16:9 и звук меню из `BGM_Title.bwav` (`acnh_build_pipeline.py`)**:
+  - `bootTvTex.tga` (`1280×720`, 24 bpp) и `bootDrcTex.tga` (`854×480`, 24 bpp) собираются из собственного дампа пользователя: кадр тропического пляжа и неба `1920×1080` на `t=58.0s` из `OpeningMovie.webm` совмещается с прозрачным логотипом ACNH из `Layout/LTitleUSEU.Nin_NX_NVN.zs` (или резервным `MovieTitleLogo.Nin_NX_NVN.zs`) и мягкой виньеткой (с откатом на полноформатный фон из Control NCA или процедурный горизонт).
+  - `bootSound.btsnd` (`48 кГц` стерео s16be PCM) извлекается чистым Python напрямую из `<romfs>/Sound/Resource/Stream/BGM_Title.bwav` (`15,0 с` / `720 000` сэмплов, fade-in `0,3 с`, fade-out `1,2 с`, gain `0,85`) без обязательного `ffmpeg` (с резервами через `OpeningMovie.webm` или процедурный аккорд).
+- **Бюджет памяти по умолчанию для Cemu 30 FPS (`specs/memory_budget.toml` `[partitions.cemu]`)**:
+  - В гостевой арене Cemu (`838 МиБ` / `786 МиБ` куча → `778,00 МиБ` на 6 верхних партиций, проверено `tools/gen_memory_budget.py` → `runtime/include/generated/memory_budget_gen.h`) **`24,00 МиБ` перенесены из `cGfx` в `cOthers`**: `cSys = 117,00 МиБ` (`122 683 392 Б`), `cGfx = 77,75 МиБ` (`81 526 784 Б`, всё ещё `+43,25 МиБ` к розничным `34,50 МиБ`), `cRes = 68,00 МиБ` (`71 303 168 Б`), `cSnd = 31,25 МиБ` (`32 768 000 Б`), `cScene = 122,00 МиБ` (`127 926 272 Б`), `cOthers = 362,00 МиБ` (`379 584 512 Б`, поднимает `AppStaticHeap` до `358,00 МиБ`). Это исключает нехватку памяти `NetHeapRoot` при стандартном запуске Cemu на всех 14 языках и позволяет работать на `30 FPS` без ручных правок конфига памяти.

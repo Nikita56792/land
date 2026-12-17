@@ -1,3 +1,4 @@
+pub mod acnh_builder;
 pub mod byoa;
 pub mod catalog;
 pub mod decrypt;
@@ -10,6 +11,7 @@ pub mod mirrors;
 
 #[cfg(feature = "gui")]
 mod gui_app {
+    use crate::acnh_builder;
     use crate::byoa::{
         self, BuildRequest, BuildResult, ByoaGameInfo, InputInspection, InspectRequest,
     };
@@ -59,7 +61,13 @@ mod gui_app {
     }
 
     #[tauri::command]
-    async fn eject_drive(mount_path: String) -> Result<String, String> {
+    async fn eject_drive(state: State<'_, AppState>, mount_path: String) -> Result<String, String> {
+        let _install_guard = state.install_lock.try_lock().map_err(|_| {
+            "Нельзя безопасно извлечь накопитель во время установки или сборки игры.".to_string()
+        })?;
+        let _byoa_guard = state.byoa_lock.try_lock().map_err(|_| {
+            "Нельзя безопасно извлечь накопитель во время установки или сборки игры.".to_string()
+        })?;
         drives::eject_drive(mount_path).await
     }
 
@@ -72,7 +80,12 @@ mod gui_app {
         let _guard = state.install_lock.try_lock().map_err(|_| {
             "Уже выполняется другая установка. Дождитесь завершения или отмените её.".to_string()
         })?;
+        let _other_guard = state.byoa_lock.try_lock().map_err(|_| {
+            "Уже выполняется сборка игры из локальной копии. Дождитесь завершения или отмените её."
+                .to_string()
+        })?;
 
+        state.cancel_flag.store(false, Ordering::SeqCst);
         installer::install_package(app, request, Arc::clone(&state.cancel_flag)).await
     }
 
@@ -137,7 +150,7 @@ mod gui_app {
     }
 
     // =========================================================================
-    // Parhelio BYOA (Bring Your Own Copy) Commands
+    // Local Copy Builder Commands
     // =========================================================================
 
     #[tauri::command]
@@ -160,9 +173,14 @@ mod gui_app {
         request: BuildRequest,
     ) -> Result<BuildResult, String> {
         let _guard = state.byoa_lock.try_lock().map_err(|_| {
-            "Уже выполняется сборка BYOA. Дождитесь завершения или отмените её.".to_string()
+            "Уже выполняется сборка из локальной копии. Дождитесь завершения или отмените её."
+                .to_string()
+        })?;
+        let _other_guard = state.install_lock.try_lock().map_err(|_| {
+            "Уже выполняется установка игры. Дождитесь завершения или отмените её.".to_string()
         })?;
 
+        state.byoa_cancel_flag.store(false, Ordering::SeqCst);
         let cancel = Arc::clone(&state.byoa_cancel_flag);
         tokio::task::spawn_blocking(move || {
             byoa::build_and_install(&request, cancel, &|progress| {
@@ -170,13 +188,109 @@ mod gui_app {
             })
         })
         .await
-        .map_err(|e| format!("Ошибка сборки BYOA: {e}"))?
+        .map_err(|e| format!("Ошибка сборки игры: {e}"))?
         .map_err(|e| format!("{e:#}"))
     }
 
     #[tauri::command]
     fn byoa_cancel(state: State<'_, AppState>) -> Result<(), String> {
         state.byoa_cancel_flag.store(true, Ordering::SeqCst);
+        Ok(())
+    }
+
+    // =========================================================================
+    // Animal Crossing: New Horizons Clean-Room Builder Commands
+    // =========================================================================
+
+    #[tauri::command]
+    async fn acnh_inspect_source(
+        source_path: String,
+        prod_keys_path: Option<String>,
+    ) -> Result<acnh_builder::SwitchSourceInspection, String> {
+        tokio::task::spawn_blocking(move || {
+            let src = PathBuf::from(source_path.trim());
+            let keys = prod_keys_path
+                .as_deref()
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .map(PathBuf::from);
+            acnh_builder::inspect_switch_source(&src, keys.as_deref())
+        })
+        .await
+        .map_err(|e| format!("Ошибка проверки источника Switch: {e}"))?
+    }
+
+    #[tauri::command]
+    async fn acnh_discover_prod_keys(source_path: String) -> Option<String> {
+        tokio::task::spawn_blocking(move || {
+            let src = PathBuf::from(source_path.trim());
+            acnh_builder::discover_prod_keys(&src, None)
+                .map(|p| p.to_string_lossy().into_owned())
+        })
+        .await
+        .ok()
+        .flatten()
+    }
+
+    #[tauri::command]
+    async fn acnh_discover_otp() -> Result<Vec<String>, String> {
+        tokio::task::spawn_blocking(acnh_builder::discover_otp_candidates)
+            .await
+            .map_err(|e| format!("Ошибка поиска otp.bin: {e}"))
+    }
+
+    #[tauri::command]
+    async fn acnh_cache_status() -> Result<acnh_builder::AcnhCacheStatus, String> {
+        tokio::task::spawn_blocking(acnh_builder::inspect_cache_status)
+            .await
+            .map_err(|e| format!("Ошибка проверки кэша ACNH: {e}"))
+    }
+
+    #[tauri::command]
+    async fn acnh_clear_cache(
+        state: State<'_, AppState>,
+        keep_kit: bool,
+    ) -> Result<(), String> {
+        let _install_guard = state.install_lock.try_lock().map_err(|_| {
+            "Невозможно очистить кэш во время активной установки или сборки. Дождитесь завершения или отмените её."
+                .to_string()
+        })?;
+        let _byoa_guard = state.byoa_lock.try_lock().map_err(|_| {
+            "Невозможно очистить кэш во время активной установки или сборки. Дождитесь завершения или отмените её."
+                .to_string()
+        })?;
+
+        tokio::task::spawn_blocking(move || acnh_builder::clear_build_cache(keep_kit))
+            .await
+            .map_err(|e| format!("Ошибка очистки кэша ACNH: {e}"))?
+    }
+
+    #[tauri::command]
+    async fn acnh_start_build(
+        app: AppHandle,
+        state: State<'_, AppState>,
+        request: acnh_builder::AcnhBuildRequest,
+    ) -> Result<acnh_builder::AcnhBuildResult, String> {
+        let _install_guard = state.install_lock.try_lock().map_err(|_| {
+            "Уже выполняется другая установка или сборка. Дождитесь завершения или отмените её."
+                .to_string()
+        })?;
+        let _byoa_guard = state.byoa_lock.try_lock().map_err(|_| {
+            "Уже выполняется другая установка или сборка. Дождитесь завершения или отмените её."
+                .to_string()
+        })?;
+
+        state.cancel_flag.store(false, Ordering::SeqCst);
+        let app_emit = app.clone();
+        acnh_builder::run_acnh_build(request, Arc::clone(&state.cancel_flag), move |p| {
+            let _ = app_emit.emit("acnh-build-progress", p);
+        })
+        .await
+    }
+
+    #[tauri::command]
+    fn acnh_cancel_build(state: State<'_, AppState>) -> Result<(), String> {
+        state.cancel_flag.store(true, Ordering::SeqCst);
         Ok(())
     }
 
@@ -198,6 +312,13 @@ mod gui_app {
                 byoa_inspect_input,
                 byoa_build_and_install,
                 byoa_cancel,
+                acnh_inspect_source,
+                acnh_discover_prod_keys,
+                acnh_discover_otp,
+                acnh_cache_status,
+                acnh_clear_cache,
+                acnh_start_build,
+                acnh_cancel_build,
             ])
             .run(tauri::generate_context!())
             .expect("error while running Parhelio Launcher");

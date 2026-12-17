@@ -390,8 +390,8 @@ impl RpxImage {
     fn read_words_va(&self, va: u32, count: usize) -> Result<Vec<u32>> {
         let slice = self.read_va(va, count * 4)?;
         let mut out = Vec::with_capacity(count);
-        for chunk in slice.chunks_exact(4) {
-            out.push(u32::from_be_bytes([chunk[0], chunk[1], chunk[2], chunk[3]]));
+        for chunk in slice.as_chunks::<4>().0 {
+            out.push(u32::from_be_bytes(*chunk));
         }
         Ok(out)
     }
@@ -878,9 +878,18 @@ fn extract_xml_tag_value(xml: &str, tag: &str) -> Option<String> {
 fn replace_xml_tag_value(xml: &str, tag: &str, new_val: &str) -> Result<String> {
     let open = format!("<{tag}");
     let close = format!("</{tag}>");
-    let start = xml
-        .find(&open)
-        .with_context(|| format!("XML missing <{tag}> element"))?;
+    let mut search_from = 0usize;
+    let start = loop {
+        let rel = xml[search_from..]
+            .find(&open)
+            .with_context(|| format!("XML missing <{tag}> element"))?;
+        let candidate = search_from + rel;
+        let next = xml.as_bytes().get(candidate + open.len()).copied();
+        if next.is_some_and(|b| b == b'>' || b.is_ascii_whitespace()) {
+            break candidate;
+        }
+        search_from = candidate + open.len();
+    };
     let rest = &xml[start + open.len()..];
     let gt_rel = rest
         .find('>')
@@ -1044,17 +1053,20 @@ fn discover_title_roots(sources: &[Arc<dyn VirtualSource>]) -> Result<Vec<TitleR
                 } else if lower == "code/cos.xml" {
                     cos_xml_path = Some(e.path.clone());
                 } else if lower.starts_with("meta/") && !rel[5..].contains('/') {
+                    let norm_meta = format!("meta/{}", &rel[5..]);
                     if lower == "meta/meta.xml" {
                         meta_xml_path = Some(e.path.clone());
                     }
-                    meta_files.insert(rel.to_string(), e.path.clone());
-                } else if let Some(after_content) = rel.strip_prefix("content/") {
+                    meta_files.insert(norm_meta, e.path.clone());
+                } else if lower.starts_with("content/") {
+                    let after_content = &rel[8..];
                     if let Some(top) = after_content.split('/').next() {
                         if CONTENT_TOP_DIRS.iter().any(|d| d.eq_ignore_ascii_case(top)) {
                             if top.eq_ignore_ascii_case("music") {
                                 music_count += 1;
                             }
-                            content_files.insert(rel.to_string(), e.path.clone());
+                            content_files
+                                .insert(format!("content/{after_content}"), e.path.clone());
                         }
                     }
                 }
@@ -1083,9 +1095,17 @@ fn discover_title_roots(sources: &[Arc<dyn VirtualSource>]) -> Result<Vec<TitleR
                     let text = String::from_utf8_lossy(&bytes);
                     app_title_id =
                         extract_xml_tag_value(&text, "title_id").map(|s| s.to_ascii_uppercase());
-                    if version.is_none() {
-                        version = extract_xml_tag_value(&text, "title_version")
-                            .and_then(|s| u32::from_str_radix(s.trim(), 16).ok());
+                    if version.is_none() || version == Some(0) {
+                        if let Some(app_ver) = extract_xml_tag_value(&text, "title_version")
+                            .and_then(|s| {
+                                let clean = s.trim().trim_start_matches("0x").trim_start_matches("0X");
+                                u32::from_str_radix(clean, 16).ok()
+                            })
+                        {
+                            if app_ver > 0 || version.is_none() {
+                                version = Some(app_ver);
+                            }
+                        }
                     }
                 }
             }
@@ -1130,11 +1150,13 @@ struct ResolvedMinecraftPair {
     update: Option<TitleRoot>,
     merged_single: Option<TitleRoot>,
     other_update_versions: Vec<u32>,
+    incomplete_root_count: usize,
     standalone_rpx: Option<(Arc<dyn VirtualSource>, String)>,
 }
 
 fn resolve_inputs(sources: &[Arc<dyn VirtualSource>]) -> Result<ResolvedMinecraftPair> {
     let roots = discover_title_roots(sources)?;
+    let incomplete_root_count = roots.len();
 
     let mut merged_single: Option<TitleRoot> = None;
     let mut update: Option<TitleRoot> = None;
@@ -1185,6 +1207,7 @@ fn resolve_inputs(sources: &[Arc<dyn VirtualSource>]) -> Result<ResolvedMinecraf
         update,
         merged_single,
         other_update_versions,
+        incomplete_root_count,
         standalone_rpx,
     })
 }
@@ -1356,10 +1379,13 @@ impl ByoaBuilder for MinecraftBuilder {
             let region = base.region.unwrap_or(REGIONS[0]);
             let ver_str = format!("Base v{}", base.version.unwrap_or(0));
             let wrong_upd_note = if !resolved.other_update_versions.is_empty() {
-                format!(
-                    " (detected incompatible update v{:?}; Update v688 is required)",
-                    resolved.other_update_versions
-                )
+                let vers = resolved
+                    .other_update_versions
+                    .iter()
+                    .map(|v| format!("v{v}"))
+                    .collect::<Vec<_>>()
+                    .join(", ");
+                format!(" (detected incompatible update {vers}; Update v688 is required)")
             } else {
                 String::new()
             };
@@ -1512,6 +1538,32 @@ impl ByoaBuilder for MinecraftBuilder {
                 patch_pack_name: Some(PPACK_DISPLAY_NAME.to_string()),
                 patch_pack_size_bytes: Some(PPACK_EXPECTED_SIZE),
                 extra_details: serde_json::json!({ "versions": resolved.other_update_versions }),
+            }));
+        }
+
+        // Case 6: Recognized Minecraft folder/archive that is incomplete
+        if resolved.incomplete_root_count > 0 {
+            return Ok(Some(InputInspection {
+                input_path,
+                input_kind,
+                matched_game_id: Some(info.id),
+                matched_game_title: Some(info.title),
+                detected_version: None,
+                detected_region: None,
+                status: InspectionStatus::Incomplete,
+                compatible: false,
+                build_available: true,
+                verified_sha256: None,
+                message: "Detected partial Minecraft: Wii U Edition files, but required base content or Update v688 files are missing.".to_string(),
+                fix_hint: Some("Select your full Base + Update v688 folders/archives (code, content, meta) or a merged .wua file.".to_string()),
+                warnings: vec![],
+                legal_blockers: vec![],
+                supported_outputs: info.supported_outputs,
+                estimated_output_bytes: Some(ESTIMATED_WUP_BYTES),
+                needs_patch_pack: true,
+                patch_pack_name: Some(PPACK_DISPLAY_NAME.to_string()),
+                patch_pack_size_bytes: Some(PPACK_EXPECTED_SIZE),
+                extra_details: serde_json::json!({ "incompleteRoots": resolved.incomplete_root_count }),
             }));
         }
 
@@ -1754,8 +1806,7 @@ impl ByoaBuilder for MinecraftBuilder {
                     }
                 }
                 if !remaining.is_empty() {
-                    let mut leftovers: Vec<(String, (Arc<dyn VirtualSource>, String))> =
-                        remaining.into_iter().collect();
+                    let mut leftovers: Vec<_> = remaining.into_iter().collect();
                     leftovers.sort_by(|a, b| a.0.cmp(&b.0));
                     for (rel, (src_arc, full_path)) in leftovers {
                         entries.push(WuhbEntry {
@@ -1851,8 +1902,7 @@ impl ByoaBuilder for MinecraftBuilder {
                     });
                 }
 
-                let mut sorted_content: Vec<(String, (Arc<dyn VirtualSource>, String))> =
-                    merged_content.into_iter().collect();
+                let mut sorted_content: Vec<_> = merged_content.into_iter().collect();
                 sorted_content.sort_by(|a, b| a.0.cmp(&b.0));
                 for (rel, (src_arc, full_path)) in sorted_content {
                     wup_entries.push(WupEntry {
@@ -2318,6 +2368,51 @@ mod tests {
 
         eprintln!(
             "[PASS] ALL 1,142/1,142 WUP files (100% SHA-256 verified) + 8 exact encrypted WUP artifacts + 100% BIT-EXACT 1.51 GB WUHB (EUR & USA AUMEDU) verified!"
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn case_insensitive_roots_and_safe_xml_tag_boundary() -> Result<()> {
+        let tmp = tempfile::tempdir()?;
+        let root_dir = tmp.path().join("MC_MixedCase");
+        std::fs::create_dir_all(root_dir.join("code"))?;
+        std::fs::create_dir_all(root_dir.join("Meta"))?;
+        std::fs::create_dir_all(root_dir.join("Content/music/music"))?;
+
+        let app_xml = br#"<app>
+  <title_id type="hexBinary" length="8">00050000101D7500</title_id>
+  <title_version type="hexBinary" length="2">02B0</title_version>
+</app>"#;
+        let meta_xml = br#"<menu>
+  <title_id type="hexBinary" length="8">00050000101D7500</title_id>
+</menu>"#;
+        std::fs::write(root_dir.join("code/app.xml"), app_xml)?;
+        std::fs::write(root_dir.join("code/Minecraft.Client.rpx"), vec![0u8; 64])?;
+        std::fs::write(root_dir.join("Meta/meta.xml"), meta_xml)?;
+        for i in 0..10 {
+            std::fs::write(
+                root_dir.join(format!("Content/music/music/track_{i}.binka")),
+                b"BINKA",
+            )?;
+        }
+
+        let src = open_virtual_source(&root_dir, &OpenOptions::default())?;
+        let roots = discover_title_roots(&[src])?;
+        assert_eq!(roots.len(), 1);
+        assert_eq!(roots[0].version, Some(0x02B0)); // 688 from app.xml fallback
+        assert!(roots[0].has_base_music);
+        assert!(roots[0]
+            .content_files
+            .contains_key("content/music/music/track_0.binka"));
+        assert!(roots[0].meta_files.contains_key("meta/meta.xml"));
+
+        // replace_xml_tag_value must not corrupt `<title_id_extra>` when targeting `<title_id>`
+        let xml = "<menu><title_id_extra>KEEP</title_id_extra><title_id>OLD</title_id></menu>";
+        let updated = replace_xml_tag_value(xml, "title_id", "NEW").unwrap();
+        assert_eq!(
+            updated,
+            "<menu><title_id_extra>KEEP</title_id_extra><title_id>NEW</title_id></menu>"
         );
         Ok(())
     }

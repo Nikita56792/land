@@ -686,11 +686,11 @@ async fn download_chunk_with_failover(
                                 }
                             }
                             Err(e) => {
-                                // Flush whatever complete bytes we already received so resume continues seamlessly
+                                // Flush whatever complete bytes we already received so resume continues seamlessly.
+                                // Propagate any disk write failure instead of leaving a hole in the file.
                                 if !write_buf.is_empty() {
                                     let flush_data = std::mem::take(&mut write_buf);
-                                    let _ =
-                                        positioned_file.write_all_at(buf_offset, flush_data).await;
+                                    positioned_file.write_all_at(buf_offset, flush_data).await?;
                                 }
                                 attempt_failed = Some(format!("Stream interrupted: {e}"));
                                 break;
@@ -797,6 +797,7 @@ async fn download_single_stream(
                 }
             };
 
+            let resp_content_len = resp.content_length();
             let file = OpenOptions::new()
                 .create(true)
                 .write(true)
@@ -846,6 +847,16 @@ async fn download_single_stream(
                 let len = write_buf.len() as u64;
                 positioned.write_all_at(offset, write_buf).await?;
                 offset += len;
+            }
+
+            if let Some(expected_len) = resp_content_len {
+                if offset != expected_len {
+                    last_err = format!(
+                        "Incomplete download ({offset}/{expected_len} B)"
+                    );
+                    tokio::time::sleep(Duration::from_millis(300 * (attempt + 1))).await;
+                    continue;
+                }
             }
 
             positioned.sync_all().await?;

@@ -29,11 +29,11 @@ The application is split between a thin user interface rendered in the OS WebVie
 
 Published on **December 17, 2026**. Using the system WebView (WKWebView on macOS, WebView2 on Windows) instead of bundling Chromium keeps native installers compact even with the embedded pure-Rust BYOA build engine:
 
-| Platform | Architecture & Format | Filename in `/releases/` | Exact Size | SHA-256 |
-| :--- | :--- | :--- | :--- | :--- |
-| **macOS** | `arm64` `.dmg` (UDZO, ad-hoc `codesign --deep`) | `Parhelio-Launcher-1.3.0-macos-arm64.dmg` | `15.8 MB` (`16,597,768 B`) | `0f880c7b16b7d86f0c28060cc725f3805b88795a1997f129b48b3d9bc646cbf8` |
-| **Windows** | `x86_64` MSVC NSIS `.exe` | `Parhelio-Launcher-1.3.0-windows-x64.exe` | `12.2 MB` (`12,771,404 B`) | `6b005961caea5d33c0676d68792590350998461e8f55127481bdae1a5430d8e5` |
-| **Linux** | `x86_64` `.AppImage` | `Parhelio-Launcher-1.3.0-linux-x64.AppImage` | `95.5 MB` (`100,182,520 B`) | `e56252d606e5bfb0f31a6a01cc131d0eca96c44cda3a09aec5ec5ddd8adf5fe5` |
+| Platform | Architecture & Format | Filename in `/releases/` | Exact Size | SHA-256 | Notes |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **macOS** | `arm64` `.dmg` (UDZO) | `Parhelio-Launcher-1.3.0-macos-arm64.dmg` | `15.8 MB` (`16,597,768 B`) | `0f880c7b16b7d86f0c28060cc725f3805b88795a1997f129b48b3d9bc646cbf8` | System WKWebView, ad-hoc `codesign --deep` |
+| **Windows** | `x86_64` MSVC NSIS `.exe` | `Parhelio-Launcher-1.3.0-windows-x64.exe` | `12.2 MB` (`12,771,404 B`) | `6b005961caea5d33c0676d68792590350998461e8f55127481bdae1a5430d8e5` | System WebView2 |
+| **Linux** | `x86_64` `.AppImage` | `Parhelio-Launcher-1.3.0-linux-x64.AppImage` | `95.5 MB` (`100,182,520 B`) | `e56252d606e5bfb0f31a6a01cc131d0eca96c44cda3a09aec5ec5ddd8adf5fe5` | Self-contained bundle with embedded WebKitGTK / GTK |
 
 ### Module Layout and IPC Interface
 
@@ -87,8 +87,8 @@ In `v1.3.0`, the frontend presents a unified **Library** backed by a per-game **
 | :--- | :--- | :--- | :--- |
 | `minecraft-wiiu` | Retail Minecraft: Wii U Edition (Base + Update v688, EUR/USA/JPN) → bit-exact DualScreen v688 build | `byoa/minecraft-dualscreen-v688.ppack` (`8.95 MB` / `9,387,174 B`, SHA-256 `aa254bb11817bb286d00da179c25f070263e1ae1d7d08a6bcb7c7e992fe9f9a6`) | Outputs `.wuhb`, WUP, or unpacked folder. Standalone CLI published at [v688-byoa-1.0.0](https://github.com/Nikita56792/minecraft-wiiu-dualscreen/releases/tag/v688-byoa-1.0.0) |
 | `buckshot-roulette` | PC copy (Steam / itch.io) → pure-Rust Godot 4 converter (`GXT1`, `IMA-ADPCM`, `OBR8`, `BRLOC1`, `OBPK v2`) | `byoa/buckshot-wiiu-clean-v55.ppack` (`42.7 KB` / `43,752 B`, SHA-256 `74b610a9b574dd05778d804f7d55a03294cdacb7d845ded12728bbc72838552c`) | Outputs `.wuhb`, WUP, or unpacked folder |
-| `slime-rancher` | PC copy (Steam v1.2.2 / GOG `.exe`) | *(inspector only)* | Local copy inspection only; automated WUP output is currently blocked by the proprietary Unity 5.6.5p4 Wii U runtime and GX2 shader compiler |
-| *External modules* | Registered via `byoa::register_external_builder` | Per-module `.ppack` | Extension hook prepared for external game modules (e.g., Animal Crossing: New Horizons) |
+| `slime-rancher` | PC copy (Steam v1.2.2 / GOG `.exe`) | *(inspector only)* | Local copy inspection (`byoa_inspect_input`); launcher packaging is in development |
+| `animal-crossing-nh` | Nintendo Switch `v1.0.0` copy (`.nsp`/`.xci`/`.nsz`/`.xcz`/`.zip`/`.7z`/folder) | `acnh-builder-kit-manifest.json` + `ACNH_WiiU_Runtime_*.zip` (`4.11 MiB`) + OS kit | Built-in `acnh_builder/` module (WUP or unpacked folder) + standalone `ACNH Wii U Builder` app and headless `acnh-wiiu-builder` CLI |
 
 ---
 
@@ -173,19 +173,18 @@ The retry for that segment — and every subsequent segment across all 8 workers
 
 For each discovered volume, `is_likely_wiiu_sd` evaluates true when `wiiu/apps` (or `wiiu/`), `install/`, or a FAT-family filesystem (`fat`, `msdos`) is detected. Drives are sorted so probable Wii U SD cards with existing markers always appear first.
 
-### Free Space Checks and Three Target Modes (`installer.rs`)
+### Free Space Checks and Target Modes (`installer.rs`, `byoa/mod.rs`)
 
-Before downloading, `install_package()` verifies free space via `available_space_for_path()` on both the **target drive** and the **system drive** (for the temporary `$TMPDIR/parhelio-launcher/*.part` file), requiring `size_bytes + 32 MiB` (`SAFETY_SPACE_MARGIN_BYTES`). When updating an existing `.wuhb`, its current size is deducted from the required free space. The temporary file is wrapped in an RAII `TempFileGuard` that guarantees cleanup on cancellation or error.
+Before downloading or building locally, free space is checked via `available_space_for_path()` on both the **target drive** and the **system drive** (for temporary files in `$TMPDIR/parhelio-launcher/`), requiring `size_bytes + 32 MiB` (`SAFETY_SPACE_MARGIN_BYTES`). When updating an existing `.wuhb`, its current size is deducted from the required free space. Temporary paths are wrapped in RAII guards (`TempFileGuard` / `TempDir`) that guarantee cleanup on cancellation or error.
 
-Destination modes (`resolve_destination`):
+Destination modes (`resolve_byoa_destination` and `resolve_destination`):
 
-| UI Mode (`TargetMode`) | `.wuhb` Format | `WUP (.zip)` Format |
-| :--- | :--- | :--- |
-| `sd_auto` ("Auto SD") | `<root>/wiiu/apps/<fileName>` | Extracted into `<root>/install/` |
-| `custom_apps` (`wiiu/apps`) | `<folder>/<fileName>` | Extracted into `<folder>` (override) |
-| `custom_install` (`install`) | `<folder>/<fileName>` (override) | Extracted into `<folder>` |
+| UI Mode (`TargetMode`) | `.wuhb` Format | `WUP Installer` Format | Unpacked Folder (`decrypted`) |
+| :--- | :--- | :--- | :--- |
+| `sd_auto` ("SD Card") | `<root>/wiiu/apps/<fileName>` | `<root>/install/<Title>/` | `<root>/<Title>-Decrypted/` |
+| `folder` ("Custom path") | `<folder>/<fileName>` | `<folder>/<Title>/` (or WUP extracted under `<folder>`) | `<folder>/<Title>-Decrypted/` |
 
-The Rust layer also supports strict `custom_wuhb_dir` and `custom_wup_dir` modes that return an error on format mismatch, while `validate_file_name` rejects path separators, `..`, and null bytes.
+On the Rust layer, `decrypt` remains supported for backward compatibility (WUP / decrypted output to `<folder>/<Title>-Decrypted/`, rejecting `.wuhb`), while `validate_file_name` rejects path separators, `..`, `:`, and null bytes.
 
 ### Sequential `.wuhb` Writes and Safe WUP Extraction
 
@@ -201,7 +200,7 @@ Because SD cards (especially under FAT32) suffer severe throughput degradation u
 
 ### Built-In WUP Decryption and `v1.2.2–1.2.4` Updates
 
-- **WUP decryption (`v1.2.4`, `decrypt.rs`):** introduced built-in decryption of Parhelio WUP packages into `<Name>-Decrypted/{code,content,meta}` (ready for Cemu) with Title ID and checksum verification, requiring no console `otp.bin` or `seeprom.bin` dumps, protecting existing output folders against overwrite, and cleaning up temporary directories on cancellation or error.
+- **WUP decryption (`v1.2.4` → `v1.3.0`, `decrypt.rs`):** `v1.2.4` introduced built-in decryption into `<Name>-Decrypted/{code,content,meta}` with Title ID and checksum verification requiring no console `otp.bin` or `seeprom.bin`; in `v1.3.0`, output format selection (`.wuhb`, `WUP Installer`, or unpacked **Folder**) moved into `ByoaModal.tsx`, preserving overwrite protection and temporary directory cleanup on cancellation or error.
 - **Updated brand mark (`v1.2.3`):** the header adopts the 03 Fold brand mark (`mark.svg`), theme-adaptive `favicon.svg`, and updated desktop icons (`app-icon.svg` → `icon.icns` / `icon.ico`).
 - **Queue UX and SD detection (`v1.2.2`):** on macOS, physical SD cards (including built-in card readers) are detected via `diskutil list -plist physical`; completed items include a direct open-folder action, and active downloads collapse settings and auto-scroll to the active item across all 6 UI languages.
 

@@ -815,8 +815,36 @@ fn safe_cache_filename(name: &str) -> String {
         .collect()
 }
 
-fn verify_pack_sha256(path: &Path, expected: Option<&str>) -> Result<bool> {
-    let Some(exp) = expected.map(str::trim).filter(|s| !s.is_empty()) else {
+struct TempFileGuard(PathBuf);
+
+impl TempFileGuard {
+    fn disarm(&mut self) {
+        self.0.clear();
+    }
+}
+
+impl Drop for TempFileGuard {
+    fn drop(&mut self) {
+        if !self.0.as_os_str().is_empty() {
+            let _ = fs::remove_file(&self.0);
+        }
+    }
+}
+
+fn verify_pack_integrity(
+    path: &Path,
+    expected_sha256: Option<&str>,
+    expected_size: Option<u64>,
+) -> Result<bool> {
+    if let Some(exp_sz) = expected_size {
+        let actual_sz = fs::metadata(path)
+            .with_context(|| format!("Failed to stat {}", path.display()))?
+            .len();
+        if actual_sz != exp_sz {
+            return Ok(false);
+        }
+    }
+    let Some(exp) = expected_sha256.map(str::trim).filter(|s| !s.is_empty()) else {
         return Ok(true);
     };
     let actual = sha256_file(path)?;
@@ -824,7 +852,7 @@ fn verify_pack_sha256(path: &Path, expected: Option<&str>) -> Result<bool> {
 }
 
 /// Resolves a `.ppack` from:
-/// 1. `local_override` (if provided — verifies SHA-256 if specified),
+/// 1. `local_override` (if provided — verifies SHA-256 & size if specified),
 /// 2. Local verified cache (`<cache_dir>/parhelio-byoa/packs/...`),
 /// 3. Parhelio dual mirrors (Cloud.ru + Cloudflare R2) with automatic fastest-mirror ordering & strict SHA-256 verification.
 pub fn resolve_or_fetch_patch_pack(
@@ -833,6 +861,9 @@ pub fn resolve_or_fetch_patch_pack(
     cancel: &AtomicBool,
     on_progress: &(dyn Fn(u64, u64, &str) + Send + Sync),
 ) -> Result<PathBuf> {
+    if cancel.load(Ordering::Relaxed) {
+        bail!("Patch pack download cancelled (cancelled)");
+    }
     if let Some(local) = local_override {
         ensure!(
             local.is_file(),
@@ -840,8 +871,8 @@ pub fn resolve_or_fetch_patch_pack(
             local.display()
         );
         ensure!(
-            verify_pack_sha256(local, spec.expected_sha256.as_deref())?,
-            "Local patch pack SHA-256 verification failed for {}",
+            verify_pack_integrity(local, spec.expected_sha256.as_deref(), spec.expected_size)?,
+            "Local patch pack SHA-256/size verification failed for {}",
             local.display()
         );
         return Ok(local.to_path_buf());
@@ -852,7 +883,11 @@ pub fn resolve_or_fetch_patch_pack(
     let cached_path = cache_dir.join(safe_cache_filename(&spec.file_name));
 
     if cached_path.is_file() {
-        if verify_pack_sha256(&cached_path, spec.expected_sha256.as_deref())? {
+        if verify_pack_integrity(
+            &cached_path,
+            spec.expected_sha256.as_deref(),
+            spec.expected_size,
+        )? {
             if let Ok(meta) = fs::metadata(&cached_path) {
                 on_progress(meta.len(), meta.len(), &spec.file_name);
             }
@@ -861,15 +896,39 @@ pub fn resolve_or_fetch_patch_pack(
         let _ = fs::remove_file(&cached_path);
     }
 
-    let fut = fetch_patch_pack_async(spec, &cached_path, cancel, on_progress);
     match tokio::runtime::Handle::try_current() {
-        Ok(handle) => tokio::task::block_in_place(|| handle.block_on(fut)),
+        Ok(handle) if handle.runtime_flavor() == tokio::runtime::RuntimeFlavor::MultiThread => {
+            let fut = fetch_patch_pack_async(spec, &cached_path, cancel, on_progress);
+            tokio::task::block_in_place(|| handle.block_on(fut))
+        }
+        Ok(_) => std::thread::scope(|scope| {
+            scope
+                .spawn(|| -> Result<PathBuf> {
+                    let rt = tokio::runtime::Builder::new_current_thread()
+                        .enable_all()
+                        .build()
+                        .context("Failed to initialize tokio runtime for .ppack download")?;
+                    rt.block_on(fetch_patch_pack_async(
+                        spec,
+                        &cached_path,
+                        cancel,
+                        on_progress,
+                    ))
+                })
+                .join()
+                .map_err(|_| anyhow!("Patch pack download thread panicked"))?
+        }),
         Err(_) => {
             let rt = tokio::runtime::Builder::new_current_thread()
                 .enable_all()
                 .build()
                 .context("Failed to initialize tokio runtime for .ppack download")?;
-            rt.block_on(fut)
+            rt.block_on(fetch_patch_pack_async(
+                spec,
+                &cached_path,
+                cancel,
+                on_progress,
+            ))
         }
     }
 }
@@ -882,87 +941,129 @@ async fn fetch_patch_pack_async(
 ) -> Result<PathBuf> {
     let client = reqwest::Client::builder()
         .connect_timeout(Duration::from_secs(10))
+        .read_timeout(Duration::from_secs(20))
         .timeout(Duration::from_secs(300))
         .user_agent("ParhelioBYOA/1.0")
         .build()?;
 
     let mirrors = resolve_mirror_order().await;
     let mut last_err: Option<anyhow::Error> = None;
+    let nonce = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or(0);
 
     for mirror in mirrors {
-        if cancel.load(Ordering::Relaxed) {
-            bail!("Patch pack download cancelled (cancelled)");
-        }
         let url = build_release_url(&mirror.base_url, &spec.file_name);
-        let resp = match client.get(&url).send().await {
-            Ok(r) if r.status().is_success() => r,
-            Ok(r) => {
-                last_err = Some(anyhow!("Mirror {} returned HTTP {}", mirror.id, r.status()));
-                continue;
-            }
-            Err(e) => {
-                last_err = Some(anyhow!("Mirror {} failed: {e}", mirror.id));
-                continue;
-            }
-        };
 
-        let total = resp
-            .content_length()
-            .or(spec.expected_size)
-            .unwrap_or(0);
-        let tmp_path = dest_path.with_extension("ppack.tmp");
-        let mut out_file = File::create(&tmp_path)?;
-        let mut hasher = Sha256::new();
-        let mut downloaded: u64 = 0;
-
-        let mut stream = resp.bytes_stream();
-        let mut stream_err: Option<anyhow::Error> = None;
-        while let Some(chunk_res) = stream.next().await {
+        for attempt in 0..2usize {
             if cancel.load(Ordering::Relaxed) {
-                drop(out_file);
-                let _ = fs::remove_file(&tmp_path);
                 bail!("Patch pack download cancelled (cancelled)");
             }
-            match chunk_res {
-                Ok(chunk) => {
-                    out_file.write_all(&chunk)?;
-                    hasher.update(&chunk);
-                    downloaded = downloaded.saturating_add(chunk.len() as u64);
-                    on_progress(downloaded, total, &spec.file_name);
+
+            let resp = match client.get(&url).send().await {
+                Ok(r) if r.status().is_success() => r,
+                Ok(r) => {
+                    last_err = Some(anyhow!("Mirror {} returned HTTP {}", mirror.id, r.status()));
+                    if attempt == 0 {
+                        tokio::time::sleep(Duration::from_millis(300)).await;
+                    }
+                    continue;
                 }
                 Err(e) => {
-                    stream_err = Some(anyhow!("Stream error from {}: {e}", mirror.id));
-                    break;
+                    last_err = Some(anyhow!("Mirror {} failed: {e}", mirror.id));
+                    if attempt == 0 {
+                        tokio::time::sleep(Duration::from_millis(300)).await;
+                    }
+                    continue;
+                }
+            };
+
+            let resp_content_len = resp.content_length();
+            let total = resp_content_len.or(spec.expected_size).unwrap_or(0);
+            let tmp_path = PathBuf::from(format!(
+                "{}.{}-{attempt}.ppack.tmp",
+                dest_path.display(),
+                nonce
+            ));
+            let mut tmp_guard = TempFileGuard(tmp_path.clone());
+            let mut out_file = File::create(&tmp_path)?;
+            let mut hasher = Sha256::new();
+            let mut downloaded: u64 = 0;
+
+            let mut stream = resp.bytes_stream();
+            let mut stream_err: Option<anyhow::Error> = None;
+            while let Some(chunk_res) = stream.next().await {
+                if cancel.load(Ordering::Relaxed) {
+                    drop(out_file);
+                    bail!("Patch pack download cancelled (cancelled)");
+                }
+                match chunk_res {
+                    Ok(chunk) => {
+                        out_file.write_all(&chunk)?;
+                        hasher.update(&chunk);
+                        downloaded = downloaded.saturating_add(chunk.len() as u64);
+                        on_progress(downloaded, total, &spec.file_name);
+                    }
+                    Err(e) => {
+                        stream_err = Some(anyhow!("Stream error from {}: {e}", mirror.id));
+                        break;
+                    }
                 }
             }
-        }
 
-        if let Some(err) = stream_err {
-            drop(out_file);
-            let _ = fs::remove_file(&tmp_path);
-            last_err = Some(err);
-            continue;
-        }
-
-        out_file.sync_all()?;
-        drop(out_file);
-
-        let actual_sha = hex::encode(hasher.finalize());
-        if let Some(expected) = spec.expected_sha256.as_deref() {
-            if !actual_sha.eq_ignore_ascii_case(expected.trim()) {
-                let _ = fs::remove_file(&tmp_path);
-                last_err = Some(anyhow!(
-                    "SHA-256 mismatch from mirror {} (expected {}, got {})",
-                    mirror.id,
-                    expected,
-                    actual_sha
-                ));
+            if let Some(err) = stream_err {
+                drop(out_file);
+                last_err = Some(err);
+                if attempt == 0 {
+                    tokio::time::sleep(Duration::from_millis(300)).await;
+                }
                 continue;
             }
-        }
 
-        fs::rename(&tmp_path, dest_path)?;
-        return Ok(dest_path.to_path_buf());
+            out_file.sync_all()?;
+            drop(out_file);
+
+            if let Some(cl) = resp_content_len {
+                if downloaded != cl {
+                    last_err = Some(anyhow!(
+                        "Truncated patch pack from mirror {} ({downloaded}/{cl} B)",
+                        mirror.id
+                    ));
+                    continue;
+                }
+            }
+
+            if let Some(exp_sz) = spec.expected_size {
+                if downloaded != exp_sz {
+                    last_err = Some(anyhow!(
+                        "Size mismatch from mirror {} (expected {exp_sz} B, got {downloaded} B)",
+                        mirror.id
+                    ));
+                    continue;
+                }
+            }
+
+            let actual_sha = hex::encode(hasher.finalize());
+            if let Some(expected) = spec.expected_sha256.as_deref() {
+                if !actual_sha.eq_ignore_ascii_case(expected.trim()) {
+                    last_err = Some(anyhow!(
+                        "SHA-256 mismatch from mirror {} (expected {}, got {})",
+                        mirror.id,
+                        expected,
+                        actual_sha
+                    ));
+                    continue;
+                }
+            }
+
+            if dest_path.exists() {
+                let _ = fs::remove_file(dest_path);
+            }
+            fs::rename(&tmp_path, dest_path)?;
+            tmp_guard.disarm();
+            return Ok(dest_path.to_path_buf());
+        }
     }
 
     Err(last_err.unwrap_or_else(|| {
@@ -1015,26 +1116,28 @@ mod tests {
         let expected = b"Hello Aroma Wii U World!!!!";
 
         let data_sec: &[u8] = b"Aroma !"; // 6 bytes ADD + 1 byte RUN
-        let mut inst_sec: Vec<u8> = Vec::new();
-        // Opcode 22 = COPY(mode 0, size 6) -> 19 + 1 + (6 - 4) = 22
-        inst_sec.push(22);
-        // Opcode 7 = ADD(size 6) -> 1 + 6 = 7
-        inst_sec.push(7);
-        // Opcode 28 = COPY(mode 0, size 12) -> 19 + 1 + (12 - 4) = 28
-        inst_sec.push(28);
-        // Opcode 0 = RUN(size 0) followed by varint 3
-        inst_sec.push(0);
-        inst_sec.push(3);
+        let inst_sec: Vec<u8> = vec![
+            // Opcode 22 = COPY(mode 0, size 6) -> 19 + 1 + (6 - 4) = 22
+            22,
+            // Opcode 7 = ADD(size 6) -> 1 + 6 = 7
+            7,
+            // Opcode 28 = COPY(mode 0, size 12) -> 19 + 1 + (12 - 4) = 28
+            28,
+            // Opcode 0 = RUN(size 0) followed by varint 3
+            0,
+            3,
+        ];
 
         let addr_sec: &[u8] = &[0, 6]; // VCD_SELF 0, VCD_SELF 6
         let adler = adler32(expected);
 
-        let mut delta = Vec::new();
-        delta.push(expected.len() as u8); // target window len
-        delta.push(0); // delta_indicator
-        delta.push(data_sec.len() as u8);
-        delta.push(inst_sec.len() as u8);
-        delta.push(addr_sec.len() as u8);
+        let mut delta = vec![
+            expected.len() as u8, // target window len
+            0,                    // delta_indicator
+            data_sec.len() as u8,
+            inst_sec.len() as u8,
+            addr_sec.len() as u8,
+        ];
         delta.extend_from_slice(&adler.to_be_bytes());
         delta.extend_from_slice(data_sec);
         delta.extend_from_slice(&inst_sec);

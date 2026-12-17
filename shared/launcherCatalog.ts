@@ -60,6 +60,32 @@ function isPackage(value: unknown): value is GamePackage {
   );
 }
 
+function isSha256(value: unknown): value is string {
+  return typeof value === "string" && /^[a-f0-9]{64}$/i.test(value);
+}
+
+function isBuilder(value: unknown): boolean {
+  return (
+    isObject(value) &&
+    isText(value.engine) &&
+    isText(value.titleId) &&
+    /^[a-f0-9]{16}$/i.test(value.titleId) &&
+    isBasename(value.wupFolderName) &&
+    isText(value.runtimeVersion) &&
+    isSha256(value.expectedMainSha256) &&
+    isSha256(value.expectedSdkSha256) &&
+    isText(value.kitManifestFileName) &&
+    isBasename(value.kitManifestFileName) &&
+    value.kitManifestFileName.toLowerCase().endsWith(".json") &&
+    typeof value.requiredFreeBytes === "number" &&
+    Number.isSafeInteger(value.requiredFreeBytes) &&
+    value.requiredFreeBytes > 0 &&
+    Array.isArray(value.acceptedInputs) &&
+    value.acceptedInputs.length > 0 &&
+    value.acceptedInputs.every(isText)
+  );
+}
+
 function isGame(value: unknown): value is GameEntry {
   return (
     isObject(value) &&
@@ -79,7 +105,8 @@ function isGame(value: unknown): value is GameEntry {
     isHttpsUrl(value.coverUrl) &&
     typeof value.summary === "string" &&
     Array.isArray(value.packages) &&
-    value.packages.every(isPackage)
+    value.packages.every(isPackage) &&
+    (value.builder == null || isBuilder(value.builder))
   );
 }
 
