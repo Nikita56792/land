@@ -2072,14 +2072,14 @@ fn paths_on_same_volume(a: &Path, b: &Path) -> bool {
         }
 
         // Fallback on Windows: case-insensitive drive prefix compare after stripping `\\?\`
-        let drive_prefix = |norm: &str| -> Option<&str> {
+        fn drive_prefix(norm: &str) -> Option<&str> {
             let b = norm.as_bytes();
             if b.len() >= 2 && b[0].is_ascii_alphabetic() && b[1] == b':' {
                 Some(&norm[..2])
             } else {
                 None
             }
-        };
+        }
         if let (Some(da), Some(db)) = (drive_prefix(&norm_a), drive_prefix(&norm_b)) {
             return da == db;
         }
