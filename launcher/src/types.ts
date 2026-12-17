@@ -249,3 +249,41 @@ export interface ByoaBuildResult {
   warnings: string[];
   summary: string;
 }
+
+export interface ByoaGameDraft {
+  inputPath: string;
+  extraInputs: string[];
+  patchPackPath: string;
+  commonKeyHex: string;
+  keysPath: string;
+  selectedOutput: ByoaOutputFormat;
+  inspection: ByoaInputInspection | null;
+  inspectError: string | null;
+}
+
+export interface ActiveByoaBuild {
+  gameId: string;
+  gameTitle: string;
+  gameAccent: string;
+  outputFormat: ByoaOutputFormat;
+  targetMode: TargetMode;
+  targetPath: string;
+  startedAt: number;
+}
+
+export interface ByoaHistoryItem {
+  id: string;
+  gameId: string;
+  gameTitle: string;
+  gameAccent: string;
+  outputFormat: ByoaOutputFormat;
+  state: 'done' | 'error' | 'cancelled';
+  destinationPath?: string;
+  bytesWritten?: number;
+  filesWritten?: number;
+  elapsedMs?: number;
+  verifiedSha256?: string | null;
+  summary?: string;
+  errorMessage?: string;
+  finishedAt: number;
+}

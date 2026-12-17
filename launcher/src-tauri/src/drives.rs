@@ -91,6 +91,7 @@ pub(crate) fn is_virtual_or_network_fs(fs: &str) -> bool {
         || lower.contains("kraken")
 }
 
+#[cfg(any(not(target_os = "windows"), test))]
 pub(crate) fn is_banned_mount_path(mount_path: &str) -> bool {
     let trimmed = mount_path.trim();
     if trimmed.is_empty()
@@ -113,6 +114,7 @@ pub(crate) fn is_banned_mount_path(mount_path: &str) -> bool {
         || lower.contains("com.apple.timemachine")
 }
 
+#[cfg(any(not(target_os = "windows"), test))]
 pub(crate) fn is_sd_bus_protocol(bus_protocol: &str) -> bool {
     let lower = bus_protocol.trim().to_ascii_lowercase();
     lower.contains("secure digital")

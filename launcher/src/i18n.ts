@@ -203,6 +203,39 @@ export interface LauncherStrings {
   byoaBuildCancelledToast: string;
   byoaBuildErrorToast: string;
   byoaEstimatedSize: string;
+
+  // Per-Game BYOA Modal, Card & Background Activity
+  cardBuildFromCopy: string;
+  cardInspectCopy: string;
+  cardComingSoon: string;
+  cardBuildingBtn: (pct: number) => string;
+  cardBuiltBadge: string;
+  cardInstalledBadge: string;
+  activityPanelTitle: string;
+  activityEmpty: string;
+  activityOpenProgress: string;
+  activityCancel: string;
+  activityClearHistory: string;
+  activityOtherBuildBusy: string;
+  modalMinimizeToBg: string;
+  modalCloseKeepRunningHint: string;
+  modalDestinationLabel: string;
+  modalTargetQuickPick: string;
+  modalLegalRequirementLabel: string;
+  modalVersionsLabel: string;
+  modalFormatsLabel: string;
+  modalComingSoonTitle: string;
+  modalBuildAgain: string;
+  modalElapsedSec: (sec: string) => string;
+  byoaGameGuides: Record<
+    string,
+    {
+      requiredCopy: string;
+      versions: string;
+      formats: string;
+      notes: string;
+    }
+  >;
 }
 
 export const TRANSLATIONS: Record<Locale, LauncherStrings> = {
@@ -398,6 +431,61 @@ export const TRANSLATIONS: Record<Locale, LauncherStrings> = {
     byoaBuildCancelledToast: "Сборка отменена",
     byoaBuildErrorToast: "Ошибка сборки BYOA",
     byoaEstimatedSize: "Итоговый размер",
+
+    cardBuildFromCopy: "Собрать из своей копии",
+    cardInspectCopy: "Проверить копию",
+    cardComingSoon: "Скоро · Подробнее",
+    cardBuildingBtn: (pct) => `Сборка ${pct}% · Открыть`,
+    cardBuiltBadge: "Собрано",
+    cardInstalledBadge: "На накопителе",
+    activityPanelTitle: "Активность сборок",
+    activityEmpty:
+      "Нажмите на игру в библиотеке, чтобы собрать порт для Wii U из своей легальной копии.",
+    activityOpenProgress: "Открыть прогресс",
+    activityCancel: "Отменить",
+    activityClearHistory: "Очистить",
+    activityOtherBuildBusy:
+      "Сейчас уже выполняется сборка другой игры. Дождитесь завершения или отмените её.",
+    modalMinimizeToBg: "Свернуть",
+    modalCloseKeepRunningHint: "Закрыть окно — сборка продолжится в фоне",
+    modalDestinationLabel: "Куда сохранить",
+    modalTargetQuickPick: "Выбрать папку…",
+    modalLegalRequirementLabel: "Требуемая копия",
+    modalVersionsLabel: "Версии",
+    modalFormatsLabel: "Форматы",
+    modalComingSoonTitle: "Локальная сборка скоро появится",
+    modalBuildAgain: "Собрать ещё раз",
+    modalElapsedSec: (sec) => `Готово за ${sec} с`,
+    byoaGameGuides: {
+      "minecraft-wiiu": {
+        requiredCopy: "Лицензионный дамп Minecraft: Wii U Edition (Базовая игра + Update v688)",
+        versions: "Update v688 · EUR (AUMP), USA (AUME), JPN (AUMJ)",
+        formats: ".wua (Cemu: база + апдейт в одном файле), папка Loadiine, .zip или WUP (с keys.txt / otp.bin)",
+        notes:
+          "Шейдеры и все 1 112 игровых ресурсов берутся напрямую из вашей копии; наш открытый DualScreen патч-пак (~8.95 МБ) не содержит файлов Mojang/Nintendo.",
+      },
+      "buckshot-roulette": {
+        requiredCopy: "Легальная ПК-копия Buckshot Roulette (Steam или itch.io)",
+        versions: "Godot 4 ПК-релиз (Windows, macOS или Linux)",
+        formats: "Папка игры, .pck, .exe со встроенным PCK, macOS .app или .zip",
+        notes:
+          "Конвертация текстур GXT1, звука IMA-ADPCM, шрифтов OBR8 и локализаций BRLOC1 идёт локально. В расширенных настройках можно указать собственный локально собранный .rpx.",
+      },
+      "slime-rancher": {
+        requiredCopy: "Легальная ПК-копия Slime Rancher (Steam или GOG)",
+        versions: "Порт Wii U требует v1.2.2 (Steam depot 433342, Unity 2017.1.3f1); проверка также распознаёт GOG .exe (например, v1.4.3)",
+        formats: "Папка игры, SlimeRancher_Data, .zip или установщик GOG InnoSetup .exe",
+        notes:
+          "Сейчас доступен честный локальный валидатор: автоматическая сборка WUP заблокирована проприетарным рантаймом Unity 5.6.5p4 Wii U / Nintendo Cafe SDK и компилятором шейдеров GX2.",
+      },
+      "animal-crossing-nh": {
+        requiredCopy: "Легальный дамп Animal Crossing: New Horizons для Nintendo Switch",
+        versions: "Switch v1.0.0 (подготовка локальной сборки через switch-wiiu-recomp)",
+        formats: "Локальный BYOA-сборщик в разработке",
+        notes:
+          "Модуль локальной сборки Animal Crossing: New Horizons готовится отдельно и автоматически активируется в этом окне сразу после подключения.",
+      },
+    },
   },
 
   en: {
@@ -585,6 +673,61 @@ export const TRANSLATIONS: Record<Locale, LauncherStrings> = {
     byoaBuildCancelledToast: "Build cancelled",
     byoaBuildErrorToast: "BYOA build failed",
     byoaEstimatedSize: "Est. output",
+
+    cardBuildFromCopy: "Build from My Copy",
+    cardInspectCopy: "Inspect Copy",
+    cardComingSoon: "Coming Soon · Details",
+    cardBuildingBtn: (pct) => `Building ${pct}% · Open`,
+    cardBuiltBadge: "Built",
+    cardInstalledBadge: "Installed",
+    activityPanelTitle: "Build Activity",
+    activityEmpty:
+      "Choose a game in the library to build a Wii U package locally from your legal copy.",
+    activityOpenProgress: "Open Progress",
+    activityCancel: "Cancel",
+    activityClearHistory: "Clear",
+    activityOtherBuildBusy:
+      "Another build is currently running. Wait for it to finish or cancel it first.",
+    modalMinimizeToBg: "Minimize",
+    modalCloseKeepRunningHint: "Close window (build continues in the background)",
+    modalDestinationLabel: "Destination",
+    modalTargetQuickPick: "Choose Folder…",
+    modalLegalRequirementLabel: "Required copy",
+    modalVersionsLabel: "Versions",
+    modalFormatsLabel: "Formats",
+    modalComingSoonTitle: "Local BYOA Builder Coming Soon",
+    modalBuildAgain: "Build Again",
+    modalElapsedSec: (sec) => `Finished in ${sec}s`,
+    byoaGameGuides: {
+      "minecraft-wiiu": {
+        requiredCopy: "Retail Wii U dump of Minecraft: Wii U Edition (Base + Update v688)",
+        versions: "Update v688 · EUR (AUMP), USA (AUME), JPN (AUMJ)",
+        formats: ".wua (Cemu Base+Update in 1 file), Loadiine folder, .zip, or encrypted WUP (with keys.txt / otp.bin)",
+        notes:
+          "All 1,112 retail assets and GX2 shaders are spliced locally from your copy; our clean DualScreen patch pack (~8.95 MiB) contains zero Mojang/Nintendo assets.",
+      },
+      "buckshot-roulette": {
+        requiredCopy: "Legal PC copy of Buckshot Roulette (Steam or itch.io)",
+        versions: "Godot 4 PC release (Windows, macOS, or Linux)",
+        formats: "Install folder, .pck, .exe with embedded PCK, macOS .app, or .zip",
+        notes:
+          "GXT1 textures, IMA-ADPCM audio, OBR8 fonts, and BRLOC1 locales convert 100% locally. You can optionally attach a locally compiled clean-room .rpx under Advanced.",
+      },
+      "slime-rancher": {
+        requiredCopy: "Legal PC copy of Slime Rancher (Steam or GOG)",
+        versions: "Wii U port requires v1.2.2 (Steam depot 433342, Unity 2017.1.3f1); validator also inspects GOG .exe installers (e.g. v1.4.3)",
+        formats: "Game folder, SlimeRancher_Data, .zip, or GOG InnoSetup .exe",
+        notes:
+          "Honest local copy validator: automated WUP output is currently blocked by the proprietary Unity 5.6.5p4 Wii U / Nintendo Cafe SDK runtime and GX2 shader compiler.",
+      },
+      "animal-crossing-nh": {
+        requiredCopy: "Legal Nintendo Switch dump of Animal Crossing: New Horizons",
+        versions: "Switch v1.0.0 (BYOA builder via switch-wiiu-recomp)",
+        formats: "Local BYOA builder coming soon",
+        notes:
+          "The Animal Crossing: New Horizons BYOA builder (`switch-wiiu-recomp`) is being finalized separately and will activate automatically here once registered.",
+      },
+    },
   },
 
   de: {
@@ -775,6 +918,61 @@ export const TRANSLATIONS: Record<Locale, LauncherStrings> = {
     byoaBuildCancelledToast: "Build abgebrochen",
     byoaBuildErrorToast: "BYOA-Build fehlgeschlagen",
     byoaEstimatedSize: "Geschätzte Größe",
+
+    cardBuildFromCopy: "Aus Kopie bauen",
+    cardInspectCopy: "Kopie prüfen",
+    cardComingSoon: "Bald · Details",
+    cardBuildingBtn: (pct) => `Build ${pct}% · Öffnen`,
+    cardBuiltBadge: "Gebaut",
+    cardInstalledBadge: "Installiert",
+    activityPanelTitle: "Build-Aktivität",
+    activityEmpty:
+      "Wähle ein Spiel in der Bibliothek, um ein Wii U-Paket lokal aus deiner legalen Kopie zu erstellen.",
+    activityOpenProgress: "Fortschritt öffnen",
+    activityCancel: "Abbrechen",
+    activityClearHistory: "Leeren",
+    activityOtherBuildBusy:
+      "Ein anderer Build läuft bereits. Bitte warte bis zum Abschluss oder brich ihn ab.",
+    modalMinimizeToBg: "Minimieren",
+    modalCloseKeepRunningHint: "Fenster schließen (Build läuft im Hintergrund weiter)",
+    modalDestinationLabel: "Zielort",
+    modalTargetQuickPick: "Ordner wählen…",
+    modalLegalRequirementLabel: "Erforderliche Kopie",
+    modalVersionsLabel: "Versionen",
+    modalFormatsLabel: "Formate",
+    modalComingSoonTitle: "Lokaler BYOA-Builder folgt bald",
+    modalBuildAgain: "Erneut bauen",
+    modalElapsedSec: (sec) => `Fertig in ${sec} s`,
+    byoaGameGuides: {
+      "minecraft-wiiu": {
+        requiredCopy: "Legaler Wii U-Dump von Minecraft: Wii U Edition (Basisspiel + Update v688)",
+        versions: "Update v688 · EUR (AUMP), USA (AUME), JPN (AUMJ)",
+        formats: ".wua (Cemu Basis+Update), Loadiine-Ordner, .zip oder verschlüsseltes WUP (mit keys.txt / otp.bin)",
+        notes:
+          "Alle 1.112 Spielressourcen und GX2-Shader stammen lokal aus deiner Kopie; unser DualScreen-Patchpaket (~8,95 MiB) enthält keinerlei Mojang-/Nintendo-Daten.",
+      },
+      "buckshot-roulette": {
+        requiredCopy: "Legale PC-Kopie von Buckshot Roulette (Steam oder itch.io)",
+        versions: "Godot 4 PC-Version (Windows, macOS oder Linux)",
+        formats: "Spielordner, .pck, .exe mit eingebettetem PCK, macOS .app oder .zip",
+        notes:
+          "GXT1-Texturen, IMA-ADPCM-Audio, OBR8-Schriften und BRLOC1-Texte werden lokal konvertiert. Eine lokal kompilierte .rpx kann unter Erweitert angegeben werden.",
+      },
+      "slime-rancher": {
+        requiredCopy: "Legale PC-Kopie von Slime Rancher (Steam oder GOG)",
+        versions: "Wii U-Port benötigt v1.2.2 (Steam Depot 433342, Unity 2017.1.3f1); erkennt auch GOG .exe (z. B. v1.4.3)",
+        formats: "Spielordner, SlimeRancher_Data, .zip oder GOG InnoSetup .exe",
+        notes:
+          "Lokaler Kopie-Validator: Automatischer WUP-Build ist derzeit durch die proprietäre Unity 5.6.5p4 Wii U / Nintendo Cafe SDK Runtime & GX2-Shader-Compiler blockiert.",
+      },
+      "animal-crossing-nh": {
+        requiredCopy: "Legaler Nintendo Switch-Dump von Animal Crossing: New Horizons",
+        versions: "Switch v1.0.0 (BYOA-Builder via switch-wiiu-recomp)",
+        formats: "Lokaler BYOA-Builder in Vorbereitung",
+        notes:
+          "Der BYOA-Builder für Animal Crossing: New Horizons (`switch-wiiu-recomp`) erscheint bald und aktiviert sich hier automatisch nach der Registrierung.",
+      },
+    },
   },
 
   fr: {
@@ -965,6 +1163,61 @@ export const TRANSLATIONS: Record<Locale, LauncherStrings> = {
     byoaBuildCancelledToast: "Génération annulée",
     byoaBuildErrorToast: "Échec de la génération BYOA",
     byoaEstimatedSize: "Taille estimée",
+
+    cardBuildFromCopy: "Créer depuis ma copie",
+    cardInspectCopy: "Vérifier ma copie",
+    cardComingSoon: "Bientôt · Détails",
+    cardBuildingBtn: (pct) => `Création ${pct}% · Ouvrir`,
+    cardBuiltBadge: "Créé",
+    cardInstalledBadge: "Installé",
+    activityPanelTitle: "Activité de création",
+    activityEmpty:
+      "Sélectionnez un jeu dans la bibliothèque pour créer un paquet Wii U localement depuis votre copie légale.",
+    activityOpenProgress: "Ouvrir la progression",
+    activityCancel: "Annuler",
+    activityClearHistory: "Effacer",
+    activityOtherBuildBusy:
+      "Une autre création est déjà en cours. Attendez la fin ou annulez-la d’abord.",
+    modalMinimizeToBg: "Réduire",
+    modalCloseKeepRunningHint: "Fermer la fenêtre (la création continue en arrière-plan)",
+    modalDestinationLabel: "Destination",
+    modalTargetQuickPick: "Choisir un dossier…",
+    modalLegalRequirementLabel: "Copie requise",
+    modalVersionsLabel: "Versions",
+    modalFormatsLabel: "Formats",
+    modalComingSoonTitle: "Création locale BYOA bientôt disponible",
+    modalBuildAgain: "Recréer",
+    modalElapsedSec: (sec) => `Terminé en ${sec} s`,
+    byoaGameGuides: {
+      "minecraft-wiiu": {
+        requiredCopy: "Dump Wii U légal de Minecraft: Wii U Edition (Jeu de base + Update v688)",
+        versions: "Update v688 · EUR (AUMP), USA (AUME), JPN (AUMJ)",
+        formats: ".wua (Cemu Base+Update), dossier Loadiine, .zip ou WUP chiffré (avec keys.txt / otp.bin)",
+        notes:
+          "Les 1 112 ressources et shaders GX2 proviennent localement de votre copie ; notre patch pack DualScreen (~8,95 Mio) ne contient aucun fichier Mojang/Nintendo.",
+      },
+      "buckshot-roulette": {
+        requiredCopy: "Copie PC légale de Buckshot Roulette (Steam ou itch.io)",
+        versions: "Édition PC Godot 4 (Windows, macOS ou Linux)",
+        formats: "Dossier du jeu, .pck, .exe avec PCK intégré, macOS .app ou .zip",
+        notes:
+          "Textures GXT1, audio IMA-ADPCM, polices OBR8 et textes BRLOC1 sont convertis localement. Un fichier .rpx compilé localement peut être fourni dans les options avancées.",
+      },
+      "slime-rancher": {
+        requiredCopy: "Copie PC légale de Slime Rancher (Steam ou GOG)",
+        versions: "Le port Wii U requiert v1.2.2 (Steam depot 433342, Unity 2017.1.3f1) ; valide aussi l’installeur GOG .exe (ex. v1.4.3)",
+        formats: "Dossier du jeu, SlimeRancher_Data, .zip ou installeur GOG InnoSetup .exe",
+        notes:
+          "Validateur local honnête : la génération WUP est actuellement bloquée par le runtime propriétaire Unity 5.6.5p4 Wii U / Nintendo Cafe SDK et le compilateur de shaders GX2.",
+      },
+      "animal-crossing-nh": {
+        requiredCopy: "Dump Nintendo Switch légal d’Animal Crossing: New Horizons",
+        versions: "Switch v1.0.0 (constructeur BYOA via switch-wiiu-recomp)",
+        formats: "Constructeur BYOA local bientôt disponible",
+        notes:
+          "Le module BYOA d’Animal Crossing: New Horizons (`switch-wiiu-recomp`) est en cours de finalisation et s’activera ici automatiquement dès son enregistrement.",
+      },
+    },
   },
 
   es: {
@@ -1155,6 +1408,61 @@ export const TRANSLATIONS: Record<Locale, LauncherStrings> = {
     byoaBuildCancelledToast: "Creación cancelada",
     byoaBuildErrorToast: "Error al crear paquete BYOA",
     byoaEstimatedSize: "Tamaño estimado",
+
+    cardBuildFromCopy: "Crear desde mi copia",
+    cardInspectCopy: "Verificar copia",
+    cardComingSoon: "Pronto · Detalles",
+    cardBuildingBtn: (pct) => `Creando ${pct}% · Abrir`,
+    cardBuiltBadge: "Creado",
+    cardInstalledBadge: "Instalado",
+    activityPanelTitle: "Actividad de creación",
+    activityEmpty:
+      "Elige un juego en la biblioteca para generar el paquete de Wii U localmente desde tu copia legal.",
+    activityOpenProgress: "Ver progreso",
+    activityCancel: "Cancelar",
+    activityClearHistory: "Vaciar",
+    activityOtherBuildBusy:
+      "Ya hay otra creación en curso. Espera a que termine o cancélala primero.",
+    modalMinimizeToBg: "Minimizar",
+    modalCloseKeepRunningHint: "Cerrar ventana (la creación continúa en segundo plano)",
+    modalDestinationLabel: "Destino",
+    modalTargetQuickPick: "Elegir carpeta…",
+    modalLegalRequirementLabel: "Copia requerida",
+    modalVersionsLabel: "Versiones",
+    modalFormatsLabel: "Formatos",
+    modalComingSoonTitle: "Constructor local BYOA próximamente",
+    modalBuildAgain: "Crear de nuevo",
+    modalElapsedSec: (sec) => `Listo en ${sec} s`,
+    byoaGameGuides: {
+      "minecraft-wiiu": {
+        requiredCopy: "Copia original de Wii U de Minecraft: Wii U Edition (Base + Update v688)",
+        versions: "Update v688 · EUR (AUMP), USA (AUME), JPN (AUMJ)",
+        formats: ".wua (Cemu Base+Update), carpeta Loadiine, .zip o WUP cifrado (con keys.txt / otp.bin)",
+        notes:
+          "Los 1.112 recursos y shaders GX2 se extraen localmente de tu copia; nuestro patch pack DualScreen (~8,95 MiB) no contiene archivos de Mojang ni Nintendo.",
+      },
+      "buckshot-roulette": {
+        requiredCopy: "Copia legal de PC de Buckshot Roulette (Steam o itch.io)",
+        versions: "Versión PC Godot 4 (Windows, macOS o Linux)",
+        formats: "Carpeta del juego, .pck, .exe con PCK incrustado, macOS .app o .zip",
+        notes:
+          "Texturas GXT1, audio IMA-ADPCM, fuentes OBR8 y textos BRLOC1 se convierten localmente. Puedes adjuntar un .rpx compilado localmente en opciones avanzadas.",
+      },
+      "slime-rancher": {
+        requiredCopy: "Copia legal de PC de Slime Rancher (Steam o GOG)",
+        versions: "El port de Wii U requiere v1.2.2 (Steam depot 433342, Unity 2017.1.3f1); también inspecciona instaladores GOG .exe (ej. v1.4.3)",
+        formats: "Carpeta del juego, SlimeRancher_Data, .zip o instalador GOG InnoSetup .exe",
+        notes:
+          "Validador local transparente: la creación automática de WUP está bloqueada por el runtime propietario Unity 5.6.5p4 Wii U / Nintendo Cafe SDK y el compilador de shaders GX2.",
+      },
+      "animal-crossing-nh": {
+        requiredCopy: "Volcado legal de Nintendo Switch de Animal Crossing: New Horizons",
+        versions: "Switch v1.0.0 (constructor BYOA mediante switch-wiiu-recomp)",
+        formats: "Constructor local BYOA próximamente",
+        notes:
+          "El constructor BYOA de Animal Crossing: New Horizons (`switch-wiiu-recomp`) se está finalizando por separado y se activará aquí automáticamente al registrarse.",
+      },
+    },
   },
 
   ja: {
@@ -1343,6 +1651,61 @@ export const TRANSLATIONS: Record<Locale, LauncherStrings> = {
     byoaBuildCancelledToast: "ビルドを中止しました",
     byoaBuildErrorToast: "BYOA ビルドに失敗しました",
     byoaEstimatedSize: "予想サイズ",
+
+    cardBuildFromCopy: "手元のソフトから作成",
+    cardInspectCopy: "コピーを検証",
+    cardComingSoon: "準備中 · 詳細",
+    cardBuildingBtn: (pct) => `ビルド中 ${pct}% · 開く`,
+    cardBuiltBadge: "作成済み",
+    cardInstalledBadge: "保存済み",
+    activityPanelTitle: "ビルド状況",
+    activityEmpty:
+      "ライブラリからタイトルを選ぶと、お手元の正規コピーからローカルで Wii U 版を作成できます。",
+    activityOpenProgress: "進行状況を開く",
+    activityCancel: "中止",
+    activityClearHistory: "履歴を消去",
+    activityOtherBuildBusy:
+      "別のビルドが実行中です。完了を待つか中止してから実行してください。",
+    modalMinimizeToBg: "バックグラウンドへ",
+    modalCloseKeepRunningHint: "ウィンドウを閉じる（ビルドはバックグラウンドで継続）",
+    modalDestinationLabel: "保存先",
+    modalTargetQuickPick: "フォルダを選択…",
+    modalLegalRequirementLabel: "必要なソフト",
+    modalVersionsLabel: "対応バージョン",
+    modalFormatsLabel: "対応形式",
+    modalComingSoonTitle: "ローカル BYOA ビルダーは近日対応予定",
+    modalBuildAgain: "もう一度ビルド",
+    modalElapsedSec: (sec) => `${sec} 秒で完了`,
+    byoaGameGuides: {
+      "minecraft-wiiu": {
+        requiredCopy: "正規 Wii U 版 Minecraft: Wii U Edition のダンプ（本体 + Update v688）",
+        versions: "Update v688 · EUR (AUMP) / USA (AUME) / JPN (AUMJ)",
+        formats: ".wua（Cemu 本体＋更新統合）、Loadiine フォルダ、.zip、暗号化 WUP（keys.txt / otp.bin 使用）",
+        notes:
+          "1,112 個のアセットと GX2 シェーダーはお手元のソフトからローカルで抽出されます。DualScreen パッチパック（約8.95 MiB）に Mojang / 任天堂の資産は含まれません。",
+      },
+      "buckshot-roulette": {
+        requiredCopy: "正規 PC 版 Buckshot Roulette（Steam または itch.io）",
+        versions: "Godot 4 PC 版（Windows / macOS / Linux）",
+        formats: "ゲームフォルダ、.pck、PCK 内蔵 .exe、macOS .app、.zip",
+        notes:
+          "GXT1 テクスチャ、IMA-ADPCM 音声、OBR8 フォント、BRLOC1 テキストをローカルで変換します。詳細設定からローカルビルドした .rpx も指定可能です。",
+      },
+      "slime-rancher": {
+        requiredCopy: "正規 PC 版 Slime Rancher（Steam または GOG）",
+        versions: "Wii U 版には v1.2.2（Steam depot 433342 / Unity 2017.1.3f1）が必要。GOG .exe（例: v1.4.3）の検証にも対応",
+        formats: "ゲームフォルダ、SlimeRancher_Data、.zip、GOG InnoSetup .exe",
+        notes:
+          "ローカル検証ツール：自動 WUP 出力は Unity 5.6.5p4 Wii U / Nintendo Cafe SDK ランタイムおよび GX2 シェーダーコンパイラの権利制約により現在ブロックされています。",
+      },
+      "animal-crossing-nh": {
+        requiredCopy: "正規 Nintendo Switch 版 あつまれ どうぶつの森 のダンプ",
+        versions: "Switch v1.0.0（switch-wiiu-recomp によるローカルビルド準備中）",
+        formats: "ローカル BYOA ビルダー近日公開予定",
+        notes:
+          "あつまれ どうぶつの森 の BYOA ビルダー（switch-wiiu-recomp）は別モジュールとして準備中で、登録され次第このモーダルで自動的に利用可能になります。",
+      },
+    },
   },
 };
 
