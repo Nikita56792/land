@@ -3722,7 +3722,7 @@ impl ByoaBuilder for BuckshotBuilder {
         let (phase_name, msg) = match format {
             OutputFormat::Wuhb => ("packing_wuhb", "Packing Aroma BuckshotRoulette.wuhb..."),
             OutputFormat::Wup => ("packing_wup", "Encrypting WUP Installer package..."),
-            OutputFormat::Decrypted => ("copying", "Writing Decrypted / Cemu title folder..."),
+            OutputFormat::Decrypted => ("copying", "Writing game folder..."),
         };
         ctx.emit(
             BUCKSHOT_GAME_ID,
@@ -3834,7 +3834,7 @@ impl ByoaBuilder for BuckshotBuilder {
                     opts.wiiu_common_key = ctx.user_keys.wiiu_common_key;
                     if opts.wiiu_common_key.is_none() {
                         warnings.push(
-                            "No user Wii U Common Key supplied: title.tik encrypted with stub zero key (works in Cemu/decrypt.rs; real Wii U WUP Installer GX2 requires your otp.bin / keys.txt)."
+                            "No Wii U Common Key supplied: for WUP Installer installation on a real console, supply your otp.bin / keys.txt."
                                 .to_string(),
                         );
                     }

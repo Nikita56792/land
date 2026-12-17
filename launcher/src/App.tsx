@@ -1,9 +1,6 @@
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { SupportLinks } from "../../shared/SupportLinks";
-import ByoaModal, {
-  byoaPhaseLabel,
-  formatByoaOutputShort,
-} from "./ByoaModal";
+import ByoaModal, { byoaPhaseLabel } from "./ByoaModal";
 import { catalogRefreshMs, fetchLatestCatalog, initialCatalog } from "./catalog";
 import React, {
   useCallback,
@@ -16,26 +13,19 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import {
-  Activity,
   AlertTriangle,
-  Check,
   CheckCircle2,
-  Clock,
   Coffee,
-  Copy,
   ExternalLink,
   Folder,
   FolderOpen,
   Gamepad2,
   Globe,
-  Hammer,
   HardDrive,
   Loader2,
   Moon,
   RefreshCw,
   Search,
-  ShieldAlert,
-  ShieldCheck,
   Sun,
   Trash2,
   Unplug,
@@ -81,7 +71,6 @@ interface CompletionModalState {
   canEject: boolean;
 }
 
-const APP_VERSION = "1.3.0";
 const bundledCovers = new Set(["minecraft", "buckshot", "slime", "acnh"]);
 
 const PREVIEW_BYOA_GAMES: ByoaGameInfo[] = [
@@ -96,7 +85,7 @@ const PREVIEW_BYOA_GAMES: ByoaGameInfo[] = [
     supportedOutputs: ["wuhb", "wup", "decrypted"],
     buildAvailable: true,
     legalSourceHint: "Retail Wii U copy of Minecraft (Base + Update v688)",
-    acceptedFormatsHint: ".wua, Loadiine folder, .zip, WUP",
+    acceptedFormatsHint: ".wua, folder, .zip, WUP",
     needsSecondaryInput: true,
     secondaryInputHint: "Update v688 folder/ZIP (optional for merged .wua)",
     defaultWuhbFilename: "Minecraft.WiiU.wuhb",
@@ -117,7 +106,7 @@ const PREVIEW_BYOA_GAMES: ByoaGameInfo[] = [
     legalSourceHint: "Legal PC copy of Buckshot Roulette (Steam / itch.io)",
     acceptedFormatsHint: "Folder, .pck, .exe, macOS .app, .zip",
     needsSecondaryInput: false,
-    secondaryInputHint: "Optional locally compiled clean-room .rpx",
+    secondaryInputHint: "Optional locally compiled .rpx",
     defaultWuhbFilename: "BuckshotRoulette.wuhb",
     defaultWupFolderName: "BuckshotRoulette_WiiU",
     defaultDecryptedFolderName: "BuckshotRoulette_WiiU-Decrypted",
@@ -159,13 +148,6 @@ function createEmptyDraft(byoaInfo: ByoaGameInfo | null): ByoaGameDraft {
   };
 }
 
-function joinDisplayPath(base: string, suffix: string): string {
-  const cleanBase = base.replace(/[\\/]+$/, "");
-  const sep = cleanBase.includes("\\") && !cleanBase.includes("/") ? "\\" : "/";
-  const normalizedSuffix = suffix.replace(/\//g, sep).replace(/^[\\/]+/, "");
-  return `${cleanBase}${sep}${normalizedSuffix}`;
-}
-
 function getInitialTheme(): ThemeMode {
   try {
     const saved = window.localStorage.getItem("parhelio-launcher-theme");
@@ -204,10 +186,6 @@ export default function App() {
   const [filter, setFilter] = useState<CatalogFilter>("all");
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [failedCovers, setFailedCovers] = useState<Record<string, boolean>>({});
-  const [copiedTitleId, setCopiedTitleId] = useState<string | null>(null);
-  const [installedPkgIds, setInstalledPkgIds] = useState<Set<string>>(
-    () => new Set(),
-  );
 
   // Persistent BYOA state lifted into App.tsx so closing the modal NEVER loses files or background builds!
   const [openModalGameId, setOpenModalGameId] = useState<string | null>(null);
@@ -431,36 +409,6 @@ export default function App() {
   const resolvedTargetPath =
     targetMode === "sd_auto" ? selectedDrive?.mountPath ?? "" : folderPath;
 
-  const refreshInstalled = useCallback(async () => {
-    if (!inTauri || !resolvedTargetPath.trim()) {
-      setInstalledPkgIds(new Set());
-      return;
-    }
-    try {
-      const ids = await invoke<string[]>("check_installed", {
-        targetPath: resolvedTargetPath,
-        targetMode,
-      });
-      setInstalledPkgIds(new Set(ids));
-    } catch {
-      setInstalledPkgIds(new Set());
-    }
-  }, [inTauri, resolvedTargetPath, targetMode]);
-
-  useEffect(() => {
-    void refreshInstalled();
-  }, [refreshInstalled]);
-
-  // Catalog filtering
-  const catalogCounts = useMemo(() => {
-    const ready = catalog.games.filter((g) => {
-      const info = byoaMap.get(g.id);
-      return info ? info.buildAvailable : false;
-    }).length;
-    const wip = catalog.games.length - ready;
-    return { all: catalog.games.length, ready, wip };
-  }, [catalog.games, byoaMap]);
-
   const filteredGames = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return catalog.games.filter((game) => {
@@ -550,16 +498,6 @@ export default function App() {
     },
     [inTauri, isBuilding, refreshDrives, showToast, t],
   );
-
-  const handleCopyTitleId = useCallback((titleId: string) => {
-    if (navigator.clipboard) {
-      navigator.clipboard.writeText(titleId).catch(() => {});
-    }
-    setCopiedTitleId(titleId);
-    window.setTimeout(() => {
-      setCopiedTitleId((prev) => (prev === titleId ? null : prev));
-    }, 1500);
-  }, []);
 
   // Lifted BYOA draft updater
   const updateDraftForGame = useCallback(
@@ -675,7 +613,6 @@ export default function App() {
           });
         }
 
-        void refreshInstalled();
         if (buildTargetMode === "sd_auto") {
           void refreshDrives(true);
         }
@@ -712,7 +649,6 @@ export default function App() {
       selectedDrive,
       showToast,
       t,
-      refreshInstalled,
       refreshDrives,
     ],
   );
@@ -753,12 +689,7 @@ export default function App() {
           <div className="brand-text">
             <div className="brand-title-row">
               <span className="brand-name">Parhelio Launcher</span>
-              <span className="version-pill">v{APP_VERSION}</span>
-              {!inTauri && (
-                <span className="preview-pill">{t.browserPreview}</span>
-              )}
             </div>
-            <span className="brand-sub">{t.byoaEyebrow}</span>
           </div>
         </div>
 
@@ -799,7 +730,6 @@ export default function App() {
         <section className="catalog-pane">
           <div className="catalog-heading-row">
             <div className="library-heading">
-              <span>{t.libraryEyebrow}</span>
               <h1>{t.libraryHeading}</h1>
             </div>
             <button
@@ -835,7 +765,6 @@ export default function App() {
                 onClick={() => setFilter("all")}
               >
                 <span>{t.filterAll}</span>
-                <span className="pill-num">{catalogCounts.all}</span>
               </button>
               <button
                 type="button"
@@ -845,7 +774,6 @@ export default function App() {
                 onClick={() => setFilter("ready")}
               >
                 <span>{t.filterReady}</span>
-                <span className="pill-num">{catalogCounts.ready}</span>
               </button>
               <button
                 type="button"
@@ -855,7 +783,6 @@ export default function App() {
                 onClick={() => setFilter("wip")}
               >
                 <span>{t.filterWip}</span>
-                <span className="pill-num">{catalogCounts.wip}</span>
               </button>
             </div>
 
@@ -893,12 +820,6 @@ export default function App() {
                 {filteredGames.map((game) => {
                   const byoaInfo = byoaMap.get(game.id) ?? null;
                   const isThisBuilding = activeBuild?.gameId === game.id;
-                  const isInstalled = game.packages.some((p) =>
-                    installedPkgIds.has(p.id),
-                  );
-                  const builtInSession = buildHistory.some(
-                    (h) => h.gameId === game.id && h.state === "done",
-                  );
 
                   const localCover = bundledCovers.has(game.slug)
                     ? "./covers/" + game.slug + "-cover.webp"
@@ -946,27 +867,10 @@ export default function App() {
                         <div className="game-header-row">
                           <div className="game-title-group">
                             <h2 className="game-title">{game.title}</h2>
-                            <span className="game-version-pill">
-                              {game.version}
-                            </span>
                           </div>
-
-                          <button
-                            type="button"
-                            className="title-id-pill mono"
-                            onClick={() => handleCopyTitleId(game.titleId)}
-                            title={t.copyTitleIdHint}
-                          >
-                            <span>{game.titleId}</span>
-                            {copiedTitleId === game.titleId ? (
-                              <Check size={11} className="ok-icon" />
-                            ) : (
-                              <Copy size={11} />
-                            )}
-                          </button>
                         </div>
 
-                        <p className="game-byoa-sub">{game.subtitle}</p>
+                        <p className="game-byoa-sub">{game.summary}</p>
 
                         {/* Inline Live Build Progress inside Card when running in background */}
                         {isThisBuilding && buildProgress ? (
@@ -974,7 +878,6 @@ export default function App() {
                             <div className="card-live-progress">
                               <div className="card-live-top">
                                 <span className="card-live-phase">
-                                  <Loader2 size={11} className="spin" />
                                   <span>
                                     {byoaPhaseLabel(buildProgress.phase, t)}
                                   </span>
@@ -996,62 +899,12 @@ export default function App() {
                               className="install-now-btn"
                               onClick={() => setOpenModalGameId(game.id)}
                             >
-                              <Loader2 size={14} className="spin" />
                               <span>{t.cardBuildingBtn(activePercent)}</span>
                             </button>
                           </div>
                         ) : (
                           <div className="game-footer">
-                            <div className="format-col">
-                              <div className="byoa-card-pills">
-                                {byoaInfo ? (
-                                  <>
-                                    <span
-                                      className={`byoa-tile-badge ${byoaInfo.buildAvailable ? "is-ready" : "is-blocked"}`}
-                                    >
-                                      {byoaInfo.buildAvailable
-                                        ? t.byoaBadgeReady
-                                        : t.byoaBadgeBlocked}
-                                    </span>
-                                    {byoaInfo.supportedOutputs.map((fmt) => (
-                                      <span
-                                        key={fmt}
-                                        className={`fmt-chip is-${fmt}`}
-                                      >
-                                        {formatByoaOutputShort(fmt)}
-                                      </span>
-                                    ))}
-                                  </>
-                                ) : (
-                                  <span className="byoa-tile-badge is-soon">
-                                    <Clock size={10} />
-                                    <span>{t.cardComingSoon}</span>
-                                  </span>
-                                )}
-                              </div>
-
-                              <small
-                                className="install-hint mono"
-                                title={
-                                  byoaInfo?.acceptedFormatsHint ?? game.summary
-                                }
-                              >
-                                {byoaInfo?.acceptedFormatsHint ??
-                                  t.byoaGameGuides[game.id]?.versions ??
-                                  game.summary}
-                              </small>
-                            </div>
-
-                            <div className="game-actions">
-                              {(builtInSession || isInstalled) && (
-                                <span className="downloaded-label">
-                                  <CheckCircle2 size={14} />
-                                  {builtInSession
-                                    ? t.cardBuiltBadge
-                                    : t.cardInstalledBadge}
-                                </span>
-                              )}
-
+                            <div className="game-actions" style={{ marginLeft: "auto" }}>
                               <button
                                 type="button"
                                 className={
@@ -1061,22 +914,13 @@ export default function App() {
                                 }
                                 onClick={() => setOpenModalGameId(game.id)}
                               >
-                                {byoaInfo?.buildAvailable ? (
-                                  <>
-                                    <Hammer size={14} />
-                                    <span>{t.cardBuildFromCopy}</span>
-                                  </>
-                                ) : byoaInfo ? (
-                                  <>
-                                    <ShieldAlert size={14} />
-                                    <span>{t.cardInspectCopy}</span>
-                                  </>
-                                ) : (
-                                  <>
-                                    <Clock size={14} />
-                                    <span>{t.cardComingSoon}</span>
-                                  </>
-                                )}
+                                <span>
+                                  {byoaInfo?.buildAvailable
+                                    ? t.cardBuildFromCopy
+                                    : byoaInfo
+                                      ? t.cardInspectCopy
+                                      : t.cardComingSoon}
+                                </span>
                               </button>
                             </div>
                           </div>
@@ -1202,27 +1046,11 @@ export default function App() {
                             <div className="drive-row-top">
                               <div className="drive-name-wrap">
                                 <span
-                                  className={`drive-radio ${isSelected ? "is-checked" : ""}`}
-                                />
-                                <span
                                   className="drive-name"
                                   title={drive.name}
                                 >
                                   {drive.name}
                                 </span>
-                              </div>
-                              <div className="drive-badges">
-                                {drive.isLikelyWiiuSd && (
-                                  <span className="badge-wiiu-sd">
-                                    <ShieldCheck size={11} />
-                                    {t.wiiuSdBadge}
-                                  </span>
-                                )}
-                                {drive.fsType && (
-                                  <span className="badge-fs">
-                                    {drive.fsType}
-                                  </span>
-                                )}
                               </div>
                             </div>
 
@@ -1257,76 +1085,41 @@ export default function App() {
                   )}
 
                   {selectedDrive && (
-                    <>
-                      <div className="resolved-paths">
-                        <div className="resolved-path-row">
-                          <span className="path-tag is-wuhb">.wuhb</span>
-                          <span
-                            className="mono path-val"
-                            title={joinDisplayPath(
-                              selectedDrive.mountPath,
-                              "wiiu/apps/",
-                            )}
-                          >
-                            {joinDisplayPath(
-                              selectedDrive.mountPath,
-                              "wiiu/apps/",
-                            )}
-                          </span>
-                        </div>
-                        <div className="resolved-path-row">
-                          <span className="path-tag is-wup">WUP</span>
-                          <span
-                            className="mono path-val"
-                            title={joinDisplayPath(
-                              selectedDrive.mountPath,
-                              t.installGamePlaceholder,
-                            )}
-                          >
-                            {joinDisplayPath(
-                              selectedDrive.mountPath,
-                              t.installGamePlaceholder,
-                            )}
-                          </span>
-                        </div>
-                      </div>
-
-                      <div className="drive-actions-row">
-                        <button
-                          type="button"
-                          className="secondary-btn"
-                          onClick={() =>
-                            void handleOpenFolder(selectedDrive.mountPath)
-                          }
-                          disabled={isBuilding}
-                        >
-                          <FolderOpen size={13} />
-                          <span>{t.openSd}</span>
-                        </button>
-                        <button
-                          type="button"
-                          className="secondary-btn"
-                          onClick={() => void handleEjectDrive(selectedDrive)}
-                          disabled={
-                            isBuilding ||
-                            ejectingDrive ||
-                            !selectedDrive.isRemovable
-                          }
-                          title={
-                            selectedDrive.isRemovable
-                              ? t.ejectSdHint
-                              : t.ejectNotRemovableHint
-                          }
-                        >
-                          {ejectingDrive ? (
-                            <Loader2 size={13} className="spin" />
-                          ) : (
-                            <Unplug size={13} />
-                          )}
-                          <span>{t.ejectSd}</span>
-                        </button>
-                      </div>
-                    </>
+                    <div className="drive-actions-row">
+                      <button
+                        type="button"
+                        className="secondary-btn"
+                        onClick={() =>
+                          void handleOpenFolder(selectedDrive.mountPath)
+                        }
+                        disabled={isBuilding}
+                      >
+                        <FolderOpen size={13} />
+                        <span>{t.openSd}</span>
+                      </button>
+                      <button
+                        type="button"
+                        className="secondary-btn"
+                        onClick={() => void handleEjectDrive(selectedDrive)}
+                        disabled={
+                          isBuilding ||
+                          ejectingDrive ||
+                          !selectedDrive.isRemovable
+                        }
+                        title={
+                          selectedDrive.isRemovable
+                            ? t.ejectSdHint
+                            : t.ejectNotRemovableHint
+                        }
+                      >
+                        {ejectingDrive ? (
+                          <Loader2 size={13} className="spin" />
+                        ) : (
+                          <Unplug size={13} />
+                        )}
+                        <span>{t.ejectSd}</span>
+                      </button>
+                    </div>
                   )}
                 </div>
               ) : (
@@ -1367,195 +1160,127 @@ export default function App() {
                       {t.folderNotSelected}
                     </div>
                   )}
-
-                  <label className="decrypt-option">
-                    <input
-                      type="checkbox"
-                      checked={targetMode === "decrypt"}
-                      disabled={isBuilding}
-                      aria-describedby="folder-output"
-                      onChange={(event) =>
-                        setTargetMode(
-                          event.target.checked ? "decrypt" : "folder",
-                        )
-                      }
-                    />
-                    {t.decryptOption}
-                  </label>
-                  <p className="folder-explain" id="folder-output">
-                    {targetMode === "decrypt"
-                      ? t.decryptExplain
-                      : t.folderExplain}
-                  </p>
                 </div>
               )}
             </section>
           )}
 
-          {/* Card 2: Persistent Build Activity & History */}
-          <section className="panel queue-panel">
-            <div className="panel-header">
-              <div className="panel-title">
-                <Activity size={15} />
-                <span>{t.activityPanelTitle}</span>
-                {buildHistory.length > 0 && (
-                  <span className="count-pill">{buildHistory.length}</span>
+          {/* Card 2: Persistent Build Progress & History (shown only when active or has items) */}
+          {(activeBuild || buildHistory.length > 0) && (
+            <section className="panel queue-panel">
+              <div className="panel-header">
+                <div className="panel-title">
+                  <span>{t.activityPanelTitle}</span>
+                </div>
+                {buildHistory.length > 0 && !isBuilding && (
+                  <button
+                    type="button"
+                    className="ghost-mini-btn"
+                    onClick={() => setBuildHistory([])}
+                  >
+                    <Trash2 size={12} />
+                    <span>{t.activityClearHistory}</span>
+                  </button>
                 )}
               </div>
-              {buildHistory.length > 0 && !isBuilding && (
-                <button
-                  type="button"
-                  className="ghost-mini-btn"
-                  onClick={() => setBuildHistory([])}
-                >
-                  <Trash2 size={12} />
-                  <span>{t.activityClearHistory}</span>
-                </button>
-              )}
-            </div>
 
-            {/* Active Background Build Card */}
-            {activeBuild && buildProgress && (
-              <div className="transfer-box is-extracting activity-live-card">
-                <div className="activity-live-head">
-                  <span
-                    className="queue-dot"
-                    style={{ backgroundColor: activeBuild.gameAccent }}
-                  />
-                  <strong className="truncate activity-live-title">
-                    {activeBuild.gameTitle}
-                  </strong>
-                  <span className={`fmt-chip is-${activeBuild.outputFormat}`}>
-                    {formatByoaOutputShort(activeBuild.outputFormat)}
-                  </span>
-                </div>
-
-                <div className="transfer-top">
-                  <span className="phase-pill is-extracting">
-                    <Loader2 size={11} className="spin" />
-                    <span>{byoaPhaseLabel(buildProgress.phase, t)}</span>
-                  </span>
-                  <span className="transfer-pct mono">{activePercent}%</span>
-                </div>
-
-                <div className="progress-track">
-                  <div
-                    className="progress-fill is-extracting"
-                    style={{ width: `${activePercent}%` }}
-                  />
-                </div>
-
-                <div className="transfer-file-line">
-                  <span
-                    className="mono truncate"
-                    title={buildProgress.currentFile || buildProgress.message}
-                  >
-                    {buildProgress.currentFile || buildProgress.message}
-                  </span>
-                  {buildProgress.bytesTotal > 0 && (
-                    <span className="mono muted nowrap">
-                      {formatBytes(buildProgress.bytesDone, t)} /{" "}
-                      {formatBytes(buildProgress.bytesTotal, t)}
-                    </span>
-                  )}
-                </div>
-
-                <div className="activity-live-actions">
-                  <button
-                    type="button"
-                    className="secondary-btn"
-                    onClick={() => setOpenModalGameId(activeBuild.gameId)}
-                  >
-                    <Hammer size={13} />
-                    <span>{t.activityOpenProgress}</span>
-                  </button>
-                  <button
-                    type="button"
-                    className="secondary-btn is-danger-ghost"
-                    onClick={() => void handleCancelBuild()}
-                  >
-                    <X size={13} />
-                    <span>{t.activityCancel}</span>
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {/* History List or Empty State */}
-            {buildHistory.length === 0 && !activeBuild ? (
-              <div className="empty-queue">
-                <span>{t.activityEmpty}</span>
-              </div>
-            ) : buildHistory.length > 0 ? (
-              <div className="queue-list">
-                {buildHistory.map((item) => (
-                  <div
-                    key={item.id}
-                    className={`queue-item is-${item.state}`}
-                  >
-                    <span
-                      className="queue-dot"
-                      style={{ backgroundColor: item.gameAccent }}
-                    />
-                    <div className="queue-item-body">
-                      <div className="queue-item-title" title={item.gameTitle}>
-                        {item.gameTitle}
-                      </div>
-                      <div className="queue-item-meta">
-                        <span className={`fmt-chip is-${item.outputFormat}`}>
-                          {formatByoaOutputShort(item.outputFormat)}
-                        </span>
-                        {item.elapsedMs != null && (
-                          <span className="mono">
-                            {(item.elapsedMs / 1000).toFixed(1)}s
-                          </span>
-                        )}
-                        {item.bytesWritten != null && item.bytesWritten > 0 && (
-                          <span className="mono">
-                            {formatBytes(item.bytesWritten, t)}
-                          </span>
-                        )}
-                      </div>
-                      {item.errorMessage && (
-                        <div
-                          className="queue-item-err"
-                          title={item.errorMessage}
-                        >
-                          {item.errorMessage}
-                        </div>
-                      )}
-                    </div>
-
-                    <div className="queue-item-right">
-                      {item.state === "done" && (
-                        <CheckCircle2
-                          size={15}
-                          className="ok-icon"
-                          aria-label={t.statusDone}
-                        />
-                      )}
-                      {item.state === "done" && item.destinationPath && (
-                        <button
-                          type="button"
-                          className="icon-mini-btn"
-                          title={t.openFolder}
-                          aria-label={t.openFolder}
-                          onClick={() =>
-                            void handleOpenFolder(item.destinationPath!)
-                          }
-                        >
-                          <FolderOpen size={15} />
-                        </button>
-                      )}
-                      {item.state === "error" && (
-                        <AlertTriangle size={15} className="err-icon" />
-                      )}
-                    </div>
+              {/* Active Background Build Card */}
+              {activeBuild && buildProgress && (
+                <div className="transfer-box is-extracting activity-live-card">
+                  <div className="activity-live-head">
+                    <strong className="truncate activity-live-title">
+                      {activeBuild.gameTitle}
+                    </strong>
+                    <span className="transfer-pct mono">{activePercent}%</span>
                   </div>
-                ))}
-              </div>
-            ) : null}
-          </section>
+
+                  <div className="progress-track">
+                    <div
+                      className="progress-fill is-extracting"
+                      style={{ width: `${activePercent}%` }}
+                    />
+                  </div>
+
+                  <div className="transfer-file-line">
+                    <span
+                      className="truncate"
+                      title={buildProgress.currentFile || buildProgress.message}
+                    >
+                      {byoaPhaseLabel(buildProgress.phase, t)}
+                    </span>
+                    {buildProgress.bytesTotal > 0 && (
+                      <span className="mono muted nowrap">
+                        {formatBytes(buildProgress.bytesDone, t)} /{" "}
+                        {formatBytes(buildProgress.bytesTotal, t)}
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="activity-live-actions">
+                    <button
+                      type="button"
+                      className="secondary-btn"
+                      onClick={() => setOpenModalGameId(activeBuild.gameId)}
+                    >
+                      <span>{t.activityOpenProgress}</span>
+                    </button>
+                    <button
+                      type="button"
+                      className="secondary-btn is-danger-ghost"
+                      onClick={() => void handleCancelBuild()}
+                    >
+                      <span>{t.activityCancel}</span>
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* History List */}
+              {buildHistory.length > 0 && (
+                <div className="queue-list">
+                  {buildHistory.map((item) => (
+                    <div
+                      key={item.id}
+                      className={`queue-item is-${item.state}`}
+                    >
+                      <div className="queue-item-body">
+                        <div className="queue-item-title" title={item.gameTitle}>
+                          {item.gameTitle}
+                        </div>
+                        {item.errorMessage && (
+                          <div
+                            className="queue-item-err"
+                            title={item.errorMessage}
+                          >
+                            {item.errorMessage}
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="queue-item-right">
+                        {item.state === "done" && item.destinationPath && (
+                          <button
+                            type="button"
+                            className="icon-mini-btn"
+                            title={t.openFolder}
+                            aria-label={t.openFolder}
+                            onClick={() =>
+                              void handleOpenFolder(item.destinationPath!)
+                            }
+                          >
+                            <FolderOpen size={15} />
+                          </button>
+                        )}
+                        {item.state === "error" && (
+                          <AlertTriangle size={15} className="err-icon" />
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+          )}
         </aside>
       </main>
 
@@ -1655,17 +1380,11 @@ export default function App() {
             </div>
 
             <p className="modal-summary">
-              <strong>{completionModal.title}</strong> — {completionModal.summary}
+              <strong>{completionModal.title}</strong>
             </p>
             <div className="modal-path mono" title={completionModal.path}>
               {completionModal.path}
             </div>
-            {completionModal.sha256 && (
-              <div className="byoa-sha-row mono">
-                <ShieldCheck size={13} />
-                <span>SHA-256: {completionModal.sha256}</span>
-              </div>
-            )}
 
             <div className="modal-actions-row">
               <button

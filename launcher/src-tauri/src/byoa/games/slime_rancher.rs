@@ -2131,10 +2131,10 @@ impl ByoaBuilder for SlimeRancherBuilder {
             supported_outputs: vec![OutputFormat::Wup, OutputFormat::Decrypted],
             build_available: false,
             legal_source_hint: "Your legal PC copy of Slime Rancher v1.2.2 (Unity 2017.1.3f1, Steam depot 433342)".to_string(),
-            accepted_formats_hint: "Game folder, SlimeRancher_Data, .zip, or GOG Inno Setup .exe".to_string(),
+            accepted_formats_hint: "Game folder, SlimeRancher_Data, .zip, or GOG .exe".to_string(),
             needs_secondary_input: true,
             secondary_input_hint: Some(
-                "Requires a legally dumped retail Wii U Unity 5.6.5p4 donor (not yet available for automated pure-Rust BYOA; see byoa-packs/slime/AUDIT.md)".to_string(),
+                "Optional retail Wii U Unity 5.6.5p4 donor dump".to_string(),
             ),
             default_wuhb_filename: None,
             default_wup_folder_name: Some("SlimeRancher_WiiU_NoLog".to_string()),

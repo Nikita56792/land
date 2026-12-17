@@ -1223,7 +1223,7 @@ impl ByoaBuilder for MinecraftBuilder {
                 "Your own retail Wii U copy of Minecraft: Wii U Edition (Base + Update v688 — EUR/USA/JPN)"
                     .to_string(),
             accepted_formats_hint:
-                ".wua (Base+Update in 1 file), Loadiine folder, .zip, or encrypted WUP (with your keys.txt / otp.bin)"
+                ".wua, game folder, .zip, or WUP (with keys.txt / otp.bin)"
                     .to_string(),
             needs_secondary_input: true,
             secondary_input_hint: Some(
@@ -1869,7 +1869,7 @@ impl ByoaBuilder for MinecraftBuilder {
 
                     if opts.wiiu_common_key.is_none() {
                         warnings.push(
-                            "Built WUP with stub zero-key ticket (100% Cemu & decrypt.rs compatible). For real Wii U WUP Installer GX2 installation, supply your own Wii U Common Key / otp.bin / keys.txt."
+                            "No Wii U Common Key supplied: for WUP Installer installation on a real console, supply your own keys.txt / otp.bin."
                                 .to_string(),
                         );
                     }
@@ -1935,7 +1935,7 @@ impl ByoaBuilder for MinecraftBuilder {
                         0,
                         ESTIMATED_WUHB_BYTES,
                         "content/",
-                        "Writing decrypted Cemu / Loadiine folder…",
+                        "Writing game folder…",
                     );
 
                     let stats = write_decrypted_title(
@@ -1957,7 +1957,7 @@ impl ByoaBuilder for MinecraftBuilder {
                                 done,
                                 total,
                                 f,
-                                "Writing decrypted Cemu title…",
+                                "Writing game folder…",
                             );
                         },
                     )?;

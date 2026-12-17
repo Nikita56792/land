@@ -364,7 +364,7 @@ pub fn resolve_byoa_destination(
         ("decrypt", OutputFormat::Decrypted) => Ok(target_root.join(clean_dec)),
         ("decrypt", OutputFormat::Wup) => Ok(target_root.join(clean_dec)),
         ("decrypt", OutputFormat::Wuhb) => {
-            bail!("Decrypted Cemu mode cannot output .wuhb; choose Decrypted or Folder mode")
+            bail!("Folder mode cannot output .wuhb; choose Folder or Aroma (.wuhb)")
         }
         _ => bail!(
             "Unsupported target_mode '{}' for format '{}'",
@@ -407,7 +407,7 @@ pub fn inspect_input(req: &InspectRequest) -> Result<InputInspection> {
                     verified_sha256: None,
                     message: msg.clone(),
                     fix_hint: Some(
-                        "Provide your own Wii U Common Key (or Cemu keys.txt / console otp.bin), or supply a decrypted Loadiine folder / .wua archive."
+                        "Provide your Wii U Common Key (keys.txt or otp.bin), or supply an unpacked folder / .wua archive."
                             .to_string(),
                     ),
                     warnings: vec![],
@@ -491,12 +491,11 @@ pub fn inspect_input(req: &InspectRequest) -> Result<InputInspection> {
         build_available: false,
         verified_sha256: None,
         message: format!(
-            "Could not match this {:?} input ({} files) to any supported Parhelio BYOA game.",
-            source.kind(),
+            "Could not match this input ({} files) to a supported game.",
             entry_count
         ),
         fix_hint: Some(
-            "Select your legal copy of Minecraft: Wii U Edition (.wua / Loadiine / WUP / .zip), Buckshot Roulette (Steam/itch.io folder / .pck / .exe / .app), or Slime Rancher (Steam/GOG folder / .exe / .zip)."
+            "Select your copy of Minecraft: Wii U Edition (.wua / folder / WUP / .zip), Buckshot Roulette (folder / .pck / .exe / .app), or Slime Rancher (folder / .exe / .zip)."
                 .to_string(),
         ),
         warnings: vec![],

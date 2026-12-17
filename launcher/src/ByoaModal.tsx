@@ -7,22 +7,17 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronUp,
-  Clock,
   Coffee,
   ExternalLink,
   FileArchive,
   Folder,
   FolderOpen,
   Gamepad2,
-  Hammer,
   HardDrive,
   KeyRound,
   Loader2,
-  Minimize2,
   Package,
   RefreshCw,
-  ShieldAlert,
-  ShieldCheck,
   Unplug,
   Upload,
   X,
@@ -110,17 +105,6 @@ export function byoaPhaseLabel(phase: string, t: LauncherStrings): string {
   }
 }
 
-export function formatByoaOutputShort(fmt: ByoaOutputFormat): string {
-  switch (fmt) {
-    case "wuhb":
-      return ".wuhb";
-    case "wup":
-      return "WUP";
-    case "decrypted":
-      return "Cemu";
-  }
-}
-
 function formatOutputLabel(fmt: ByoaOutputFormat, t: LauncherStrings): string {
   switch (fmt) {
     case "wuhb":
@@ -129,37 +113,6 @@ function formatOutputLabel(fmt: ByoaOutputFormat, t: LauncherStrings): string {
       return t.byoaFormatWup;
     case "decrypted":
       return t.byoaFormatDecrypted;
-  }
-}
-
-function formatKindBadge(kind: string): string {
-  switch (kind) {
-    case "directory":
-      return "Folder";
-    case "zip":
-      return ".zip";
-    case "wua":
-      return ".wua (Cemu)";
-    case "wuhb":
-      return ".wuhb";
-    case "encrypted_wup":
-      return "WUP";
-    case "godot_pck":
-      return "Godot .pck";
-    case "inno_setup_exe":
-      return "GOG InnoSetup .exe";
-    case "windows_exe":
-      return ".exe";
-    case "mac_app_bundle":
-      return "macOS .app";
-    case "wud":
-      return ".wud";
-    case "wux":
-      return ".wux";
-    case "rpx":
-      return ".rpx";
-    default:
-      return kind;
   }
 }
 
@@ -498,13 +451,10 @@ export default function ByoaModal({
   }, [inspection, byoaInfo]);
 
   const effectiveFormat: ByoaOutputFormat = useMemo(() => {
-    if (targetMode === "decrypt" && supportedOutputs.includes("decrypted")) {
-      return "decrypted";
-    }
     return supportedOutputs.includes(draft.selectedOutput)
       ? draft.selectedOutput
       : supportedOutputs[0];
-  }, [targetMode, supportedOutputs, draft.selectedOutput]);
+  }, [supportedOutputs, draft.selectedOutput]);
 
   const hasTarget = resolvedTargetPath.trim().length > 0;
   const canStartBuild =
@@ -555,22 +505,6 @@ export default function ByoaModal({
                 <h2 id="byoa-modal-title" className="byoa-modal-title">
                   {game.title}
                 </h2>
-                <span className="game-version-pill">{game.version}</span>
-              </div>
-              <div className="byoa-modal-sub mono">
-                {game.titleId}
-                {byoaInfo && (
-                  <>
-                    {" · "}
-                    <span
-                      className={`byoa-inline-pill ${byoaInfo.buildAvailable ? "is-ready" : "is-blocked"}`}
-                    >
-                      {byoaInfo.buildAvailable
-                        ? t.byoaBadgeReady
-                        : t.byoaBadgeBlocked}
-                    </span>
-                  </>
-                )}
               </div>
             </div>
           </div>
@@ -616,9 +550,6 @@ export default function ByoaModal({
           {/* CASE A: Game has no registered BYOA builder yet (e.g. ACNH before external registration) */}
           {!byoaInfo ? (
             <section className="byoa-coming-soon-box">
-              <div className="byoa-coming-soon-icon">
-                <Clock size={22} />
-              </div>
               <h3>{t.modalComingSoonTitle}</h3>
               <p>{guide?.notes ?? game.summary}</p>
             </section>
@@ -626,9 +557,8 @@ export default function ByoaModal({
             /* CASE B: Live Active Build Progress View inside Modal */
             <section className="byoa-live-view">
               <div className="byoa-live-top">
-                <span className="phase-pill is-extracting">
-                  <Loader2 size={12} className="spin" />
-                  <span>{byoaPhaseLabel(buildProgress.phase, t)}</span>
+                <span className="byoa-live-phase-text">
+                  {byoaPhaseLabel(buildProgress.phase, t)}
                 </span>
                 <span className="byoa-live-pct mono">{progressPct}%</span>
               </div>
@@ -665,9 +595,6 @@ export default function ByoaModal({
                 <span className="truncate" title={activeBuild?.targetPath}>
                   {activeBuild?.targetPath}
                 </span>
-                <span className={`fmt-chip is-${effectiveFormat}`}>
-                  {formatByoaOutputShort(effectiveFormat)}
-                </span>
               </div>
             </section>
           ) : latestCompleted && latestCompleted.state === "done" ? (
@@ -679,17 +606,13 @@ export default function ByoaModal({
                 </span>
                 <div>
                   <div className="byoa-done-title">{t.byoaBuildSuccessToast}</div>
-                  <div className="byoa-done-sub">
-                    {latestCompleted.summary}
-                    {latestCompleted.elapsedMs != null && (
-                      <>
-                        {" · "}
-                        {t.modalElapsedSec(
-                          (latestCompleted.elapsedMs / 1000).toFixed(1),
-                        )}
-                      </>
-                    )}
-                  </div>
+                  {latestCompleted.elapsedMs != null && (
+                    <div className="byoa-done-sub">
+                      {t.modalElapsedSec(
+                        (latestCompleted.elapsedMs / 1000).toFixed(1),
+                      )}
+                    </div>
+                  )}
                 </div>
               </div>
 
@@ -699,13 +622,6 @@ export default function ByoaModal({
                   title={latestCompleted.destinationPath}
                 >
                   {latestCompleted.destinationPath}
-                </div>
-              )}
-
-              {latestCompleted.verifiedSha256 && (
-                <div className="byoa-sha-row mono">
-                  <ShieldCheck size={13} />
-                  <span>SHA-256: {latestCompleted.verifiedSha256}</span>
                 </div>
               )}
 
@@ -742,7 +658,6 @@ export default function ByoaModal({
                   className="secondary-btn"
                   onClick={onDismissCompleted}
                 >
-                  <Hammer size={14} />
                   <span>{t.modalBuildAgain}</span>
                 </button>
               </div>
@@ -862,33 +777,15 @@ export default function ByoaModal({
               {inspection && statusInfo && (
                 <section className={`byoa-inspect-card is-${statusInfo.tone}`}>
                   <div className="byoa-inspect-title-row">
-                    <span className={`byoa-status-badge is-${statusInfo.tone}`}>
-                      {statusInfo.tone === "ok" && <CheckCircle2 size={13} />}
-                      {statusInfo.tone === "warn" && <AlertTriangle size={13} />}
-                      {statusInfo.tone === "blocked" && <ShieldAlert size={13} />}
-                      {statusInfo.tone === "err" && <AlertTriangle size={13} />}
-                      <span>{statusInfo.label}</span>
+                    <span className={`byoa-status-text is-${statusInfo.tone}`}>
+                      {statusInfo.label}
                     </span>
-                    <span className="byoa-kind-chip mono">
-                      {formatKindBadge(inspection.inputKind)}
-                    </span>
-                    {inspection.detectedVersion && (
-                      <span className="byoa-meta-chip mono">
-                        {inspection.detectedVersion}
-                      </span>
-                    )}
-                    {inspection.detectedRegion && (
-                      <span className="byoa-meta-chip mono">
-                        {inspection.detectedRegion}
-                      </span>
-                    )}
                   </div>
 
                   <p className="byoa-inspect-message">{inspection.message}</p>
 
                   {inspection.fixHint && (
                     <div className="byoa-fix-hint">
-                      <AlertTriangle size={13} />
                       <span>{inspection.fixHint}</span>
                     </div>
                   )}
@@ -972,13 +869,6 @@ export default function ByoaModal({
                     </div>
                   )}
 
-                  {inspection.verifiedSha256 && (
-                    <div className="byoa-sha-row mono">
-                      <ShieldCheck size={13} />
-                      <span>SHA-256: {inspection.verifiedSha256}</span>
-                    </div>
-                  )}
-
                   {inspection.warnings.length > 0 && (
                     <ul className="byoa-warning-list">
                       {inspection.warnings.map((w, idx) => (
@@ -990,7 +880,6 @@ export default function ByoaModal({
                   {inspection.legalBlockers.length > 0 && (
                     <div className="byoa-blockers-box">
                       <div className="byoa-blockers-heading">
-                        <ShieldAlert size={14} />
                         <span>{t.byoaBlockersHeading}</span>
                       </div>
                       <ul>
@@ -1018,10 +907,7 @@ export default function ByoaModal({
                             key={fmt}
                             type="button"
                             aria-pressed={active}
-                            disabled={
-                              isBusyForThisGame ||
-                              (targetMode === "decrypt" && fmt !== "decrypted")
-                            }
+                            disabled={isBusyForThisGame}
                             className={`fmt-btn ${active ? "is-active" : ""}`}
                             onClick={() =>
                               onUpdateDraft((prev) => ({
@@ -1090,16 +976,6 @@ export default function ByoaModal({
                   <span className="byoa-advanced-label">
                     <KeyRound size={13} />
                     <span>{t.byoaAdvancedToggle}</span>
-                    {(draft.extraInputs.length > 0 ||
-                      draft.patchPackPath ||
-                      draft.keysPath ||
-                      draft.commonKeyHex) && (
-                      <span className="count-pill">
-                        {draft.extraInputs.length +
-                          (draft.patchPackPath ? 1 : 0) +
-                          (draft.keysPath || draft.commonKeyHex ? 1 : 0)}
-                      </span>
-                    )}
                   </span>
                   {showAdvanced ? (
                     <ChevronUp size={14} />
@@ -1296,7 +1172,6 @@ export default function ByoaModal({
                 className="secondary-btn"
                 onClick={onClose}
               >
-                <Minimize2 size={14} />
                 <span>{t.modalMinimizeToBg}</span>
               </button>
               <button
@@ -1304,7 +1179,6 @@ export default function ByoaModal({
                 className="primary-action-btn is-danger byoa-modal-cta"
                 onClick={onCancelBuild}
               >
-                <X size={15} />
                 <span>{t.byoaCancelBuild}</span>
               </button>
             </>
@@ -1326,7 +1200,6 @@ export default function ByoaModal({
                     disabled={!canStartBuild}
                     onClick={() => onStartBuild(game, byoaInfo, effectiveFormat)}
                   >
-                    <Hammer size={15} />
                     <span>
                       {targetMode === "sd_auto" && selectedDrive
                         ? t.byoaBuildToSd
