@@ -22,8 +22,8 @@ The web application (including the built Docusaurus documentation under `/docs/`
 
 | Circuit | Web Static & Wiki | File Mirror (`/releases/`) | Budget / Free Tier | Current Usage |
 | :--- | :--- | :--- | :--- | :--- |
-| **RU / CIS** | `https://parhelio.ru` — Yandex Object Storage (bucket `parhelio.ru`, `213.180.193.247`) | `https://parhelio-dl.s3.cloud.ru` — Cloud.ru Evolution (bucket `parhelio-ru-storage`, domain `parhelio-dl`) | Yandex: ~2–5 RUB/month; Cloud.ru: `15 GB` storage, `10 TB/month` traffic | Static `~15 MB`, 13 files `8.05 GiB` (`8.64 GB` / `8,641,798,752 B`, `~58%`, `~6.36 GB` free) |
-| **Global** | `https://global.parhelio.ru` — Cloudflare Workers Static Assets (`parhelio`, `wrangler.jsonc`) | `https://dl.parhelio.ru` — Cloudflare R2 (bucket `parhelio-wstorage`, region EEUR) | Workers: Free Plan (`100k` requests/day); R2: `10 GB` storage, unlimited egress (`0` egress fees) | Static `~15 MB`, 13 files `8.05 GiB` (`8.64 GB` / `8,641,798,752 B`, `~86%`, `~1.36 GB` free) |
+| **RU / CIS** | `https://parhelio.ru` — Yandex Object Storage (bucket `parhelio.ru`, `213.180.193.247`) | `https://parhelio-dl.s3.cloud.ru` — Cloud.ru Evolution (bucket `parhelio-ru-storage`, domain `parhelio-dl`) | Yandex: ~2–5 RUB/month; Cloud.ru: `15 GB` storage, `10 TB/month` traffic | Static `~15 MB`, 11 releases `8.02 GiB` (`8.61 GB` / `8,613,001,939 B`, `~57%`, `~6.39 GB` free) |
+| **Global** | `https://global.parhelio.ru` — Cloudflare Workers Static Assets (`parhelio`, `wrangler.jsonc`) | `https://dl.parhelio.ru` — Cloudflare R2 (bucket `parhelio-wstorage`, region EEUR) | Workers: Free Plan (`100k` requests/day); R2: `10 GB` storage, unlimited egress (`0` egress fees) | Static `~15 MB`, 11 releases `8.02 GiB` (`8.61 GB` / `8,613,001,939 B`, `~86%`, `~1.39 GB` free) |
 
 ### DNS and TLS Map for `parhelio.ru`
 
@@ -160,7 +160,7 @@ The `.github/workflows/deploy-pages.yml` workflow is kept only as a secondary mi
 
 ## 5. Published Release Registry (`/releases/`)
 
-All 13 published objects below (11 root release files + 2 clean `.ppack` patch packs under `/releases/byoa/`) are replicated identically across both mirrors (`https://parhelio-dl.s3.cloud.ru/releases/<file>` and `https://dl.parhelio.ru/releases/<file>`), totaling **`8.05 GiB`** (`8.64 GB` / `8,641,798,752 B`).
+All 11 published release objects below are replicated with identical names across both mirrors (`https://parhelio-dl.s3.cloud.ru/releases/<file>` and `https://dl.parhelio.ru/releases/<file>`), totaling **`8.02 GiB`** (`8.61 GB` / `8,613,001,939 B`).
 
 ### Nintendo Wii U Ports
 
@@ -181,26 +181,10 @@ All 13 published objects below (11 root release files + 2 clean `.ppack` patch p
 | **Epidaurus** | `v0.2.0` | `Epidaurus-0.2.0.dmg` | `26.9 MB` (`28,236,673 B`) | `.dmg` disk image (SHA-256 `1056c304...`) |
 | **Kraken** | `v0.4.0` | `Kraken-0.4.0.pkg` | `10.2 MB` (`10,743,471 B`) | `.pkg` installer (SHA-256 `d2982975...`) |
 
-### Parhelio Launcher & ACNH Wii U Builder (`v1.4.1`)
+### Parhelio Launcher (`v1.2.4`)
 
-| Application & Platform | File in `/releases/` | Size | Format & Architecture | SHA-256 |
-| :--- | :--- | :--- | :--- | :--- |
-| **Parhelio Launcher · macOS** | `Parhelio-Launcher-1.4.1-macos-arm64.dmg` | `7.4 MB` (`7,752,855 B`) | `arm64` `.dmg` (UDZO, ad-hoc `codesign --deep`) | `08d6ffc5f8429438d11159c9f206cd340b1172a92cf362fad164c55788b80028` |
-| **Parhelio Launcher · Windows** | `Parhelio-Launcher-1.4.1-windows-x64.exe` | `5.9 MB` (`6,234,602 B`) | `x86_64` MSVC NSIS Installer `.exe` | `19b56f5fe2550d8e08652386e1c3fae10e013dd71ecce44d3ba0d6f38e5759c6` |
-| **Parhelio Launcher · Linux** | `Parhelio-Launcher-1.4.1-linux-x64.AppImage` | `82.6 MB` (`86,637,048 B`) | `x86_64` `.AppImage` (`ubuntu-22.04`, `glibc 2.35`) | `091fc6ea634bab52dfc0e21ed86c47a33c51f0f75d88062cc18b2cc2911d0fb9` |
-| **ACNH Wii U Builder · macOS** | `ACNH-WiiU-Builder-1.4.1-macos-arm64.dmg` | `7.4 MB` (`7,774,938 B`) | `arm64` `.dmg` (UDZO, ad-hoc `codesign --deep`) | `3732614dbe9a0b7d69102180728ab897b9f08e0216c0e0a79c291c68f0ff8ec6` |
-| **ACNH Wii U Builder · Windows** | `ACNH-WiiU-Builder-1.4.1-windows-x64.exe` | `5.9 MB` (`6,221,712 B`) | `x86_64` MSVC NSIS Installer `.exe` | `e98c1957537c7382fea68ba9862e3607b757dbf592235ab5702c533251ab2a8f` |
-| **ACNH Wii U Builder · Linux** | `ACNH-WiiU-Builder-1.4.1-linux-x64.AppImage` | `82.6 MB` (`86,624,760 B`) | `x86_64` `.AppImage` (`ubuntu-22.04`, `glibc 2.35`) | `2fb93ba922336fe7b51f66e6694d4a5dae2a5fc6a0d74522dc2c2dd7797fed17` |
-
-### Clean Patch Packs & ACNH Clean-Room Kit (`/releases/`)
-
-Clean `.ppack` patch packs and clean-room ACNH runtime kits fetched and SHA-256-verified by Parhelio Launcher `v1.4.1` when building Wii U packages locally from user-owned copies (total synced across both mirrors: `21` objects / `8.36 GiB` / `8,971,644,237 B`):
-
-| Game / Target | File in `/releases/` | Size | SHA-256 |
+| Platform | File in `/releases/` | Size | Format & Architecture |
 | :--- | :--- | :--- | :--- |
-| **Minecraft: Wii U Edition** (`DualScreen v688`) | `byoa/minecraft-dualscreen-v688.ppack` | `8.95 MB` (`9,387,174 B`) | `aa254bb11817bb286d00da179c25f070263e1ae1d7d08a6bcb7c7e992fe9f9a6` |
-| **Buckshot Roulette** (`v55`, all 28 GX2 shaders) | `byoa/buckshot-wiiu-clean-v55.ppack` | `55.6 KB` (`56,958 B`) | `a904c8ebbb2945c41211341f27045b168b2cb8881301b91a0224cba883c21583` |
-| **Animal Crossing: New Horizons** (runtime pack) | `ACNH_WiiU_Runtime_W.10.3-safe-nolog.zip` | `4.13 MiB` (`4,332,824 B`) | `b73687f98582882a2c14b4a8d584a1805bc8eeb6cde3188bab0352210f1cfaa4` |
-| **ACNH Builder Kit (macOS arm64)** | `acnh-builder-kit-macos-arm64.tar.gz` | `64.34 MiB` (`67,466,035 B`) | `a4fda3025a3ec28c40d311fec3ef2b823d9ea98fb8973abd1b3b6764a20b6429` |
-| **ACNH Builder Kit (Windows x64)** | `acnh-builder-kit-windows-x64.zip` | `84.69 MiB` (`88,802,959 B`) | `fd19bcbd668e50445144472aec717a1bf2b59654d8a9dbc47e3aaa7461e725c3` |
-| **ACNH Builder Kit (Linux x64)** | `acnh-builder-kit-linux-x64.tar.gz` | `93.02 MiB` (`97,534,329 B`) | `f2b4b0e6d58d2a73816b3da4d14f398410b53be2ab90eeb18a7bd110128aab25` |
+| **macOS** | `Parhelio-Launcher-1.2.4-macos-arm64.dmg` | `4.67 MB` (`4,900,505 B`) | `arm64` `.dmg` (ad-hoc `codesign --deep`) |
+| **Windows** | `Parhelio-Launcher-1.2.4-windows-x64.exe` | `3.71 MB` (`3,894,791 B`) | `x86_64` NSIS Installer `.exe` |
+| **Linux** | `Parhelio-Launcher-1.2.4-linux-x64.AppImage` | `84.7 MB` (`88,787,448 B`) | `x86_64` portable `.AppImage` |

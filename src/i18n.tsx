@@ -131,8 +131,6 @@ export interface UiStrings {
   portPageLink: string;
   launcherLead: string;
   launcherVersionHeading: string;
-  acnhBuilderHeading: string;
-  acnhBuilderLead: string;
   portLauncherLink: string;
   installGuideLink: string;
   mediaSectionAria: string;
@@ -204,12 +202,9 @@ const UI_STRINGS: Record<Locale, UiStrings> = {
     buildChangesSummary: "Изменения в сборке",
     portPageLink: "Страница порта",
     launcherLead:
-      "Выберите игру, укажите вашу копию и формат пакета. Лаунчер соберёт порт локально и запишет на SD-карту или в выбранную папку.",
-    launcherVersionHeading: "Опубликованная версия 1.4.1",
-    acnhBuilderHeading: "Автономный ACNH Wii U Builder 1.4.1",
-    acnhBuilderLead:
-      "Отдельное приложение только для сборки Animal Crossing: New Horizons под Wii U из вашей копии Nintendo Switch v1.0.0. Тот же модуль встроен в Parhelio Launcher 1.4.1.",
-    portLauncherLink: "Собрать через Parhelio Launcher / ACNH Wii U Builder",
+      "Выберите игру и формат пакета. Лаунчер скачает файлы и разложит их по папкам на SD-карте или в выбранной папке (включая расшифровку WUP).",
+    launcherVersionHeading: "Опубликованная версия 1.2.4",
+    portLauncherLink: "Скачать через Parhelio Launcher",
     installGuideLink: "Инструкция по установке",
     mediaSectionAria: "Снимки и видео",
     inGameHeading: "В игре",
@@ -278,12 +273,9 @@ const UI_STRINGS: Record<Locale, UiStrings> = {
     buildChangesSummary: "Build changelog",
     portPageLink: "Port page",
     launcherLead:
-      "Pick a game, select your copy, and choose a package format. The launcher builds the port locally and writes it to your SD card or a chosen folder.",
-    launcherVersionHeading: "Published version 1.4.1",
-    acnhBuilderHeading: "Standalone ACNH Wii U Builder 1.4.1",
-    acnhBuilderLead:
-      "Dedicated single-game app that builds Animal Crossing: New Horizons for Wii U locally from your Nintendo Switch v1.0.0 copy. The same builder module is also built into Parhelio Launcher 1.4.1.",
-    portLauncherLink: "Build with Parhelio Launcher / ACNH Wii U Builder",
+      "Pick a game and package format. The launcher downloads the files and places them on your SD card or a chosen folder (including WUP decryption).",
+    launcherVersionHeading: "Published version 1.2.4",
+    portLauncherLink: "Download with Parhelio Launcher",
     installGuideLink: "Installation guide",
     mediaSectionAria: "Screenshots and video",
     inGameHeading: "In-game",
@@ -352,12 +344,9 @@ const UI_STRINGS: Record<Locale, UiStrings> = {
     buildChangesSummary: "Änderungen im Build",
     portPageLink: "Port-Seite",
     launcherLead:
-      "Wähle ein Spiel, deine Spielkopie und ein Paketformat. Der Launcher erstellt den Port lokal und speichert ihn auf der SD-Karte oder in einem gewählten Ordner.",
-    launcherVersionHeading: "Veröffentlichte Version 1.4.1",
-    acnhBuilderHeading: "Eigenständiger ACNH Wii U Builder 1.4.1",
-    acnhBuilderLead:
-      "Eigenständige Einzelspiel-App zum lokalen Erstellen von Animal Crossing: New Horizons für Wii U aus deiner Nintendo-Switch-v1.0.0-Kopie. Dasselbe Modul ist auch in Parhelio Launcher 1.4.1 integriert.",
-    portLauncherLink: "Mit Parhelio Launcher / ACNH Wii U Builder erstellen",
+      "Wähle ein Spiel und ein Paketformat. Der Launcher lädt die Dateien herunter und legt sie auf der SD-Karte oder in einem gewählten Ordner ab (inkl. WUP-Entschlüsselung).",
+    launcherVersionHeading: "Veröffentlichte Version 1.2.4",
+    portLauncherLink: "Mit Parhelio Launcher herunterladen",
     installGuideLink: "Installationsanleitung",
     mediaSectionAria: "Screenshots und Video",
     inGameHeading: "Im Spiel",
@@ -427,12 +416,9 @@ const UI_STRINGS: Record<Locale, UiStrings> = {
     buildChangesSummary: "Journal des modifications",
     portPageLink: "Page du port",
     launcherLead:
-      "Choisissez un jeu, sélectionnez votre copie et le format souhaité. Le lanceur prépare le portage localement sur votre carte SD ou dans un dossier.",
-    launcherVersionHeading: "Version publiée 1.4.1",
-    acnhBuilderHeading: "ACNH Wii U Builder 1.4.1 autonome",
-    acnhBuilderLead:
-      "Application dédiée à un seul jeu pour compiler localement Animal Crossing: New Horizons sur Wii U depuis votre copie Nintendo Switch v1.0.0. Le même module est aussi intégré à Parhelio Launcher 1.4.1.",
-    portLauncherLink: "Compiler avec Parhelio Launcher / ACNH Wii U Builder",
+      "Choisissez un jeu et un format de paquet. Le lanceur télécharge les fichiers et les place sur la carte SD ou dans un dossier choisi (avec déchiffrement WUP).",
+    launcherVersionHeading: "Version publiée 1.2.4",
+    portLauncherLink: "Télécharger avec Parhelio Launcher",
     installGuideLink: "Guide d'installation",
     mediaSectionAria: "Captures et vidéo",
     inGameHeading: "En jeu",
@@ -502,12 +488,9 @@ const UI_STRINGS: Record<Locale, UiStrings> = {
     buildChangesSummary: "Cambios en la compilación",
     portPageLink: "Página del port",
     launcherLead:
-      "Elige un juego, selecciona tu copia y el formato de paquete. El launcher prepara el port localmente en tu tarjeta SD o en la carpeta elegida.",
-    launcherVersionHeading: "Versión publicada 1.4.1",
-    acnhBuilderHeading: "ACNH Wii U Builder 1.4.1 independiente",
-    acnhBuilderLead:
-      "Aplicación dedicada a un solo juego para compilar localmente Animal Crossing: New Horizons para Wii U desde tu copia de Nintendo Switch v1.0.0. El mismo módulo también está integrado en Parhelio Launcher 1.4.1.",
-    portLauncherLink: "Compilar con Parhelio Launcher / ACNH Wii U Builder",
+      "Elige un juego y un formato de paquete. El launcher descarga los archivos y los coloca en la tarjeta SD o en una carpeta elegida (incluido descifrado WUP).",
+    launcherVersionHeading: "Versión publicada 1.2.4",
+    portLauncherLink: "Descargar con Parhelio Launcher",
     installGuideLink: "Guía de instalación",
     mediaSectionAria: "Capturas y vídeo",
     inGameHeading: "En juego",
@@ -576,12 +559,9 @@ const UI_STRINGS: Record<Locale, UiStrings> = {
     buildChangesSummary: "ビルドの変更点",
     portPageLink: "ポートページ",
     launcherLead:
-      "ゲームとお手元のコピー、パッケージ形式を選ぶと、ローカルでポートを作成して SD カードまたは指定フォルダへ保存します。",
-    launcherVersionHeading: "公開バージョン 1.4.1",
-    acnhBuilderHeading: "単体版 ACNH Wii U Builder 1.4.1",
-    acnhBuilderLead:
-      "お手元の Nintendo Switch v1.0.0 コピーから Animal Crossing: New Horizons の Wii U 向けパッケージをローカルで作成する専用アプリです。同じビルダー機能は Parhelio Launcher 1.4.1 にも内蔵されています。",
-    portLauncherLink: "Parhelio Launcher / ACNH Wii U Builder で作成",
+      "ゲームとパッケージ形式を選ぶと、SD カードまたは指定フォルダへ自動配置します（WUP 復号にも対応）。",
+    launcherVersionHeading: "公開バージョン 1.2.4",
+    portLauncherLink: "Parhelio Launcher でダウンロード",
     installGuideLink: "インストール手順",
     mediaSectionAria: "スクリーンショットと動画",
     inGameHeading: "ゲーム画面",

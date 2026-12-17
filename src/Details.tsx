@@ -411,14 +411,9 @@ export function Article({ note }: { note: PortUpdate }) {
 export function LauncherPage() {
   const { t, docsUrl } = useI18n();
   const launcherSystems = [
-    ["macOS", "arm64", "7.4 МБ", "macos-arm64.dmg"],
-    ["Windows", "x64", "5.9 МБ", "windows-x64.exe"],
-    ["Linux", "x64", "82.6 МБ", "linux-x64.AppImage"],
-  ];
-  const acnhSystems = [
-    ["macOS", "arm64", "7.4 МБ", "macos-arm64.dmg"],
-    ["Windows", "x64", "5.9 МБ", "windows-x64.exe"],
-    ["Linux", "x64", "82.6 МБ", "linux-x64.AppImage"],
+    ["macOS", "arm64", "4.67 МБ", "macos-arm64.dmg"],
+    ["Windows", "x64", "3.71 МБ", "windows-x64.exe"],
+    ["Linux", "x64", "84.7 МБ", "linux-x64.AppImage"],
   ];
   return (
     <article className="reading block">
@@ -432,18 +427,9 @@ export function LauncherPage() {
         files={launcherSystems.map(([name, arch, meta, suffix]) => ({
           name: name + " · " + arch,
           meta,
-          file: "Parhelio-Launcher-1.4.1-" + suffix,
+          file: "Parhelio-Launcher-1.2.4-" + suffix,
         }))}
       />
-      <h2>{t.acnhBuilderHeading}</h2>
-      <Downloads
-        files={acnhSystems.map(([name, arch, meta, suffix]) => ({
-          name: name + " · " + arch,
-          meta,
-          file: "ACNH-WiiU-Builder-1.4.1-" + suffix,
-        }))}
-      />
-      <p className="release-note">{t.acnhBuilderLead}</p>
       <a className="text-link" href={docsUrl("infrastructure/parhelio-launcher/")}>
         {t.installGuideLink}
       </a>

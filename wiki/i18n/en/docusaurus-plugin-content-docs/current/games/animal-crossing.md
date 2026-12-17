@@ -8,10 +8,10 @@ description: "Technical documentation of the static recompilation of Animal Cros
 
 # Animal Crossing: New Horizons (Wii U) — Static Recompilation AArch64 → PPC32
 
-:::info Published Release · Wave W.10.3-safe & Clean-Room Builder
-The published WUP package **`ACNH_WiiU_NoLog-WUP.zip`** (`3.54 GB` / `3,802,936,766 B`, install path `sd:/install/ACNH_WiiU_WUP_NoLog/`, Title ID `0005000021AC0001`, 31 files: `22 .app` + `6 .h3` + `title.tmd`/`title.tik`/`title.cert`) installs on a Wii U running CFW with sigpatches via **WUP Installer GX2** or **NUSspli**. A clean-room local builder pipeline from your own Nintendo Switch `v1.0.0` copy is also available through **Parhelio Launcher 1.4.1**, the standalone **ACNH Wii U Builder 1.4.1** app, and the headless **`acnh-wiiu-builder`** CLI (Section 7).
+:::info Published Release · Wave W.10.3-safe
+The published WUP package **`ACNH_WiiU_NoLog-WUP.zip`** (`3.54 GB` / `3,802,936,766 B`, install path `sd:/install/ACNH_WiiU_WUP_NoLog/`, Title ID `0005000021AC0001`, 31 files: `22 .app` + `6 .h3` + `title.tmd`/`title.tik`/`title.cert`) is available for installation via **WUP Installer GX2**, **NUSspli**, or **Parhelio Launcher 1.2.4** on a Wii U running CFW with sigpatches.
 
-The release builds on the **Wave W.9** core plus 4 **W.10.2-safe** user fixes, the **W.10.3-safe** Tent-exit UI Draw/Worker1 fix, and the `[partitions.cemu]` memory budget fix for default `30 FPS` Cemu operation. A continuous 37-minute gameplay run on retail Wii U hardware verified `18.70 FPS` average outdoors in `MainField` (up to `20.55 FPS`), `21.75 FPS` indoors/tent, `21.10 FPS` on the Title Screen, `0` crashes, and `23 MiB` free MEM2 (`0 ORANGE`).
+The release is built on the **Wave W.9** core plus 4 **W.10.2-safe** user fixes and the **W.10.3-safe** Tent-exit UI Draw/Worker1 fix. A continuous 37-minute gameplay run on retail Wii U hardware verified `18.70 FPS` average outdoors in `MainField` (up to `20.55 FPS`), `21.75 FPS` indoors/tent, `21.10 FPS` on the Title Screen, `0` crashes, and `23 MiB` free MEM2 (`0 ORANGE`).
 :::
 
 ## 1. Project Specification and Hardware Context
@@ -28,7 +28,7 @@ Unlike emulators relying on runtime JIT translation, the system translates the `
 | **Executable modules (`code/`)** | `13` Cafe OS modules (`acnh.rpx` + 12 `.rpl`); `149,716` lifted functions; `5,648,639` dead `R_PPC_NONE` relocations stripped (`92.03%`, `-64.64 MiB` boot zlib); `100%` vtable coverage (`76,042 / 76,042`) |
 | **Native HLEs and shaders** | `2,278` unique native C HLEs (`0-ULP` Unicorn verified, `5,655+` Paired-Singles SIMD); `7,459` translated GX2 shaders (`0` R600 audit errors) |
 | **RomFS / published WUP size** | `66,793` files in 3 `WRFX v2` `.pak` archives (`3,352.8 MiB`) → **`ACNH_WiiU_NoLog-WUP.zip`** (`3.54 GB` / `3,802,936,766 B`) |
-| **WUP layout & installation** | `31` files (`22 .app` + `6 .h3` + `title.tmd`/`title.tik`/`title.cert`), path `sd:/install/ACNH_WiiU_WUP_NoLog/`, WUP Installer GX2 or NUSspli (CFW + sigpatches); local clean-room build via **Parhelio Launcher 1.4.1**, **ACNH Wii U Builder 1.4.1**, or **`acnh-wiiu-builder`** CLI |
+| **WUP layout & installation** | `31` files (`22 .app` + `6 .h3` + `title.tmd`/`title.tik`/`title.cert`), path `sd:/install/ACNH_WiiU_WUP_NoLog/`, WUP Installer GX2 / NUSspli / Parhelio Launcher 1.2.4 (CFW + sigpatches) |
 | **Port repository** | [Nikita56792/acnh-wiiu-recomp](https://github.com/Nikita56792/acnh-wiiu-recomp) (ACNH port sources, runtime, HLEs, NVN→GX2, WLZ4, no Switch dumps) |
 | **Recompilation toolkit** | [Nikita56792/switch-wiiu-recomp](https://github.com/Nikita56792/switch-wiiu-recomp) (reusable Switch AArch64/NVN → Wii U PPC32/GX2 static recompilation toolkit, ~165 files / ~183K LOC, GPL-3.0) |
 
@@ -235,9 +235,10 @@ The metrics below were verified across a **continuous 37-minute gameplay session
 ### 6.1 Hardware-Twin Model, Release Installation, and Companion Toolkit
 
 1. **Hardware-Twin predictive model (`RMSE = 0.611 FPS`)**: to evaluate HLE, L2 cache, and DRS changes before every full WUP repack/install cycle on hardware, performance is predicted using a calibrated Hardware-Twin model with **`RMSE = 0.611 FPS`** against retail Wii U measurements.
-2. **Installing `ACNH_WiiU_NoLog-WUP.zip` or building locally from a Switch `v1.0.0` copy**:
-   - extract `ACNH_WiiU_NoLog-WUP.zip` (`3.54 GB` / `3,802,936,766 B`) to `sd:/install/ACNH_WiiU_WUP_NoLog/` and install (`Title ID: 0005000021AC0001`, 31 files: `22 .app` + `6 .h3` + `title.tmd`/`title.tik`/`title.cert`) using **WUP Installer GX2** or **NUSspli** (Wii U with CFW and sigpatches required);
-   - or build a WUP package or unpacked `code/`/`content/`/`meta/` folder locally from your legal Switch `v1.0.0` copy using **Parhelio Launcher 1.4.1**, standalone **ACNH Wii U Builder 1.4.1**, or the **`acnh-wiiu-builder`** CLI (see Section 7).
+2. **Installing `ACNH_WiiU_NoLog-WUP.zip`**:
+   - extract the archive (`3.54 GB` / `3,802,936,766 B`) to `sd:/install/ACNH_WiiU_WUP_NoLog/` on the SD card;
+   - install the title (`Title ID: 0005000021AC0001`, 31 files: `22 .app` + `6 .h3` + `title.tmd`/`title.tik`/`title.cert`) using **WUP Installer GX2**, **NUSspli**, or **Parhelio Launcher 1.2.4**;
+   - requires a Wii U with CFW and sigpatches enabled.
 3. **Reusable toolkit repository**: the game-agnostic Switch AArch64/NVN → Wii U PPC32/GX2 static recompilation toolchain is published separately at [Nikita56792/switch-wiiu-recomp](https://github.com/Nikita56792/switch-wiiu-recomp) (~165 files / ~183K LOC, GPL-3.0), alongside the ACNH port repository [Nikita56792/acnh-wiiu-recomp](https://github.com/Nikita56792/acnh-wiiu-recomp).
 
 ### 6.2 Wave W.10.3-safe Release Acceptance Criteria
@@ -256,47 +257,3 @@ The published build satisfies the following verified invariants:
 6. Published WUP package: ACNH_WiiU_NoLog-WUP.zip (3.54 GB / 3,802,936,766 B), Title ID 0005000021AC0001,
    31 files (22 .app + 6 .h3 + title.tmd/tik/cert), sd:/install/ACNH_WiiU_WUP_NoLog/.
 ```
-
----
-
-## 7. Clean-Room Local Builder (`Parhelio Launcher 1.4.1`, `ACNH Wii U Builder`, and CLI)
-
-To build the Wii U port locally from a user's legal *Animal Crossing: New Horizons* `v1.0.0` copy without distributing Nintendo game assets, a shared clean-room builder core (`launcher/src-tauri/src/acnh_builder/`) powers three delivery targets:
-
-| Target | Bundle ID / Binary | Purpose & Interface |
-|---|---|---|
-| **Parhelio Launcher 1.4.1** | `ru.parhelio.launcher` | Built-in module (`AcnhBuilderPanel.tsx`) inside the main launcher library, sharing SD-card detection, queue, and mirror infrastructure |
-| **ACNH Wii U Builder 1.4.1** | `ru.parhelio.acnh-builder` (`tauri.acnh.conf.json`) | Standalone single-game desktop GUI (`ACNH-WiiU-Builder-1.4.1-{macos-arm64.dmg, windows-x64.exe, linux-x64.AppImage}`) |
-| **`acnh-wiiu-builder` CLI** | `--no-default-features --features cli-bins --bin acnh-wiiu-builder` | Headless Rust CLI without Tauri/WebView: `inspect`, `build`, `update-runtime`, `cache-status`, `clear-cache`, `drives`, `eject`, plus `--json` NDJSON streaming |
-
-### 7.1 Clean-Room Kit Separation & Cross-OS CI Matrix
-
-`tools/packaging/build_acnh_kit.py` separates clean-room tooling from Nintendo binaries and enforces a `--audit` security gate before finalizing any archive (rejecting Switch ExeFS/RomFS files, keys, generated game `.rpl`s, magic headers `NSO0`/`Yaz0`/`SARC`/`BNTX`/`FRES`/`BARS`/`FSAR`/`WSPK`/`WCB1`/`BIMA`/`WRFX`, and developer home paths):
-
-- **Runtime Pack (`ACNH_WiiU_Runtime_W.10.3-safe-nolog.zip`, `4.13 MiB` / `4,332,824 B`, SHA-256 `b73687f98582882a2c14b4a8d584a1805bc8eeb6cde3188bab0352210f1cfaa4`)**: `58` files — prebuilt NoLog `acnh.rpx`, `acnh_rt.rpl`, `acnh_rt.def`, `51` runtime C headers (`include/**/*.h`, including `include/generated/memory_budget_gen.h`), clean XML `templates/{app.xml, cos.xml, meta.xml}`, and `runtime_manifest.json`.
-- **OS Builder Kits (`acnh-builder-kit-<os>-<arch>`, `v1.4.1`)**: bundle `tools/{recomp,shaders,assets,packaging}/`, hex-only address lists (`hot_main_addrs.txt`, `sdk_reachable_addrs.txt`), a byte-identical copy of `runtime_pack/`, native host CLIs (`texdecode_cli`, `bars_ima_baker`, `maxwell_cli`, CafeGLSL `glslcompiler`), minimal relocatable `devkitPPC` + `wut-tools` (`elf2rpl`, `rplexportgen`, `rplimportgen`, `readrpl`), and bundled portable **Python 3.12.10** with 6 pinned binary wheels (`etcpak`, `lz4`, `numpy`, `Pillow`, `unicorn`, `zstandard`). All three OSes are published in the unified `acnh-builder-kit-manifest.json` across both mirrors:
-  - **macOS Apple Silicon**: `acnh-builder-kit-macos-arm64.tar.gz` (`64.34 MiB` / `67,466,035 B`, SHA-256 `a4fda3025a3ec28c40d311fec3ef2b823d9ea98fb8973abd1b3b6764a20b6429` — CafeGLSL built from source with `minos 11.0` & `-Dzstd=disabled`, 0 Mach-O audit violations).
-  - **Windows x64**: `acnh-builder-kit-windows-x64.zip` (`84.69 MiB` / `88,802,959 B`, SHA-256 `fd19bcbd668e50445144472aec717a1bf2b59654d8a9dbc47e3aaa7461e725c3` — static MinGW-w64 host CLIs, PE DLL import audit, and clean-PATH `PATH=C:\Windows\System32` smoke test).
-  - **Linux x64**: `acnh-builder-kit-linux-x64.tar.gz` (`93.02 MiB` / `97,534,329 B`, SHA-256 `f2b4b0e6d58d2a73816b3da4d14f398410b53be2ab90eeb18a7bd110128aab25` — static `musl-gcc` host CLIs, `patchelf` `$ORIGIN`, and clean-container `debian:12-slim` smoke test).
-
-### 7.2 Pure-Rust Switch v1.0.0 Ingest (`switch_ingest.rs`) & Pure-Rust WUP Packer (`wup_pack.rs`)
-
-1. **Pure-Rust Switch v1.0.0 ingest (`switch_ingest.rs`)**:
-   - Zero external binaries (`hactool`/`nstool` not needed) and zero key logging.
-   - Supports unpacked folders (`exefs/` + `romfs/` or `0/` + `1/`), `.nsp`, `.xci`, `.nsz`, `.xcz`, loose `.nca`/`.ncz` files or folders, `.zip`, and `.7z` archives (via `sevenz-rust`).
-   - Auto-discovers or accepts user-supplied `prod.keys` / `title.keys` and validates extracted ExeFS binaries against `v1.0.0` SHA-256 checksums:
-     - `main`: `f8d248109ff72999b4600ae3749f8c7397fb960f7ad3ab8dee3018ae9e14e900`
-     - `sdk`: `31ce67e8701584ba812dceeae9b590d7a6ad642bcb5aa74d2fe3ea5c5474250d`
-2. **Pure-Rust WUP packer (`wup_pack.rs`, no Java)**:
-   - Replaces Java `NUSPacker` with streaming AES-128-CBC encryption and SHA-1 hashing (`title.tmd`, `title.tik`, `title.cert`, `.app`, `.h3`) using zero multi-GB `.dec` temp files (`32 KiB` RAM for `0x2001` unhashed contents, `64 KiB` + H0–H3 RAM for `0x2003` hashed contents).
-   - Verifies `title.cert` SHA-256 and enforces Cafe OS Error `157-9999` limits (`staged_files <= 256`, `00000000.app <= 32,768 B`, `content_count <= 256`, every `.app < 4 GiB`).
-   - Accepts either a `1,024`-byte console `otp.bin` (auto-discovered or user-selected; reads `bytes[0xE0..0xF0]`) or a 32-hex Wii U Common Key with zero secret logging; in unpacked `decrypt` mode, outputs `code/`, `content/`, `meta/` for Cemu or Loadiine without requiring console keys.
-
-### 7.3 ~10-Second Runtime Updates (`~4.1 MB`), 16:9 Splash + `BGM_Title.bwav`, and Default Cemu 30 FPS Memory Fix
-
-- **~10-second runtime-only updates (`--runtime-only` / `update-runtime`)**: after the first full build caches the 11 game `.rpl`s, `wiiu_shaders.pak`, 3 `WRFX v2` `.pak`s, ExeFS, and `meta/` in the ASCII-safe workspace, subsequent updates fetch only **`ACNH_WiiU_Runtime_<ver>.zip`** (`~4.11 MiB` / `4.31 MB`) when the `acnh_rt.def` ABI SHA-256 matches, swap `acnh.rpx` + `acnh_rt.rpl` + XML templates, recompute `cos.xml max_codesize`, and re-pack in roughly **10 seconds** without re-lifting code or re-converting RomFS.
-- **Authentic 16:9 beach/logo splash & `BGM_Title.bwav` boot audio (`acnh_build_pipeline.py`)**:
-  - `bootTvTex.tga` (`1280×720`, 24 bpp) and `bootDrcTex.tga` (`854×480`, 24 bpp) are built from the user's own Switch dump: the `1920×1080` tropical beach & sky frame at `t=58.0s` from `OpeningMovie.webm` composited with the transparent ACNH title crest decoded from `Layout/LTitleUSEU.Nin_NX_NVN.zs` (or fallback `MovieTitleLogo.Nin_NX_NVN.zs`) plus a subtle edge vignette (falling back to Control NCA full-bleed art or a clean procedural horizon).
-  - `bootSound.btsnd` (`48 kHz` stereo s16be PCM) extracts `15.0 s` (`720,000` frames, `0.3 s` fade-in, `1.2 s` fade-out, `0.85` gain) in pure Python directly from `<romfs>/Sound/Resource/Stream/BGM_Title.bwav` without requiring `ffmpeg` (with `OpeningMovie.webm` via `ffmpeg` and procedural island chord fallbacks).
-- **Default Cemu 30 FPS memory budget fix (`specs/memory_budget.toml` `[partitions.cemu]`)**:
-  - Inside the Cemu `838 MiB` guest arena (`786 MiB` heap max → `778.00 MiB` across the top-6 partitions, verified by `tools/gen_memory_budget.py` into `runtime/include/generated/memory_budget_gen.h`), **`24.00 MiB` is shifted from `cGfx` to `cOthers`**: `cSys = 117.00 MiB` (`122,683,392 B`), `cGfx = 77.75 MiB` (`81,526,784 B`, still `+43.25 MiB` above retail `34.50 MiB`), `cRes = 68.00 MiB` (`71,303,168 B`), `cSnd = 31.25 MiB` (`32,768,000 B`), `cScene = 122.00 MiB` (`127,926,272 B`), and `cOthers = 362.00 MiB` (`379,584,512 B`, raising `AppStaticHeap` to `358.00 MiB`). This prevents `NetHeapRoot` OOM on default Cemu boot across all 14 languages and enables default `30 FPS` Cemu operation without manual memory tweaks.

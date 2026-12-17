@@ -153,12 +153,12 @@ export const PORT_TRANSLATIONS: Record<
       plan: "Reach a stable 24–30 FPS on Wii U and bring the latest New Horizons update to the port. The current base is version 1.0.0.",
       telemetry: [
         { label: "Version / Title ID", value: "Wave W.10.3-safe NoLog · 0005000021AC0001" },
-        { label: "Format / build", value: "WUP .zip (3.54 GB) · or local build (Launcher 1.4.1 / ACNH Wii U Builder)" },
+        { label: "Format", value: "WUP Installer .zip (3.54 GB)" },
         { label: "On console", value: "18.7–21.8 FPS (37 min, 0 crashes)" },
         { label: "Cafe OS / GX2", value: "13 modules · 2,278 HLEs · 7,459 shaders" },
       ],
       notice:
-        "Extract to sd:/install/ACNH_WiiU_WUP_NoLog/ and install via WUP Installer GX2 or NUSspli (CFW with sigpatches required). You can also build the port locally from your Nintendo Switch v1.0.0 copy (.nsp/.xci/.nsz/.xcz/.nca/.zip/.7z or folder) using Parhelio Launcher 1.4.1 or standalone ACNH Wii U Builder.",
+        "Extract to sd:/install/ACNH_WiiU_WUP_NoLog/ and install via WUP Installer GX2 or NUSspli (CFW with sigpatches required).",
       galleryCaptions: [
         "Celebration outside Resident Services · Official Nintendo screenshot",
         "Checking in at the Nook Inc. counter",
@@ -169,7 +169,6 @@ export const PORT_TRANSLATIONS: Record<
       ],
       faq: [
         { q: "How does the port work?", a: "Switch 1.0.0 code is statically recompiled to PowerPC across 13 Cafe OS modules with 3-core Espresso SMP, 2,278 native C HLEs (0-ULP Unicorn-verified), and 7,459 GX2 shaders with 1-pass Luma-FXAA 3.11. Wave W.10.3-safe ran for 37 min with 0 crashes on retail Wii U. The static recompilation toolkit lives in switch-wiiu-recomp." },
-        { q: "How can I build it locally from my Switch v1.0.0 copy?", a: "Use Parhelio Launcher 1.4.1 or the standalone ACNH Wii U Builder (or the headless acnh-wiiu-builder CLI). Both inspect Switch v1.0.0 dumps (.nsp, .xci, .nsz, .xcz, .nca, .zip, .7z, or folder) in pure Rust, fetch clean-room builder tools and the ~4.1 MB runtime pack (supporting ~10 s runtime-only updates), and output an encrypted WUP folder via pure-Rust packing (no Java) or an unpacked code/content/meta folder." },
       ],
       developerCredit: "Original game: Nintendo EPD",
     },
@@ -331,12 +330,12 @@ export const PORT_TRANSLATIONS: Record<
       plan: "Stabile 24–30 FPS auf der Wii U erreichen und das neueste New-Horizons-Update übernehmen. Der Port basiert derzeit auf Version 1.0.0.",
       telemetry: [
         { label: "Version / Title ID", value: "Wave W.10.3-safe NoLog · 0005000021AC0001" },
-        { label: "Format / Build", value: "WUP .zip (3.54 GB) · oder lokaler Build (Launcher 1.4.1 / ACNH Wii U Builder)" },
+        { label: "Format", value: "WUP Installer .zip (3.54 GB)" },
         { label: "Auf der Konsole", value: "18,7–21,8 FPS (37 Min., 0 Abstürze)" },
         { label: "Cafe OS / GX2", value: "13 Module · 2.278 HLEs · 7.459 Shader" },
       ],
       notice:
-        "Nach sd:/install/ACNH_WiiU_WUP_NoLog/ entpacken und mit WUP Installer GX2 oder NUSspli installieren (CFW mit Sigpatches erforderlich). Der Port lässt sich auch lokal aus deiner Nintendo-Switch-v1.0.0-Kopie (.nsp/.xci/.nsz/.xcz/.nca/.zip/.7z oder Ordner) mit Parhelio Launcher 1.4.1 oder dem eigenständigen ACNH Wii U Builder erstellen.",
+        "Nach sd:/install/ACNH_WiiU_WUP_NoLog/ entpacken und mit WUP Installer GX2 oder NUSspli installieren (CFW mit Sigpatches erforderlich).",
       galleryCaptions: [
         "Feier vor dem Servicecenter · Offizieller Nintendo-Screenshot",
         "Anmeldung am Schalter von Nook Inc.",
@@ -347,7 +346,6 @@ export const PORT_TRANSLATIONS: Record<
       ],
       faq: [
         { q: "Wie ist der Port aufgebaut?", a: "Der Switch-1.0.0-Code wurde statisch für PowerPC in 13 Cafe-OS-Module mit 3-Kern-Espresso-SMP, 2.278 nativen C-HLEs (0-ULP per Unicorn verifiziert) und 7.459 GX2-Shadern mit Luma-FXAA 3.11 rekompiliert. Wave W.10.3-safe lief 37 Min. ohne Absturz auf echter Wii U; das Toolkit liegt im Repository switch-wiiu-recomp." },
-        { q: "Wie erstelle ich den Port lokal aus meiner Switch-v1.0.0-Kopie?", a: "Nutze Parhelio Launcher 1.4.1, den eigenständigen ACNH Wii U Builder oder die CLI acnh-wiiu-builder. Switch-v1.0.0-Dumps (.nsp, .xci, .nsz, .xcz, .nca, .zip, .7z oder Ordner) werden direkt in reinem Rust geprüft, das Clean-Room-Kit samt ~4,1-MB-Runtime-Paket (~10-Sekunden-Runtime-Updates) geladen und ein WUP-Ordner ohne Java oder ein entpacktes code/content/meta-Verzeichnis erstellt." },
       ],
       developerCredit: "Originalspiel: Nintendo EPD",
     },
@@ -509,12 +507,12 @@ export const PORT_TRANSLATIONS: Record<
       plan: "Stabiliser le jeu entre 24 et 30 images/s sur Wii U et intégrer la dernière mise à jour de New Horizons. Le port repose actuellement sur la version 1.0.0.",
       telemetry: [
         { label: "Version / Title ID", value: "Wave W.10.3-safe NoLog · 0005000021AC0001" },
-        { label: "Format / compilation", value: "WUP .zip (3.54 GB) · ou compilation locale (Launcher 1.4.1 / ACNH Wii U Builder)" },
+        { label: "Format", value: "WUP Installer .zip (3.54 GB)" },
         { label: "Sur console", value: "18,7–21,8 FPS (37 min, 0 crash)" },
         { label: "Cafe OS / GX2", value: "13 modules · 2 278 HLE · 7 459 shaders" },
       ],
       notice:
-        "Extrayez dans sd:/install/ACNH_WiiU_WUP_NoLog/ et installez via WUP Installer GX2 ou NUSspli (CFW avec sigpatches requis). Le port peut aussi être compilé localement depuis votre copie Nintendo Switch v1.0.0 (.nsp/.xci/.nsz/.xcz/.nca/.zip/.7z ou dossier) via Parhelio Launcher 1.4.1 ou l’outil autonome ACNH Wii U Builder.",
+        "Extrayez dans sd:/install/ACNH_WiiU_WUP_NoLog/ et installez via WUP Installer GX2 ou NUSspli (CFW avec sigpatches requis).",
       galleryCaptions: [
         "Fête devant le bureau des résidents · Capture officielle Nintendo",
         "Enregistrement au comptoir de Nook Inc.",
@@ -525,7 +523,6 @@ export const PORT_TRANSLATIONS: Record<
       ],
       faq: [
         { q: "Comment le port est-il conçu ?", a: "Le code Switch 1.0.0 est recompilé statiquement pour PowerPC en 13 modules Cafe OS avec SMP Espresso 3 cœurs, 2 278 HLE C natifs (vérifiés 0-ULP sous Unicorn) et 7 459 shaders GX2 avec Luma-FXAA 3.11. Wave W.10.3-safe a tenu 37 min sans crash sur Wii U réelle ; la boîte à outils est publiée dans switch-wiiu-recomp." },
-        { q: "Comment compiler localement depuis ma copie Switch v1.0.0 ?", a: "Utilisez Parhelio Launcher 1.4.1, l’application autonome ACNH Wii U Builder ou la CLI acnh-wiiu-builder. Les dumps Switch v1.0.0 (.nsp, .xci, .nsz, .xcz, .nca, .zip, .7z ou dossier) sont vérifiés en pur Rust, le kit clean-room et le pack runtime (~4,1 Mo, mises à jour en ~10 s) sont téléchargés, puis un paquet WUP chiffré (sans Java) ou un dossier décompressé code/content/meta est généré." },
       ],
       developerCredit: "Jeu original : Nintendo EPD",
     },
@@ -687,12 +684,12 @@ export const PORT_TRANSLATIONS: Record<
       plan: "Estabilizar el juego en 24–30 FPS en Wii U e incorporar la última actualización de New Horizons. La base actual es la versión 1.0.0.",
       telemetry: [
         { label: "Versión / Title ID", value: "Wave W.10.3-safe NoLog · 0005000021AC0001" },
-        { label: "Formato / compilación", value: "WUP .zip (3.54 GB) · o compilación local (Launcher 1.4.1 / ACNH Wii U Builder)" },
+        { label: "Formato", value: "WUP Installer .zip (3.54 GB)" },
         { label: "En consola", value: "18,7–21,8 FPS (37 min, 0 cierres)" },
         { label: "Cafe OS / GX2", value: "13 módulos · 2 278 HLE · 7 459 shaders" },
       ],
       notice:
-        "Extrae en sd:/install/ACNH_WiiU_WUP_NoLog/ e instala mediante WUP Installer GX2 o NUSspli (requiere CFW con sigpatches). También puedes compilar el port localmente desde tu copia de Nintendo Switch v1.0.0 (.nsp/.xci/.nsz/.xcz/.nca/.zip/.7z o carpeta) con Parhelio Launcher 1.4.1 o la app independiente ACNH Wii U Builder.",
+        "Extrae en sd:/install/ACNH_WiiU_WUP_NoLog/ e instala mediante WUP Installer GX2 o NUSspli (requiere CFW con sigpatches).",
       galleryCaptions: [
         "Celebración frente a la oficina de gestión vecinal · Captura oficial de Nintendo",
         "Registro en el mostrador de Nook Inc.",
@@ -703,7 +700,6 @@ export const PORT_TRANSLATIONS: Record<
       ],
       faq: [
         { q: "¿Cómo está construido el port?", a: "El código de Switch 1.0.0 se recompiló estáticamente para PowerPC en 13 módulos de Cafe OS con SMP Espresso de 3 núcleos, 2 278 HLE nativos en C (verificados a 0-ULP con Unicorn) y 7 459 shaders GX2 con Luma-FXAA 3.11. Wave W.10.3-safe superó 37 min sin cierres en Wii U real; las herramientas están en switch-wiiu-recomp." },
-        { q: "¿Cómo compilarlo localmente desde mi copia de Switch v1.0.0?", a: "Usa Parhelio Launcher 1.4.1, la app independiente ACNH Wii U Builder o la CLI acnh-wiiu-builder. Verifica copias Switch v1.0.0 (.nsp, .xci, .nsz, .xcz, .nca, .zip, .7z o carpeta) en Rust puro, descarga el kit clean-room y el runtime de ~4,1 MB (actualizaciones de runtime en ~10 s) y genera un paquete WUP cifrado (sin Java) o una carpeta descomprimida code/content/meta." },
       ],
       developerCredit: "Juego original: Nintendo EPD",
     },
@@ -865,12 +861,12 @@ export const PORT_TRANSLATIONS: Record<
       plan: "Wii U 実機で24～30 FPSを安定させ、原作の最新アップデートに対応する予定です。現在のベースはバージョン1.0.0です。",
       telemetry: [
         { label: "バージョン / Title ID", value: "Wave W.10.3-safe NoLog · 0005000021AC0001" },
-        { label: "配布形式 / ビルド", value: "WUP .zip (3.54 GB) · またはローカルビルド（Launcher 1.4.1 / ACNH Wii U Builder）" },
+        { label: "配布形式", value: "WUP Installer .zip (3.54 GB)" },
         { label: "実機での動作", value: "18.7–21.8 FPS（37分連続・クラッシュ0）" },
         { label: "Cafe OS / GX2", value: "13モジュール · 2,278 HLE · 7,459シェーダー" },
       ],
       notice:
-        "sd:/install/ACNH_WiiU_WUP_NoLog/ に展開し、WUP Installer GX2 または NUSspli で導入してください（sigpatches 対応 CFW が必要）。また、Parhelio Launcher 1.4.1 または単体版 ACNH Wii U Builder を使って、お手元の Nintendo Switch v1.0.0 コピー（.nsp/.xci/.nsz/.xcz/.nca/.zip/.7z・フォルダ）からローカルビルドすることもできます。",
+        "sd:/install/ACNH_WiiU_WUP_NoLog/ に展開し、WUP Installer GX2 または NUSspli で導入してください（sigpatches 対応 CFW が必要）。",
       galleryCaptions: [
         "案内所前のお祝い · 任天堂公式スクリーンショット",
         "たぬき開発のカウンターで受付",
@@ -881,7 +877,6 @@ export const PORT_TRANSLATIONS: Record<
       ],
       faq: [
         { q: "移植の仕組みは？", a: "Switch版1.0.0のコードをPowerPC向けに静的リコンパイルし、13個のCafe OSモジュール、3コアEspresso SMP、2,278個のネイティブC HLE（Unicornで0-ULP検証済み）、Luma-FXAA 3.11付き7,459本のGX2シェーダーで構成しています。Wave W.10.3-safeはWii U実機で37分連続クラッシュ0を確認済みで、リコンパイルツール群は switch-wiiu-recomp に分離公開しています。" },
-        { q: "手元の Switch v1.0.0 コピーからローカルビルドするには？", a: "Parhelio Launcher 1.4.1、単体アプリ ACNH Wii U Builder、または CLI の acnh-wiiu-builder を使用します。純粋 Rust 実装で Switch v1.0.0 ダンプ（.nsp / .xci / .nsz / .xcz / .nca / .zip / .7z / フォルダ）を検証し、クリーンルームキットと約 4.1 MB のランタイムパック（約 10 秒のランタイム単体更新に対応）を取得して、Java 不要の純粋 Rust WUP パッカーまたは展開済み code/content/meta フォルダを出力します。" },
       ],
       developerCredit: "原作：Nintendo EPD",
     },

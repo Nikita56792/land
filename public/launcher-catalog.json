@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-17T16:10:00Z",
+  "updatedAt": "2026-12-17T16:15:00Z",
   "mirrors": [
     {
       "id": "ru",
@@ -124,15 +124,27 @@
       "id": "animal-crossing-nh",
       "slug": "acnh",
       "title": "Animal Crossing: New Horizons",
-      "subtitle": "Nintendo Switch v1.0.0 → Wii U",
-      "version": "v1.0.0",
+      "subtitle": "Switch v1.0.0 → Wii U · PowerPC32 / GX2",
+      "version": "Wave W.10.3-safe",
       "titleId": "0005000021AC0001",
       "status": "ready",
-      "statusLabel": "Сборка из копии v1.0.0",
+      "statusLabel": "Готов к установке",
       "accentHex": "#1BB59B",
       "coverUrl": "https://parhelio.ru/media/art/acnh-cover.webp",
-      "summary": "Сборка на вашем ПК из вашей копии Nintendo Switch v1.0.0 в установочный или распакованный пакет для Wii U.",
-      "packages": [],
+      "summary": "Все сцены работают на Wii U (18.7–21.8 FPS, 37 мин без вылетов): 13 модулей Cafe OS, 3-ядерный SMP, 2 278 C HLE, 7 459 шейдеров GX2 с FXAA 3.11 и 3 пакета WRFX v2.",
+      "packages": [
+        {
+          "id": "acnh-wup",
+          "format": "wup",
+          "label": "WUP Installer (.zip)",
+          "fileName": "ACNH_WiiU_NoLog-WUP.zip",
+          "sizeBytes": 3802936766,
+          "sizeLabel": "3.54 ГБ",
+          "defaultSubdir": "install",
+          "wupFolderName": "ACNH_WiiU_WUP_NoLog",
+          "installHint": "Распаковывается в sd:/install/ACNH_WiiU_WUP_NoLog/ для WUP Installer GX2 (нужен CFW с sigpatches)"
+        }
+      ],
       "builder": {
         "engine": "acnh-wiiu-v1",
         "titleId": "0005000021AC0001",
