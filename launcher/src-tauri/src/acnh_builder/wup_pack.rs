@@ -21,6 +21,7 @@ use std::fs::{self, File};
 use std::io::{BufWriter, ErrorKind, Read, Write};
 use std::path::{Component, Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Duration;
 
 /// Public NUSPacker default homebrew encryption key (`Settings.defaultEncryptionKey`).
 pub const CONTENT_KEY: [u8; 16] = [
@@ -64,6 +65,93 @@ const EXPECTED_CERT_SHA256: &str =
 
 const COPY_BUF_SIZE: usize = 4 * 1024 * 1024;
 const PROGRESS_STEP_BYTES: u64 = 2 * 1024 * 1024;
+const LIMIT_32BIT_PAK_BYTES: u64 = 2047 * 1024 * 1024;
+const TRANSIENT_IO_MAX_ATTEMPTS: usize = 10;
+
+const ACNH_REQUIRED_CODE_BINS: [&str; 13] = [
+    "acnh.rpx",
+    "acnh_rt.rpl",
+    "acnh_hot_0.rpl",
+    "acnh_main_0.rpl",
+    "acnh_main_1.rpl",
+    "acnh_main_2.rpl",
+    "acnh_main_3.rpl",
+    "acnh_main_4.rpl",
+    "acnh_main_5.rpl",
+    "acnh_main_6.rpl",
+    "acnh_main_7.rpl",
+    "acnh_main_8.rpl",
+    "acnh_sdk_0.rpl",
+];
+
+const ACNH_REQUIRED_META_BINARIES: [&str; 6] = [
+    "iconTex.tga",
+    "bootTvTex.tga",
+    "bootDrcTex.tga",
+    "bootLogoTex.tga",
+    "bootSound.btsnd",
+    "bootMovie.h264",
+];
+
+const ACNH_REQUIRED_EXEFS_FILES: [&str; 3] = ["main", "sdk", "main.npdm"];
+
+fn is_transient_io_error(err: &std::io::Error) -> bool {
+    if err.kind() == ErrorKind::PermissionDenied {
+        return true;
+    }
+    #[cfg(target_os = "windows")]
+    if let Some(code) = err.raw_os_error() {
+        // ERROR_ACCESS_DENIED (5), ERROR_SHARING_VIOLATION (32),
+        // ERROR_LOCK_VIOLATION (33), ERROR_USER_MAPPED_FILE (1224)
+        if matches!(code, 5 | 32 | 33 | 1224) {
+            return true;
+        }
+    }
+    false
+}
+
+/// Retries transient filesystem errors (e.g. Windows Defender / Search Indexer sharing
+/// violations and permission locks) up to 10 attempts with capped exponential backoff
+/// (`25ms..=500ms`), respecting cancellation.
+pub(crate) fn retry_transient_io<T, F>(
+    cancel: Option<&AtomicBool>,
+    mut op: F,
+) -> std::io::Result<T>
+where
+    F: FnMut() -> std::io::Result<T>,
+{
+    for attempt in 0..TRANSIENT_IO_MAX_ATTEMPTS {
+        if cancel.is_some_and(|c| c.load(Ordering::Relaxed)) {
+            return Err(std::io::Error::new(
+                ErrorKind::Interrupted,
+                "Operation cancelled (cancelled)",
+            ));
+        }
+        match op() {
+            Ok(val) => return Ok(val),
+            Err(err) => {
+                if attempt + 1 < TRANSIENT_IO_MAX_ATTEMPTS && is_transient_io_error(&err) {
+                    let delay_ms = (25u64 << attempt.min(5)).min(500);
+                    let mut slept = 0u64;
+                    while slept < delay_ms {
+                        if cancel.is_some_and(|c| c.load(Ordering::Relaxed)) {
+                            return Err(std::io::Error::new(
+                                ErrorKind::Interrupted,
+                                "Operation cancelled (cancelled)",
+                            ));
+                        }
+                        let slice = (delay_ms - slept).min(25);
+                        std::thread::sleep(Duration::from_millis(slice));
+                        slept += slice;
+                    }
+                    continue;
+                }
+                return Err(err);
+            }
+        }
+    }
+    unreachable!("TRANSIENT_IO_MAX_ATTEMPTS >= 1")
+}
 
 type AesCbcEnc = cbc::Encryptor<aes::Aes128>;
 type AesCbcDec = cbc::Decryptor<aes::Aes128>;
@@ -122,7 +210,7 @@ pub fn load_common_key(otp_or_hex: &str) -> Result<[u8; 16], String> {
                     OTP_FILE_SIZE
                 ));
             }
-            let bytes = fs::read(path)
+            let bytes = retry_transient_io(None, || fs::read(path))
                 .map_err(|e| format!("Failed to read otp.bin file: {e}"))?;
             if bytes.len() != OTP_FILE_SIZE as usize {
                 return Err(format!(
@@ -167,9 +255,14 @@ fn collect_otp_candidates_in_dirs(dirs_to_probe: &[PathBuf]) -> Vec<String> {
             if !meta.is_file() || meta.len() != OTP_FILE_SIZE {
                 continue;
             }
+            let cand_str = cand.to_string_lossy().into_owned();
+            // Reject 1024-byte dummy all-zero or all-0xFF otp.bin sentinel files.
+            if load_common_key(&cand_str).is_err() {
+                continue;
+            }
             let dedup_key = fs::canonicalize(&cand).unwrap_or_else(|_| cand.clone());
             if seen.insert(dedup_key) {
-                found.push(cand.to_string_lossy().into_owned());
+                found.push(cand_str);
             }
         }
     }
@@ -250,7 +343,7 @@ pub fn pack_title_to_wup(
     let mut done_work: u64 = 0;
     let mut last_reported: u64 = 0;
 
-    prepare_clean_output_dir(out_wup_dir)?;
+    prepare_clean_output_dir(out_wup_dir, Some(cancel))?;
 
     let mut written_paths: Vec<PathBuf> = Vec::new();
     let pack_res = (|| -> Result<WupPackResult, String> {
@@ -318,7 +411,7 @@ pub fn pack_title_to_wup(
         encrypt_cbc_in_place(&mut fst_cipher, &mut fst_plain);
         let fst_path = out_wup_dir.join("00000000.app");
         written_paths.push(fst_path.clone());
-        write_all_synced(&fst_path, &fst_plain)?;
+        write_all_synced(&fst_path, &fst_plain, Some(cancel))?;
 
         check_cancel(cancel)?;
 
@@ -327,17 +420,17 @@ pub fn pack_title_to_wup(
         let tmd_sha256 = hex::encode(Sha256::digest(&tmd_bytes));
         let tmd_path = out_wup_dir.join("title.tmd");
         written_paths.push(tmd_path.clone());
-        write_all_synced(&tmd_path, &tmd_bytes)?;
+        write_all_synced(&tmd_path, &tmd_bytes, Some(cancel))?;
 
         let tik_bytes = build_ticket_bytes(app_info.title_id, common_key);
         let tik_path = out_wup_dir.join("title.tik");
         written_paths.push(tik_path.clone());
-        write_all_synced(&tik_path, &tik_bytes)?;
+        write_all_synced(&tik_path, &tik_bytes, Some(cancel))?;
 
         let cert_bytes = build_title_cert();
         let cert_path = out_wup_dir.join("title.cert");
         written_paths.push(cert_path.clone());
-        write_all_synced(&cert_path, &cert_bytes)?;
+        write_all_synced(&cert_path, &cert_bytes, Some(cancel))?;
 
         let mut total_wup_bytes: u64 = 0;
         for p in &written_paths {
@@ -360,7 +453,8 @@ pub fn pack_title_to_wup(
 
     if pack_res.is_err() {
         for p in &written_paths {
-            let _ = fs::remove_file(p);
+            clear_readonly_tree(p);
+            let _ = retry_transient_io(None, || fs::remove_file(p));
         }
     }
 
@@ -380,7 +474,7 @@ pub fn verify_wup_dir(
 ) -> Result<usize, String> {
     check_cancel(cancel)?;
 
-    let cert_bytes = read_bounded_file(&wup_dir.join("title.cert"), CERT_SIZE as u64)?;
+    let cert_bytes = read_bounded_file(&wup_dir.join("title.cert"), CERT_SIZE as u64, Some(cancel))?;
     if cert_bytes.len() != CERT_SIZE {
         return Err(format!(
             "Invalid title.cert size ({} bytes, expected {} bytes)",
@@ -395,7 +489,8 @@ pub fn verify_wup_dir(
         ));
     }
 
-    let ticket_bytes = read_bounded_file(&wup_dir.join("title.tik"), TICKET_SIZE as u64)?;
+    let ticket_bytes =
+        read_bounded_file(&wup_dir.join("title.tik"), TICKET_SIZE as u64, Some(cancel))?;
     if ticket_bytes.len() != TICKET_SIZE {
         return Err(format!(
             "Invalid title.tik size ({} bytes, expected {} bytes)",
@@ -407,7 +502,7 @@ pub fn verify_wup_dir(
         return Err("Invalid title.tik signature type".to_string());
     }
 
-    let tmd_bytes = read_bounded_file(&wup_dir.join("title.tmd"), 4 * 1024 * 1024)?;
+    let tmd_bytes = read_bounded_file(&wup_dir.join("title.tmd"), 4 * 1024 * 1024, Some(cancel))?;
     if tmd_bytes.len() < TMD_HEADER_AND_INFO_SIZE {
         return Err("Truncated title.tmd header".to_string());
     }
@@ -534,7 +629,7 @@ pub fn verify_wup_dir(
 
     // Decrypt and verify FST (00000000.app).
     let fst_path = resolve_content_path(wup_dir, records[0].cid, "app")?;
-    let mut fst_bytes = read_bounded_file(&fst_path, records[0].size)?;
+    let mut fst_bytes = read_bounded_file(&fst_path, records[0].size, Some(cancel))?;
     if fst_bytes.len() as u64 != records[0].size {
         return Err(format!(
             "00000000.app size mismatch ({} bytes, TMD says {})",
@@ -609,7 +704,7 @@ pub fn copy_dir_verified(
     collect_copy_files(src_dir, Path::new(""), &mut files)?;
     files.sort_by(|a, b| a.0.cmp(&b.0));
 
-    prepare_clean_output_dir(dst_dir)?;
+    prepare_clean_output_dir(dst_dir, Some(cancel))?;
 
     let total_bytes: u64 = files.iter().map(|f| f.2).sum();
     let total_work: u64 = total_bytes.saturating_mul(2).max(1);
@@ -627,7 +722,7 @@ pub fn copy_dir_verified(
                 .map_err(|e| format!("Failed to create directory {}: {e}", parent.display()))?;
         }
         match fs::symlink_metadata(&abs_dst) {
-            Ok(meta) => remove_existing_entry(&abs_dst, &meta)?,
+            Ok(meta) => remove_existing_entry(&abs_dst, &meta, Some(cancel))?,
             Err(e) if e.kind() == ErrorKind::NotFound => {}
             Err(e) => {
                 return Err(format!(
@@ -641,9 +736,9 @@ pub fn copy_dir_verified(
         // Scoped in a closure so `reader` and `writer` are unconditionally dropped
         // BEFORE removing `abs_dst` on error or cancellation (required on Windows).
         let pass1_res: Result<[u8; 32], String> = (|| {
-            let mut reader = File::open(abs_src)
+            let mut reader = retry_transient_io(Some(cancel), || File::open(abs_src))
                 .map_err(|e| format!("Failed to open source file {rel_display}: {e}"))?;
-            let mut writer = File::create(&abs_dst)
+            let mut writer = retry_transient_io(Some(cancel), || File::create(&abs_dst))
                 .map_err(|e| format!("Failed to create destination file {rel_display}: {e}"))?;
             let mut hasher = Sha256::new();
             let mut copied: u64 = 0;
@@ -682,7 +777,8 @@ pub fn copy_dir_verified(
         let src_digest = match pass1_res {
             Ok(digest) => digest,
             Err(err) => {
-                let _ = fs::remove_file(&abs_dst);
+                clear_readonly_tree(&abs_dst);
+                let _ = retry_transient_io(None, || fs::remove_file(&abs_dst));
                 return Err(err);
             }
         };
@@ -691,7 +787,7 @@ pub fn copy_dir_verified(
         // Scoped in a closure so `verify_reader` is unconditionally dropped
         // BEFORE removing `abs_dst` on error or cancellation (required on Windows).
         let pass2_res: Result<(), String> = (|| {
-            let mut verify_reader = File::open(&abs_dst)
+            let mut verify_reader = retry_transient_io(Some(cancel), || File::open(&abs_dst))
                 .map_err(|e| format!("Failed reopening {rel_display} for verification: {e}"))?;
             disable_os_read_cache(&verify_reader);
 
@@ -725,7 +821,8 @@ pub fn copy_dir_verified(
             Ok(())
         })();
         if let Err(err) = pass2_res {
-            let _ = fs::remove_file(&abs_dst);
+            clear_readonly_tree(&abs_dst);
+            let _ = retry_transient_io(None, || fs::remove_file(&abs_dst));
             return Err(err);
         }
     }
@@ -750,7 +847,23 @@ fn disable_os_read_cache(file: &File) {
     }
 }
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(target_os = "linux")]
+fn disable_os_read_cache(file: &File) {
+    use std::ffi::c_int;
+    use std::os::fd::AsRawFd;
+
+    const POSIX_FADV_DONTNEED: c_int = 4;
+    extern "C" {
+        fn posix_fadvise(fd: c_int, offset: isize, len: isize, advice: c_int) -> c_int;
+    }
+    // Best-effort hint on Linux to advise kernel not to retain multi-GB verification reads
+    // in the page cache and to read fresh from external SD/USB media.
+    unsafe {
+        let _ = posix_fadvise(file.as_raw_fd(), 0, 0, POSIX_FADV_DONTNEED);
+    }
+}
+
+#[cfg(not(any(target_os = "macos", target_os = "linux")))]
 fn disable_os_read_cache(_file: &File) {}
 
 // ---------------------------------------------------------------------------
@@ -840,7 +953,7 @@ struct VerifiedFstFile {
 
 fn check_cancel(cancel: &AtomicBool) -> Result<(), String> {
     if cancel.load(Ordering::Relaxed) {
-        return Err("Operation cancelled".to_string());
+        return Err("Operation cancelled (cancelled)".to_string());
     }
     Ok(())
 }
@@ -886,18 +999,68 @@ fn is_ignored_os_junk(name: &str) -> bool {
     name == ".DS_Store" || name == "Thumbs.db" || name.starts_with("._")
 }
 
-fn validate_fst_name(name: &str) -> Result<(), String> {
+/// Validates a single filename or directory segment for FAT32 & Windows compatibility:
+/// rejects empty / `.` / `..`, Windows reserved device names (`CON`, `PRN`, `AUX`, `NUL`,
+/// `COM1..9`, `LPT1..9`), illegal characters (`/ \ : * ? " < > |`), control bytes,
+/// trailing `.` or `' '`, and names exceeding 255 UTF-16 code units.
+pub(crate) fn validate_fat32_segment(name: &str) -> Result<(), String> {
     if name.is_empty()
         || name == "."
         || name == ".."
-        || name.len() > 255
-        || name.contains(['/', '\\', ':'])
+        || name.encode_utf16().count() > 255
         || name.ends_with(['.', ' '])
-        || name.chars().any(char::is_control)
+        || name.chars().any(|c| {
+            c.is_control()
+                || matches!(c, '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|')
+        })
     {
-        return Err(format!("Invalid Wii U FST filename: {name:?}"));
+        return Err(format!("Invalid FAT32/Windows filename: {name:?}"));
+    }
+
+    let base = name
+        .split('.')
+        .next()
+        .unwrap_or(name)
+        .trim_end_matches(' ')
+        .to_ascii_uppercase();
+    if matches!(
+        base.as_str(),
+        "CON"
+            | "PRN"
+            | "AUX"
+            | "NUL"
+            | "COM1"
+            | "COM2"
+            | "COM3"
+            | "COM4"
+            | "COM5"
+            | "COM6"
+            | "COM7"
+            | "COM8"
+            | "COM9"
+            | "LPT1"
+            | "LPT2"
+            | "LPT3"
+            | "LPT4"
+            | "LPT5"
+            | "LPT6"
+            | "LPT7"
+            | "LPT8"
+            | "LPT9"
+    ) {
+        return Err(format!(
+            "Reserved FAT32/Windows device filename is not allowed: {name:?}"
+        ));
     }
     Ok(())
+}
+
+fn validate_fst_name(name: &str) -> Result<(), String> {
+    if name.len() > 255 {
+        return Err(format!("Invalid Wii U FST filename (exceeds 255 bytes): {name:?}"));
+    }
+    validate_fat32_segment(name)
+        .map_err(|e| format!("Invalid Wii U FST filename {name:?}: {e}"))
 }
 
 fn has_ext_ci(path: &str, exts: &[&str]) -> bool {
@@ -907,8 +1070,12 @@ fn has_ext_ci(path: &str, exts: &[&str]) -> bool {
     exts.iter().any(|e| ext.eq_ignore_ascii_case(e))
 }
 
-fn write_all_synced(path: &Path, data: &[u8]) -> Result<(), String> {
-    let mut f = File::create(path)
+fn write_all_synced(
+    path: &Path,
+    data: &[u8],
+    cancel: Option<&AtomicBool>,
+) -> Result<(), String> {
+    let mut f = retry_transient_io(cancel, || File::create(path))
         .map_err(|e| format!("Failed to create {}: {e}", path.display()))?;
     f.write_all(data)
         .map_err(|e| format!("Failed to write {}: {e}", path.display()))?;
@@ -996,7 +1163,7 @@ fn resolve_canonical_path(path: &Path) -> Result<PathBuf, String> {
     Ok(resolved)
 }
 
-fn ensure_non_overlapping_dirs(
+pub(crate) fn ensure_non_overlapping_dirs(
     src_dir: &Path,
     dst_dir: &Path,
     src_label: &str,
@@ -1020,7 +1187,7 @@ fn ensure_non_overlapping_dirs(
     Ok(())
 }
 
-fn clear_readonly_tree(path: &Path) {
+pub(crate) fn clear_readonly_tree(path: &Path) {
     let Ok(meta) = fs::symlink_metadata(path) else {
         return;
     };
@@ -1055,25 +1222,39 @@ fn clear_readonly_tree(path: &Path) {
     }
 }
 
-fn remove_existing_entry(path: &Path, meta: &fs::Metadata) -> Result<(), String> {
+fn remove_existing_entry(
+    path: &Path,
+    meta: &fs::Metadata,
+    cancel: Option<&AtomicBool>,
+) -> Result<(), String> {
     if meta.file_type().is_symlink() {
-        match fs::remove_file(path) {
+        match retry_transient_io(cancel, || fs::remove_file(path)) {
             Ok(()) => Ok(()),
-            Err(file_err) => fs::remove_dir(path)
+            Err(file_err) => retry_transient_io(cancel, || fs::remove_dir(path))
                 .map_err(|_| format!("Failed removing symlink {}: {file_err}", path.display())),
         }
     } else if meta.file_type().is_dir() {
         clear_readonly_tree(path);
-        fs::remove_dir_all(path)
-            .map_err(|e| format!("Failed cleaning stale dir {}: {e}", path.display()))
+        retry_transient_io(cancel, || {
+            clear_readonly_tree(path);
+            fs::remove_dir_all(path)
+        })
+        .map_err(|e| format!("Failed cleaning stale dir {}: {e}", path.display()))
     } else {
         clear_readonly_tree(path);
-        fs::remove_file(path)
-            .map_err(|e| format!("Failed cleaning stale file {}: {e}", path.display()))
+        retry_transient_io(cancel, || {
+            clear_readonly_tree(path);
+            fs::remove_file(path)
+        })
+        .map_err(|e| format!("Failed cleaning stale file {}: {e}", path.display()))
     }
 }
 
-fn read_bounded_file(path: &Path, max_bytes: u64) -> Result<Vec<u8>, String> {
+fn read_bounded_file(
+    path: &Path,
+    max_bytes: u64,
+    cancel: Option<&AtomicBool>,
+) -> Result<Vec<u8>, String> {
     let meta = fs::metadata(path)
         .map_err(|e| format!("Missing required file {}: {e}", path.display()))?;
     if !meta.is_file() {
@@ -1086,7 +1267,8 @@ fn read_bounded_file(path: &Path, max_bytes: u64) -> Result<Vec<u8>, String> {
             meta.len()
         ));
     }
-    let file = File::open(path).map_err(|e| format!("Failed to open {}: {e}", path.display()))?;
+    let file = retry_transient_io(cancel, || File::open(path))
+        .map_err(|e| format!("Failed to open {}: {e}", path.display()))?;
     let mut buf = Vec::with_capacity(meta.len() as usize);
     file.take(max_bytes.saturating_add(1))
         .read_to_end(&mut buf)
@@ -1101,7 +1283,10 @@ fn read_bounded_file(path: &Path, max_bytes: u64) -> Result<Vec<u8>, String> {
     Ok(buf)
 }
 
-fn prepare_clean_output_dir(out_dir: &Path) -> Result<(), String> {
+fn prepare_clean_output_dir(
+    out_dir: &Path,
+    cancel: Option<&AtomicBool>,
+) -> Result<(), String> {
     fs::create_dir_all(out_dir)
         .map_err(|e| format!("Failed to create output dir {}: {e}", out_dir.display()))?;
     let rd = fs::read_dir(out_dir)
@@ -1111,7 +1296,7 @@ fn prepare_clean_output_dir(out_dir: &Path) -> Result<(), String> {
         let p = entry.path();
         let meta = fs::symlink_metadata(&p)
             .map_err(|e| format!("Failed stat on {}: {e}", p.display()))?;
-        remove_existing_entry(&p, &meta)?;
+        remove_existing_entry(&p, &meta, cancel)?;
     }
     Ok(())
 }
@@ -1240,7 +1425,7 @@ fn parse_exact_hex_u64(raw: &str, expected_digits: usize, field: &str) -> Result
 }
 
 fn parse_app_xml(app_xml_path: &Path) -> Result<AppXmlInfo, String> {
-    let raw = fs::read_to_string(app_xml_path)
+    let raw = retry_transient_io(None, || fs::read_to_string(app_xml_path))
         .map_err(|e| format!("Failed to read code/app.xml: {e}"))?;
     let clean = strip_xml_comments(&raw)?;
 
@@ -1260,7 +1445,7 @@ fn parse_app_xml(app_xml_path: &Path) -> Result<AppXmlInfo, String> {
 }
 
 fn validate_meta_xml(meta_xml_path: &Path, app_info: &AppXmlInfo) -> Result<(), String> {
-    let raw = fs::read_to_string(meta_xml_path)
+    let raw = retry_transient_io(None, || fs::read_to_string(meta_xml_path))
         .map_err(|e| format!("Failed to read meta/meta.xml: {e}"))?;
     if raw.trim().is_empty() {
         return Err("meta/meta.xml is empty".to_string());
@@ -1327,6 +1512,188 @@ fn require_real_dir_no_symlink(path: &Path, label: &str) -> Result<(), String> {
         return Err(format!("Expected directory in Wii U title: {label}"));
     }
     Ok(())
+}
+
+fn read_file_prefix_checked<const N: usize>(
+    path: &Path,
+    min_len: u64,
+    label: &str,
+) -> Result<[u8; N], String> {
+    let len = require_regular_file_no_symlink(path, label)?;
+    if len < min_len || len < N as u64 {
+        return Err(format!(
+            "Required title file {label} is truncated ({len} bytes, expected >= {})",
+            min_len.max(N as u64)
+        ));
+    }
+    let mut f = retry_transient_io(None, || File::open(path))
+        .map_err(|e| format!("Failed to open {label}: {e}"))?;
+    let mut buf = [0u8; N];
+    f.read_exact(&mut buf)
+        .map_err(|e| format!("Failed reading header of {label}: {e}"))?;
+    Ok(buf)
+}
+
+/// Strictly validates a decrypted Wii U ACNH title directory (`code/`, `content/`, `meta/`):
+/// verifies `app.xml`, `cos.xml`, `meta.xml`, `acnh.rpx`, `acnh_rt.rpl`, all 11 game RPLs,
+/// all 6 meta binaries, `content/exefs/{main,sdk,main.npdm}`, `wiiu_shaders.pak`,
+/// `wiiu_shader_cb1.bin`, `romfs_index.bin`, `wiiu_bars_ima.bin`, all `romfs_*.pak`
+/// containers, absence of symlinks / case collisions, and absence of unexpected top-level
+/// entries. Returns the validated staged file count on success.
+pub fn validate_title_dir(title_dir: &Path) -> Result<usize, String> {
+    let (_app_info, _root, staged_files) = validate_and_collect_title(title_dir)?;
+
+    // Reject any unexpected top-level entries outside `code/`, `content/`, `meta/`.
+    let rd = fs::read_dir(title_dir).map_err(|e| {
+        format!(
+            "Failed reading title directory {}: {e}",
+            title_dir.display()
+        )
+    })?;
+    for entry_res in rd {
+        let entry = entry_res.map_err(|e| format!("Failed reading title entry: {e}"))?;
+        let os_name = entry.file_name();
+        let Some(name) = os_name.to_str() else {
+            return Err("Non-UTF-8 top-level entry in Wii U title directory".to_string());
+        };
+        if is_ignored_os_junk(name) {
+            continue;
+        }
+        if !matches!(name, "code" | "content" | "meta") {
+            return Err(format!(
+                "Unexpected top-level entry in Wii U title directory: {name}"
+            ));
+        }
+    }
+
+    let code_dir = title_dir.join("code");
+    let content_dir = title_dir.join("content");
+    let meta_dir = title_dir.join("meta");
+
+    // Verify `acnh.rpx`, `acnh_rt.rpl`, and all 11 lifted game RPLs have valid ELF magic.
+    for bin_name in ACNH_REQUIRED_CODE_BINS {
+        let label = format!("code/{bin_name}");
+        let magic = read_file_prefix_checked::<4>(&code_dir.join(bin_name), 4, &label)?;
+        if &magic != b"\x7fELF" {
+            return Err(format!("Invalid Cafe OS ELF/RPL magic in {label}"));
+        }
+    }
+
+    // Verify all 6 required meta binaries.
+    for meta_name in ACNH_REQUIRED_META_BINARIES {
+        let label = format!("meta/{meta_name}");
+        require_regular_file_no_symlink(&meta_dir.join(meta_name), &label)?;
+    }
+
+    // Verify `content/exefs/{main,sdk,main.npdm}`.
+    let exefs_dir = content_dir.join("exefs");
+    require_real_dir_no_symlink(&exefs_dir, "content/exefs")?;
+    for exefs_name in ACNH_REQUIRED_EXEFS_FILES {
+        let label = format!("content/exefs/{exefs_name}");
+        require_regular_file_no_symlink(&exefs_dir.join(exefs_name), &label)?;
+    }
+
+    // Verify compiled GX2 shaders + CB1 table.
+    let wspk_hdr =
+        read_file_prefix_checked::<4>(&content_dir.join("wiiu_shaders.pak"), 32, "content/wiiu_shaders.pak")?;
+    if &wspk_hdr != b"WSPK" {
+        return Err("Invalid magic in content/wiiu_shaders.pak (expected WSPK)".to_string());
+    }
+    let wcb1_hdr = read_file_prefix_checked::<4>(
+        &content_dir.join("wiiu_shader_cb1.bin"),
+        16,
+        "content/wiiu_shader_cb1.bin",
+    )?;
+    if &wcb1_hdr != b"WCB1" {
+        return Err("Invalid magic in content/wiiu_shader_cb1.bin (expected WCB1)".to_string());
+    }
+
+    // Verify WRFX v2 RomFS index, BIMA sidecar, and every `romfs_<pid>.pak` container.
+    let wrfx_hdr = read_file_prefix_checked::<48>(
+        &content_dir.join("romfs_index.bin"),
+        48 + 0x200,
+        "content/romfs_index.bin",
+    )?;
+    if &wrfx_hdr[0..4] != b"WRFX" {
+        return Err("Invalid magic in content/romfs_index.bin (expected WRFX)".to_string());
+    }
+    let ver = u32::from_be_bytes([wrfx_hdr[4], wrfx_hdr[5], wrfx_hdr[6], wrfx_hdr[7]]);
+    let nfiles = u32::from_be_bytes([wrfx_hdr[8], wrfx_hdr[9], wrfx_hdr[10], wrfx_hdr[11]]);
+    let tsz = u64::from_be_bytes([
+        wrfx_hdr[20],
+        wrfx_hdr[21],
+        wrfx_hdr[22],
+        wrfx_hdr[23],
+        wrfx_hdr[24],
+        wrfx_hdr[25],
+        wrfx_hdr[26],
+        wrfx_hdr[27],
+    ]);
+    let totsz = u64::from_be_bytes([
+        wrfx_hdr[28],
+        wrfx_hdr[29],
+        wrfx_hdr[30],
+        wrfx_hdr[31],
+        wrfx_hdr[32],
+        wrfx_hdr[33],
+        wrfx_hdr[34],
+        wrfx_hdr[35],
+    ]);
+    let npaks = u32::from_be_bytes([wrfx_hdr[36], wrfx_hdr[37], wrfx_hdr[38], wrfx_hdr[39]]);
+    if ver != 2 || nfiles == 0 || !(1..16).contains(&npaks) {
+        return Err(format!(
+            "Invalid WRFX v2 header in content/romfs_index.bin (ver={ver}, nfiles={nfiles}, npaks={npaks})"
+        ));
+    }
+
+    let bima_hdr = read_file_prefix_checked::<32>(
+        &content_dir.join("wiiu_bars_ima.bin"),
+        32,
+        "content/wiiu_bars_ima.bin",
+    )?;
+    if &bima_hdr[0..4] != b"BIMA" {
+        return Err("Invalid magic in content/wiiu_bars_ima.bin (expected BIMA)".to_string());
+    }
+    let b_ver = u32::from_be_bytes([bima_hdr[4], bima_hdr[5], bima_hdr[6], bima_hdr[7]]);
+    let bn = u32::from_be_bytes([bima_hdr[12], bima_hdr[13], bima_hdr[14], bima_hdr[15]]);
+    let btsz = u64::from_be_bytes([
+        bima_hdr[16],
+        bima_hdr[17],
+        bima_hdr[18],
+        bima_hdr[19],
+        bima_hdr[20],
+        bima_hdr[21],
+        bima_hdr[22],
+        bima_hdr[23],
+    ]);
+    let btotsz = u64::from_be_bytes([
+        bima_hdr[24],
+        bima_hdr[25],
+        bima_hdr[26],
+        bima_hdr[27],
+        bima_hdr[28],
+        bima_hdr[29],
+        bima_hdr[30],
+        bima_hdr[31],
+    ]);
+    if b_ver != 1 || bn != nfiles || btsz != tsz || btotsz != totsz {
+        return Err(
+            "content/wiiu_bars_ima.bin header does not match content/romfs_index.bin".to_string(),
+        );
+    }
+
+    for pid in 0..npaks {
+        let pak_name = format!("romfs_{pid}.pak");
+        let label = format!("content/{pak_name}");
+        let pak_len = require_regular_file_no_symlink(&content_dir.join(&pak_name), &label)?;
+        if pak_len >= LIMIT_32BIT_PAK_BYTES {
+            return Err(format!(
+                "{label} size ({pak_len} bytes) exceeds 32-bit Wii U container limit"
+            ));
+        }
+    }
+
+    Ok(staged_files)
 }
 
 fn validate_and_collect_title(title_dir: &Path) -> Result<(AppXmlInfo, DirNode, usize), String> {
@@ -1425,6 +1792,7 @@ fn collect_dir_recursive(
 
     let mut files: Vec<FileNode> = Vec::new();
     let mut subdirs: Vec<DirNode> = Vec::new();
+    let mut seen_lower: HashSet<String> = HashSet::new();
 
     for entry_res in rd {
         let entry = entry_res.map_err(|e| format!("Failed reading entry in {rel_path}: {e}"))?;
@@ -1436,6 +1804,11 @@ fn collect_dir_recursive(
             continue;
         }
         validate_fst_name(entry_name)?;
+        if !seen_lower.insert(entry_name.to_ascii_lowercase()) {
+            return Err(format!(
+                "Case-insensitive filename collision inside {rel_path}: {entry_name:?}"
+            ));
+        }
 
         let entry_path = entry.path();
         let entry_rel = format!("{rel_path}/{entry_name}");
@@ -1826,6 +2199,7 @@ fn assign_offsets_rec(
 
 struct ConcatFileReader<'a> {
     files: &'a [ContentFileRef],
+    cancel: Option<&'a AtomicBool>,
     idx: usize,
     cur_file: Option<File>,
     bytes_left_in_file: u64,
@@ -1834,9 +2208,10 @@ struct ConcatFileReader<'a> {
 }
 
 impl<'a> ConcatFileReader<'a> {
-    fn new(files: &'a [ContentFileRef]) -> Self {
+    fn new(files: &'a [ContentFileRef], cancel: Option<&'a AtomicBool>) -> Self {
         Self {
             files,
+            cancel,
             idx: 0,
             cur_file: None,
             bytes_left_in_file: 0,
@@ -1912,9 +2287,9 @@ impl<'a> ConcatFileReader<'a> {
                 continue;
             }
 
-            let file = File::open(&fref.abs_path).map_err(|e| {
-                format!("Failed opening source file {}: {e}", fref.abs_path.display())
-            })?;
+            let file = retry_transient_io(self.cancel, || File::open(&fref.abs_path)).map_err(
+                |e| format!("Failed opening source file {}: {e}", fref.abs_path.display()),
+            )?;
             self.cur_file = Some(file);
             self.bytes_left_in_file = fref.size;
         }
@@ -1964,8 +2339,8 @@ fn pack_unhashed_content(
     }
 
     let label = format!("{:08x}.app", content.id);
-    let mut reader = ConcatFileReader::new(&content.files);
-    let out_file = File::create(app_path)
+    let mut reader = ConcatFileReader::new(&content.files, Some(cancel));
+    let out_file = retry_transient_io(Some(cancel), || File::create(app_path))
         .map_err(|e| format!("Failed creating {}: {e}", app_path.display()))?;
     let mut writer = BufWriter::with_capacity(1024 * 1024, out_file);
 
@@ -2056,7 +2431,7 @@ fn pack_hashed_content(
     let mut h0: Vec<[u8; 20]> = Vec::with_capacity(block_count_usize);
     let mut data_buf = vec![0u8; HASH_DATA_SIZE];
     {
-        let mut reader = ConcatFileReader::new(&content.files);
+        let mut reader = ConcatFileReader::new(&content.files, Some(cancel));
         for _ in 0..block_count_usize {
             check_cancel(cancel)?;
             let _ = reader.read_padded_chunk(&mut data_buf)?;
@@ -2084,15 +2459,15 @@ fn pack_hashed_content(
     for hash in &h3 {
         h3_bytes.extend_from_slice(hash);
     }
-    write_all_synced(h3_path, &h3_bytes)?;
+    write_all_synced(h3_path, &h3_bytes, Some(cancel))?;
     let tmd_hash: [u8; 20] = Sha1::digest(&h3_bytes).into();
 
     // Pass 2: Re-stream source files in 0xFC00 blocks, encrypt 0x400 hash header + 0xFC00 data.
-    let out_file = File::create(app_path)
+    let out_file = retry_transient_io(Some(cancel), || File::create(app_path))
         .map_err(|e| format!("Failed creating {}: {e}", app_path.display()))?;
     let mut writer = BufWriter::with_capacity(1024 * 1024, out_file);
     let mut block_out = vec![0u8; HASH_BLOCK_SIZE];
-    let mut reader = ConcatFileReader::new(&content.files);
+    let mut reader = ConcatFileReader::new(&content.files, Some(cancel));
 
     for b in 0..block_count_usize {
         check_cancel(cancel)?;
@@ -2546,16 +2921,18 @@ fn parse_and_validate_fst(
 struct StreamingByteMatcher<'a> {
     expected_root: &'a Path,
     files: &'a [VerifiedFstFile],
+    cancel: &'a AtomicBool,
     cur_file: Option<File>,
     cur_buf: Vec<u8>,
     pos: u64,
 }
 
 impl<'a> StreamingByteMatcher<'a> {
-    fn new(expected_root: &'a Path, files: &'a [VerifiedFstFile]) -> Self {
+    fn new(expected_root: &'a Path, files: &'a [VerifiedFstFile], cancel: &'a AtomicBool) -> Self {
         Self {
             expected_root,
             files,
+            cancel,
             cur_file: None,
             cur_buf: vec![0u8; HASH_DATA_SIZE],
             pos: 0,
@@ -2587,9 +2964,10 @@ impl<'a> StreamingByteMatcher<'a> {
                         meta.len()
                     ));
                 }
-                let opened = File::open(&expected_path).map_err(|e| {
-                    format!("Failed opening expected source file {}: {e}", file.rel_posix)
-                })?;
+                let opened = retry_transient_io(Some(self.cancel), || File::open(&expected_path))
+                    .map_err(|e| {
+                        format!("Failed opening expected source file {}: {e}", file.rel_posix)
+                    })?;
                 self.cur_file = Some(opened);
             }
 
@@ -2654,15 +3032,16 @@ fn verify_content_streaming(
         ));
     }
 
-    let mut reader = File::open(&app_path)
+    let mut reader = retry_transient_io(Some(cancel), || File::open(&app_path))
         .map_err(|e| format!("Failed opening {}: {e}", app_path.display()))?;
-    let mut matcher = StreamingByteMatcher::new(expected_title_dir, file_list);
+    disable_os_read_cache(&reader);
+    let mut matcher = StreamingByteMatcher::new(expected_title_dir, file_list, cancel);
 
     if rec.hashed {
         let block_count = (rec.size / HASH_BLOCK_SIZE as u64) as usize;
         let expected_h3_len = block_count.div_ceil(4096) * 20;
         let h3_path = resolve_content_path(wup_dir, rec.cid, "h3")?;
-        let h3 = read_bounded_file(&h3_path, expected_h3_len as u64)?;
+        let h3 = read_bounded_file(&h3_path, expected_h3_len as u64, Some(cancel))?;
         if h3.len() != expected_h3_len {
             return Err(format!(
                 "{:08x}.h3 size mismatch ({} bytes, expected {expected_h3_len})",
@@ -2820,13 +3199,25 @@ fn collect_copy_files(
 
     let rd = fs::read_dir(&cur_dir)
         .map_err(|e| format!("Failed reading source dir {}: {e}", cur_dir.display()))?;
+    let mut seen_lower: HashSet<String> = HashSet::new();
     for entry_res in rd {
         let entry = entry_res.map_err(|e| format!("Failed reading source entry: {e}"))?;
         let os_name = entry.file_name();
-        if let Some(name) = os_name.to_str() {
-            if is_ignored_os_junk(name) {
-                continue;
-            }
+        let Some(name) = os_name.to_str() else {
+            return Err(format!(
+                "Non-UTF-8 filename in source dir {}",
+                cur_dir.display()
+            ));
+        };
+        if is_ignored_os_junk(name) {
+            continue;
+        }
+        validate_fat32_segment(name)?;
+        if !seen_lower.insert(name.to_ascii_lowercase()) {
+            return Err(format!(
+                "Case-insensitive filename collision in {}: {name:?}",
+                cur_dir.display()
+            ));
         }
         let abs_path = entry.path();
         let rel_path = rel_prefix.join(&os_name);
@@ -3423,7 +3814,7 @@ mod tests {
                 expected_offset: CONTENT_SECTOR,
             },
         ];
-        let mut r1 = ConcatFileReader::new(&sector_refs);
+        let mut r1 = ConcatFileReader::new(&sector_refs, None);
         let mut buf1 = vec![0u8; CONTENT_SECTOR as usize];
         assert_eq!(r1.read_padded_chunk(&mut buf1).unwrap(), CONTENT_SECTOR as usize);
         assert!(r1.is_eof());
@@ -3440,7 +3831,7 @@ mod tests {
                 expected_offset: HASH_DATA_SIZE as u64,
             },
         ];
-        let mut r2 = ConcatFileReader::new(&padded_refs);
+        let mut r2 = ConcatFileReader::new(&padded_refs, None);
         let mut buf2 = vec![0u8; HASH_DATA_SIZE];
         assert_eq!(r2.read_padded_chunk(&mut buf2).unwrap(), HASH_DATA_SIZE);
         assert!(r2.is_eof());
@@ -3789,5 +4180,160 @@ mod tests {
             let err = verify_wup_dir(&dir, &title_dir, &TEST_COMMON_KEY, &cancel).unwrap_err();
             assert!(err.contains("FST root entry type"));
         }
+    }
+
+    #[test]
+    fn retry_transient_io_retries_permission_denied_and_honors_cancel() {
+        let mut attempts = 0usize;
+        let val = retry_transient_io(None, || {
+            attempts += 1;
+            if attempts < 3 {
+                Err(std::io::Error::new(ErrorKind::PermissionDenied, "locked"))
+            } else {
+                Ok(42usize)
+            }
+        })
+        .expect("should succeed on 3rd attempt");
+        assert_eq!(val, 42);
+        assert_eq!(attempts, 3);
+
+        let cancel = AtomicBool::new(true);
+        let err = retry_transient_io(Some(&cancel), || -> std::io::Result<()> {
+            panic!("operation should not execute when already cancelled");
+        })
+        .unwrap_err();
+        assert!(err.to_string().contains("(cancelled)"));
+
+        let cancel_err = check_cancel(&cancel).unwrap_err();
+        assert_eq!(cancel_err, "Operation cancelled (cancelled)");
+    }
+
+    #[test]
+    fn collect_otp_candidates_filters_dummy_zero_and_ff_sentinels() {
+        let tmp = tempfile::tempdir().unwrap();
+        let d_zero = tmp.path().join("zero_sd");
+        let d_ff = tmp.path().join("ff_sd");
+        let d_good = tmp.path().join("good_sd");
+        fs::create_dir_all(&d_zero).unwrap();
+        fs::create_dir_all(&d_ff).unwrap();
+        fs::create_dir_all(&d_good).unwrap();
+
+        fs::write(d_zero.join("otp.bin"), vec![0u8; 1024]).unwrap();
+        fs::write(d_ff.join("otp.bin"), vec![0xFFu8; 1024]).unwrap();
+
+        let mut good_otp = vec![0xAAu8; 1024];
+        good_otp[0xE0..0xF0].copy_from_slice(&TEST_COMMON_KEY);
+        fs::write(d_good.join("otp.bin"), &good_otp).unwrap();
+
+        let found = collect_otp_candidates_in_dirs(&[d_zero, d_ff, d_good.clone()]);
+        assert_eq!(found.len(), 1);
+        assert_eq!(PathBuf::from(&found[0]), d_good.join("otp.bin"));
+    }
+
+    #[test]
+    fn validate_fat32_segment_rejects_reserved_and_illegal_names() {
+        for bad in [
+            "",
+            ".",
+            "..",
+            "CON",
+            "con.txt",
+            "PRN",
+            "AUX.bin",
+            "NUL",
+            "COM1",
+            "com9.app",
+            "LPT1",
+            "lpt9.pak",
+            "bad*name",
+            "bad?name",
+            "bad\"name",
+            "bad<name>",
+            "bad|name",
+            "bad:name",
+            "trailing.",
+            "trailing ",
+            "ctrl\x01x",
+        ] {
+            assert!(
+                validate_fat32_segment(bad).is_err(),
+                "expected FAT32 rejection for {bad:?}"
+            );
+        }
+        // > 255 UTF-16 code units (128 emoji = 256 UTF-16 code units)
+        let emoji_256: String = "😀".repeat(128);
+        assert!(validate_fat32_segment(&emoji_256).is_err());
+
+        for ok in ["ACNH_WiiU", "acnh.rpx", "console.bin", "COM10", "LPT0"] {
+            assert!(
+                validate_fat32_segment(ok).is_ok(),
+                "expected FAT32 acceptance for {ok:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn validate_title_dir_enforces_complete_acnh_title_layout() {
+        let tmp = tempfile::tempdir().unwrap();
+        let title_dir = tmp.path().join("acnh_title");
+        build_synthetic_title(&title_dir);
+
+        // Make it a complete ACNH title tree with all 13 ELF code bins, 6 meta bins,
+        // exefs/{main,sdk,main.npdm}, shaders, WRFX v2 + BIMA + romfs_0.pak.
+        let code = title_dir.join("code");
+        for bin in ACNH_REQUIRED_CODE_BINS {
+            let mut elf = vec![0x7f, b'E', b'L', b'F'];
+            elf.extend_from_slice(&[1u8; 60]);
+            fs::write(code.join(bin), &elf).unwrap();
+        }
+        let meta = title_dir.join("meta");
+        for m in ACNH_REQUIRED_META_BINARIES {
+            fs::write(meta.join(m), vec![2u8; 64]).unwrap();
+        }
+        let content = title_dir.join("content");
+        let exefs = content.join("exefs");
+        fs::create_dir_all(&exefs).unwrap();
+        for e in ACNH_REQUIRED_EXEFS_FILES {
+            fs::write(exefs.join(e), vec![3u8; 64]).unwrap();
+        }
+        let mut wspk = vec![0u8; 64];
+        wspk[0..4].copy_from_slice(b"WSPK");
+        fs::write(content.join("wiiu_shaders.pak"), &wspk).unwrap();
+        let mut wcb1 = vec![0u8; 32];
+        wcb1[0..4].copy_from_slice(b"WCB1");
+        fs::write(content.join("wiiu_shader_cb1.bin"), &wcb1).unwrap();
+
+        let mut idx = vec![0u8; 48 + 0x200];
+        idx[0..4].copy_from_slice(b"WRFX");
+        idx[4..8].copy_from_slice(&2u32.to_be_bytes());
+        idx[8..12].copy_from_slice(&10u32.to_be_bytes());
+        idx[20..28].copy_from_slice(&1024u64.to_be_bytes());
+        idx[28..36].copy_from_slice(&4096u64.to_be_bytes());
+        idx[36..40].copy_from_slice(&1u32.to_be_bytes());
+        fs::write(content.join("romfs_index.bin"), &idx).unwrap();
+
+        let mut bima = vec![0u8; 32];
+        bima[0..4].copy_from_slice(b"BIMA");
+        bima[4..8].copy_from_slice(&1u32.to_be_bytes());
+        bima[8..12].copy_from_slice(&1u32.to_be_bytes());
+        bima[12..16].copy_from_slice(&10u32.to_be_bytes());
+        bima[16..24].copy_from_slice(&1024u64.to_be_bytes());
+        bima[24..32].copy_from_slice(&4096u64.to_be_bytes());
+        fs::write(content.join("wiiu_bars_ima.bin"), &bima).unwrap();
+        fs::write(content.join("romfs_0.pak"), vec![4u8; 256]).unwrap();
+
+        let count = validate_title_dir(&title_dir).expect("complete ACNH title must validate");
+        assert!(count >= 28);
+
+        // Unexpected top-level entry is rejected.
+        fs::write(title_dir.join("stray.txt"), b"nope").unwrap();
+        assert!(validate_title_dir(&title_dir)
+            .unwrap_err()
+            .contains("Unexpected top-level entry"));
+        fs::remove_file(title_dir.join("stray.txt")).unwrap();
+
+        // Missing RPL is rejected.
+        fs::remove_file(code.join("acnh_main_8.rpl")).unwrap();
+        assert!(validate_title_dir(&title_dir).is_err());
     }
 }

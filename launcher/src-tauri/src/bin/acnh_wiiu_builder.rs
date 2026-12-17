@@ -14,6 +14,7 @@ use std::sync::{Arc, Mutex};
 const BIN_NAME: &str = "acnh-wiiu-builder";
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 const DEFAULT_WUP_FOLDER: &str = "ACNH_WiiU_WUP_NoLog";
+const DEFAULT_DECRYPT_FOLDER: &str = "ACNH_WiiU";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum Command {
@@ -33,6 +34,7 @@ enum Command {
         prod_keys: Option<String>,
         otp: Option<String>,
         wup_folder: Option<String>,
+        runtime_only: bool,
         local_kit: Option<String>,
         jobs: Option<usize>,
         kit_manifest: Option<String>,
@@ -125,16 +127,18 @@ OPTIONS:
             "\
 USAGE:
     {BIN_NAME} build --source <path> --target <path> [OPTIONS]
+    {BIN_NAME} build --runtime-only --target <path> [OPTIONS]
 
 REQUIRED:
-    --source <path>         Path to local ACNH Switch v1.0.0 dump (XCI/NSP/NSZ/XCZ/NCA/folder/ZIP/7z)
+    --source <path>         Path to local ACNH Switch v1.0.0 dump (required unless --runtime-only)
     --target <path>         Destination SD card mount path or output directory
 
 OPTIONS:
     --mode <mode>           Output mode: sd_auto | folder | decrypt [default: sd_auto]
+    --runtime-only          Fast ~10s runtime-only update using cached game build
     --prod-keys <path>      Optional path to Switch prod.keys (auto-discovered if omitted)
     --otp <otp.bin|hex>     Wii U otp.bin file path or 32-hex Common Key (required for sd_auto/folder)
-    --wup-folder <name>     WUP folder name [default: {DEFAULT_WUP_FOLDER}]
+    --wup-folder <name>     Output folder name [default: {DEFAULT_WUP_FOLDER}, or {DEFAULT_DECRYPT_FOLDER} for decrypt]
     --local-kit <dir>       Use a local clean-room kit directory instead of downloading
     --jobs <N>              Parallel worker count for compilation/conversion
     --kit-manifest <file>   Override kit manifest filename
@@ -152,7 +156,7 @@ REQUIRED:
 OPTIONS:
     --mode <mode>           Output mode: sd_auto | folder | decrypt [default: sd_auto]
     --otp <otp.bin|hex>     Wii U otp.bin file path or 32-hex Common Key (required for sd_auto/folder)
-    --wup-folder <name>     WUP folder name [default: {DEFAULT_WUP_FOLDER}]
+    --wup-folder <name>     Output folder name [default: {DEFAULT_WUP_FOLDER}, or {DEFAULT_DECRYPT_FOLDER} for decrypt]
     --local-kit <dir>       Use a local clean-room kit directory instead of downloading
     --jobs <N>              Parallel worker count
     --kit-manifest <file>   Override kit manifest filename
@@ -327,8 +331,8 @@ fn parse_inspect(args: &[String]) -> Result<Command, String> {
     })
 }
 
-fn parse_build(args: &[String], runtime_only: bool) -> Result<Command, String> {
-    let cmd_name = if runtime_only {
+fn parse_build(args: &[String], is_update_runtime_cmd: bool) -> Result<Command, String> {
+    let cmd_name = if is_update_runtime_cmd {
         "update-runtime"
     } else {
         "build"
@@ -340,6 +344,7 @@ fn parse_build(args: &[String], runtime_only: bool) -> Result<Command, String> {
     let mut prod_keys: Option<String> = None;
     let mut otp: Option<String> = None;
     let mut wup_folder: Option<String> = None;
+    let mut runtime_only = is_update_runtime_cmd;
     let mut local_kit: Option<String> = None;
     let mut jobs: Option<usize> = None;
     let mut kit_manifest: Option<String> = None;
@@ -356,7 +361,13 @@ fn parse_build(args: &[String], runtime_only: bool) -> Result<Command, String> {
                 });
             }
             "--json" => json = true,
-            "--source" if !runtime_only => {
+            "--runtime-only" if !is_update_runtime_cmd => {
+                if inline.is_some() {
+                    return Err("Option '--runtime-only' does not accept a value.".to_string());
+                }
+                runtime_only = true;
+            }
+            "--source" if !is_update_runtime_cmd => {
                 source = Some(take_value(flag, inline, args, &mut idx)?);
             }
             "--target" => {
@@ -366,7 +377,7 @@ fn parse_build(args: &[String], runtime_only: bool) -> Result<Command, String> {
                 let val = take_value(flag, inline, args, &mut idx)?;
                 mode = validate_mode(&val)?;
             }
-            "--prod-keys" if !runtime_only => {
+            "--prod-keys" if !is_update_runtime_cmd => {
                 prod_keys = Some(take_value(flag, inline, args, &mut idx)?);
             }
             "--otp" => {
@@ -398,7 +409,7 @@ fn parse_build(args: &[String], runtime_only: bool) -> Result<Command, String> {
         .filter(|s| !s.trim().is_empty())
         .ok_or_else(|| format!("Missing required option --target <path> for `{cmd_name}`."))?;
 
-    if runtime_only {
+    if is_update_runtime_cmd {
         Ok(Command::UpdateRuntime {
             target,
             mode,
@@ -410,9 +421,16 @@ fn parse_build(args: &[String], runtime_only: bool) -> Result<Command, String> {
             json,
         })
     } else {
-        let source = source
-            .filter(|s| !s.trim().is_empty())
-            .ok_or_else(|| "Missing required option --source <path> for `build`.".to_string())?;
+        let source = if runtime_only {
+            source.unwrap_or_default()
+        } else {
+            source
+                .filter(|s| !s.trim().is_empty())
+                .ok_or_else(|| {
+                    "Missing required option --source <path> for `build` (or pass --runtime-only)."
+                        .to_string()
+                })?
+        };
         Ok(Command::Build {
             source,
             target,
@@ -420,6 +438,7 @@ fn parse_build(args: &[String], runtime_only: bool) -> Result<Command, String> {
             prod_keys,
             otp,
             wup_folder,
+            runtime_only,
             local_kit,
             jobs,
             kit_manifest,
@@ -663,8 +682,17 @@ fn print_inspection_human(insp: &SwitchSourceInspection) {
     println!("Detected format:  {}", insp.detected_format);
     println!(
         "Valid ACNH v1.0.0: {}",
-        if insp.is_valid_v100 { "YES" } else { "NO" }
+        if insp.is_valid_v100 {
+            "YES"
+        } else if insp.verification_deferred {
+            "DEFERRED (verified on extract)"
+        } else {
+            "NO"
+        }
     );
+    if insp.verification_deferred {
+        println!("Deferred verify:  yes (full SHA-256 verification will run during extraction)");
+    }
     println!(
         "Needs prod.keys:  {}",
         if insp.needs_prod_keys { "yes" } else { "no" }
@@ -794,6 +822,36 @@ fn print_build_result_human(res: &AcnhBuildResult) {
     }
 }
 
+fn discover_target_local_otp(target: &str) -> Option<String> {
+    let target_dir = PathBuf::from(target.trim());
+    if target_dir.as_os_str().is_empty() {
+        return None;
+    }
+    for dir in [target_dir.clone(), target_dir.join("wiiu")] {
+        for name in ["otp.bin", "OTP.BIN"] {
+            let cand = dir.join(name);
+            let cand_str = cand.to_string_lossy().into_owned();
+            if cand.is_file() && acnh_builder::load_common_key(&cand_str).is_ok() {
+                return Some(cand_str);
+            }
+        }
+    }
+    None
+}
+
+async fn resolve_auto_otp(target: &str) -> Option<String> {
+    let target_owned = target.to_string();
+    tokio::task::spawn_blocking(move || {
+        if let Some(local) = discover_target_local_otp(&target_owned) {
+            return Some(local);
+        }
+        acnh_builder::discover_otp_candidates().into_iter().next()
+    })
+    .await
+    .ok()
+    .flatten()
+}
+
 async fn run_build_command(req: AcnhBuildRequest, json: bool) -> ExitCode {
     let cancel_flag = Arc::new(AtomicBool::new(false));
     let cancel_ctrlc = Arc::clone(&cancel_flag);
@@ -809,9 +867,12 @@ async fn run_build_command(req: AcnhBuildRequest, json: bool) -> ExitCode {
                     );
                 }
             } else {
+                cancel_ctrlc.store(true, Ordering::SeqCst);
                 if !json {
-                    eprintln!("\nSecond Ctrl-C received — forcing immediate exit.");
+                    eprintln!("\nSecond Ctrl-C received — terminating child process tree and exiting.");
                 }
+                acnh_builder::runner::force_kill_active_child();
+                acnh_builder::runner::release_workspace_lock_if_owned();
                 std::process::exit(130);
             }
         }
@@ -848,8 +909,10 @@ async fn run_build_command(req: AcnhBuildRequest, json: bool) -> ExitCode {
             ExitCode::SUCCESS
         }
         Err(err) => {
+            let err_lower = err.to_ascii_lowercase();
             let cancelled = cancel_flag.load(Ordering::SeqCst)
-                || err.to_ascii_lowercase().contains("(cancelled)");
+                || err_lower.contains("(cancelled)")
+                || err_lower.contains("operation cancelled");
             if json {
                 emit_ndjson(&NdjsonEvent::Error {
                     message: &err,
@@ -943,21 +1006,18 @@ async fn run_cli(cmd: Command) -> ExitCode {
             prod_keys,
             mut otp,
             wup_folder,
+            runtime_only,
             local_kit,
             jobs,
             kit_manifest,
             json,
         } => {
             if mode != "decrypt" && otp.is_none() {
-                if let Ok(candidates) =
-                    tokio::task::spawn_blocking(acnh_builder::discover_otp_candidates).await
-                {
-                    if let Some(first) = candidates.into_iter().next() {
-                        if !json {
-                            eprintln!("Auto-detected Wii U otp.bin: {first}");
-                        }
-                        otp = Some(first);
+                if let Some(found) = resolve_auto_otp(&target).await {
+                    if !json {
+                        eprintln!("Auto-detected Wii U otp.bin: {found}");
                     }
+                    otp = Some(found);
                 }
             }
 
@@ -967,10 +1027,8 @@ async fn run_cli(cmd: Command) -> ExitCode {
                 otp_or_common_key: otp,
                 target_mode: mode,
                 target_path: target,
-                wup_folder_name: Some(
-                    wup_folder.unwrap_or_else(|| DEFAULT_WUP_FOLDER.to_string()),
-                ),
-                runtime_only_update: false,
+                wup_folder_name: wup_folder,
+                runtime_only_update: runtime_only,
                 local_kit_dir: local_kit,
                 jobs,
                 kit_manifest_file: kit_manifest,
@@ -988,15 +1046,11 @@ async fn run_cli(cmd: Command) -> ExitCode {
             json,
         } => {
             if mode != "decrypt" && otp.is_none() {
-                if let Ok(candidates) =
-                    tokio::task::spawn_blocking(acnh_builder::discover_otp_candidates).await
-                {
-                    if let Some(first) = candidates.into_iter().next() {
-                        if !json {
-                            eprintln!("Auto-detected Wii U otp.bin: {first}");
-                        }
-                        otp = Some(first);
+                if let Some(found) = resolve_auto_otp(&target).await {
+                    if !json {
+                        eprintln!("Auto-detected Wii U otp.bin: {found}");
                     }
+                    otp = Some(found);
                 }
             }
 
@@ -1006,9 +1060,7 @@ async fn run_cli(cmd: Command) -> ExitCode {
                 otp_or_common_key: otp,
                 target_mode: mode,
                 target_path: target,
-                wup_folder_name: Some(
-                    wup_folder.unwrap_or_else(|| DEFAULT_WUP_FOLDER.to_string()),
-                ),
+                wup_folder_name: wup_folder,
                 runtime_only_update: true,
                 local_kit_dir: local_kit,
                 jobs,
@@ -1220,10 +1272,37 @@ mod tests {
                 prod_keys: Some("/keys/prod.keys".into()),
                 otp: Some("/keys/otp.bin".into()),
                 wup_folder: Some("ACNH_Custom".into()),
+                runtime_only: false,
                 local_kit: Some("/opt/kit".into()),
                 jobs: Some(8),
                 kit_manifest: None,
                 json: true,
+            }
+        );
+
+        let build_rt = parse_args(&vec_s(&[
+            "build",
+            "--runtime-only",
+            "--target",
+            "/Volumes/SD",
+            "--mode",
+            "decrypt",
+        ]))
+        .unwrap();
+        assert_eq!(
+            build_rt,
+            Command::Build {
+                source: String::new(),
+                target: "/Volumes/SD".into(),
+                mode: "decrypt".into(),
+                prod_keys: None,
+                otp: None,
+                wup_folder: None,
+                runtime_only: true,
+                local_kit: None,
+                jobs: None,
+                kit_manifest: None,
+                json: false,
             }
         );
 
@@ -1346,5 +1425,37 @@ mod tests {
         let out = format_json_error("Source not found: /nope");
         let parsed: serde_json::Value = serde_json::from_str(&out).unwrap();
         assert_eq!(parsed["error"], "Source not found: /nope");
+    }
+
+    #[test]
+    fn target_local_otp_checks_root_and_wiiu_subdir_and_filters_sentinels() {
+        let tmp = tempfile::tempdir().unwrap();
+        let wiiu_dir = tmp.path().join("wiiu");
+        std::fs::create_dir_all(&wiiu_dir).unwrap();
+
+        // All-zero sentinel otp.bin in target root must be ignored.
+        std::fs::write(tmp.path().join("otp.bin"), vec![0u8; 1024]).unwrap();
+        assert!(discover_target_local_otp(tmp.path().to_str().unwrap()).is_none());
+
+        // Valid otp.bin in <target>/wiiu/otp.bin is found.
+        let mut valid_otp = vec![0x55u8; 1024];
+        valid_otp[0xE0..0xF0].copy_from_slice(&[
+            0x01, 0x23, 0x45, 0x67, 0x89, 0xAB, 0xCD, 0xEF,
+            0xFE, 0xDC, 0xBA, 0x98, 0x76, 0x54, 0x32, 0x10,
+        ]);
+        let wiiu_otp = wiiu_dir.join("otp.bin");
+        std::fs::write(&wiiu_otp, &valid_otp).unwrap();
+        assert_eq!(
+            discover_target_local_otp(tmp.path().to_str().unwrap()),
+            Some(wiiu_otp.to_string_lossy().into_owned())
+        );
+
+        // Valid otp.bin in <target>/otp.bin takes priority over <target>/wiiu/otp.bin.
+        let root_otp = tmp.path().join("otp.bin");
+        std::fs::write(&root_otp, &valid_otp).unwrap();
+        assert_eq!(
+            discover_target_local_otp(tmp.path().to_str().unwrap()),
+            Some(root_otp.to_string_lossy().into_owned())
+        );
     }
 }

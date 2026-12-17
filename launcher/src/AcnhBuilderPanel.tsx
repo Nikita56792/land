@@ -15,11 +15,13 @@ import {
   CheckCircle2,
   ChevronRight,
   Clock,
+  Copy,
   Eye,
   EyeOff,
   FileArchive,
   Folder,
   FolderOpen,
+  Gamepad2,
   Gauge,
   Hammer,
   HardDrive,
@@ -27,7 +29,7 @@ import {
   Loader2,
   PackageOpen,
   RefreshCw,
-  Sparkles,
+  RotateCcw,
   Trash2,
   Unplug,
   Upload,
@@ -44,7 +46,9 @@ import type {
   AcnhBuildProgress,
   AcnhBuildRequest,
   AcnhBuildResult,
+  AcnhBuildState,
   AcnhCacheStatus,
+  AcnhSessionDraft,
   DriveInfo,
   GameBuilderConfig,
   GameEntry,
@@ -52,10 +56,20 @@ import type {
   TargetMode,
 } from "./types";
 
+export interface AcnhExternalBuildMeta {
+  writtenDriveMount: string | null;
+  destinationPreview: string;
+  targetMode: TargetMode;
+  runtimeOnly: boolean;
+}
+
 export interface AcnhBuilderPanelProps {
   mode: "modal" | "standalone";
   game?: GameEntry | null;
   builderConfig?: GameBuilderConfig | null;
+  coverUrl?: string;
+  coverBroken?: boolean;
+  onCoverError?: () => void;
   t: LauncherStrings;
   inTauri: boolean;
   drives: DriveInfo[];
@@ -73,6 +87,19 @@ export interface AcnhBuilderPanelProps {
   initialFolderPath?: string;
   onClose?: () => void;
   onBuildBusyChange?: (busy: boolean) => void;
+  // Optional lifted state & build controller (used in main launcher modal for background persistence)
+  sessionDraft?: AcnhSessionDraft;
+  onUpdateSessionDraft?: (
+    updater: (prev: AcnhSessionDraft) => AcnhSessionDraft,
+  ) => void;
+  buildState?: AcnhBuildState;
+  onStartBuildExternal?: (
+    request: AcnhBuildRequest,
+    meta: AcnhExternalBuildMeta,
+  ) => Promise<void> | void;
+  onCancelBuildExternal?: () => Promise<void> | void;
+  onClearBuildFeedbackExternal?: () => void;
+  otherBuildBusy?: boolean;
 }
 
 const DEFAULT_WUP_FOLDER = "ACNH_WiiU_WUP_NoLog";
@@ -85,7 +112,163 @@ const BYTE_PROGRESS_STAGES = new Set([
   "packing_wup",
   "copying_sd",
 ]);
+const TERMINAL_STAGES = new Set(["done", "cancelled", "error"]);
 const HEX_COMMON_KEY_RE = /^[0-9a-fA-F]{32}$/;
+
+const FULL_WUP_STAGES = [
+  "inspecting",
+  "downloading_kit",
+  "extracting_switch",
+  "lifting_code",
+  "compiling_rpls",
+  "compiling_shaders",
+  "converting_romfs",
+  "staging_title",
+  "packing_wup",
+  "verifying_wup",
+  "copying_sd",
+] as const;
+
+const FULL_UNPACKED_STAGES = [
+  "inspecting",
+  "downloading_kit",
+  "extracting_switch",
+  "lifting_code",
+  "compiling_rpls",
+  "compiling_shaders",
+  "converting_romfs",
+  "staging_title",
+  "copying_sd",
+] as const;
+
+const FAST_WUP_STAGES = [
+  "inspecting",
+  "downloading_kit",
+  "staging_title",
+  "packing_wup",
+  "verifying_wup",
+  "copying_sd",
+] as const;
+
+const FAST_UNPACKED_STAGES = [
+  "inspecting",
+  "downloading_kit",
+  "staging_title",
+  "copying_sd",
+] as const;
+
+export function createEmptyAcnhDraft(
+  initialTargetMode: TargetMode = "sd_auto",
+  initialDriveId = "",
+  initialFolderPath = "",
+): AcnhSessionDraft {
+  return {
+    sourcePath: "",
+    prodKeysPath: "",
+    inspection: null,
+    inspectError: null,
+    targetMode: initialTargetMode,
+    targetTouched: false,
+    selectedDriveId: initialDriveId,
+    folderPath: initialFolderPath,
+    otpMode: "file",
+    otpFilePath: "",
+    commonKeyHex: "",
+    useCachedFastUpdate: false,
+  };
+}
+
+export function createInitialAcnhBuildState(): AcnhBuildState {
+  return {
+    building: false,
+    cancelling: false,
+    progress: null,
+    lastActiveStage: null,
+    result: null,
+    writtenDriveMount: null,
+    error: null,
+    errorStage: null,
+    wasCancelled: false,
+    startedAt: null,
+    activeTargetMode: null,
+    activeTargetPath: "",
+    activeRuntimeOnly: false,
+  };
+}
+
+export function sanitizeUserPaths(text: string): string {
+  return text
+    .replace(/(?:\/Users|\/home)\/[^/\r\n\s"'<>|]+\//g, "~/")
+    .replace(/[A-Za-z]:\\Users\\[^\\/\r\n"'<>|]+\\/g, "~/")
+    .replace(/[A-Za-z]:\/Users\/[^\\/\r\n"'<>|]+\//g, "~/");
+}
+
+export type AcnhErrorCategory =
+  | "disk_space"
+  | "otp_key"
+  | "prod_keys"
+  | "version"
+  | "permission"
+  | "network"
+  | "python_kit"
+  | "generic";
+
+export function classifyAcnhBuildError(
+  rawError: string,
+  t: LauncherStrings,
+): { category: AcnhErrorCategory; explanation: string } {
+  const msg = rawError;
+  if (
+    /no space left|enospc|not enough space|insufficient space|disk full|os error 28\b|os error 112\b|недостаточно места/i.test(
+      msg,
+    )
+  ) {
+    return { category: "disk_space", explanation: t.acnhErrorExplainDiskSpace };
+  }
+  if (
+    /otp\.bin|common[\s_-]?key|wii\s*u[\s_-]?common|ключ wii\s*u|некорректный otp|1024\s*bytes/i.test(
+      msg,
+    )
+  ) {
+    return { category: "otp_key", explanation: t.acnhErrorExplainOtpKey };
+  }
+  if (
+    /prod\.keys|titlekek|master_key|header_key|key_area_key|проверьте ключи|расшифровки файла nintendo switch|некорректная сигнатура pfs0 в секции exefs/i.test(
+      msg,
+    )
+  ) {
+    return { category: "prod_keys", explanation: t.acnhErrorExplainProdKeys };
+  }
+  if (
+    /sha-?256 не совпадает|sha-?256 mismatch|title id 0x|01006f8002326000|неподходящая версия|incompatible version|version mismatch|main sha-?256|sdk sha-?256|требуется.*v1\.0\.0|only v1\.0\.0/i.test(
+      msg,
+    )
+  ) {
+    return { category: "version", explanation: t.acnhErrorExplainVersion };
+  }
+  if (
+    /permission denied|access is denied|eacces|eperm|erofs|read-only file system|os error 5\b|os error 13\b|os error 32\b|being used by another process|antivirus|quarantine|отказано в доступе|занят другим процессом|защит[аы] от записи/i.test(
+      msg,
+    )
+  ) {
+    return { category: "permission", explanation: t.acnhErrorExplainPermission };
+  }
+  if (
+    /reqwest|\bdns\b|timed out|timeout|connection refused|connection reset|error sending request|failed to connect|http\s+[45]\d\d|\bssl\b|\btls\b|certificate|не удалось загрузить|манифест|зеркал|network error|failed to download|download failed/i.test(
+      msg,
+    )
+  ) {
+    return { category: "network", explanation: t.acnhErrorExplainNetwork };
+  }
+  if (
+    /modulenotfounderror|no module named|importerror|syntaxerror|traceback \(most recent call last\)|\bpython3?\b|devkitppc|outdated kit|runtime_manifest|kit_manifest|сборочного комплекта/i.test(
+      msg,
+    )
+  ) {
+    return { category: "python_kit", explanation: t.acnhErrorExplainPythonKit };
+  }
+  return { category: "generic", explanation: t.acnhErrorExplainGeneric };
+}
 
 function joinDisplayPath(base: string, suffix: string): string {
   const cleanBase = base.replace(/[\\/]+$/, "");
@@ -111,9 +294,8 @@ function formatOtpChipLabel(path: string, disambiguate: boolean): string {
 
 function formatStageMetric(
   progress: AcnhBuildProgress,
-  displayPercent: number,
   t: LauncherStrings,
-): string {
+): string | null {
   const isByteStage =
     BYTE_PROGRESS_STAGES.has(progress.stage) &&
     progress.stageTotal >= 1024 * 1024;
@@ -129,7 +311,30 @@ function formatStageMetric(
     }
     return `${progress.stageCurrent}/${progress.stageTotal}`;
   }
-  return `${displayPercent}%`;
+  return null;
+}
+
+function getStageStepInfo(
+  stage: string,
+  targetMode: TargetMode,
+  runtimeOnly: boolean,
+): { current: number; total: number } | null {
+  const list: readonly string[] = runtimeOnly
+    ? targetMode === "decrypt"
+      ? FAST_UNPACKED_STAGES
+      : FAST_WUP_STAGES
+    : targetMode === "decrypt"
+      ? FULL_UNPACKED_STAGES
+      : FULL_WUP_STAGES;
+  const idx = list.indexOf(stage);
+  if (idx >= 0) {
+    return { current: idx + 1, total: list.length };
+  }
+  const fallbackIdx = (FULL_WUP_STAGES as readonly string[]).indexOf(stage);
+  if (fallbackIdx >= 0) {
+    return { current: fallbackIdx + 1, total: FULL_WUP_STAGES.length };
+  }
+  return null;
 }
 
 function formatDetectedFormat(format: string): string {
@@ -138,7 +343,7 @@ function formatDetectedFormat(format: string): string {
   return normalized.toUpperCase();
 }
 
-function stageLabel(
+export function acnhStageLabel(
   stage: string,
   targetMode: TargetMode,
   t: LauncherStrings,
@@ -179,10 +384,38 @@ function stageLabel(
   }
 }
 
+async function copyTextToClipboard(text: string): Promise<boolean> {
+  if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      // Fallback below
+    }
+  }
+  try {
+    const textarea = document.createElement("textarea");
+    textarea.value = text;
+    textarea.setAttribute("readonly", "");
+    textarea.style.position = "fixed";
+    textarea.style.opacity = "0";
+    document.body.appendChild(textarea);
+    textarea.select();
+    const ok = document.execCommand("copy");
+    document.body.removeChild(textarea);
+    return ok;
+  } catch {
+    return false;
+  }
+}
+
 export default function AcnhBuilderPanel({
   mode,
   game,
   builderConfig,
+  coverUrl,
+  coverBroken,
+  onCoverError,
   t,
   inTauri,
   drives,
@@ -197,6 +430,13 @@ export default function AcnhBuilderPanel({
   initialFolderPath = "",
   onClose,
   onBuildBusyChange,
+  sessionDraft,
+  onUpdateSessionDraft,
+  buildState,
+  onStartBuildExternal,
+  onCancelBuildExternal,
+  onClearBuildFeedbackExternal,
+  otherBuildBusy = false,
 }: AcnhBuilderPanelProps) {
   const effectiveConfig = builderConfig ?? game?.builder ?? null;
   const wupFolderName = effectiveConfig?.wupFolderName || DEFAULT_WUP_FOLDER;
@@ -205,73 +445,118 @@ export default function AcnhBuilderPanel({
       ? Math.min(effectiveConfig.requiredFreeBytes, SD_TARGET_MIN_FREE_BYTES)
       : SD_TARGET_MIN_FREE_BYTES;
 
-  // Source & inspection state (Step 1)
-  const [sourcePath, setSourcePath] = useState<string>("");
-  const [prodKeysPath, setProdKeysPath] = useState<string>("");
-  const [inspection, setInspection] = useState<SwitchSourceInspection | null>(
-    null,
+  const isExternalBuild = Boolean(
+    buildState && onStartBuildExternal && onCancelBuildExternal,
   );
+
+  // Internal fallback draft (used in standalone mode when parent doesn't lift state)
+  const [internalDraft, setInternalDraft] = useState<AcnhSessionDraft>(() => {
+    const base = createEmptyAcnhDraft(
+      initialTargetMode ?? (drives.length > 0 ? "sd_auto" : "folder"),
+      initialDriveId,
+      initialFolderPath,
+    );
+    base.targetTouched = Boolean(initialTargetMode);
+    return base;
+  });
+
+  const draft = sessionDraft ?? internalDraft;
+  const updateDraft = useCallback(
+    (updater: (prev: AcnhSessionDraft) => AcnhSessionDraft) => {
+      if (onUpdateSessionDraft) {
+        onUpdateSessionDraft(updater);
+      } else {
+        setInternalDraft(updater);
+      }
+    },
+    [onUpdateSessionDraft],
+  );
+
+  const {
+    sourcePath,
+    prodKeysPath,
+    inspection,
+    inspectError,
+    targetMode,
+    targetTouched,
+    selectedDriveId,
+    folderPath,
+    otpMode,
+    otpFilePath,
+    commonKeyHex,
+    useCachedFastUpdate,
+  } = draft;
+
+  // Ephemeral UI state
   const [inspecting, setInspecting] = useState<boolean>(false);
-  const [inspectError, setInspectError] = useState<string | null>(null);
   const [isDragOver, setIsDragOver] = useState<boolean>(false);
-  const [useCachedFastUpdate, setUseCachedFastUpdate] =
-    useState<boolean>(false);
-
-  // Target & Wii U key state (Step 2)
-  const [targetMode, setTargetMode] = useState<TargetMode>(
-    () => initialTargetMode ?? (drives.length > 0 ? "sd_auto" : "folder"),
-  );
-  const [selectedDriveId, setSelectedDriveId] =
-    useState<string>(initialDriveId);
-  const [folderPath, setFolderPath] = useState<string>(initialFolderPath);
-
   const [otpCandidates, setOtpCandidates] = useState<string[]>([]);
-  const [otpMode, setOtpMode] = useState<"file" | "hex">("file");
-  const [otpFilePath, setOtpFilePath] = useState<string>("");
-  const [commonKeyHex, setCommonKeyHex] = useState<string>("");
   const [showCommonKey, setShowCommonKey] = useState<boolean>(false);
   const [editingOtp, setEditingOtp] = useState<boolean>(false);
+  const [standaloneCoverBroken, setStandaloneCoverBroken] =
+    useState<boolean>(false);
+  const [localModalCoverBroken, setLocalModalCoverBroken] =
+    useState<boolean>(false);
+  const [logCopied, setLogCopied] = useState<boolean>(false);
 
   // Cache status state
   const [cacheStatus, setCacheStatus] = useState<AcnhCacheStatus | null>(null);
   const [clearingCache, setClearingCache] = useState<boolean>(false);
 
-  // Live build state (Step 3)
-  const [isBuilding, setIsBuilding] = useState<boolean>(false);
-  const [cancelling, setCancelling] = useState<boolean>(false);
-  const [buildProgress, setBuildProgress] = useState<AcnhBuildProgress | null>(
-    null,
+  // Internal fallback build state (used in standalone mode)
+  const [internalBuild, setInternalBuild] = useState<AcnhBuildState>(() =>
+    createInitialAcnhBuildState(),
   );
-  const [buildResult, setBuildResult] = useState<AcnhBuildResult | null>(null);
-  const [writtenDriveMount, setWrittenDriveMount] = useState<string | null>(
-    null,
-  );
-  const [buildError, setBuildError] = useState<string | null>(null);
-  const [wasCancelled, setWasCancelled] = useState<boolean>(false);
+  const activeBuildState = isExternalBuild ? buildState! : internalBuild;
+
+  const isBuilding = activeBuildState.building;
+  const cancelling = activeBuildState.cancelling;
+  const buildProgress = activeBuildState.progress;
+  const buildResult = activeBuildState.result;
+  const writtenDriveMount = activeBuildState.writtenDriveMount;
+  const buildError = activeBuildState.error;
+  const buildErrorStage = activeBuildState.errorStage;
+  const wasCancelled = activeBuildState.wasCancelled;
+  const startedAt = activeBuildState.startedAt;
+  const activeTargetMode = activeBuildState.activeTargetMode ?? targetMode;
+  const activeRuntimeOnly = activeBuildState.activeRuntimeOnly;
+
   const [localElapsedSec, setLocalElapsedSec] = useState<number>(0);
 
   const mountedRef = useRef<boolean>(true);
   const inspectSeqRef = useRef<number>(0);
   const otpSeqRef = useRef<number>(0);
   const prevOtpCandidatesRef = useRef<string[]>([]);
-  const isBuildingRef = useRef<boolean>(false);
+  const dropBlockedRef = useRef<boolean>(false);
   const cancelRequestedRef = useRef<boolean>(false);
-  const sourcePathRef = useRef<string>("");
-  const prodKeysPathRef = useRef<string>("");
-  const buildStartedAtRef = useRef<number>(0);
-  const userTouchedTargetRef = useRef<boolean>(Boolean(initialTargetMode));
+  const sourcePathRef = useRef<string>(sourcePath);
+  const prodKeysPathRef = useRef<string>(prodKeysPath);
+  const lastActiveStageRef = useRef<string | null>(
+    activeBuildState.lastActiveStage,
+  );
+  const errorBoxRef = useRef<HTMLDivElement | null>(null);
+  const copiedTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
+      if (copiedTimerRef.current !== null) {
+        window.clearTimeout(copiedTimerRef.current);
+      }
     };
   }, []);
 
   useEffect(() => {
-    isBuildingRef.current = isBuilding;
     onBuildBusyChange?.(isBuilding);
   }, [isBuilding, onBuildBusyChange]);
+
+  useEffect(() => {
+    dropBlockedRef.current = isBuilding || buildResult !== null || inspecting;
+    if (isBuilding || buildResult !== null) {
+      setIsDragOver(false);
+    }
+  }, [isBuilding, buildResult, inspecting]);
 
   useEffect(() => {
     sourcePathRef.current = sourcePath;
@@ -281,14 +566,41 @@ export default function AcnhBuilderPanel({
     prodKeysPathRef.current = prodKeysPath;
   }, [prodKeysPath]);
 
+  useEffect(() => {
+    lastActiveStageRef.current = activeBuildState.lastActiveStage;
+  }, [activeBuildState.lastActiveStage]);
+
+  const clearBuildFeedback = useCallback(() => {
+    if (isExternalBuild) {
+      onClearBuildFeedbackExternal?.();
+    } else {
+      setInternalBuild((prev) => ({
+        ...prev,
+        result: null,
+        writtenDriveMount: null,
+        error: null,
+        errorStage: null,
+        wasCancelled: false,
+      }));
+    }
+  }, [isExternalBuild, onClearBuildFeedbackExternal]);
+
   // Keep selected drive synced when drives list changes
   useEffect(() => {
     if (drives.length === 0) {
-      if (selectedDriveId) setSelectedDriveId("");
+      if (selectedDriveId) {
+        updateDraft((prev) =>
+          prev.selectedDriveId ? { ...prev, selectedDriveId: "" } : prev,
+        );
+      }
       return;
     }
-    if (!userTouchedTargetRef.current && targetMode === "folder" && !folderPath) {
-      setTargetMode("sd_auto");
+    if (!targetTouched && targetMode === "folder" && !folderPath) {
+      updateDraft((prev) =>
+        !prev.targetTouched && prev.targetMode === "folder" && !prev.folderPath
+          ? { ...prev, targetMode: "sd_auto" }
+          : prev,
+      );
     }
     if (selectedDriveId && drives.some((d) => d.id === selectedDriveId)) {
       return;
@@ -297,8 +609,11 @@ export default function AcnhBuilderPanel({
       drives.find((d) => d.isLikelyWiiuSd) ??
       drives.find((d) => d.isRemovable) ??
       drives[0];
-    setSelectedDriveId(preferred ? preferred.id : "");
-  }, [drives, selectedDriveId, targetMode, folderPath]);
+    const nextId = preferred ? preferred.id : "";
+    if (nextId !== selectedDriveId) {
+      updateDraft((prev) => ({ ...prev, selectedDriveId: nextId }));
+    }
+  }, [drives, selectedDriveId, targetMode, folderPath, targetTouched, updateDraft]);
 
   const driveIdsKey = useMemo(
     () => drives.map((d) => `${d.id}\0${d.mountPath}`).join("\n"),
@@ -313,13 +628,17 @@ export default function AcnhBuilderPanel({
       if (mountedRef.current) {
         setCacheStatus(status);
         if (!status.canFastUpdateRuntime) {
-          setUseCachedFastUpdate(false);
+          updateDraft((prev) =>
+            prev.useCachedFastUpdate
+              ? { ...prev, useCachedFastUpdate: false }
+              : prev,
+          );
         }
       }
     } catch (err) {
       console.warn("acnh_cache_status failed:", err);
     }
-  }, [inTauri]);
+  }, [inTauri, updateDraft]);
 
   const discoverOtpFiles = useCallback(async () => {
     if (!inTauri) return;
@@ -330,34 +649,60 @@ export default function AcnhBuilderPanel({
       const prevCandidates = prevOtpCandidatesRef.current;
       prevOtpCandidatesRef.current = found;
       setOtpCandidates(found);
-      setOtpFilePath((prev) => {
-        if (!prev) return found[0] ?? "";
-        if (found.includes(prev)) return prev;
-        if (prevCandidates.includes(prev)) return "";
+      updateDraft((prev) => {
+        const current = prev.otpFilePath;
+        if (!current) {
+          return found[0] ? { ...prev, otpFilePath: found[0] } : prev;
+        }
+        if (found.includes(current)) return prev;
+        if (prevCandidates.includes(current)) {
+          return { ...prev, otpFilePath: "" };
+        }
         return prev;
       });
     } catch (err) {
       console.warn("acnh_discover_otp failed:", err);
     }
-  }, [inTauri]);
+  }, [inTauri, updateDraft]);
 
   useEffect(() => {
     void refreshCacheStatus();
   }, [refreshCacheStatus]);
 
+  // Refresh cache status whenever an active build finishes/cancels/fails
+  const prevBuildingRef = useRef<boolean>(isBuilding);
+  useEffect(() => {
+    if (prevBuildingRef.current && !isBuilding) {
+      void refreshCacheStatus();
+    }
+    prevBuildingRef.current = isBuilding;
+  }, [isBuilding, refreshCacheStatus]);
+
   useEffect(() => {
     void discoverOtpFiles();
   }, [discoverOtpFiles, driveIdsKey]);
 
-  // Listen to live acnh-build-progress events
+  // Listen to live acnh-build-progress events ONLY in standalone/internal mode
+  // (In modal mode, App.tsx owns the permanently mounted listener for background persistence!)
   useEffect(() => {
-    if (!inTauri) return;
+    if (!inTauri || isExternalBuild) return;
     let unlisten: UnlistenFn | null = null;
     let active = true;
 
     listen<AcnhBuildProgress>("acnh-build-progress", (event) => {
       if (!active || !mountedRef.current) return;
-      setBuildProgress(event.payload);
+      const payload = event.payload;
+      setInternalBuild((prev) => {
+        const nextActiveStage = !TERMINAL_STAGES.has(payload.stage)
+          ? payload.stage
+          : prev.lastActiveStage;
+        lastActiveStageRef.current = nextActiveStage;
+        return {
+          ...prev,
+          progress: payload,
+          lastActiveStage: nextActiveStage,
+        };
+      });
     })
       .then((fn) => {
         if (active) {
@@ -374,20 +719,31 @@ export default function AcnhBuilderPanel({
       active = false;
       if (unlisten) unlisten();
     };
-  }, [inTauri]);
+  }, [inTauri, isExternalBuild]);
 
-  // Tick local elapsed seconds smoothly while building
+  // Tick local elapsed seconds smoothly from lifted/internal startedAt timestamp
   useEffect(() => {
-    if (!isBuilding) return;
-    buildStartedAtRef.current = Date.now();
-    setLocalElapsedSec(0);
-    const id = window.setInterval(() => {
-      setLocalElapsedSec(
-        Math.floor((Date.now() - buildStartedAtRef.current) / 1000),
-      );
-    }, 1000);
+    if (!isBuilding || !startedAt) {
+      setLocalElapsedSec(0);
+      return;
+    }
+    const tick = () => {
+      setLocalElapsedSec(Math.max(0, Math.floor((Date.now() - startedAt) / 1000)));
+    };
+    tick();
+    const id = window.setInterval(tick, 1000);
     return () => window.clearInterval(id);
-  }, [isBuilding]);
+  }, [isBuilding, startedAt]);
+
+  // Auto-scroll error card into view when a build error appears
+  useEffect(() => {
+    if (buildError && !isBuilding && !buildResult && errorBoxRef.current) {
+      errorBoxRef.current.scrollIntoView({
+        behavior: "smooth",
+        block: "nearest",
+      });
+    }
+  }, [buildError, isBuilding, buildResult]);
 
   // Inspect selected Switch v1.0.0 source
   const inspectSwitchSource = useCallback(
@@ -396,16 +752,16 @@ export default function AcnhBuilderPanel({
       if (!cleanPath) return;
 
       const seq = ++inspectSeqRef.current;
-      setUseCachedFastUpdate(false);
-      setSourcePath(cleanPath);
-      setBuildResult(null);
-      setWrittenDriveMount(null);
-      setBuildError(null);
-      setWasCancelled(false);
-      setInspectError(null);
+      clearBuildFeedback();
+      updateDraft((prev) => ({
+        ...prev,
+        useCachedFastUpdate: false,
+        sourcePath: cleanPath,
+        inspectError: null,
+      }));
 
       if (!inTauri) {
-        setInspection(null);
+        updateDraft((prev) => ({ ...prev, inspection: null }));
         return;
       }
 
@@ -425,9 +781,10 @@ export default function AcnhBuilderPanel({
         );
         if (!mountedRef.current || seq !== inspectSeqRef.current) return;
 
+        let resolvedKeys = keysToUse;
         if (result.needsProdKeys) {
           if (result.detectedProdKeysPath) {
-            setProdKeysPath(result.detectedProdKeysPath);
+            resolvedKeys = result.detectedProdKeysPath;
           } else if (!keysToUse) {
             try {
               const discovered = await invoke<string | null>(
@@ -439,7 +796,7 @@ export default function AcnhBuilderPanel({
                 mountedRef.current &&
                 seq === inspectSeqRef.current
               ) {
-                setProdKeysPath(discovered);
+                resolvedKeys = discovered;
                 result = await invoke<SwitchSourceInspection>(
                   "acnh_inspect_source",
                   {
@@ -455,21 +812,29 @@ export default function AcnhBuilderPanel({
         }
 
         if (!mountedRef.current || seq !== inspectSeqRef.current) return;
-        setInspection(result);
+        updateDraft((prev) => ({
+          ...prev,
+          prodKeysPath: resolvedKeys ?? prev.prodKeysPath,
+          inspection: result,
+          inspectError: null,
+        }));
       } catch (err) {
         if (!mountedRef.current || seq !== inspectSeqRef.current) return;
-        setInspection(null);
-        setInspectError(String(err));
+        updateDraft((prev) => ({
+          ...prev,
+          inspection: null,
+          inspectError: String(err),
+        }));
       } finally {
         if (mountedRef.current && seq === inspectSeqRef.current) {
           setInspecting(false);
         }
       }
     },
-    [inTauri],
+    [inTauri, clearBuildFeedback, updateDraft],
   );
 
-  // Native Tauri drag-and-drop listener (guarded when !inTauri)
+  // Native Tauri drag-and-drop listener (blocked while building, inspecting, or on completion screen)
   useEffect(() => {
     if (!inTauri) return;
     let unlisten: UnlistenFn | null = null;
@@ -478,16 +843,18 @@ export default function AcnhBuilderPanel({
     getCurrentWebview()
       .onDragDropEvent((event) => {
         if (!active || !mountedRef.current) return;
+        if (dropBlockedRef.current) {
+          setIsDragOver(false);
+          return;
+        }
         const payload = event.payload;
         if (payload.type === "enter" || payload.type === "over") {
-          if (!isBuildingRef.current) {
-            setIsDragOver(true);
-          }
+          setIsDragOver(true);
         } else if (payload.type === "leave") {
           setIsDragOver(false);
         } else if (payload.type === "drop") {
           setIsDragOver(false);
-          if (isBuildingRef.current || payload.paths.length === 0) return;
+          if (payload.paths.length === 0) return;
 
           let droppedProdKeys: string | null = null;
           let droppedOtp: string | null = null;
@@ -508,14 +875,19 @@ export default function AcnhBuilderPanel({
             }
           }
 
-          if (droppedProdKeys) {
-            prodKeysPathRef.current = droppedProdKeys;
-            setProdKeysPath(droppedProdKeys);
-          }
-          if (droppedOtp) {
-            setOtpMode("file");
-            setOtpFilePath(droppedOtp);
-            setEditingOtp(false);
+          if (droppedProdKeys || droppedOtp) {
+            if (droppedProdKeys) {
+              prodKeysPathRef.current = droppedProdKeys;
+            }
+            updateDraft((prev) => ({
+              ...prev,
+              prodKeysPath: droppedProdKeys ?? prev.prodKeysPath,
+              otpMode: droppedOtp ? "file" : prev.otpMode,
+              otpFilePath: droppedOtp ?? prev.otpFilePath,
+            }));
+            if (droppedOtp) {
+              setEditingOtp(false);
+            }
           }
 
           if (droppedSource) {
@@ -531,7 +903,7 @@ export default function AcnhBuilderPanel({
               const labels: string[] = [];
               if (droppedProdKeys) labels.push(pathBasename(droppedProdKeys));
               if (droppedOtp) labels.push(pathBasename(droppedOtp));
-              onShowToast(`${t.acnhOtpReady}: ${labels.join(", ")}`, "success");
+              onShowToast(t.acnhToastKeysLoaded(labels.join(", ")), "success");
             }
           }
         }
@@ -551,17 +923,13 @@ export default function AcnhBuilderPanel({
       active = false;
       if (unlisten) unlisten();
     };
-  }, [inTauri, inspectSwitchSource, onShowToast, t.acnhOtpReady]);
+  }, [inTauri, inspectSwitchSource, onShowToast, t, updateDraft]);
 
-  // Escape key closes modal when idle
+  // Modal close / minimize handler — NEVER traps the user during an active background build!
   const handleRequestClose = useCallback(() => {
     if (mode !== "modal" || !onClose) return;
-    if (isBuildingRef.current) {
-      onShowToast(t.acnhCloseWarningActive, "warning");
-      return;
-    }
     onClose();
-  }, [mode, onClose, onShowToast, t.acnhCloseWarningActive]);
+  }, [mode, onClose]);
 
   useEffect(() => {
     if (mode !== "modal") return;
@@ -641,7 +1009,7 @@ export default function AcnhBuilderPanel({
         filters: [{ name: "Switch Keys", extensions: ["keys", "txt"] }],
       });
       if (typeof picked === "string" && picked.trim()) {
-        setProdKeysPath(picked);
+        updateDraft((prev) => ({ ...prev, prodKeysPath: picked }));
         if (sourcePathRef.current) {
           void inspectSwitchSource(sourcePathRef.current, picked);
         }
@@ -649,7 +1017,7 @@ export default function AcnhBuilderPanel({
     } catch (err) {
       onShowToast(t.acnhToastPickFailed(String(err)), "error");
     }
-  }, [inTauri, inspectSwitchSource, onShowToast, t]);
+  }, [inTauri, inspectSwitchSource, onShowToast, t, updateDraft]);
 
   const handlePickOutputFolder = useCallback(async () => {
     if (!inTauri) {
@@ -663,13 +1031,16 @@ export default function AcnhBuilderPanel({
         title: t.folderTitle,
       });
       if (typeof picked === "string" && picked.trim()) {
-        userTouchedTargetRef.current = true;
-        setFolderPath(picked);
+        updateDraft((prev) => ({
+          ...prev,
+          targetTouched: true,
+          folderPath: picked,
+        }));
       }
     } catch (err) {
       onShowToast(t.toastFolderPickerFailed(String(err)), "error");
     }
-  }, [inTauri, onShowToast, t]);
+  }, [inTauri, onShowToast, t, updateDraft]);
 
   const handlePickOtpFile = useCallback(async () => {
     if (!inTauri) {
@@ -684,22 +1055,25 @@ export default function AcnhBuilderPanel({
         filters: [{ name: "Wii U OTP", extensions: ["bin"] }],
       });
       if (typeof picked === "string" && picked.trim()) {
-        setOtpMode("file");
-        setOtpFilePath(picked);
+        updateDraft((prev) => ({
+          ...prev,
+          otpMode: "file",
+          otpFilePath: picked,
+        }));
         setEditingOtp(false);
       }
     } catch (err) {
       onShowToast(t.acnhToastPickFailed(String(err)), "error");
     }
-  }, [inTauri, onShowToast, t]);
+  }, [inTauri, onShowToast, t, updateDraft]);
 
   const handleClearCache = useCallback(async () => {
-    if (!inTauri || isBuilding || clearingCache) return;
+    if (!inTauri || isBuilding || otherBuildBusy || clearingCache) return;
     setClearingCache(true);
     try {
       await invoke<void>("acnh_clear_cache", { keepKit: true });
       if (mountedRef.current) {
-        setUseCachedFastUpdate(false);
+        updateDraft((prev) => ({ ...prev, useCachedFastUpdate: false }));
         onShowToast(t.acnhClearCacheDone, "success");
         await refreshCacheStatus();
       }
@@ -712,7 +1086,16 @@ export default function AcnhBuilderPanel({
         setClearingCache(false);
       }
     }
-  }, [inTauri, isBuilding, clearingCache, onShowToast, refreshCacheStatus, t]);
+  }, [
+    inTauri,
+    isBuilding,
+    otherBuildBusy,
+    clearingCache,
+    onShowToast,
+    refreshCacheStatus,
+    t,
+    updateDraft,
+  ]);
 
   // Derived target & key validity
   const selectedDrive = useMemo(
@@ -787,30 +1170,37 @@ export default function AcnhBuilderPanel({
 
   const handleSelectTargetMode = useCallback(
     (nextMode: TargetMode) => {
-      userTouchedTargetRef.current = true;
-      if (nextMode === targetMode) return;
-      setTargetMode(nextMode);
-      setBuildResult(null);
-      setWrittenDriveMount(null);
-      setBuildError(null);
-      setWasCancelled(false);
+      if (nextMode === targetMode) {
+        updateDraft((prev) =>
+          prev.targetTouched ? prev : { ...prev, targetTouched: true },
+        );
+        return;
+      }
+      updateDraft((prev) => ({
+        ...prev,
+        targetTouched: true,
+        targetMode: nextMode,
+      }));
+      clearBuildFeedback();
       if (nextMode === "sd_auto" && inTauri && !isBuilding) {
         void onRefreshDrives(true);
       }
     },
-    [targetMode, inTauri, isBuilding, onRefreshDrives],
+    [targetMode, inTauri, isBuilding, onRefreshDrives, updateDraft, clearBuildFeedback],
   );
 
   const handleResetSource = useCallback(() => {
     inspectSeqRef.current += 1;
     setInspecting(false);
-    setUseCachedFastUpdate(false);
-    setSourcePath("");
-    setInspection(null);
-    setInspectError(null);
-    setBuildError(null);
-    setWasCancelled(false);
-  }, []);
+    clearBuildFeedback();
+    updateDraft((prev) => ({
+      ...prev,
+      useCachedFastUpdate: false,
+      sourcePath: "",
+      inspection: null,
+      inspectError: null,
+    }));
+  }, [clearBuildFeedback, updateDraft]);
 
   const destinationPreview = useMemo(() => {
     if (!hasTarget) return "";
@@ -824,23 +1214,31 @@ export default function AcnhBuilderPanel({
   }, [hasTarget, targetMode, resolvedTargetPath, wupFolderName]);
 
   // Progressive 3-step readiness
+  const hasValidCopySource =
+    Boolean(sourcePath.trim()) &&
+    !inspecting &&
+    Boolean(inspection?.isValidV100 || inspection?.verificationDeferred);
+
   const step1Complete =
     (useCachedFastUpdate && Boolean(cacheStatus?.canFastUpdateRuntime)) ||
-    (Boolean(sourcePath.trim()) &&
-      !inspecting &&
-      Boolean(inspection?.isValidV100 || inspection?.verificationDeferred));
+    hasValidCopySource;
 
   const step2Unlocked = step1Complete;
   const step2Complete =
     step2Unlocked && hasTarget && hasValidWiiuKey && !activeSpaceInsufficient;
   const step3Unlocked = step1Complete && step2Complete;
 
-  const canStartBuild = inTauri && !isBuilding && step3Unlocked;
+  const canStartBuild =
+    inTauri && !isBuilding && !otherBuildBusy && step3Unlocked;
 
   const startBuild = useCallback(
     async (runtimeOnlyUpdate: boolean) => {
       if (!inTauri) {
         onShowToast(t.acnhDesktopOnlyNotice, "info");
+        return;
+      }
+      if (otherBuildBusy) {
+        onShowToast(t.activityOtherBuildBusy, "warning");
         return;
       }
       if (!hasTarget) {
@@ -866,7 +1264,7 @@ export default function AcnhBuilderPanel({
         return;
       }
       if (needsWiiuKey && !effectiveOtpOrKey) {
-        onShowToast(t.acnhOtpTitle, "warning");
+        onShowToast(t.acnhOtpHint, "warning");
         return;
       }
       if (
@@ -880,24 +1278,6 @@ export default function AcnhBuilderPanel({
 
       const writtenMount =
         targetMode === "sd_auto" ? resolvedTargetPath.trim() : null;
-
-      cancelRequestedRef.current = false;
-      setIsBuilding(true);
-      setCancelling(false);
-      setBuildResult(null);
-      setWrittenDriveMount(null);
-      setBuildError(null);
-      setWasCancelled(false);
-      setBuildProgress({
-        stage: "inspecting",
-        percent: 0,
-        stageCurrent: 0,
-        stageTotal: 0,
-        speedBytesPerSec: 0,
-        detail: "",
-        elapsedSeconds: 0,
-        destinationPath: destinationPreview || resolvedTargetPath,
-      });
 
       const effectiveProdKeys = prodKeysPath.trim()
         ? prodKeysPath.trim()
@@ -917,24 +1297,65 @@ export default function AcnhBuilderPanel({
         kitManifestFile: effectiveConfig?.kitManifestFileName ?? null,
       };
 
+      if (isExternalBuild && onStartBuildExternal) {
+        void onStartBuildExternal(request, {
+          writtenDriveMount: writtenMount,
+          destinationPreview: destinationPreview || resolvedTargetPath,
+          targetMode,
+          runtimeOnly: runtimeOnlyUpdate,
+        });
+        return;
+      }
+
+      cancelRequestedRef.current = false;
+      lastActiveStageRef.current = "inspecting";
+      const now = Date.now();
+      setInternalBuild({
+        building: true,
+        cancelling: false,
+        progress: {
+          stage: "inspecting",
+          percent: 0,
+          stageCurrent: 0,
+          stageTotal: 0,
+          speedBytesPerSec: 0,
+          detail: "",
+          elapsedSeconds: 0,
+          destinationPath: destinationPreview || resolvedTargetPath,
+        },
+        lastActiveStage: "inspecting",
+        result: null,
+        writtenDriveMount: null,
+        error: null,
+        errorStage: null,
+        wasCancelled: false,
+        startedAt: now,
+        activeTargetMode: targetMode,
+        activeTargetPath: destinationPreview || resolvedTargetPath,
+        activeRuntimeOnly: runtimeOnlyUpdate,
+      });
+
       try {
         const result = await invoke<AcnhBuildResult>("acnh_start_build", {
           request,
         });
         if (!mountedRef.current) return;
-        setBuildResult(result);
-        setWrittenDriveMount(writtenMount);
-        setBuildProgress((prev) =>
-          prev
+        setInternalBuild((prev) => ({
+          ...prev,
+          building: false,
+          cancelling: false,
+          result,
+          writtenDriveMount: writtenMount,
+          progress: prev.progress
             ? {
-                ...prev,
+                ...prev.progress,
                 stage: "done",
                 percent: 100,
                 elapsedSeconds: result.elapsedSeconds,
                 destinationPath: result.destinationPath,
               }
             : null,
-        );
+        }));
         onShowToast(t.acnhToastBuildDone, "success");
         void refreshCacheStatus();
         if (targetMode === "sd_auto") {
@@ -949,23 +1370,32 @@ export default function AcnhBuilderPanel({
           msgLower.includes("(cancelled)") ||
           msgLower.includes("operation cancelled");
         if (cancelled) {
-          setWasCancelled(true);
+          setInternalBuild((prev) => ({
+            ...prev,
+            building: false,
+            cancelling: false,
+            wasCancelled: true,
+          }));
           onShowToast(t.acnhToastBuildCancelled, "warning");
         } else {
-          setBuildError(msg);
+          const failedStage = lastActiveStageRef.current;
+          setInternalBuild((prev) => ({
+            ...prev,
+            building: false,
+            cancelling: false,
+            error: msg,
+            errorStage: failedStage,
+          }));
           onShowToast(t.acnhToastBuildFailed, "error");
         }
         void refreshCacheStatus();
       } finally {
         cancelRequestedRef.current = false;
-        if (mountedRef.current) {
-          setIsBuilding(false);
-          setCancelling(false);
-        }
       }
     },
     [
       inTauri,
+      otherBuildBusy,
       hasTarget,
       sdSpaceInsufficient,
       sdFastUpdateSpaceInsufficient,
@@ -981,6 +1411,8 @@ export default function AcnhBuilderPanel({
       targetMode,
       wupFolderName,
       effectiveConfig?.kitManifestFileName,
+      isExternalBuild,
+      onStartBuildExternal,
       onShowToast,
       refreshCacheStatus,
       onRefreshDrives,
@@ -990,14 +1422,71 @@ export default function AcnhBuilderPanel({
 
   const handleCancelBuild = useCallback(async () => {
     if (!inTauri || !isBuilding || cancelling) return;
+    if (isExternalBuild && onCancelBuildExternal) {
+      await onCancelBuildExternal();
+      return;
+    }
     cancelRequestedRef.current = true;
-    setCancelling(true);
+    setInternalBuild((prev) => ({ ...prev, cancelling: true }));
     try {
       await invoke<void>("acnh_cancel_build");
     } catch (err) {
       console.error("acnh_cancel_build failed:", err);
+      cancelRequestedRef.current = false;
+      if (mountedRef.current) {
+        setInternalBuild((prev) => ({ ...prev, cancelling: false }));
+      }
     }
-  }, [inTauri, isBuilding, cancelling]);
+  }, [inTauri, isBuilding, cancelling, isExternalBuild, onCancelBuildExternal]);
+
+  const handleClearCacheAndRetry = useCallback(async () => {
+    if (!inTauri || isBuilding || otherBuildBusy || clearingCache) return;
+    setClearingCache(true);
+    try {
+      await invoke<void>("acnh_clear_cache", { keepKit: false });
+      if (!mountedRef.current) return;
+      updateDraft((prev) => ({ ...prev, useCachedFastUpdate: false }));
+      await refreshCacheStatus();
+      if (!mountedRef.current) return;
+
+      const canFullRetry =
+        hasValidCopySource &&
+        hasTarget &&
+        hasValidWiiuKey &&
+        !sdSpaceInsufficient &&
+        !otherBuildBusy;
+
+      clearBuildFeedback();
+      if (canFullRetry) {
+        void startBuild(false);
+      } else {
+        onShowToast(t.acnhClearCacheDone, "success");
+      }
+    } catch (err) {
+      if (mountedRef.current) {
+        onShowToast(t.acnhClearCacheFailed(String(err)), "error");
+      }
+    } finally {
+      if (mountedRef.current) {
+        setClearingCache(false);
+      }
+    }
+  }, [
+    inTauri,
+    isBuilding,
+    otherBuildBusy,
+    clearingCache,
+    updateDraft,
+    refreshCacheStatus,
+    hasValidCopySource,
+    hasTarget,
+    hasValidWiiuKey,
+    sdSpaceInsufficient,
+    clearBuildFeedback,
+    startBuild,
+    onShowToast,
+    t,
+  ]);
 
   const displayPercent = buildProgress
     ? Math.max(0, Math.min(100, Math.round(buildProgress.percent)))
@@ -1007,6 +1496,62 @@ export default function AcnhBuilderPanel({
     Math.floor(buildProgress?.elapsedSeconds ?? 0),
   );
 
+  const stageMetric = buildProgress ? formatStageMetric(buildProgress, t) : null;
+  const stageStepInfo = buildProgress
+    ? getStageStepInfo(buildProgress.stage, activeTargetMode, activeRuntimeOnly)
+    : null;
+  const activeDestPath =
+    buildProgress?.destinationPath ||
+    activeBuildState.activeTargetPath ||
+    destinationPreview;
+
+  // Error classification & sanitized technical details
+  const errorInfo = useMemo(() => {
+    if (!buildError) return null;
+    const sanitized = sanitizeUserPaths(buildError);
+    const classified = classifyAcnhBuildError(buildError, t);
+    const rawFailedStage =
+      buildErrorStage ??
+      (buildProgress?.stage && !TERMINAL_STAGES.has(buildProgress.stage)
+        ? buildProgress.stage
+        : null);
+    const failedStageLabel = rawFailedStage
+      ? acnhStageLabel(rawFailedStage, activeTargetMode, t)
+      : null;
+    return {
+      ...classified,
+      sanitized,
+      rawFailedStage,
+      failedStageLabel,
+    };
+  }, [buildError, buildErrorStage, buildProgress?.stage, activeTargetMode, t]);
+
+  const handleCopyErrorLog = useCallback(async () => {
+    if (!errorInfo) return;
+    const lines: string[] = [];
+    if (errorInfo.failedStageLabel) {
+      lines.push(
+        `Stage: ${errorInfo.failedStageLabel}${
+          errorInfo.rawFailedStage ? ` (${errorInfo.rawFailedStage})` : ""
+        }`,
+      );
+    }
+    lines.push(errorInfo.sanitized);
+    const ok = await copyTextToClipboard(lines.join("\n\n"));
+    if (ok) {
+      setLogCopied(true);
+      onShowToast(t.acnhErrorLogCopied, "success");
+      if (copiedTimerRef.current !== null) {
+        window.clearTimeout(copiedTimerRef.current);
+      }
+      copiedTimerRef.current = window.setTimeout(() => {
+        setLogCopied(false);
+      }, 2200);
+    }
+  }, [errorInfo, onShowToast, t.acnhErrorLogCopied]);
+
+  const effectiveProdKeysDisplay =
+    prodKeysPath.trim() || inspection?.detectedProdKeysPath || "";
   const showProdKeysSection = Boolean(
     !useCachedFastUpdate && inspection?.needsProdKeys && !step1Complete,
   );
@@ -1029,17 +1574,27 @@ export default function AcnhBuilderPanel({
       ? pathBasename(otpFilePath)
       : t.acnhOtpReady;
 
+  const modalCoverUrl = coverUrl || "./covers/acnh-cover.webp";
+  const isModalCoverBroken = coverBroken ?? localModalCoverBroken;
+
   const panelBody = (
     <div className={`acnh-builder-body is-${mode}`}>
       {/* Slim Standalone Game Strip */}
       {mode === "standalone" && (
         <section className="acnh-hero-card is-compact">
           <div className="acnh-hero-cover is-compact">
-            <img
-              src="./covers/acnh-cover.webp"
-              alt="Animal Crossing: New Horizons"
-              className="game-cover-img"
-            />
+            {!standaloneCoverBroken ? (
+              <img
+                src="./covers/acnh-cover.webp"
+                alt="Animal Crossing: New Horizons"
+                className="game-cover-img"
+                onError={() => setStandaloneCoverBroken(true)}
+              />
+            ) : (
+              <div className="game-cover-fallback">
+                <Gamepad2 size={24} />
+              </div>
+            )}
           </div>
           <div className="acnh-hero-meta">
             <h1 className="acnh-hero-title">Animal Crossing: New Horizons</h1>
@@ -1053,6 +1608,14 @@ export default function AcnhBuilderPanel({
         <div className="inline-alert is-warn">
           <AlertTriangle size={15} />
           <span>{t.acnhDesktopOnlyNotice}</span>
+        </div>
+      )}
+
+      {/* Another build is currently active in the launcher */}
+      {otherBuildBusy && !isBuilding && (
+        <div className="inline-alert is-warn">
+          <AlertTriangle size={15} />
+          <span>{t.activityOtherBuildBusy}</span>
         </div>
       )}
 
@@ -1076,9 +1639,11 @@ export default function AcnhBuilderPanel({
                 useCachedFastUpdate ? "secondary-btn nowrap" : "acnh-fast-btn"
               }
               onClick={() => {
-                setBuildError(null);
-                setWasCancelled(false);
-                setUseCachedFastUpdate((v) => !v);
+                clearBuildFeedback();
+                updateDraft((prev) => ({
+                  ...prev,
+                  useCachedFastUpdate: !prev.useCachedFastUpdate,
+                }));
               }}
             >
               {useCachedFastUpdate ? (
@@ -1099,8 +1664,13 @@ export default function AcnhBuilderPanel({
           <div className="acnh-focus-icon is-active" aria-hidden="true">
             <Loader2 size={26} className="spin" />
           </div>
+          {stageStepInfo && (
+            <div className="acnh-focus-step-counter">
+              {t.acnhStageCounter(stageStepInfo.current, stageStepInfo.total)}
+            </div>
+          )}
           <div className="acnh-focus-stage">
-            {stageLabel(buildProgress.stage, targetMode, t)}
+            {acnhStageLabel(buildProgress.stage, activeTargetMode, t)}
           </div>
           <div className="acnh-focus-pct mono">{displayPercent}%</div>
 
@@ -1112,12 +1682,12 @@ export default function AcnhBuilderPanel({
           </div>
 
           <div className="transfer-stats acnh-focus-stats">
-            <div className="stat-chip">
-              <Gauge size={12} />
-              <span className="mono">
-                {formatStageMetric(buildProgress, displayPercent, t)}
-              </span>
-            </div>
+            {stageMetric && (
+              <div className="stat-chip">
+                <Gauge size={12} />
+                <span className="mono">{stageMetric}</span>
+              </div>
+            )}
             <div className="stat-chip">
               <Clock size={12} />
               <span className="mono">
@@ -1129,13 +1699,38 @@ export default function AcnhBuilderPanel({
           {buildProgress.detail && (
             <div
               className="acnh-progress-detail mono truncate"
-              title={buildProgress.detail}
+              title={sanitizeUserPaths(buildProgress.detail)}
             >
-              {buildProgress.detail}
+              {sanitizeUserPaths(buildProgress.detail)}
             </div>
           )}
 
+          {activeDestPath && (
+            <div
+              className="acnh-focus-dest mono"
+              title={sanitizeUserPaths(activeDestPath)}
+            >
+              <HardDrive size={12} aria-hidden="true" />
+              <span className="truncate">
+                {sanitizeUserPaths(activeDestPath)}
+              </span>
+            </div>
+          )}
+
+          <p className="acnh-focus-hint">
+            {activeRuntimeOnly ? t.acnhFastRunningNote : t.acnhBuildRunningNote}
+          </p>
+
           <div className="acnh-focus-actions">
+            {mode === "modal" && onClose && (
+              <button
+                type="button"
+                className="secondary-btn acnh-focus-btn"
+                onClick={handleRequestClose}
+              >
+                <span>{t.modalMinimizeToBg}</span>
+              </button>
+            )}
             <button
               type="button"
               className="primary-action-btn is-danger acnh-focus-btn"
@@ -1206,10 +1801,7 @@ export default function AcnhBuilderPanel({
             <button
               type="button"
               className="secondary-btn"
-              onClick={() => {
-                setBuildResult(null);
-                setWrittenDriveMount(null);
-              }}
+              onClick={clearBuildFeedback}
             >
               <span>{t.acnhBuildAgainBtn}</span>
             </button>
@@ -1273,6 +1865,14 @@ export default function AcnhBuilderPanel({
                           )}
                         </span>
                       )}
+                      {effectiveProdKeysDisplay && (
+                        <span
+                          className="acnh-keys-used mono"
+                          title={sanitizeUserPaths(effectiveProdKeysDisplay)}
+                        >
+                          prod.keys ✓
+                        </span>
+                      )}
                     </>
                   )}
                 </div>
@@ -1334,7 +1934,9 @@ export default function AcnhBuilderPanel({
                 {sourcePath && inspectError && (
                   <div className="inline-alert is-error acnh-step-alert">
                     <AlertTriangle size={14} />
-                    <span>{t.acnhInspectError(inspectError)}</span>
+                    <span>
+                      {t.acnhInspectError(sanitizeUserPaths(inspectError))}
+                    </span>
                   </div>
                 )}
 
@@ -1353,7 +1955,7 @@ export default function AcnhBuilderPanel({
                     </span>
                     {inspection.message && (
                       <p className="acnh-inspect-msg is-warn">
-                        {inspection.message}
+                        {sanitizeUserPaths(inspection.message)}
                       </p>
                     )}
                   </div>
@@ -1424,6 +2026,7 @@ export default function AcnhBuilderPanel({
                   onClick={() => void onRefreshDrives(false)}
                   disabled={!inTauri || loadingDrives}
                   title={t.refreshDrivesHint}
+                  aria-label={t.refreshDrivesHint}
                 >
                   <RefreshCw
                     size={12}
@@ -1501,8 +2104,11 @@ export default function AcnhBuilderPanel({
                               type="button"
                               className={`drive-card ${isSelected ? "is-selected" : ""}`}
                               onClick={() => {
-                                userTouchedTargetRef.current = true;
-                                setSelectedDriveId(drive.id);
+                                updateDraft((prev) => ({
+                                  ...prev,
+                                  targetTouched: true,
+                                  selectedDriveId: drive.id,
+                                }));
                               }}
                             >
                               <div className="drive-row-top">
@@ -1564,7 +2170,7 @@ export default function AcnhBuilderPanel({
                   </div>
                 )}
 
-                {/* Unpacked folder checkbox — automatically hides Wii U key */}
+                {/* Unpacked package checkbox — switches destination to Folder & hides Wii U key */}
                 <label className="decrypt-option acnh-unpacked-option">
                   <input
                     type="checkbox"
@@ -1634,6 +2240,8 @@ export default function AcnhBuilderPanel({
                           type="button"
                           className="ghost-mini-btn"
                           onClick={() => setEditingOtp(false)}
+                          aria-label={t.phaseDone}
+                          title={t.phaseDone}
                         >
                           <Check size={12} />
                         </button>
@@ -1648,7 +2256,9 @@ export default function AcnhBuilderPanel({
                         role="tab"
                         aria-selected={otpMode === "file"}
                         className={`seg-tab ${otpMode === "file" ? "is-active" : ""}`}
-                        onClick={() => setOtpMode("file")}
+                        onClick={() =>
+                          updateDraft((prev) => ({ ...prev, otpMode: "file" }))
+                        }
                       >
                         {t.acnhOtpModeFile}
                       </button>
@@ -1657,7 +2267,10 @@ export default function AcnhBuilderPanel({
                         role="tab"
                         aria-selected={otpMode === "hex"}
                         className={`seg-tab ${otpMode === "hex" ? "is-active" : ""}`}
-                        onClick={() => setOtpMode("hex")}
+                        onClick={() => {
+                          setEditingOtp(true);
+                          updateDraft((prev) => ({ ...prev, otpMode: "hex" }));
+                        }}
                       >
                         {t.acnhOtpModeHex}
                       </button>
@@ -1686,7 +2299,11 @@ export default function AcnhBuilderPanel({
                                     active ? "is-active" : ""
                                   }`}
                                   onClick={() => {
-                                    setOtpFilePath(cand);
+                                    updateDraft((prev) => ({
+                                      ...prev,
+                                      otpMode: "file",
+                                      otpFilePath: cand,
+                                    }));
                                     setEditingOtp(false);
                                   }}
                                   title={cand}
@@ -1711,7 +2328,20 @@ export default function AcnhBuilderPanel({
                               : ""
                           }`}
                           value={commonKeyHex}
-                          onChange={(e) => setCommonKeyHex(e.target.value)}
+                          onFocus={() => setEditingOtp(true)}
+                          onChange={(e) => {
+                            setEditingOtp(true);
+                            const value = e.target.value;
+                            updateDraft((prev) => ({
+                              ...prev,
+                              commonKeyHex: value,
+                            }));
+                          }}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter" && isCommonKeyValid) {
+                              setEditingOtp(false);
+                            }
+                          }}
                           placeholder={t.acnhOtpHexPlaceholder}
                           autoComplete="off"
                           autoCorrect="off"
@@ -1841,7 +2471,7 @@ export default function AcnhBuilderPanel({
         </div>
       )}
 
-      {/* Cancelled / Error Alerts below steps */}
+      {/* Cancelled / Overhauled Error Alerts below steps */}
       {!isBuilding && !buildResult && wasCancelled && (
         <div className="inline-alert is-warn">
           <AlertTriangle size={15} />
@@ -1849,21 +2479,79 @@ export default function AcnhBuilderPanel({
         </div>
       )}
 
-      {!isBuilding && !buildResult && buildError && (
-        <div className="acnh-error-box" role="alert">
+      {!isBuilding && !buildResult && errorInfo && (
+        <div className="acnh-error-box" role="alert" ref={errorBoxRef}>
           <div className="acnh-error-head">
             <AlertTriangle size={15} />
-            <span style={{ flex: 1 }}>{t.acnhBuildErrorTitle}</span>
+            <span className="acnh-error-title">{t.acnhBuildErrorTitle}</span>
+            {errorInfo.failedStageLabel && (
+              <span className="acnh-error-stage">
+                {t.acnhErrorStageLabel(errorInfo.failedStageLabel)}
+              </span>
+            )}
             <button
               type="button"
-              className="icon-mini-btn"
-              onClick={() => setBuildError(null)}
+              className="icon-mini-btn acnh-error-dismiss"
+              onClick={clearBuildFeedback}
               aria-label={t.closeNotificationAria}
             >
               <X size={13} />
             </button>
           </div>
-          <div className="acnh-error-detail mono">{buildError}</div>
+
+          <p className="acnh-error-summary">{errorInfo.explanation}</p>
+
+          <div className="acnh-error-actions">
+            <button
+              type="button"
+              className="secondary-btn"
+              onClick={() => void startBuild(useCachedFastUpdate)}
+              disabled={!canStartBuild || clearingCache}
+            >
+              <RotateCcw size={13} />
+              <span>{t.acnhErrorRetryBtn}</span>
+            </button>
+            <button
+              type="button"
+              className="secondary-btn"
+              onClick={() => void handleClearCacheAndRetry()}
+              disabled={!inTauri || clearingCache || otherBuildBusy}
+            >
+              {clearingCache ? (
+                <Loader2 size={13} className="spin" />
+              ) : (
+                <Trash2 size={13} />
+              )}
+              <span>{t.acnhErrorClearAndRetryBtn}</span>
+            </button>
+            <button
+              type="button"
+              className="secondary-btn"
+              onClick={() => void handleCopyErrorLog()}
+            >
+              {logCopied ? <Check size={13} /> : <Copy size={13} />}
+              <span>
+                {logCopied ? t.acnhErrorLogCopied : t.acnhErrorCopyLogBtn}
+              </span>
+            </button>
+            {inTauri && cacheStatus?.workspaceDir && (
+              <button
+                type="button"
+                className="secondary-btn"
+                onClick={() => void onOpenFolder(cacheStatus.workspaceDir)}
+              >
+                <FolderOpen size={13} />
+                <span>{t.acnhErrorOpenLogsBtn}</span>
+              </button>
+            )}
+          </div>
+
+          <details className="acnh-error-details">
+            <summary className="acnh-error-details-toggle">
+              {t.acnhErrorTechnicalDetails}
+            </summary>
+            <pre className="acnh-error-detail mono">{errorInfo.sanitized}</pre>
+          </details>
         </div>
       )}
 
@@ -1879,7 +2567,7 @@ export default function AcnhBuilderPanel({
             type="button"
             className="ghost-mini-btn"
             onClick={() => void handleClearCache()}
-            disabled={clearingCache}
+            disabled={clearingCache || otherBuildBusy}
           >
             {clearingCache ? (
               <Loader2 size={12} className="spin" />
@@ -1911,9 +2599,20 @@ export default function AcnhBuilderPanel({
       >
         <div className="acnh-modal-header">
           <div className="acnh-modal-title-group">
-            <span className="acnh-modal-icon" aria-hidden="true">
-              <Sparkles size={18} />
-            </span>
+            <div className="byoa-modal-thumb">
+              {!isModalCoverBroken ? (
+                <img
+                  src={modalCoverUrl}
+                  alt={game?.title ?? t.acnhModalTitle}
+                  onError={() => {
+                    if (onCoverError) onCoverError();
+                    else setLocalModalCoverBroken(true);
+                  }}
+                />
+              ) : (
+                <Gamepad2 size={20} />
+              )}
+            </div>
             <div className="acnh-modal-heading-text">
               <h2 id="acnh-builder-modal-title" className="modal-title">
                 {t.acnhModalTitle}
@@ -1927,7 +2626,9 @@ export default function AcnhBuilderPanel({
             className="icon-mini-btn"
             onClick={handleRequestClose}
             aria-label={t.acnhCloseBuilderAria}
-            title={t.acnhCloseBuilderAria}
+            title={
+              isBuilding ? t.modalCloseKeepRunningHint : t.acnhCloseBuilderAria
+            }
           >
             <X size={16} />
           </button>

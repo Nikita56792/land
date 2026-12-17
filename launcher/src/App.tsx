@@ -1,6 +1,12 @@
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { SupportLinks } from "../../shared/SupportLinks";
-import AcnhBuilderPanel from "./AcnhBuilderPanel";
+import AcnhBuilderPanel, {
+  acnhStageLabel,
+  createEmptyAcnhDraft,
+  createInitialAcnhBuildState,
+  sanitizeUserPaths,
+  type AcnhExternalBuildMeta,
+} from "./AcnhBuilderPanel";
 import ByoaModal, { byoaPhaseLabel } from "./ByoaModal";
 import { catalogRefreshMs, fetchLatestCatalog, initialCatalog } from "./catalog";
 import React, {
@@ -42,6 +48,11 @@ import {
 } from "./i18n";
 import {
   isTauriRuntime,
+  type AcnhBuildProgress,
+  type AcnhBuildRequest,
+  type AcnhBuildResult,
+  type AcnhBuildState,
+  type AcnhSessionDraft,
   type ActiveByoaBuild,
   type ByoaBuildProgress,
   type ByoaBuildRequest,
@@ -68,6 +79,7 @@ interface CompletionModalState {
   title: string;
   path: string;
   canEject: boolean;
+  ejectDriveMount?: string | null;
 }
 
 const bundledCovers = new Set(["minecraft", "buckshot", "slime", "acnh"]);
@@ -202,7 +214,22 @@ export default function App() {
   const [modalCompletedByGame, setModalCompletedByGame] = useState<
     Record<string, ByoaHistoryItem | null>
   >({});
-  const [acnhBuildBusy, setAcnhBuildBusy] = useState<boolean>(false);
+
+  // Persistent ACNH state lifted into App.tsx so minimizing the modal keeps draft & background build live!
+  const [acnhDraft, setAcnhDraft] = useState<AcnhSessionDraft>(() =>
+    createEmptyAcnhDraft("sd_auto", "", ""),
+  );
+  const [acnhBuild, setAcnhBuild] = useState<AcnhBuildState>(() =>
+    createInitialAcnhBuildState(),
+  );
+  const acnhCancelRequestedRef = useRef<boolean>(false);
+  const acnhLastActiveStageRef = useRef<string | null>(null);
+  const tRef = useRef(t);
+  useEffect(() => {
+    tRef.current = t;
+  }, [t]);
+
+  const acnhBuildBusy = acnhBuild.building;
 
   const [completionModal, setCompletionModal] =
     useState<CompletionModalState | null>(null);
@@ -305,6 +332,96 @@ export default function App() {
       if (unlisten) unlisten();
     };
   }, [inTauri]);
+
+  // Permanently mounted global ACNH progress listener so background builds stay live when modal is minimized!
+  useEffect(() => {
+    if (!inTauri) return;
+    let unlisten: UnlistenFn | null = null;
+    let active = true;
+
+    listen<AcnhBuildProgress>("acnh-build-progress", (event) => {
+      if (!active) return;
+      const payload = event.payload;
+      const isTerminal =
+        payload.stage === "done" ||
+        payload.stage === "cancelled" ||
+        payload.stage === "error";
+      if (!isTerminal) {
+        acnhLastActiveStageRef.current = payload.stage;
+      }
+      setAcnhBuild((prev) => ({
+        ...prev,
+        progress: payload,
+        lastActiveStage: isTerminal ? prev.lastActiveStage : payload.stage,
+      }));
+    })
+      .then((fn) => {
+        if (active) unlisten = fn;
+        else fn();
+      })
+      .catch((err) => {
+        console.error("Failed to attach acnh-build-progress listener:", err);
+      });
+
+    return () => {
+      active = false;
+      if (unlisten) unlisten();
+    };
+  }, [inTauri]);
+
+  // Notify user when OS window close is blocked during an active build
+  useEffect(() => {
+    if (!inTauri) return;
+    let unlisten: UnlistenFn | null = null;
+    let active = true;
+
+    listen("parhelio-close-blocked", () => {
+      if (!active) return;
+      showToast(tRef.current.toastFinishBeforeClose, "warning");
+    })
+      .then((fn) => {
+        if (active) unlisten = fn;
+        else fn();
+      })
+      .catch((err) => {
+        console.warn("Failed to attach parhelio-close-blocked listener:", err);
+      });
+
+    return () => {
+      active = false;
+      if (unlisten) unlisten();
+    };
+  }, [inTauri, showToast]);
+
+  // Keep untouched ACNH target draft aligned with sidebar target selection
+  useEffect(() => {
+    if (acnhBuildBusy) return;
+    setAcnhDraft((prev) => {
+      if (prev.targetTouched) return prev;
+      if (
+        prev.targetMode === targetMode &&
+        prev.selectedDriveId === selectedDriveId &&
+        prev.folderPath === folderPath
+      ) {
+        return prev;
+      }
+      return {
+        ...prev,
+        targetMode,
+        selectedDriveId,
+        folderPath,
+      };
+    });
+  }, [acnhBuildBusy, targetMode, selectedDriveId, folderPath]);
+
+  const acnhGame = useMemo(
+    () =>
+      catalog.games.find(
+        (g) =>
+          g.builder?.engine === "acnh-wiiu-v1" || g.id === "animal-crossing-nh",
+      ) ?? null,
+    [catalog.games],
+  );
 
   const isBuilding = activeBuild !== null || acnhBuildBusy;
   const isBuildingRef = useRef(isBuilding);
@@ -442,7 +559,7 @@ export default function App() {
         game.version.toLowerCase().includes(q)
       );
     });
-  }, [catalog.games, byoaMap, filter, searchQuery]);
+  }, [catalog.games, byoaMap, filter, searchQuery, t.gameSummaries]);
 
   // Host OS actions
   const handleOpenFolder = useCallback(
@@ -682,9 +799,202 @@ export default function App() {
     }
   }, [inTauri, activeBuild]);
 
+  const handleStartAcnhBuild = useCallback(
+    async (request: AcnhBuildRequest, meta: AcnhExternalBuildMeta) => {
+      if (!inTauri) {
+        showToast(tRef.current.acnhDesktopOnlyNotice, "info");
+        return;
+      }
+      if (activeBuild || acnhBuild.building) {
+        showToast(tRef.current.activityOtherBuildBusy, "warning");
+        return;
+      }
+
+      const acnhGameId = acnhGame?.id ?? "animal-crossing-nh";
+      const acnhTitle = acnhGame?.title ?? "Animal Crossing: New Horizons";
+      const acnhAccent = acnhGame?.accentHex ?? "#1bb59b";
+      const acnhOutputFmt: ByoaOutputFormat =
+        meta.targetMode === "decrypt" ? "decrypted" : "wup";
+      const canEjectAfter =
+        meta.targetMode === "sd_auto" &&
+        Boolean(
+          drives.find((d) => d.mountPath === meta.writtenDriveMount)
+            ?.isRemovable,
+        );
+
+      acnhCancelRequestedRef.current = false;
+      acnhLastActiveStageRef.current = "inspecting";
+      setCompletionModal(null);
+      setAcnhBuild({
+        building: true,
+        cancelling: false,
+        progress: {
+          stage: "inspecting",
+          percent: 0,
+          stageCurrent: 0,
+          stageTotal: 0,
+          speedBytesPerSec: 0,
+          detail: "",
+          elapsedSeconds: 0,
+          destinationPath: meta.destinationPreview,
+        },
+        lastActiveStage: "inspecting",
+        result: null,
+        writtenDriveMount: null,
+        error: null,
+        errorStage: null,
+        wasCancelled: false,
+        startedAt: Date.now(),
+        activeTargetMode: meta.targetMode,
+        activeTargetPath: meta.destinationPreview,
+        activeRuntimeOnly: meta.runtimeOnly,
+      });
+
+      try {
+        const result = await invoke<AcnhBuildResult>("acnh_start_build", {
+          request,
+        });
+        setAcnhBuild((prev) => ({
+          ...prev,
+          building: false,
+          cancelling: false,
+          result,
+          writtenDriveMount: meta.writtenDriveMount,
+          progress: prev.progress
+            ? {
+                ...prev.progress,
+                stage: "done",
+                percent: 100,
+                elapsedSeconds: result.elapsedSeconds,
+                destinationPath: result.destinationPath,
+              }
+            : null,
+        }));
+
+        const historyItem: ByoaHistoryItem = {
+          id: `${acnhGameId}-${Date.now()}`,
+          gameId: acnhGameId,
+          gameTitle: acnhTitle,
+          gameAccent: acnhAccent,
+          outputFormat: acnhOutputFmt,
+          state: "done",
+          destinationPath: result.destinationPath,
+          bytesWritten: result.bytesWritten,
+          filesWritten: result.filesWritten,
+          elapsedMs: Math.round(result.elapsedSeconds * 1000),
+          finishedAt: Date.now(),
+        };
+        setBuildHistory((prev) => [historyItem, ...prev.slice(0, 14)]);
+        showToast(tRef.current.acnhToastBuildDone, "success");
+
+        if (openModalGameIdRef.current !== acnhGameId) {
+          setCompletionModal({
+            title: acnhTitle,
+            path: result.destinationPath,
+            canEject: canEjectAfter,
+            ejectDriveMount: meta.writtenDriveMount,
+          });
+        }
+
+        if (meta.targetMode === "sd_auto") {
+          void refreshDrives(true);
+        }
+      } catch (err) {
+        const msg = String(err);
+        const msgLower = msg.toLowerCase();
+        const cancelled =
+          acnhCancelRequestedRef.current ||
+          msgLower.includes("(cancelled)") ||
+          msgLower.includes("operation cancelled");
+        const historyItem: ByoaHistoryItem = {
+          id: `${acnhGameId}-${Date.now()}`,
+          gameId: acnhGameId,
+          gameTitle: acnhTitle,
+          gameAccent: acnhAccent,
+          outputFormat: acnhOutputFmt,
+          state: cancelled ? "cancelled" : "error",
+          errorMessage: cancelled ? undefined : sanitizeUserPaths(msg),
+          finishedAt: Date.now(),
+        };
+        setBuildHistory((prev) => [historyItem, ...prev.slice(0, 14)]);
+
+        if (cancelled) {
+          setAcnhBuild((prev) => ({
+            ...prev,
+            building: false,
+            cancelling: false,
+            wasCancelled: true,
+          }));
+          showToast(tRef.current.acnhToastBuildCancelled, "warning");
+        } else {
+          const failedStage = acnhLastActiveStageRef.current;
+          setAcnhBuild((prev) => ({
+            ...prev,
+            building: false,
+            cancelling: false,
+            error: msg,
+            errorStage: failedStage,
+          }));
+          showToast(tRef.current.acnhToastBuildFailed, "error");
+        }
+      } finally {
+        acnhCancelRequestedRef.current = false;
+      }
+    },
+    [inTauri, activeBuild, acnhBuild.building, acnhGame, drives, showToast, refreshDrives],
+  );
+
+  const handleCancelAcnhBuild = useCallback(async () => {
+    if (!inTauri || !acnhBuild.building || acnhBuild.cancelling) return;
+    acnhCancelRequestedRef.current = true;
+    setAcnhBuild((prev) => ({ ...prev, cancelling: true }));
+    try {
+      await invoke<void>("acnh_cancel_build");
+    } catch (err) {
+      console.error("acnh_cancel_build failed:", err);
+      acnhCancelRequestedRef.current = false;
+      setAcnhBuild((prev) => ({ ...prev, cancelling: false }));
+    }
+  }, [inTauri, acnhBuild.building, acnhBuild.cancelling]);
+
+  const handleClearAcnhFeedback = useCallback(() => {
+    setAcnhBuild((prev) => ({
+      ...prev,
+      result: null,
+      writtenDriveMount: null,
+      error: null,
+      errorStage: null,
+      wasCancelled: false,
+    }));
+  }, []);
+
   const activePercent = buildProgress
     ? Math.min(100, Math.max(0, Math.round(buildProgress.percent)))
     : 0;
+
+  const acnhPercent = acnhBuild.progress
+    ? Math.min(100, Math.max(0, Math.round(acnhBuild.progress.percent)))
+    : 0;
+
+  const effectiveByoaActiveBuild: ActiveByoaBuild | null =
+    activeBuild ??
+    (acnhBuild.building
+      ? {
+          gameId: acnhGame?.id ?? "animal-crossing-nh",
+          gameTitle: acnhGame?.title ?? "Animal Crossing: New Horizons",
+          gameAccent: acnhGame?.accentHex ?? "#1bb59b",
+          outputFormat:
+            acnhBuild.activeTargetMode === "decrypt" ? "decrypted" : "wup",
+          targetMode: acnhBuild.activeTargetMode ?? acnhDraft.targetMode,
+          targetPath: acnhBuild.activeTargetPath,
+          startedAt: acnhBuild.startedAt ?? Date.now(),
+        }
+      : null);
+
+  const completionEjectDrive = completionModal?.ejectDriveMount
+    ? drives.find((d) => d.mountPath === completionModal.ejectDriveMount) ??
+      selectedDrive
+    : selectedDrive;
 
   return (
     <div className="app-shell">
@@ -835,7 +1145,12 @@ export default function App() {
                   const isAcnhBuilder = game.builder?.engine === "acnh-wiiu-v1";
                   const isDownloadable =
                     isAcnhBuilder || Boolean(byoaInfo?.buildAvailable);
-                  const isThisBuilding = activeBuild?.gameId === game.id;
+                  const isThisByoaBuilding = activeBuild?.gameId === game.id;
+                  const isThisAcnhBuilding = isAcnhBuilder && acnhBuild.building;
+                  const isThisBuilding =
+                    isThisByoaBuilding || isThisAcnhBuilding;
+                  const isThisAcnhDone =
+                    isAcnhBuilder && !acnhBuild.building && acnhBuild.result !== null;
 
                   const localCover = bundledCovers.has(game.slug)
                     ? "./covers/" + game.slug + "-cover.webp"
@@ -891,7 +1206,7 @@ export default function App() {
                         </p>
 
                         {/* Inline Live Build Progress inside Card when running in background */}
-                        {isThisBuilding && buildProgress ? (
+                        {isThisByoaBuilding && buildProgress ? (
                           <div className="card-live-row">
                             <div className="card-live-progress">
                               <div className="card-live-top">
@@ -920,8 +1235,48 @@ export default function App() {
                               <span>{t.cardBuildingBtn(activePercent)}</span>
                             </button>
                           </div>
+                        ) : isThisAcnhBuilding && acnhBuild.progress ? (
+                          <div className="card-live-row">
+                            <div className="card-live-progress">
+                              <div className="card-live-top">
+                                <span className="card-live-phase is-acnh">
+                                  <span>
+                                    {acnhStageLabel(
+                                      acnhBuild.progress.stage,
+                                      acnhBuild.activeTargetMode ??
+                                        acnhDraft.targetMode,
+                                      t,
+                                    )}
+                                  </span>
+                                </span>
+                                <span className="mono card-live-pct">
+                                  {acnhPercent}%
+                                </span>
+                              </div>
+                              <div className="progress-track">
+                                <div
+                                  className="progress-fill is-acnh"
+                                  style={{ width: `${acnhPercent}%` }}
+                                />
+                              </div>
+                            </div>
+
+                            <button
+                              type="button"
+                              className="install-now-btn"
+                              onClick={() => setOpenModalGameId(game.id)}
+                            >
+                              <span>{t.cardBuildingBtn(acnhPercent)}</span>
+                            </button>
+                          </div>
                         ) : (
                           <div className="game-footer">
+                            {isThisAcnhDone && (
+                              <span className="downloaded-label">
+                                <CheckCircle2 size={14} />
+                                <span>{t.phaseDone}</span>
+                              </span>
+                            )}
                             <div className="game-actions" style={{ marginLeft: "auto" }}>
                               <button
                                 type="button"
@@ -933,11 +1288,13 @@ export default function App() {
                                 onClick={() => setOpenModalGameId(game.id)}
                               >
                                 <span>
-                                  {isDownloadable
-                                    ? t.cardBuildFromCopy
-                                    : byoaInfo
-                                      ? t.cardInspectCopy
-                                      : t.cardComingSoon}
+                                  {isAcnhBuilder
+                                    ? t.acnhOpenBuilderBtn
+                                    : isDownloadable
+                                      ? t.cardBuildFromCopy
+                                      : byoaInfo
+                                        ? t.cardInspectCopy
+                                        : t.cardComingSoon}
                                 </span>
                               </button>
                             </div>
@@ -955,11 +1312,20 @@ export default function App() {
         {/* RIGHT/SIDEBAR COLUMN: Target SD/Folder + Persistent Build Activity */}
         <aside className="sidebar">
           {/* Card 1: Target SD / Folder */}
-          {activeBuild ? (
+          {activeBuild || acnhBuildBusy ? (
             <section className="panel active-target">
               <HardDrive size={15} />
-              <span className="mono truncate" title={activeBuild.targetPath}>
-                {activeBuild.targetPath}
+              <span
+                className="mono truncate"
+                title={
+                  activeBuild
+                    ? activeBuild.targetPath
+                    : acnhBuild.activeTargetPath
+                }
+              >
+                {activeBuild
+                  ? activeBuild.targetPath
+                  : acnhBuild.activeTargetPath}
               </span>
             </section>
           ) : (
@@ -1182,7 +1548,7 @@ export default function App() {
           )}
 
           {/* Card 2: Persistent Build Progress & History (shown only when active or has items) */}
-          {(activeBuild || buildHistory.length > 0) && (
+          {(activeBuild || acnhBuildBusy || buildHistory.length > 0) && (
             <section className="panel queue-panel">
               <div className="panel-header">
                 <div className="panel-title">
@@ -1209,7 +1575,7 @@ export default function App() {
                 )}
               </div>
 
-              {/* Active Background Build Card */}
+              {/* Active Background BYOA Build Card */}
               {activeBuild && buildProgress && (
                 <div className="transfer-box is-extracting activity-live-card">
                   <div className="activity-live-head">
@@ -1255,6 +1621,70 @@ export default function App() {
                       onClick={() => void handleCancelBuild()}
                     >
                       <span>{t.activityCancel}</span>
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* Active Background ACNH Build Card */}
+              {acnhBuild.building && acnhBuild.progress && (
+                <div className="transfer-box is-extracting activity-live-card">
+                  <div className="activity-live-head">
+                    <strong className="truncate activity-live-title">
+                      {acnhGame?.title ?? "Animal Crossing: New Horizons"}
+                    </strong>
+                    <span className="transfer-pct mono">{acnhPercent}%</span>
+                  </div>
+
+                  <div className="progress-track">
+                    <div
+                      className="progress-fill is-acnh"
+                      style={{ width: `${acnhPercent}%` }}
+                    />
+                  </div>
+
+                  <div className="transfer-file-line">
+                    <span
+                      className="truncate"
+                      title={
+                        acnhBuild.progress.detail
+                          ? sanitizeUserPaths(acnhBuild.progress.detail)
+                          : acnhStageLabel(
+                              acnhBuild.progress.stage,
+                              acnhBuild.activeTargetMode ?? acnhDraft.targetMode,
+                              t,
+                            )
+                      }
+                    >
+                      {acnhStageLabel(
+                        acnhBuild.progress.stage,
+                        acnhBuild.activeTargetMode ?? acnhDraft.targetMode,
+                        t,
+                      )}
+                    </span>
+                  </div>
+
+                  <div className="activity-live-actions">
+                    <button
+                      type="button"
+                      className="secondary-btn"
+                      onClick={() =>
+                        setOpenModalGameId(acnhGame?.id ?? "animal-crossing-nh")
+                      }
+                    >
+                      <span>{t.activityOpenProgress}</span>
+                    </button>
+                    <button
+                      type="button"
+                      className="secondary-btn is-danger-ghost"
+                      onClick={() => void handleCancelAcnhBuild()}
+                      disabled={acnhBuild.cancelling}
+                    >
+                      <span>
+                        {acnhBuild.cancelling
+                          ? t.acnhCancellingBtn
+                          : t.activityCancel}
+                      </span>
                     </button>
                   </div>
                 </div>
@@ -1321,29 +1751,49 @@ export default function App() {
       {/* Per-Game Build Modal (ACNH uses dedicated 3-step builder; other games use ByoaModal) */}
       {activeModalGame &&
         (activeModalGame.builder?.engine === "acnh-wiiu-v1" ? (
-          <AcnhBuilderPanel
-            key={activeModalGame.id}
-            mode="modal"
-            game={activeModalGame}
-            builderConfig={activeModalGame.builder}
-            t={t}
-            inTauri={inTauri}
-            drives={drives}
-            loadingDrives={loadingDrives}
-            onRefreshDrives={refreshDrives}
-            onEjectDrive={handleEjectDrive}
-            ejectingDrive={ejectingDrive}
-            onOpenFolder={handleOpenFolder}
-            onShowToast={showToast}
-            initialTargetMode={targetMode}
-            initialDriveId={selectedDriveId}
-            initialFolderPath={folderPath}
-            onClose={() => {
-              setAcnhBuildBusy(false);
-              setOpenModalGameId(null);
-            }}
-            onBuildBusyChange={setAcnhBuildBusy}
-          />
+          (() => {
+            const localCover = bundledCovers.has(activeModalGame.slug)
+              ? "./covers/" + activeModalGame.slug + "-cover.webp"
+              : "";
+            const coverUrl = failedCovers[activeModalGame.coverUrl]
+              ? localCover
+              : activeModalGame.coverUrl;
+            const coverBroken = !coverUrl || failedCovers[coverUrl];
+
+            return (
+              <AcnhBuilderPanel
+                key={activeModalGame.id}
+                mode="modal"
+                game={activeModalGame}
+                builderConfig={activeModalGame.builder}
+                coverUrl={coverUrl}
+                coverBroken={coverBroken}
+                onCoverError={() =>
+                  setFailedCovers((prev) => ({
+                    ...prev,
+                    [coverUrl]: true,
+                  }))
+                }
+                t={t}
+                inTauri={inTauri}
+                drives={drives}
+                loadingDrives={loadingDrives}
+                onRefreshDrives={refreshDrives}
+                onEjectDrive={handleEjectDrive}
+                ejectingDrive={ejectingDrive}
+                onOpenFolder={handleOpenFolder}
+                onShowToast={showToast}
+                onClose={() => setOpenModalGameId(null)}
+                sessionDraft={acnhDraft}
+                onUpdateSessionDraft={setAcnhDraft}
+                buildState={acnhBuild}
+                onStartBuildExternal={handleStartAcnhBuild}
+                onCancelBuildExternal={handleCancelAcnhBuild}
+                onClearBuildFeedbackExternal={handleClearAcnhFeedback}
+                otherBuildBusy={activeBuild !== null}
+              />
+            );
+          })()
         ) : (
           (() => {
             const byoaInfo = byoaMap.get(activeModalGame.id) ?? null;
@@ -1380,7 +1830,7 @@ export default function App() {
                 onUpdateDraft={(updater) =>
                   updateDraftForGame(activeModalGame.id, updater)
                 }
-                activeBuild={activeBuild}
+                activeBuild={effectiveByoaActiveBuild}
                 buildProgress={buildProgress}
                 latestCompleted={modalCompletedByGame[activeModalGame.id] ?? null}
                 onDismissCompleted={() =>
@@ -1450,12 +1900,12 @@ export default function App() {
                 <FolderOpen size={14} />
                 <span>{t.openFolder}</span>
               </button>
-              {completionModal.canEject && selectedDrive && (
+              {completionModal.canEject && completionEjectDrive && (
                 <button
                   type="button"
                   className="secondary-btn is-emerald"
-                  onClick={() => void handleEjectDrive(selectedDrive)}
-                  disabled={ejectingDrive || !selectedDrive.isRemovable}
+                  onClick={() => void handleEjectDrive(completionEjectDrive)}
+                  disabled={ejectingDrive || !completionEjectDrive.isRemovable}
                 >
                   {ejectingDrive ? (
                     <Loader2 size={14} className="spin" />

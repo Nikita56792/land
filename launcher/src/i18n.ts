@@ -15,6 +15,15 @@ export const LOCALE_OPTIONS: ReadonlyArray<{
   { code: "ja", short: "JA", label: "日本語" },
 ];
 
+const ruFilePlural = new Intl.PluralRules("ru");
+
+function formatRuFiles(count: number): string {
+  const rule = ruFilePlural.select(count);
+  if (rule === "one") return `${count} файл`;
+  if (rule === "few") return `${count} файла`;
+  return `${count} файлов`;
+}
+
 export interface LauncherStrings {
   // Topbar
   browserPreview: string;
@@ -79,6 +88,7 @@ export interface LauncherStrings {
   toastFolderPickerFailed: (err: string) => string;
   toastEjectDesktopOnly: string;
   toastFinishBeforeEject: string;
+  toastFinishBeforeClose: string;
   toastEjected: (name: string) => string;
   toastEjectFailed: (err: string) => string;
   toastSelectTargetFirst: string;
@@ -266,6 +276,7 @@ export interface LauncherStrings {
   acnhBuildRunningNote: string;
   acnhFastRunningNote: string;
   acnhElapsedLabel: string;
+  acnhStageCounter: (current: number, total: number) => string;
   acnhStageInspecting: string;
   acnhStageDownloadingKit: string;
   acnhStageExtractingSwitch: string;
@@ -288,11 +299,27 @@ export interface LauncherStrings {
   acnhBuildDoneRuntimeUpdate: string;
   acnhBuildDoneMeta: (files: number, size: string, elapsed: string) => string;
   acnhBuildErrorTitle: string;
+  acnhErrorStageLabel: (stage: string) => string;
+  acnhErrorExplainPythonKit: string;
+  acnhErrorExplainDiskSpace: string;
+  acnhErrorExplainNetwork: string;
+  acnhErrorExplainOtpKey: string;
+  acnhErrorExplainProdKeys: string;
+  acnhErrorExplainVersion: string;
+  acnhErrorExplainPermission: string;
+  acnhErrorExplainGeneric: string;
+  acnhErrorTechnicalDetails: string;
+  acnhErrorCopyLogBtn: string;
+  acnhErrorLogCopied: string;
+  acnhErrorOpenLogsBtn: string;
+  acnhErrorRetryBtn: string;
+  acnhErrorClearAndRetryBtn: string;
   acnhBuildCancelledTitle: string;
   acnhBuildAgainBtn: string;
   acnhToastBuildCancelled: string;
   acnhToastBuildDone: string;
   acnhToastBuildFailed: string;
+  acnhToastKeysLoaded: (files: string) => string;
   acnhToastPickFailed: (err: string) => string;
 }
 
@@ -359,6 +386,7 @@ export const TRANSLATIONS: Record<Locale, LauncherStrings> = {
     toastEjectDesktopOnly:
       "Безопасное извлечение SD доступно в десктоп-приложении",
     toastFinishBeforeEject: "Сначала завершите или отмените загрузку",
+    toastFinishBeforeClose: "Сначала завершите или отмените сборку",
     toastEjected: (name) => `Накопитель «${name}» безопасно извлечён`,
     toastEjectFailed: (err) => `Не удалось извлечь SD: ${err}`,
     toastSelectTargetFirst: "Сначала выберите SD-карту или папку назначения",
@@ -543,13 +571,13 @@ export const TRANSLATIONS: Record<Locale, LauncherStrings> = {
     acnhStep2LockedHint: "Сначала выберите копию игры",
     acnhTargetTabSd: "SD-карта",
     acnhTargetTabFolder: "Папка",
-    acnhUnpackedOption: "Папка",
+    acnhUnpackedOption: "Распакованный пакет",
     acnhTargetSdHint: (folder) => `Сохранит в sd:/install/${folder}/`,
     acnhTargetFolderHint: (folder) => `Сохранит установочный пакет в ${folder}/`,
     acnhTargetUnpackedHint:
       "Сохранит папки code/, content/, meta/ — ключ Wii U не требуется.",
     acnhPackageWupLabel: "Установочный пакет",
-    acnhPackageUnpackedLabel: "Папка",
+    acnhPackageUnpackedLabel: "Распакованный пакет",
     acnhOtpTitle: "Ключ Wii U",
     acnhOtpHint:
       "Выберите otp.bin или введите 32-символьный ключ (только локально).",
@@ -571,12 +599,13 @@ export const TRANSLATIONS: Record<Locale, LauncherStrings> = {
     acnhStep3Title: "Сборка",
     acnhStep3LockedHint: "Выберите копию и место сохранения",
     acnhStartBuildBtn: "Собрать",
-    acnhStartBuildUnpackedBtn: "Собрать в папку",
+    acnhStartBuildUnpackedBtn: "Собрать распакованный пакет",
     acnhCancelBuildBtn: "Отменить",
     acnhCancellingBtn: "Отмена…",
     acnhBuildRunningNote: "Первая сборка занимает ~10–20 мин.",
     acnhFastRunningNote: "Обновление из кэша займёт ~10 сек.",
     acnhElapsedLabel: "Прошло",
+    acnhStageCounter: (cur, total) => `Этап ${cur} из ${total}`,
     acnhStageInspecting: "Проверка файлов",
     acnhStageDownloadingKit: "Загрузка компонентов сборки",
     acnhStageExtractingSwitch: "Распаковка копии игры",
@@ -597,13 +626,37 @@ export const TRANSLATIONS: Record<Locale, LauncherStrings> = {
     acnhBuildDoneTitle: "Сборка завершена",
     acnhBuildDoneRuntimeUpdate: "Сборка обновлена",
     acnhBuildDoneMeta: (files, size, elapsed) =>
-      `${files} ф. · ${size} · ${elapsed}`,
+      `${formatRuFiles(files)} · ${size} · ${elapsed}`,
     acnhBuildErrorTitle: "Не удалось завершить сборку",
+    acnhErrorStageLabel: (stage) => `Этап: ${stage}`,
+    acnhErrorExplainPythonKit:
+      "Компоненты сборки повреждены или устарели (отсутствует модуль Python). Нажмите «Очистить кэш и повторить», чтобы загрузить свежий комплект.",
+    acnhErrorExplainDiskSpace:
+      "Недостаточно свободного места на диске или SD-карте. Освободите не менее 16 ГБ на системном диске (и место на цели) и повторите сборку.",
+    acnhErrorExplainNetwork:
+      "Не удалось загрузить манифест или компоненты сборки из сети. Проверьте подключение к интернету, VPN или брандмауэр и нажмите «Повторить».",
+    acnhErrorExplainOtpKey:
+      "Файл otp.bin или 32-символьный ключ Wii U отсутствует либо повреждён. Проверьте ключ в шаге 2 или выберите режим «Распакованный пакет».",
+    acnhErrorExplainProdKeys:
+      "Не удалось расшифровать копию Switch: файл prod.keys отсутствует, устарел или не подходит. Выберите актуальный prod.keys со своей консоли и повторите.",
+    acnhErrorExplainVersion:
+      "Выбранная копия игры не соответствует базовой версии Nintendo Switch v1.0.0. Убедитесь, что используется оригинальный образ v1.0.0 без встроенных обновлений.",
+    acnhErrorExplainPermission:
+      "Нет прав доступа к файлу или папка заблокирована антивирусом либо защитой от записи. Проверьте переключатель Lock на SD-карте, права доступа или исключения антивируса.",
+    acnhErrorExplainGeneric:
+      "Во время сборки произошла ошибка. Попробуйте повторить сборку или очистить кэш — полные сведения доступны в технических подробностях ниже.",
+    acnhErrorTechnicalDetails: "Технические подробности",
+    acnhErrorCopyLogBtn: "Скопировать лог",
+    acnhErrorLogCopied: "Лог скопирован",
+    acnhErrorOpenLogsBtn: "Открыть папку логов",
+    acnhErrorRetryBtn: "Повторить",
+    acnhErrorClearAndRetryBtn: "Очистить кэш и повторить",
     acnhBuildCancelledTitle: "Сборка отменена",
     acnhBuildAgainBtn: "Собрать ещё раз",
     acnhToastBuildCancelled: "Сборка отменена",
     acnhToastBuildDone: "Сборка успешно завершена",
     acnhToastBuildFailed: "Ошибка сборки",
+    acnhToastKeysLoaded: (files) => `Ключи выбраны: ${files}`,
     acnhToastPickFailed: (err) => `Не удалось открыть выбор файла: ${err}`,
   },
 
@@ -668,6 +721,7 @@ export const TRANSLATIONS: Record<Locale, LauncherStrings> = {
     toastFolderPickerFailed: (err) => `Failed to select folder: ${err}`,
     toastEjectDesktopOnly: "Safe SD eject is available in the desktop app",
     toastFinishBeforeEject: "Finish or cancel the download first",
+    toastFinishBeforeClose: "Finish or cancel the active build first",
     toastEjected: (name) => `Drive “${name}” safely ejected`,
     toastEjectFailed: (err) => `Failed to eject SD: ${err}`,
     toastSelectTargetFirst: "Select an SD card or destination folder first",
@@ -851,13 +905,13 @@ export const TRANSLATIONS: Record<Locale, LauncherStrings> = {
     acnhStep2LockedHint: "Select a game copy first",
     acnhTargetTabSd: "SD Card",
     acnhTargetTabFolder: "Folder",
-    acnhUnpackedOption: "Unpacked folder",
+    acnhUnpackedOption: "Unpacked package",
     acnhTargetSdHint: (folder) => `Saves to sd:/install/${folder}/`,
     acnhTargetFolderHint: (folder) => `Saves installable package to ${folder}/`,
     acnhTargetUnpackedHint:
       "Saves code/, content/, meta/ folders — no Wii U key required.",
     acnhPackageWupLabel: "Installable package",
-    acnhPackageUnpackedLabel: "Unpacked folder",
+    acnhPackageUnpackedLabel: "Unpacked package",
     acnhOtpTitle: "Wii U Key",
     acnhOtpHint:
       "Choose otp.bin or enter the 32-char hex key (used locally only).",
@@ -879,12 +933,13 @@ export const TRANSLATIONS: Record<Locale, LauncherStrings> = {
     acnhStep3Title: "Build",
     acnhStep3LockedHint: "Select copy and destination first",
     acnhStartBuildBtn: "Build",
-    acnhStartBuildUnpackedBtn: "Build unpacked folder",
+    acnhStartBuildUnpackedBtn: "Build unpacked package",
     acnhCancelBuildBtn: "Cancel",
     acnhCancellingBtn: "Cancelling…",
     acnhBuildRunningNote: "First build takes ~10–20 min.",
     acnhFastRunningNote: "Cached update takes ~10 sec.",
     acnhElapsedLabel: "Elapsed",
+    acnhStageCounter: (cur, total) => `Step ${cur} of ${total}`,
     acnhStageInspecting: "Checking files",
     acnhStageDownloadingKit: "Downloading build tools",
     acnhStageExtractingSwitch: "Extracting game copy",
@@ -905,13 +960,37 @@ export const TRANSLATIONS: Record<Locale, LauncherStrings> = {
     acnhBuildDoneTitle: "Build complete",
     acnhBuildDoneRuntimeUpdate: "Build updated",
     acnhBuildDoneMeta: (files, size, elapsed) =>
-      `${files} files · ${size} · ${elapsed}`,
+      `${files} ${files === 1 ? "file" : "files"} · ${size} · ${elapsed}`,
     acnhBuildErrorTitle: "Build failed",
+    acnhErrorStageLabel: (stage) => `Stage: ${stage}`,
+    acnhErrorExplainPythonKit:
+      "The build components are outdated or incomplete (missing Python module). Click “Clear cache & retry” to fetch a fresh toolkit.",
+    acnhErrorExplainDiskSpace:
+      "Not enough free space on your drive or SD card. Free up at least 16 GB on your system drive (and destination) and try again.",
+    acnhErrorExplainNetwork:
+      "Failed to download build components or manifest over the network. Check your internet connection, VPN, or firewall and click Retry.",
+    acnhErrorExplainOtpKey:
+      "The Wii U otp.bin file or 32-character key is missing or invalid. Check your key in Step 2 or switch to “Unpacked package”.",
+    acnhErrorExplainProdKeys:
+      "Could not decrypt the Switch copy: prod.keys is missing, outdated, or invalid. Select a valid prod.keys dumped from your console and try again.",
+    acnhErrorExplainVersion:
+      "The selected game copy does not match base Nintendo Switch v1.0.0. Make sure you are using an unmodified v1.0.0 copy without merged updates.",
+    acnhErrorExplainPermission:
+      "Access to a file or folder was denied, or it is locked by antivirus or write protection. Check the SD card lock switch, permissions, or antivirus exclusions.",
+    acnhErrorExplainGeneric:
+      "An unexpected error occurred during the build. Try retrying or clearing the cache — full details are available in the technical log below.",
+    acnhErrorTechnicalDetails: "Technical details",
+    acnhErrorCopyLogBtn: "Copy log",
+    acnhErrorLogCopied: "Log copied",
+    acnhErrorOpenLogsBtn: "Open logs folder",
+    acnhErrorRetryBtn: "Retry",
+    acnhErrorClearAndRetryBtn: "Clear cache & retry",
     acnhBuildCancelledTitle: "Build cancelled",
     acnhBuildAgainBtn: "Build again",
     acnhToastBuildCancelled: "Build cancelled",
     acnhToastBuildDone: "Build completed",
     acnhToastBuildFailed: "Build failed",
+    acnhToastKeysLoaded: (files) => `Key file loaded: ${files}`,
     acnhToastPickFailed: (err) => `Failed to open picker: ${err}`,
   },
 
@@ -977,6 +1056,7 @@ export const TRANSLATIONS: Record<Locale, LauncherStrings> = {
     toastEjectDesktopOnly:
       "Sicheres Auswerfen ist in der Desktop-App verfügbar",
     toastFinishBeforeEject: "Download zuerst abschließen oder abbrechen",
+    toastFinishBeforeClose: "Beende oder brich den laufenden Build zuerst ab",
     toastEjected: (name) => `Laufwerk „${name}“ sicher ausgeworfen`,
     toastEjectFailed: (err) => `Auswerfen fehlgeschlagen: ${err}`,
     toastSelectTargetFirst:
@@ -1161,14 +1241,14 @@ export const TRANSLATIONS: Record<Locale, LauncherStrings> = {
     acnhStep2LockedHint: "Zuerst Spielkopie auswählen",
     acnhTargetTabSd: "SD-Karte",
     acnhTargetTabFolder: "Ordner",
-    acnhUnpackedOption: "Ordner",
+    acnhUnpackedOption: "Entpacktes Paket",
     acnhTargetSdHint: (folder) => `Speichert unter sd:/install/${folder}/`,
     acnhTargetFolderHint: (folder) =>
       `Speichert das Installationspaket unter ${folder}/`,
     acnhTargetUnpackedHint:
       "Speichert code/, content/, meta/ — kein Wii U-Schlüssel nötig.",
     acnhPackageWupLabel: "Installationspaket",
-    acnhPackageUnpackedLabel: "Ordner",
+    acnhPackageUnpackedLabel: "Entpacktes Paket",
     acnhOtpTitle: "Wii U-Schlüssel",
     acnhOtpHint:
       "Wähle otp.bin oder gib den 32-stelligen Hex-Schlüssel ein (nur lokal).",
@@ -1190,12 +1270,13 @@ export const TRANSLATIONS: Record<Locale, LauncherStrings> = {
     acnhStep3Title: "Erstellen",
     acnhStep3LockedHint: "Zuerst Kopie und Zielort wählen",
     acnhStartBuildBtn: "Erstellen",
-    acnhStartBuildUnpackedBtn: "In Ordner erstellen",
+    acnhStartBuildUnpackedBtn: "Entpacktes Paket erstellen",
     acnhCancelBuildBtn: "Abbrechen",
     acnhCancellingBtn: "Wird abgebrochen…",
     acnhBuildRunningNote: "Erster Build dauert ca. 10–20 Min.",
     acnhFastRunningNote: "Update aus Cache dauert ca. 10 Sek.",
     acnhElapsedLabel: "Dauer",
+    acnhStageCounter: (cur, total) => `Schritt ${cur} von ${total}`,
     acnhStageInspecting: "Dateien werden geprüft",
     acnhStageDownloadingKit: "Build-Komponenten werden geladen",
     acnhStageExtractingSwitch: "Spielkopie wird entpackt",
@@ -1216,13 +1297,37 @@ export const TRANSLATIONS: Record<Locale, LauncherStrings> = {
     acnhBuildDoneTitle: "Build abgeschlossen",
     acnhBuildDoneRuntimeUpdate: "Build aktualisiert",
     acnhBuildDoneMeta: (files, size, elapsed) =>
-      `${files} Dat. · ${size} · ${elapsed}`,
+      `${files} ${files === 1 ? "Datei" : "Dateien"} · ${size} · ${elapsed}`,
     acnhBuildErrorTitle: "Build fehlgeschlagen",
+    acnhErrorStageLabel: (stage) => `Schritt: ${stage}`,
+    acnhErrorExplainPythonKit:
+      "Die Build-Komponenten sind veraltet oder unvollständig (fehlendes Python-Modul). Klicke auf „Cache leeren & wiederholen“, um ein frisches Paket zu laden.",
+    acnhErrorExplainDiskSpace:
+      "Nicht genug freier Speicherplatz auf dem Laufwerk oder der SD-Karte. Gib mindestens 16 GB auf dem Systemlaufwerk (und Ziel) frei und versuche es erneut.",
+    acnhErrorExplainNetwork:
+      "Build-Komponenten oder Manifest konnten nicht über das Netzwerk geladen werden. Prüfe Internetverbindung, VPN oder Firewall und klicke auf Wiederholen.",
+    acnhErrorExplainOtpKey:
+      "Die Datei otp.bin oder der 32-stellige Wii U-Schlüssel fehlt oder ist ungültig. Prüfe den Schlüssel in Schritt 2 oder wähle „Entpacktes Paket“.",
+    acnhErrorExplainProdKeys:
+      "Die Switch-Kopie konnte nicht entschlüsselt werden: prod.keys fehlt, ist veraltet oder ungültig. Wähle eine gültige prod.keys deiner Konsole und wiederhole den Vorgang.",
+    acnhErrorExplainVersion:
+      "Die gewählte Spielkopie entspricht nicht der Basisversion Nintendo Switch v1.0.0. Verwende eine unveränderte v1.0.0-Kopie ohne integrierte Updates.",
+    acnhErrorExplainPermission:
+      "Zugriff auf eine Datei oder einen Ordner wurde verweigert oder durch Antivirus bzw. Schreibschutz blockiert. Prüfe SD-Schreibschutz, Berechtigungen oder Antivirus-Ausnahmen.",
+    acnhErrorExplainGeneric:
+      "Während des Builds ist ein unerwarteter Fehler aufgetreten. Versuche es erneut oder leere den Cache — vollständige Details findest du unten.",
+    acnhErrorTechnicalDetails: "Technische Details",
+    acnhErrorCopyLogBtn: "Protokoll kopieren",
+    acnhErrorLogCopied: "Protokoll kopiert",
+    acnhErrorOpenLogsBtn: "Protokollordner öffnen",
+    acnhErrorRetryBtn: "Wiederholen",
+    acnhErrorClearAndRetryBtn: "Cache leeren & wiederholen",
     acnhBuildCancelledTitle: "Build abgebrochen",
     acnhBuildAgainBtn: "Erneut erstellen",
     acnhToastBuildCancelled: "Build abgebrochen",
     acnhToastBuildDone: "Build abgeschlossen",
     acnhToastBuildFailed: "Build fehlgeschlagen",
+    acnhToastKeysLoaded: (files) => `Schlüsseldatei geladen: ${files}`,
     acnhToastPickFailed: (err) => `Dateiauswahl fehlgeschlagen: ${err}`,
   },
 
@@ -1288,6 +1393,8 @@ export const TRANSLATIONS: Record<Locale, LauncherStrings> = {
     toastEjectDesktopOnly:
       "L’éjection sécurisée est disponible dans l’application bureau",
     toastFinishBeforeEject: "Terminez ou annulez d’abord le téléchargement",
+    toastFinishBeforeClose:
+      "Terminez ou annulez d’abord la compilation en cours",
     toastEjected: (name) => `Volume « ${name} » éjecté en toute sécurité`,
     toastEjectFailed: (err) => `Échec de l’éjection : ${err}`,
     toastSelectTargetFirst:
@@ -1472,14 +1579,14 @@ export const TRANSLATIONS: Record<Locale, LauncherStrings> = {
     acnhStep2LockedHint: "Sélectionnez d’abord la copie du jeu",
     acnhTargetTabSd: "Carte SD",
     acnhTargetTabFolder: "Dossier",
-    acnhUnpackedOption: "Dossier",
+    acnhUnpackedOption: "Paquet décompressé",
     acnhTargetSdHint: (folder) => `Enregistre dans sd:/install/${folder}/`,
     acnhTargetFolderHint: (folder) =>
       `Enregistre le paquet d’installation dans ${folder}/`,
     acnhTargetUnpackedHint:
       "Enregistre code/, content/, meta/ — aucune clé Wii U requise.",
     acnhPackageWupLabel: "Paquet d’installation",
-    acnhPackageUnpackedLabel: "Dossier",
+    acnhPackageUnpackedLabel: "Paquet décompressé",
     acnhOtpTitle: "Clé Wii U",
     acnhOtpHint:
       "Choisissez otp.bin ou saisissez la clé de 32 caractères hex (local uniquement).",
@@ -1501,12 +1608,13 @@ export const TRANSLATIONS: Record<Locale, LauncherStrings> = {
     acnhStep3Title: "Compilation",
     acnhStep3LockedHint: "Choisissez la copie et la destination",
     acnhStartBuildBtn: "Compiler",
-    acnhStartBuildUnpackedBtn: "Compiler dans un dossier",
+    acnhStartBuildUnpackedBtn: "Compiler le paquet décompressé",
     acnhCancelBuildBtn: "Annuler",
     acnhCancellingBtn: "Annulation…",
     acnhBuildRunningNote: "La première compilation prend ~10–20 min.",
     acnhFastRunningNote: "La mise à jour depuis le cache prend ~10 s.",
     acnhElapsedLabel: "Écoulé",
+    acnhStageCounter: (cur, total) => `Étape ${cur} sur ${total}`,
     acnhStageInspecting: "Vérification des fichiers",
     acnhStageDownloadingKit: "Téléchargement des outils",
     acnhStageExtractingSwitch: "Extraction de la copie",
@@ -1527,13 +1635,37 @@ export const TRANSLATIONS: Record<Locale, LauncherStrings> = {
     acnhBuildDoneTitle: "Compilation terminée",
     acnhBuildDoneRuntimeUpdate: "Compilation mise à jour",
     acnhBuildDoneMeta: (files, size, elapsed) =>
-      `${files} fich. · ${size} · ${elapsed}`,
+      `${files} ${files === 1 ? "fichier" : "fichiers"} · ${size} · ${elapsed}`,
     acnhBuildErrorTitle: "Échec de la compilation",
+    acnhErrorStageLabel: (stage) => `Étape : ${stage}`,
+    acnhErrorExplainPythonKit:
+      "Les composants de compilation sont obsolètes ou incomplets (module Python manquant). Cliquez sur « Vider le cache et réessayer » pour re-télécharger le kit.",
+    acnhErrorExplainDiskSpace:
+      "Espace disque insuffisant sur votre disque ou carte SD. Libérez au moins 16 Go sur le disque système (et la destination) puis réessayez.",
+    acnhErrorExplainNetwork:
+      "Impossible de télécharger le manifeste ou les outils de compilation. Vérifiez votre connexion Internet, VPN ou pare-feu puis cliquez sur Réessayer.",
+    acnhErrorExplainOtpKey:
+      "Le fichier otp.bin ou la clé Wii U de 32 caractères est manquant ou invalide. Vérifiez la clé à l’étape 2 ou choisissez « Paquet décompressé ».",
+    acnhErrorExplainProdKeys:
+      "Impossible de déchiffrer la copie Switch : prod.keys est manquant, obsolète ou invalide. Sélectionnez un fichier prod.keys valide de votre console et réessayez.",
+    acnhErrorExplainVersion:
+      "La copie sélectionnée ne correspond pas à la version de base Nintendo Switch v1.0.0. Utilisez un dump v1.0.0 d’origine sans mises à jour intégrées.",
+    acnhErrorExplainPermission:
+      "L’accès à un fichier ou dossier a été refusé ou bloqué par l’antivirus ou la protection en écriture. Vérifiez le verrou de la carte SD, les droits ou votre antivirus.",
+    acnhErrorExplainGeneric:
+      "Une erreur inattendue est survenue pendant la compilation. Essayez de réessayer ou de vider le cache — les détails complets figurent ci-dessous.",
+    acnhErrorTechnicalDetails: "Détails techniques",
+    acnhErrorCopyLogBtn: "Copier le journal",
+    acnhErrorLogCopied: "Journal copié",
+    acnhErrorOpenLogsBtn: "Ouvrir le dossier des journaux",
+    acnhErrorRetryBtn: "Réessayer",
+    acnhErrorClearAndRetryBtn: "Vider le cache et réessayer",
     acnhBuildCancelledTitle: "Compilation annulée",
     acnhBuildAgainBtn: "Recompiler",
     acnhToastBuildCancelled: "Compilation annulée",
     acnhToastBuildDone: "Compilation terminée",
     acnhToastBuildFailed: "Échec de la compilation",
+    acnhToastKeysLoaded: (files) => `Fichier de clés chargé : ${files}`,
     acnhToastPickFailed: (err) => `Erreur de sélection : ${err}`,
   },
 
@@ -1599,6 +1731,8 @@ export const TRANSLATIONS: Record<Locale, LauncherStrings> = {
     toastEjectDesktopOnly:
       "La expulsión segura está disponible en la app de escritorio",
     toastFinishBeforeEject: "Termina o cancela primero la descarga",
+    toastFinishBeforeClose:
+      "Termina o cancela primero la compilación en curso",
     toastEjected: (name) => `Unidad «${name}» expulsada con seguridad`,
     toastEjectFailed: (err) => `No se pudo expulsar la SD: ${err}`,
     toastSelectTargetFirst:
@@ -1783,14 +1917,14 @@ export const TRANSLATIONS: Record<Locale, LauncherStrings> = {
     acnhStep2LockedHint: "Elige primero la copia del juego",
     acnhTargetTabSd: "Tarjeta SD",
     acnhTargetTabFolder: "Carpeta",
-    acnhUnpackedOption: "Carpeta",
+    acnhUnpackedOption: "Paquete descomprimido",
     acnhTargetSdHint: (folder) => `Guarda en sd:/install/${folder}/`,
     acnhTargetFolderHint: (folder) =>
       `Guarda el paquete de instalación en ${folder}/`,
     acnhTargetUnpackedHint:
       "Guarda code/, content/, meta/ — no necesita clave de Wii U.",
     acnhPackageWupLabel: "Paquete de instalación",
-    acnhPackageUnpackedLabel: "Carpeta",
+    acnhPackageUnpackedLabel: "Paquete descomprimido",
     acnhOtpTitle: "Clave de Wii U",
     acnhOtpHint:
       "Elige otp.bin o introduce la clave de 32 hex (solo local).",
@@ -1812,12 +1946,13 @@ export const TRANSLATIONS: Record<Locale, LauncherStrings> = {
     acnhStep3Title: "Compilar",
     acnhStep3LockedHint: "Elige copia y destino primero",
     acnhStartBuildBtn: "Compilar",
-    acnhStartBuildUnpackedBtn: "Compilar en carpeta",
+    acnhStartBuildUnpackedBtn: "Compilar paquete descomprimido",
     acnhCancelBuildBtn: "Cancelar",
     acnhCancellingBtn: "Cancelando…",
     acnhBuildRunningNote: "La primera compilación tarda ~10–20 min.",
     acnhFastRunningNote: "La actualización desde caché tarda ~10 s.",
     acnhElapsedLabel: "Tiempo",
+    acnhStageCounter: (cur, total) => `Paso ${cur} de ${total}`,
     acnhStageInspecting: "Comprobando archivos",
     acnhStageDownloadingKit: "Descargando herramientas",
     acnhStageExtractingSwitch: "Extrayendo copia del juego",
@@ -1838,13 +1973,37 @@ export const TRANSLATIONS: Record<Locale, LauncherStrings> = {
     acnhBuildDoneTitle: "Compilación completada",
     acnhBuildDoneRuntimeUpdate: "Compilación actualizada",
     acnhBuildDoneMeta: (files, size, elapsed) =>
-      `${files} arch. · ${size} · ${elapsed}`,
+      `${files} ${files === 1 ? "archivo" : "archivos"} · ${size} · ${elapsed}`,
     acnhBuildErrorTitle: "Error de compilación",
+    acnhErrorStageLabel: (stage) => `Paso: ${stage}`,
+    acnhErrorExplainPythonKit:
+      "Los componentes de compilación están desactualizados o incompletos (falta un módulo de Python). Haz clic en «Limpiar caché y reintentar» para descargar el kit de nuevo.",
+    acnhErrorExplainDiskSpace:
+      "No hay suficiente espacio libre en el disco o la tarjeta SD. Libera al menos 16 GB en el disco del sistema (y el destino) y vuelve a intentarlo.",
+    acnhErrorExplainNetwork:
+      "No se pudieron descargar los componentes o el manifiesto desde la red. Comprueba tu conexión a Internet, VPN o cortafuegos y pulsa Reintentar.",
+    acnhErrorExplainOtpKey:
+      "El archivo otp.bin o la clave Wii U de 32 caracteres falta o no es válida. Comprueba la clave en el paso 2 o elige «Paquete descomprimido».",
+    acnhErrorExplainProdKeys:
+      "No se pudo descifrar la copia de Switch: falta prod.keys o no es válido. Selecciona un archivo prod.keys válido de tu consola y vuelve a intentarlo.",
+    acnhErrorExplainVersion:
+      "La copia seleccionada no corresponde a la versión base Nintendo Switch v1.0.0. Usa una copia original v1.0.0 sin actualizaciones integradas.",
+    acnhErrorExplainPermission:
+      "Se denegó el acceso a un archivo o carpeta, o está bloqueado por el antivirus o la protección contra escritura. Comprueba el seguro de la SD, los permisos o el antivirus.",
+    acnhErrorExplainGeneric:
+      "Ocurrió un error inesperado durante la compilación. Intenta reintentar o limpiar la caché — los detalles completos están en la sección técnica de abajo.",
+    acnhErrorTechnicalDetails: "Detalles técnicos",
+    acnhErrorCopyLogBtn: "Copiar registro",
+    acnhErrorLogCopied: "Registro copiado",
+    acnhErrorOpenLogsBtn: "Abrir carpeta de registros",
+    acnhErrorRetryBtn: "Reintentar",
+    acnhErrorClearAndRetryBtn: "Limpiar caché y reintentar",
     acnhBuildCancelledTitle: "Compilación cancelada",
     acnhBuildAgainBtn: "Compilar de nuevo",
     acnhToastBuildCancelled: "Compilación cancelada",
     acnhToastBuildDone: "Compilación completada",
     acnhToastBuildFailed: "Error al compilar",
+    acnhToastKeysLoaded: (files) => `Archivo de claves cargado: ${files}`,
     acnhToastPickFailed: (err) => `Error al abrir selector: ${err}`,
   },
 
@@ -1909,6 +2068,7 @@ export const TRANSLATIONS: Record<Locale, LauncherStrings> = {
     toastFolderPickerFailed: (err) => `フォルダ選択エラー: ${err}`,
     toastEjectDesktopOnly: "安全な取り外しはデスクトップ版で利用できます",
     toastFinishBeforeEject: "先にダウンロードを完了または中止してください",
+    toastFinishBeforeClose: "先に実行中のビルドを完了または中止してください",
     toastEjected: (name) => `「${name}」を安全に取り外しました`,
     toastEjectFailed: (err) => `SDの取り外しに失敗しました: ${err}`,
     toastSelectTargetFirst: "先にSDカードまたは保存先フォルダを選択してください",
@@ -2092,14 +2252,14 @@ export const TRANSLATIONS: Record<Locale, LauncherStrings> = {
     acnhStep2LockedHint: "先にゲームコピーを選択してください",
     acnhTargetTabSd: "SDカード",
     acnhTargetTabFolder: "フォルダ",
-    acnhUnpackedOption: "フォルダ",
+    acnhUnpackedOption: "展開済みパッケージ",
     acnhTargetSdHint: (folder) => `sd:/install/${folder}/ に保存します`,
     acnhTargetFolderHint: (folder) =>
       `インストール用パッケージを ${folder}/ に保存します`,
     acnhTargetUnpackedHint:
       "code/・content/・meta/ を直接保存 — Wii U キーは不要です。",
     acnhPackageWupLabel: "インストール用パッケージ",
-    acnhPackageUnpackedLabel: "フォルダ",
+    acnhPackageUnpackedLabel: "展開済みパッケージ",
     acnhOtpTitle: "Wii U キー",
     acnhOtpHint:
       "otp.bin を選ぶか 32桁の hex キーを入力（ローカルのみ使用）。",
@@ -2121,12 +2281,13 @@ export const TRANSLATIONS: Record<Locale, LauncherStrings> = {
     acnhStep3Title: "ビルド",
     acnhStep3LockedHint: "先にコピーと保存先を選択",
     acnhStartBuildBtn: "ビルド",
-    acnhStartBuildUnpackedBtn: "フォルダにビルド",
+    acnhStartBuildUnpackedBtn: "展開済みパッケージをビルド",
     acnhCancelBuildBtn: "中止",
     acnhCancellingBtn: "中止中…",
     acnhBuildRunningNote: "初回ビルドは約10〜20分かかります。",
     acnhFastRunningNote: "キャッシュ更新は約10秒です。",
     acnhElapsedLabel: "経過",
+    acnhStageCounter: (cur, total) => `ステップ ${cur} / ${total}`,
     acnhStageInspecting: "ファイルを確認中",
     acnhStageDownloadingKit: "ツールを取得中",
     acnhStageExtractingSwitch: "ゲームを展開中",
@@ -2147,13 +2308,37 @@ export const TRANSLATIONS: Record<Locale, LauncherStrings> = {
     acnhBuildDoneTitle: "ビルド完了",
     acnhBuildDoneRuntimeUpdate: "ビルドを更新しました",
     acnhBuildDoneMeta: (files, size, elapsed) =>
-      `${files} 件 · ${size} · ${elapsed}`,
+      `${files} ファイル · ${size} · ${elapsed}`,
     acnhBuildErrorTitle: "ビルドに失敗しました",
+    acnhErrorStageLabel: (stage) => `工程: ${stage}`,
+    acnhErrorExplainPythonKit:
+      "ビルド用コンポーネントが古いか不足しています（Python モジュール不足）。「キャッシュ削除して再試行」をクリックして再取得してください。",
+    acnhErrorExplainDiskSpace:
+      "ディスクまたは SD カードの空き容量が不足しています。システムドライブ（および保存先）に 16 GB 以上の空き容量を確保して再試行してください。",
+    acnhErrorExplainNetwork:
+      "ネットワーク経由でマニフェストまたはビルド用コンポーネントを取得できませんでした。インターネット接続・VPN・ファイアウォールを確認して再試行してください。",
+    acnhErrorExplainOtpKey:
+      "Wii U の otp.bin または 32 桁のキーが見つからないか無効です。ステップ 2 でキーを確認するか「展開済みパッケージ」を選択してください。",
+    acnhErrorExplainProdKeys:
+      "Switch コピーを復号できませんでした。prod.keys が不足しているか無効です。本体からダンプした有効な prod.keys を選択して再試行してください。",
+    acnhErrorExplainVersion:
+      "選択されたゲームコピーが Nintendo Switch ベース版 v1.0.0 と一致しません。アップデート未統合の v1.0.0 コピーを使用してください。",
+    acnhErrorExplainPermission:
+      "ファイルまたはフォルダへのアクセスが拒否されたか、ウイルス対策ソフトや書き込み保護でロックされています。SD カードのロックや権限、セキュリティ設定を確認してください。",
+    acnhErrorExplainGeneric:
+      "ビルド中に予期しないエラーが発生しました。再試行またはキャッシュ削除をお試しください。詳細は下の技術情報で確認できます。",
+    acnhErrorTechnicalDetails: "技術的な詳細",
+    acnhErrorCopyLogBtn: "ログをコピー",
+    acnhErrorLogCopied: "ログをコピーしました",
+    acnhErrorOpenLogsBtn: "ログフォルダを開く",
+    acnhErrorRetryBtn: "再試行",
+    acnhErrorClearAndRetryBtn: "キャッシュ削除して再試行",
     acnhBuildCancelledTitle: "ビルドを中止しました",
     acnhBuildAgainBtn: "もう一度ビルド",
     acnhToastBuildCancelled: "ビルドを中止しました",
     acnhToastBuildDone: "ビルドが完了しました",
     acnhToastBuildFailed: "ビルドに失敗しました",
+    acnhToastKeysLoaded: (files) => `キーファイルを読み込みました: ${files}`,
     acnhToastPickFailed: (err) => `選択に失敗しました: ${err}`,
   },
 };

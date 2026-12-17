@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { Globe, Moon, Sun, X } from "lucide-react";
 import { SupportLinks } from "../../shared/SupportLinks";
@@ -29,7 +30,7 @@ const FALLBACK_ACNH_BUILDER: GameBuilderConfig = {
   engine: "acnh-wiiu-v1",
   titleId: "0005000021AC0001",
   wupFolderName: "ACNH_WiiU_WUP_NoLog",
-  runtimeVersion: "",
+  runtimeVersion: "W.10.3-safe-nolog",
   expectedMainSha256:
     "f8d248109ff72999b4600ae3749f8c7397fb960f7ad3ab8dee3018ae9e14e900",
   expectedSdkSha256:
@@ -66,10 +67,18 @@ export default function StandaloneAcnhApp() {
   const [loadingDrives, setLoadingDrives] = useState<boolean>(false);
   const [ejectingDrive, setEjectingDrive] = useState<boolean>(false);
   const [buildBusy, setBuildBusy] = useState<boolean>(false);
+  const buildBusyRef = useRef<boolean>(false);
+  useEffect(() => {
+    buildBusyRef.current = buildBusy;
+  }, [buildBusy]);
   const [toast, setToast] = useState<ToastMessage | null>(null);
 
   const scanningDrives = useRef(false);
   const toastTimerRef = useRef<number | null>(null);
+  const closeBlockedMsgRef = useRef(t.toastFinishBeforeClose);
+  useEffect(() => {
+    closeBlockedMsgRef.current = t.toastFinishBeforeClose;
+  }, [t.toastFinishBeforeClose]);
 
   const showToast = useCallback(
     (text: string, tone: ToastMessage["tone"] = "info") => {
@@ -109,14 +118,39 @@ export default function StandaloneAcnhApp() {
 
   useEffect(() => {
     document.documentElement.lang = locale;
+    document.title = t.acnhStandaloneTitle;
     saveLocale(locale);
-  }, [locale]);
+  }, [locale, t.acnhStandaloneTitle]);
+
+  useEffect(() => {
+    if (!inTauri) return;
+    let unlisten: UnlistenFn | null = null;
+    let active = true;
+
+    listen("parhelio-close-blocked", () => {
+      if (!active) return;
+      showToast(closeBlockedMsgRef.current, "warning");
+    })
+      .then((fn) => {
+        if (active) unlisten = fn;
+        else fn();
+      })
+      .catch((err) => {
+        console.warn("Failed to attach parhelio-close-blocked listener:", err);
+      });
+
+    return () => {
+      active = false;
+      if (unlisten) unlisten();
+    };
+  }, [inTauri, showToast]);
 
   const loadCatalog = useCallback(async () => {
-    if (refreshInProgress.current) return;
+    if (refreshInProgress.current || buildBusyRef.current) return;
     refreshInProgress.current = true;
     try {
       const latest = await fetchLatestCatalog(inTauri, catalogRef.current);
+      if (buildBusyRef.current) return;
       if (latest && latest !== catalogRef.current) {
         catalogRef.current = latest;
         setCatalog(latest);
@@ -129,6 +163,7 @@ export default function StandaloneAcnhApp() {
   }, [inTauri]);
 
   useEffect(() => {
+    if (buildBusy) return;
     const refresh = () => {
       void loadCatalog();
     };
@@ -142,7 +177,7 @@ export default function StandaloneAcnhApp() {
       window.clearInterval(timer);
       window.removeEventListener("online", refresh);
     };
-  }, [loadCatalog]);
+  }, [buildBusy, loadCatalog]);
 
   const refreshDrives = useCallback(
     async (silent = false) => {

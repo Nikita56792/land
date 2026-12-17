@@ -26,8 +26,8 @@ jobs:
         id: select
         shell: bash
         run: |
-          MC='{"id":"minecraft","app_name":"Minecraft Wii U Builder","config":"src-tauri/tauri.minecraft.conf.json","identifier":"ru.parhelio.minecraft-builder","prefix":"Minecraft-WiiU-Builder-1.4.0","cli_bin":"parhelio-minecraft-builder"}'
-          BR='{"id":"buckshot","app_name":"Buckshot Roulette Wii U Builder","config":"src-tauri/tauri.buckshot.conf.json","identifier":"ru.parhelio.buckshot-builder","prefix":"Buckshot-Roulette-WiiU-Builder-1.4.0","cli_bin":"parhelio-buckshot-builder"}'
+          MC='{"id":"minecraft","app_name":"Minecraft Wii U Builder","config":"src-tauri/tauri.minecraft.conf.json","identifier":"ru.parhelio.minecraft-builder","prefix":"Minecraft-WiiU-Builder-1.4.1","cli_bin":"parhelio-minecraft-builder"}'
+          BR='{"id":"buckshot","app_name":"Buckshot Roulette Wii U Builder","config":"src-tauri/tauri.buckshot.conf.json","identifier":"ru.parhelio.buckshot-builder","prefix":"Buckshot-Roulette-WiiU-Builder-1.4.1","cli_bin":"parhelio-buckshot-builder"}'
           case "${{ inputs.game }}" in
             minecraft) echo "games=[$MC]" >> "$GITHUB_OUTPUT" ;;
             buckshot)  echo "games=[$BR]" >> "$GITHUB_OUTPUT" ;;
@@ -125,7 +125,7 @@ jobs:
           mkdir -p "$OUT"
           BUNDLE_DIR="src-tauri/target/${{ matrix.platform.target }}/release/bundle"
           GUI_ART="${{ matrix.game.prefix }}-${{ matrix.platform.ext }}"
-          CLI_ART="${{ matrix.game.cli_bin }}-1.4.0-${{ matrix.platform.cli_ext }}"
+          CLI_ART="${{ matrix.game.cli_bin }}-1.4.1-${{ matrix.platform.cli_ext }}"
 
           if [[ "${{ matrix.platform.bundle }}" == "app" ]]; then
             APP_BUNDLE="$(find "$BUNDLE_DIR/macos" -maxdepth 1 -type d -name '*.app' | head -n 1)"
@@ -158,7 +158,7 @@ jobs:
           $bundleDir = "src-tauri/target/${{ matrix.platform.target }}/release/bundle/nsis"
           $srcFile = Get-ChildItem -Path $bundleDir -Filter "*.exe" | Select-Object -First 1
           $guiArt = "${{ matrix.game.prefix }}-${{ matrix.platform.ext }}"
-          $cliArt = "${{ matrix.game.cli_bin }}-1.4.0-${{ matrix.platform.cli_ext }}"
+          $cliArt = "${{ matrix.game.cli_bin }}-1.4.1-${{ matrix.platform.cli_ext }}"
           Copy-Item -Path $srcFile.FullName -Destination "$out/$guiArt" -Force
           Copy-Item -Path "src-tauri/target/${{ matrix.platform.target }}/release/${{ matrix.game.cli_bin }}.exe" -Destination "$out/$cliArt" -Force
           foreach ($f in @($guiArt, $cliArt)) {

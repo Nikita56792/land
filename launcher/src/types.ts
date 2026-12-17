@@ -298,3 +298,34 @@ export interface AcnhCacheStatus {
   canFastUpdateRuntime: boolean;
   workspaceBytes: number;
 }
+
+export interface AcnhSessionDraft {
+  sourcePath: string;
+  prodKeysPath: string;
+  inspection: SwitchSourceInspection | null;
+  inspectError: string | null;
+  targetMode: TargetMode;
+  targetTouched: boolean;
+  selectedDriveId: string;
+  folderPath: string;
+  otpMode: 'file' | 'hex';
+  otpFilePath: string;
+  commonKeyHex: string;
+  useCachedFastUpdate: boolean;
+}
+
+export interface AcnhBuildState {
+  building: boolean;
+  cancelling: boolean;
+  progress: AcnhBuildProgress | null;
+  lastActiveStage: string | null;
+  result: AcnhBuildResult | null;
+  writtenDriveMount: string | null;
+  error: string | null;
+  errorStage: string | null;
+  wasCancelled: boolean;
+  startedAt: number | null;
+  activeTargetMode: TargetMode | null;
+  activeTargetPath: string;
+  activeRuntimeOnly: boolean;
+}

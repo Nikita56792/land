@@ -3294,21 +3294,8 @@ button:disabled {
   --acnh-on-accent: #062822;
 }
 
-/* Catalog card ACNH Builder pill & button */
-.single-fmt-pill.is-acnh-builder {
-  background: var(--acnh-accent-soft);
-  border-color: var(--acnh-accent-border);
+.card-live-phase.is-acnh {
   color: var(--acnh-accent-text);
-}
-
-.install-now-btn.is-acnh-accent {
-  background: linear-gradient(
-    180deg,
-    var(--acnh-accent) 0%,
-    var(--acnh-accent-hover) 100%
-  );
-  color: var(--acnh-on-accent);
-  box-shadow: 0 3px 12px var(--acnh-accent-ring);
 }
 
 /* Standalone App Layout */
@@ -3425,19 +3412,6 @@ button:disabled {
   align-items: center;
   gap: 11px;
   min-width: 0;
-}
-
-.acnh-modal-icon {
-  width: 34px;
-  height: 34px;
-  border-radius: 10px;
-  flex-shrink: 0;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  background: var(--acnh-accent-soft);
-  color: var(--acnh-accent-text);
-  border: 1px solid var(--acnh-accent-border);
 }
 
 .acnh-modal-heading-text {
@@ -3745,39 +3719,9 @@ button:disabled {
   color: var(--acnh-accent-text);
 }
 
-.acnh-format-badge {
-  font-size: 10.5px;
-  font-weight: 700;
-  padding: 2px 7px;
-  border-radius: 6px;
-  background: var(--bg-subtle);
-  border: 1px solid var(--border-strong);
-  color: var(--text-primary);
-}
-
-.acnh-status-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 2px 8px;
-  border-radius: 999px;
-  font-size: 11px;
-  font-weight: 650;
-}
-
-.acnh-status-badge.is-valid {
-  background: var(--emerald-soft);
+.acnh-keys-used {
   color: var(--emerald);
-}
-
-.acnh-status-badge.is-warn {
-  background: var(--amber-soft);
-  color: var(--amber);
-}
-
-.acnh-status-badge.is-invalid {
-  background: var(--rose-soft);
-  color: var(--rose);
+  font-weight: 600;
 }
 
 .acnh-inspect-msg {
@@ -3953,18 +3897,6 @@ button:disabled {
 }
 
 /* Step 3 Ready Summary */
-.acnh-mode-pill {
-  display: inline-flex;
-  align-items: center;
-  padding: 3px 9px;
-  border-radius: 999px;
-  background: var(--acnh-accent-soft);
-  border: 1px solid var(--acnh-accent-border);
-  color: var(--acnh-accent-text);
-  font-size: 11px;
-  font-weight: 650;
-}
-
 .acnh-step-dest {
   max-width: 100%;
   padding: 5px 8px;
@@ -4014,6 +3946,13 @@ button:disabled {
   color: var(--emerald);
 }
 
+.acnh-focus-step-counter {
+  font-size: 11.5px;
+  font-weight: 650;
+  color: var(--text-muted);
+  letter-spacing: 0.01em;
+}
+
 .acnh-focus-stage {
   font-size: 16px;
   font-weight: 700;
@@ -4035,6 +3974,30 @@ button:disabled {
 
 .acnh-focus-stats {
   justify-content: center;
+}
+
+.acnh-focus-dest {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 520px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-hairline);
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+.acnh-focus-dest svg {
+  flex-shrink: 0;
+  color: var(--text-muted);
+}
+
+.acnh-focus-hint {
+  margin: 0;
+  font-size: 11.5px;
+  color: var(--text-muted);
 }
 
 .acnh-focus-path {
@@ -4077,9 +4040,9 @@ button:disabled {
 .acnh-error-box {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 11px 12px;
-  border-radius: 9px;
+  gap: 10px;
+  padding: 13px 14px;
+  border-radius: 11px;
   background: var(--rose-soft);
   border: 1px solid rgba(225, 29, 72, 0.34);
   color: var(--rose);
@@ -4088,18 +4051,72 @@ button:disabled {
 .acnh-error-head {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 7px;
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 700;
 }
 
+.acnh-error-title {
+  color: var(--rose);
+}
+
+.acnh-error-stage {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-hairline);
+}
+
+.acnh-error-dismiss {
+  margin-left: auto;
+}
+
+.acnh-error-summary {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.48;
+  color: var(--text-primary);
+}
+
+.acnh-error-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.acnh-error-details {
+  border-radius: 8px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-hairline);
+  padding: 7px 10px;
+}
+
+.acnh-error-details-toggle {
+  cursor: pointer;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  user-select: none;
+}
+
+.acnh-error-details-toggle:hover {
+  color: var(--text-primary);
+}
+
 .acnh-error-detail {
+  margin: 8px 0 0;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-hairline);
   font-size: 11px;
   line-height: 1.45;
   color: var(--text-primary);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  max-height: 140px;
+  max-height: 160px;
   overflow-y: auto;
   -webkit-user-select: text;
   user-select: text;

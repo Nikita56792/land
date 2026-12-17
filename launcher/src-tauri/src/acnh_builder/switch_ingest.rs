@@ -8,8 +8,9 @@ use aes::cipher::{BlockDecrypt, BlockEncrypt, KeyInit, KeyIvInit, StreamCipher};
 use aes::Aes128;
 use ctr::Ctr128BE;
 use serde::{Deserialize, Serialize};
-use sevenz_rust::{Password, SevenZReader};
+use sevenz_rust2::{ArchiveReader, EntryDecision, Password};
 use sha2::{Digest, Sha256};
+use std::borrow::Cow;
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::fmt;
 use std::fs::{self, File};
@@ -34,6 +35,7 @@ const MAX_ARCHIVE_INLINE_INSPECT_BYTES: u64 = 64 * 1024 * 1024;
 const MAX_SOLID_INSPECT_PREFIX_BYTES: u64 = 256 * 1024 * 1024;
 const MAX_SOLID_MANUAL_NCA_BYTES: u64 = 64 * 1024 * 1024;
 const MAX_CONTROL_ICON_BYTES: u64 = 16 * 1024 * 1024;
+const MAX_KEY_FILE_BYTES: u64 = 8 * 1024 * 1024;
 const MAX_ROMFS_META_BYTES: u64 = 128 * 1024 * 1024;
 const MAX_CONTAINER_ENTRIES: usize = 65_536;
 const MAX_STRING_TABLE_BYTES: usize = 16 * 1024 * 1024;
@@ -86,26 +88,172 @@ impl fmt::Debug for KeySet {
     }
 }
 
+fn read_key_file_text(path: &Path, label: &str) -> Result<String, String> {
+    let meta = metadata_long(path)
+        .map_err(|e| format!("Не удалось получить метаданные {label}: {e}"))?;
+    if !meta.is_file() {
+        return Err(format!("Путь {label} не является файлом"));
+    }
+    if meta.len() > MAX_KEY_FILE_BYTES {
+        return Err(format!(
+            "Файл {label} слишком большой ({} байт; максимум 8 МБ) — возможно, выбран образ игры вместо файла ключей",
+            meta.len()
+        ));
+    }
+    let bytes = read_long(path).map_err(|e| format!("Не удалось прочитать {label}: {e}"))?;
+    if bytes.starts_with(&[0xFF, 0xFE]) {
+        // UTF-16 LE with BOM (Windows PowerShell / Notepad)
+        let u16s: Vec<u16> = bytes[2..]
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .map(|&c| u16::from_le_bytes(c))
+            .collect();
+        Ok(String::from_utf16_lossy(&u16s))
+    } else if bytes.starts_with(&[0xFE, 0xFF]) {
+        // UTF-16 BE with BOM
+        let u16s: Vec<u16> = bytes[2..]
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .map(|&c| u16::from_be_bytes(c))
+            .collect();
+        Ok(String::from_utf16_lossy(&u16s))
+    } else {
+        Ok(String::from_utf8_lossy(&bytes).into_owned())
+    }
+}
+
+fn push_unique_dir(dirs_out: &mut Vec<PathBuf>, dir: PathBuf) {
+    if !dirs_out.contains(&dir) {
+        dirs_out.push(dir);
+    }
+}
+
+fn collect_key_search_dirs(source_path: Option<&Path>, extra_dir: Option<&Path>) -> Vec<PathBuf> {
+    let mut dirs_out: Vec<PathBuf> = Vec::new();
+
+    if let Some(d) = extra_dir {
+        push_unique_dir(&mut dirs_out, d.to_path_buf());
+    }
+
+    if let Some(sp) = source_path {
+        if is_dir_long(sp) {
+            push_unique_dir(&mut dirs_out, sp.to_path_buf());
+        }
+        if let Some(parent) = sp.parent() {
+            if !parent.as_os_str().is_empty() {
+                push_unique_dir(&mut dirs_out, parent.to_path_buf());
+            }
+        }
+    }
+
+    if let Some(home) = dirs::home_dir() {
+        push_unique_dir(&mut dirs_out, home.join(".switch"));
+        // macOS Ryujinx / Ryubing
+        for name in ["Ryujinx", "Ryubing"] {
+            push_unique_dir(
+                &mut dirs_out,
+                home.join("Library")
+                    .join("Application Support")
+                    .join(name)
+                    .join("system"),
+            );
+            // Linux XDG Ryujinx / Ryubing
+            push_unique_dir(&mut dirs_out, home.join(".config").join(name).join("system"));
+        }
+        // Linux Flatpak Ryujinx / Ryubing / Yuzu / forks
+        let flatpak_dirs = [
+            home.join(".var/app/org.ryujinx.Ryujinx/config/Ryujinx/system"),
+            home.join(".var/app/io.github.ryubing.Ryujinx/config/Ryujinx/system"),
+            home.join(".var/app/org.ryubing.Ryubing/config/Ryujinx/system"),
+            home.join(".var/app/org.ryubing.Ryubing/config/Ryubing/system"),
+            home.join(".var/app/org.yuzu_emu.yuzu/data/yuzu/keys"),
+            home.join(".var/app/org.yuzu_emu.yuzu/config/yuzu/keys"),
+            home.join(".var/app/org.suyu_emu.suyu/data/suyu/keys"),
+            home.join(".var/app/dev.eden_emu.eden/data/eden/keys"),
+            home.join(".var/app/org.citron_emu.citron/data/citron/keys"),
+            home.join(".var/app/org.sudachi_emu.sudachi/data/sudachi/keys"),
+            home.join(".var/app/org.torzu_emu.torzu/data/torzu/keys"),
+        ];
+        for fd in flatpak_dirs {
+            push_unique_dir(&mut dirs_out, fd);
+        }
+    }
+
+    // Cross-platform config_dir / data_dir (%APPDATA% on Windows, Application Support on macOS, .config/.local/share on Linux)
+    if let Some(cfg) = dirs::config_dir() {
+        push_unique_dir(&mut dirs_out, cfg.join("Ryujinx").join("system"));
+        push_unique_dir(&mut dirs_out, cfg.join("Ryubing").join("system"));
+    }
+    if let Some(data) = dirs::data_dir() {
+        push_unique_dir(&mut dirs_out, data.join("Ryujinx").join("system"));
+        push_unique_dir(&mut dirs_out, data.join("Ryubing").join("system"));
+    }
+
+    let emulators = [
+        "eden", "Eden", "citron", "Citron", "sudachi", "Sudachi", "yuzu", "Yuzu", "suyu", "Suyu",
+        "torzu", "Torzu",
+    ];
+    for emu in emulators {
+        if let Some(data) = dirs::data_dir() {
+            push_unique_dir(&mut dirs_out, data.join(emu).join("keys"));
+        }
+        if let Some(cfg) = dirs::config_dir() {
+            push_unique_dir(&mut dirs_out, cfg.join(emu).join("keys"));
+        }
+        if let Some(home) = dirs::home_dir() {
+            push_unique_dir(
+                &mut dirs_out,
+                home.join("Library")
+                    .join("Application Support")
+                    .join(emu)
+                    .join("keys"),
+            );
+            push_unique_dir(
+                &mut dirs_out,
+                home.join(".local").join("share").join(emu).join("keys"),
+            );
+            push_unique_dir(&mut dirs_out, home.join(".config").join(emu).join("keys"));
+        }
+    }
+
+    dirs_out
+}
+
 impl KeySet {
-    fn load_from_file(prod_keys_path: &Path) -> Result<Self, String> {
-        let content = fs::read_to_string(prod_keys_path)
-            .map_err(|e| format!("Не удалось прочитать prod.keys: {e}"))?;
+    fn load_prod_keys_only(prod_keys_path: &Path) -> Result<Self, String> {
+        let content = read_key_file_text(prod_keys_path, "prod.keys")?;
         let mut keys = HashMap::new();
         parse_key_value_file(&content, |name, bytes| {
             keys.insert(name, bytes);
         });
+        Ok(Self {
+            keys,
+            title_keys: HashMap::new(),
+        })
+    }
 
-        let mut title_keys = HashMap::new();
-        let mut title_key_candidates = Vec::new();
-        if let Some(parent) = prod_keys_path.parent() {
-            title_key_candidates.push(parent.join("title.keys"));
-        }
-        if let Some(home) = dirs::home_dir() {
-            title_key_candidates.push(home.join(".switch").join("title.keys"));
-        }
-        for tk_path in title_key_candidates {
-            if tk_path.is_file() {
-                if let Ok(tk_content) = fs::read_to_string(&tk_path) {
+    #[cfg_attr(not(test), allow(dead_code))]
+    fn load_from_file(prod_keys_path: &Path) -> Result<Self, String> {
+        Self::load_from_file_with_source(prod_keys_path, None)
+    }
+
+    fn load_from_file_with_source(
+        prod_keys_path: &Path,
+        source_path: Option<&Path>,
+    ) -> Result<Self, String> {
+        let mut ks = Self::load_prod_keys_only(prod_keys_path)?;
+
+        let search_dirs = collect_key_search_dirs(source_path, prod_keys_path.parent());
+        let mut seen_tk_paths: Vec<PathBuf> = Vec::new();
+        for dir in search_dirs {
+            if let Some(tk_path) = find_child_ci(&dir, "title.keys", false) {
+                if seen_tk_paths.contains(&tk_path) {
+                    continue;
+                }
+                seen_tk_paths.push(tk_path.clone());
+                if let Ok(tk_content) = read_key_file_text(&tk_path, "title.keys") {
                     parse_key_value_file(&tk_content, |name, bytes| {
                         if name.len() == 32 && bytes.len() == 16 {
                             if let Ok(rid_vec) = hex::decode(&name) {
@@ -113,7 +261,7 @@ impl KeySet {
                                     <[u8; 16]>::try_from(rid_vec.as_slice()),
                                     <[u8; 16]>::try_from(bytes.as_slice()),
                                 ) {
-                                    title_keys.entry(rid).or_insert(tk);
+                                    ks.title_keys.entry(rid).or_insert(tk);
                                 }
                             }
                         }
@@ -122,7 +270,7 @@ impl KeySet {
             }
         }
 
-        Ok(Self { keys, title_keys })
+        Ok(ks)
     }
 
     fn get_16(&self, name: &str) -> Option<[u8; 16]> {
@@ -185,7 +333,7 @@ impl KeySet {
         Some(aes128_ecb_decrypt(&mk, &tk_src))
     }
 
-    fn decrypted_title_key(&self, rights_id: &[u8; 16]) -> Option<[u8; 16]> {
+    fn raw_title_key(&self, rights_id: &[u8; 16]) -> Option<[u8; 16]> {
         self.title_keys.get(rights_id).copied()
     }
 }
@@ -220,85 +368,46 @@ fn parse_key_value_file(content: &str, mut on_entry: impl FnMut(String, Vec<u8>)
 
 pub fn discover_prod_keys(source_path: &Path, explicit: Option<&Path>) -> Option<PathBuf> {
     let mut candidates: Vec<PathBuf> = Vec::new();
+    let mut push_cand = |p: PathBuf| {
+        if !candidates.contains(&p) {
+            candidates.push(p);
+        }
+    };
 
     if let Some(exp) = explicit {
-        if exp.is_dir() {
-            candidates.push(exp.join("prod.keys"));
-        } else {
-            candidates.push(exp.to_path_buf());
+        if is_dir_long(exp) {
+            if let Some(p) = find_child_ci(exp, "prod.keys", false) {
+                push_cand(p);
+            }
+        } else if is_file_long(exp) {
+            push_cand(exp.to_path_buf());
         }
     }
 
-    if source_path.is_dir() {
-        candidates.push(source_path.join("prod.keys"));
-    }
-    if let Some(parent) = source_path.parent() {
-        candidates.push(parent.join("prod.keys"));
-    }
-
-    if let Some(home) = dirs::home_dir() {
-        candidates.push(home.join(".switch").join("prod.keys"));
-        // macOS Ryujinx
-        candidates.push(
-            home.join("Library")
-                .join("Application Support")
-                .join("Ryujinx")
-                .join("system")
-                .join("prod.keys"),
-        );
-        // Linux XDG Ryujinx
-        candidates.push(
-            home.join(".config")
-                .join("Ryujinx")
-                .join("system")
-                .join("prod.keys"),
-        );
-    }
-
-    // Cross-platform config_dir / data_dir (%APPDATA% on Windows, Application Support on macOS, .config/.local/share on Linux)
-    if let Some(cfg) = dirs::config_dir() {
-        candidates.push(cfg.join("Ryujinx").join("system").join("prod.keys"));
-    }
-    if let Some(data) = dirs::data_dir() {
-        candidates.push(data.join("Ryujinx").join("system").join("prod.keys"));
-    }
-
-    let emulators = [
-        "eden", "Eden", "citron", "Citron", "sudachi", "Sudachi", "yuzu", "Yuzu", "suyu", "Suyu",
-        "torzu", "Torzu",
-    ];
-    for emu in emulators {
-        if let Some(data) = dirs::data_dir() {
-            candidates.push(data.join(emu).join("keys").join("prod.keys"));
-        }
-        if let Some(cfg) = dirs::config_dir() {
-            candidates.push(cfg.join(emu).join("keys").join("prod.keys"));
-        }
-        if let Some(home) = dirs::home_dir() {
-            candidates.push(
-                home.join("Library")
-                    .join("Application Support")
-                    .join(emu)
-                    .join("keys")
-                    .join("prod.keys"),
-            );
-            candidates.push(
-                home.join(".local")
-                    .join("share")
-                    .join(emu)
-                    .join("keys")
-                    .join("prod.keys"),
-            );
-            candidates.push(
-                home.join(".config")
-                    .join(emu)
-                    .join("keys")
-                    .join("prod.keys"),
-            );
+    for dir in collect_key_search_dirs(Some(source_path), None) {
+        if let Some(p) = find_child_ci(&dir, "prod.keys", false) {
+            push_cand(p);
         }
     }
 
-    candidates.into_iter().find(|candidate| candidate.is_file())
+    candidates.into_iter().find(|candidate| {
+        KeySet::load_prod_keys_only(candidate)
+            .ok()
+            .and_then(|ks| ks.header_key())
+            .is_some()
+    })
+}
+
+fn resolve_effective_prod_keys_path(source_path: &Path, explicit: Option<&Path>) -> Option<PathBuf> {
+    if let Some(valid) = discover_prod_keys(source_path, explicit) {
+        return Some(valid);
+    }
+    if let Some(exp) = explicit {
+        if is_file_long(exp) {
+            return Some(exp.to_path_buf());
+        }
+    }
+    None
 }
 
 // ---------------------------------------------------------------------------
@@ -511,6 +620,362 @@ fn validate_single_component(name: &str) -> Result<&str, String> {
     }
 }
 
+#[cfg(windows)]
+fn long_path(path: &Path) -> Cow<'_, Path> {
+    use std::ffi::OsString;
+    use std::os::windows::ffi::{OsStrExt, OsStringExt};
+
+    let wide: Vec<u16> = path.as_os_str().encode_wide().collect();
+    // Already extended-length or device namespace (`\\?\` or `\\.\`)
+    if wide.len() >= 4
+        && wide[0] == b'\\' as u16
+        && wide[1] == b'\\' as u16
+        && (wide[2] == b'?' as u16 || wide[2] == b'.' as u16)
+        && wide[3] == b'\\' as u16
+    {
+        return Cow::Borrowed(path);
+    }
+
+    let abs = if path.is_absolute() {
+        path.to_path_buf()
+    } else if let Ok(cwd) = std::env::current_dir() {
+        cwd.join(path)
+    } else {
+        return Cow::Borrowed(path);
+    };
+
+    // Resolve `.` and `..` lexically without requiring the target to exist yet.
+    let mut normalized = PathBuf::new();
+    for comp in abs.components() {
+        match comp {
+            Component::Prefix(p) => normalized.push(p.as_os_str()),
+            Component::RootDir => normalized.push(comp.as_os_str()),
+            Component::CurDir => {}
+            Component::ParentDir => {
+                normalized.pop();
+            }
+            Component::Normal(c) => normalized.push(c),
+        }
+    }
+
+    let norm_wide: Vec<u16> = normalized
+        .as_os_str()
+        .encode_wide()
+        .map(|u| if u == b'/' as u16 { b'\\' as u16 } else { u })
+        .collect();
+
+    if norm_wide.len() >= 4
+        && norm_wide[0] == b'\\' as u16
+        && norm_wide[1] == b'\\' as u16
+        && (norm_wide[2] == b'?' as u16 || norm_wide[2] == b'.' as u16)
+        && norm_wide[3] == b'\\' as u16
+    {
+        Cow::Owned(PathBuf::from(OsString::from_wide(&norm_wide)))
+    } else if norm_wide.len() >= 2 && norm_wide[0] == b'\\' as u16 && norm_wide[1] == b'\\' as u16 {
+        let mut prefixed: Vec<u16> = "\\\\?\\UNC\\".encode_utf16().collect();
+        prefixed.extend_from_slice(&norm_wide[2..]);
+        Cow::Owned(PathBuf::from(OsString::from_wide(&prefixed)))
+    } else if norm_wide.len() >= 3
+        && u8::try_from(norm_wide[0]).is_ok_and(|b| b.is_ascii_alphabetic())
+        && norm_wide[1] == b':' as u16
+        && norm_wide[2] == b'\\' as u16
+    {
+        let mut prefixed: Vec<u16> = "\\\\?\\".encode_utf16().collect();
+        prefixed.extend_from_slice(&norm_wide);
+        Cow::Owned(PathBuf::from(OsString::from_wide(&prefixed)))
+    } else {
+        Cow::Borrowed(path)
+    }
+}
+
+#[cfg(not(windows))]
+#[inline]
+fn long_path(path: &Path) -> Cow<'_, Path> {
+    Cow::Borrowed(path)
+}
+
+fn open_file_long(path: &Path) -> io::Result<File> {
+    File::open(long_path(path))
+}
+
+fn create_file_long(path: &Path) -> io::Result<File> {
+    File::create(long_path(path))
+}
+
+fn metadata_long(path: &Path) -> io::Result<fs::Metadata> {
+    fs::metadata(long_path(path))
+}
+
+fn read_long(path: &Path) -> io::Result<Vec<u8>> {
+    fs::read(long_path(path))
+}
+
+fn write_long(path: &Path, data: &[u8]) -> io::Result<()> {
+    fs::write(long_path(path), data)
+}
+
+fn copy_file_long(from: &Path, to: &Path) -> io::Result<u64> {
+    fs::copy(long_path(from), long_path(to))
+}
+
+fn create_dir_all_long(path: &Path) -> io::Result<()> {
+    fs::create_dir_all(long_path(path))
+}
+
+fn read_dir_long(path: &Path) -> io::Result<fs::ReadDir> {
+    fs::read_dir(long_path(path))
+}
+
+fn exists_long(path: &Path) -> bool {
+    metadata_long(path).is_ok()
+}
+
+fn is_file_long(path: &Path) -> bool {
+    metadata_long(path).is_ok_and(|m| m.is_file())
+}
+
+fn is_dir_long(path: &Path) -> bool {
+    metadata_long(path).is_ok_and(|m| m.is_dir())
+}
+
+fn is_retryable_fs_error(err: &io::Error) -> bool {
+    #[cfg(windows)]
+    {
+        matches!(err.raw_os_error(), Some(5 | 32 | 33 | 1224))
+            || err.kind() == io::ErrorKind::PermissionDenied
+    }
+    #[cfg(not(windows))]
+    {
+        err.kind() == io::ErrorKind::PermissionDenied
+    }
+}
+
+fn clear_readonly_recursive(path: &Path) {
+    let lp = long_path(path);
+    if let Ok(meta) = fs::symlink_metadata(&lp) {
+        let mut perms = meta.permissions();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let cur_mode = perms.mode();
+            let add_bits = if meta.is_dir() { 0o700 } else { 0o200 };
+            if (cur_mode & add_bits) != add_bits {
+                perms.set_mode(cur_mode | add_bits);
+                let _ = fs::set_permissions(&lp, perms);
+            }
+        }
+        #[cfg(not(unix))]
+        {
+            if perms.readonly() {
+                perms.set_readonly(false);
+                let _ = fs::set_permissions(&lp, perms);
+            }
+        }
+        if meta.is_dir() {
+            if let Ok(rd) = fs::read_dir(&lp) {
+                for entry in rd.flatten() {
+                    let child = path.join(entry.file_name());
+                    clear_readonly_recursive(&child);
+                }
+            }
+        }
+    }
+}
+
+fn remove_dir_all_resilient(path: &Path) -> io::Result<()> {
+    let lp = long_path(path);
+    let delays_ms = [50u64, 150, 350, 750, 1500];
+    let mut last_err = None;
+    for (attempt, &delay) in std::iter::once(&0u64).chain(delays_ms.iter()).enumerate() {
+        if delay > 0 {
+            std::thread::sleep(std::time::Duration::from_millis(delay));
+        }
+        match fs::remove_dir_all(&lp) {
+            Ok(()) => return Ok(()),
+            Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(()),
+            Err(e) if is_retryable_fs_error(&e) => {
+                if attempt == 0 {
+                    clear_readonly_recursive(path);
+                }
+                last_err = Some(e);
+            }
+            Err(e) => return Err(e),
+        }
+    }
+    Err(last_err.unwrap_or_else(|| io::Error::other("remove_dir_all failed")))
+}
+
+fn rename_resilient(from: &Path, to: &Path) -> io::Result<()> {
+    let lfrom = long_path(from);
+    let lto = long_path(to);
+    let delays_ms = [50u64, 150, 350, 750, 1500];
+    let mut last_err = None;
+    for (attempt, &delay) in std::iter::once(&0u64).chain(delays_ms.iter()).enumerate() {
+        if delay > 0 {
+            std::thread::sleep(std::time::Duration::from_millis(delay));
+        }
+        match fs::rename(&lfrom, &lto) {
+            Ok(()) => return Ok(()),
+            Err(e) if is_retryable_fs_error(&e) => {
+                if attempt == 0 {
+                    clear_readonly_recursive(from);
+                    if exists_long(to) {
+                        clear_readonly_recursive(to);
+                    }
+                }
+                last_err = Some(e);
+            }
+            Err(e) => return Err(e),
+        }
+    }
+    Err(last_err.unwrap_or_else(|| io::Error::other("rename failed")))
+}
+
+fn is_macos_junk_component(seg: &str) -> bool {
+    seg == "__MACOSX" || seg == ".DS_Store" || seg.starts_with("._")
+}
+
+fn is_macos_junk_rel_path(rel_path: &Path) -> bool {
+    rel_path.components().any(|c| {
+        matches!(c, Component::Normal(os) if os.to_str().is_some_and(is_macos_junk_component))
+    })
+}
+
+fn is_exefs_canonical_filename(name: &str) -> bool {
+    let low = name.to_ascii_lowercase();
+    matches!(low.as_str(), "main" | "sdk" | "main.npdm" | "rtld") || low.starts_with("subsdk")
+}
+
+fn normalize_archive_exefs_path(rel: PathBuf, is_dir: bool) -> PathBuf {
+    if is_dir {
+        if let Some(fname) = rel.file_name().and_then(|n| n.to_str()) {
+            if fname.eq_ignore_ascii_case("exefs") && fname != "exefs" {
+                return match rel.parent() {
+                    Some(p) if !p.as_os_str().is_empty() => p.join("exefs"),
+                    _ => PathBuf::from("exefs"),
+                };
+            }
+        }
+        return rel;
+    }
+    let Some(parent) = rel.parent() else {
+        return rel;
+    };
+    let Some(parent_name) = parent.file_name().and_then(|n| n.to_str()) else {
+        return rel;
+    };
+    let parent_is_exefs_word = parent_name.eq_ignore_ascii_case("exefs");
+    let parent_is_zero = parent_name == "0";
+    if !parent_is_exefs_word && !parent_is_zero {
+        return rel;
+    }
+    let norm_parent: Cow<'_, Path> = if parent_is_exefs_word && parent_name != "exefs" {
+        match parent.parent() {
+            Some(gp) if !gp.as_os_str().is_empty() => Cow::Owned(gp.join("exefs")),
+            _ => Cow::Owned(PathBuf::from("exefs")),
+        }
+    } else {
+        Cow::Borrowed(parent)
+    };
+    let Some(fname) = rel.file_name().and_then(|n| n.to_str()) else {
+        return rel;
+    };
+    let norm_fname = if is_exefs_canonical_filename(fname) {
+        fname.to_ascii_lowercase()
+    } else {
+        fname.to_string()
+    };
+    norm_parent.join(norm_fname)
+}
+
+fn lowercase_rel_path(path: &Path) -> PathBuf {
+    let mut out = PathBuf::new();
+    for comp in path.components() {
+        if let Component::Normal(os) = comp {
+            if let Some(s) = os.to_str() {
+                out.push(s.to_ascii_lowercase());
+            } else {
+                out.push(os);
+            }
+        }
+    }
+    out
+}
+
+fn is_valid_control_icon_magic(header: &[u8]) -> bool {
+    header.starts_with(&[0xFF, 0xD8]) || header.starts_with(b"\x89PNG")
+}
+
+fn is_valid_control_icon_file(path: &Path) -> bool {
+    let Ok(meta) = metadata_long(path) else {
+        return false;
+    };
+    if !meta.is_file() || meta.len() == 0 || meta.len() > MAX_CONTROL_ICON_BYTES {
+        return false;
+    }
+    let Ok(mut f) = open_file_long(path) else {
+        return false;
+    };
+    let mut magic = [0u8; 4];
+    let Ok(n) = f.read(&mut magic) else {
+        return false;
+    };
+    is_valid_control_icon_magic(&magic[..n])
+}
+
+fn is_windows_reserved_device_name(stem: &str) -> bool {
+    let upper = stem.to_ascii_uppercase();
+    matches!(
+        upper.as_str(),
+        "CON"
+            | "PRN"
+            | "AUX"
+            | "NUL"
+            | "COM1"
+            | "COM2"
+            | "COM3"
+            | "COM4"
+            | "COM5"
+            | "COM6"
+            | "COM7"
+            | "COM8"
+            | "COM9"
+            | "LPT1"
+            | "LPT2"
+            | "LPT3"
+            | "LPT4"
+            | "LPT5"
+            | "LPT6"
+            | "LPT7"
+            | "LPT8"
+            | "LPT9"
+    )
+}
+
+fn sanitize_archive_segment(seg: &str) -> String {
+    let mut cleaned: String = seg
+        .chars()
+        .map(|c| {
+            if (c as u32) < 0x20 || matches!(c, ':' | '<' | '>' | '"' | '|' | '?' | '*') {
+                '_'
+            } else {
+                c
+            }
+        })
+        .collect();
+    while cleaned.ends_with('.') || cleaned.ends_with(' ') {
+        cleaned.pop();
+    }
+    if cleaned.is_empty() || cleaned == "." || cleaned == ".." {
+        return "_".to_string();
+    }
+    let stem = cleaned.split('.').next().unwrap_or("");
+    if is_windows_reserved_device_name(stem) {
+        cleaned.insert(0, '_');
+    }
+    cleaned
+}
+
 fn sanitize_archive_rel_path(raw: &str) -> Result<Option<PathBuf>, String> {
     if raw.contains('\0') {
         return Err("Небезопасный путь в архиве (NUL byte)".to_string());
@@ -533,7 +998,7 @@ fn sanitize_archive_rel_path(raw: &str) -> Result<Option<PathBuf>, String> {
         if seg == ".." {
             return Err(format!("Обнаружен Zip-Slip (..) в архиве: {raw}"));
         }
-        out.push(seg);
+        out.push(sanitize_archive_segment(seg));
     }
     // Double-check via Path components
     for comp in out.components() {
@@ -550,7 +1015,7 @@ fn sanitize_archive_rel_path(raw: &str) -> Result<Option<PathBuf>, String> {
 
 fn sha256_file(path: &Path, cancel: Option<&AtomicBool>) -> Result<String, String> {
     let mut file =
-        File::open(path).map_err(|e| format!("Не удалось открыть {}: {e}", path.display()))?;
+        open_file_long(path).map_err(|e| format!("Не удалось открыть {}: {e}", path.display()))?;
     let mut hasher = Sha256::new();
     let mut buf = vec![0u8; IO_CHUNK_SIZE];
     loop {
@@ -603,7 +1068,7 @@ impl TempDirGuard {
 impl Drop for TempDirGuard {
     fn drop(&mut self) {
         if let Some(path) = self.path.take() {
-            let _ = fs::remove_dir_all(path);
+            let _ = remove_dir_all_resilient(&path);
         }
     }
 }
@@ -615,7 +1080,7 @@ struct BoundedFileReader {
 
 impl BoundedFileReader {
     fn open(path: &Path, offset: u64, len: u64) -> Result<Self, String> {
-        let mut file = File::open(path)
+        let mut file = open_file_long(path)
             .map_err(|e| format!("Не удалось открыть {}: {e}", path.display()))?;
         file.seek(SeekFrom::Start(offset))
             .map_err(|e| format!("Ошибка seek: {e}"))?;
@@ -708,6 +1173,15 @@ fn parse_hfs0_at(
     base_offset: u64,
     container_len: u64,
 ) -> Result<Vec<ContainerFileEntry>, String> {
+    parse_hfs0_at_impl(file, base_offset, container_len, false)
+}
+
+fn parse_hfs0_at_impl(
+    file: &mut File,
+    base_offset: u64,
+    container_len: u64,
+    allow_truncated_entries: bool,
+) -> Result<Vec<ContainerFileEntry>, String> {
     let mut hdr = [0u8; 0x10];
     read_exact_at(file, base_offset, container_len, 0, &mut hdr)?;
     if &hdr[0..4] != b"HFS0" {
@@ -727,6 +1201,9 @@ fn parse_hfs0_at(
 
     let string_table = &table_buf[entries_size..];
     let data_start = 0x10u64 + (entries_size as u64) + (string_table_size as u64);
+    let container_end = base_offset
+        .checked_add(container_len)
+        .ok_or_else(|| "Переполнение границы контейнера HFS0".to_string())?;
 
     let mut entries = Vec::with_capacity(file_count);
     for i in 0..file_count {
@@ -735,19 +1212,30 @@ fn parse_hfs0_at(
         let size = u64_le(e, 8);
         let name_off = u32_le(e, 16) as usize;
         let name = read_cstr_from_table(string_table, name_off)?;
-        let rel_end = data_start
+        let rel_start = data_start
             .checked_add(offset)
-            .and_then(|v| v.checked_add(size))
             .ok_or_else(|| "Переполнение смещения записи HFS0".to_string())?;
-        if rel_end > container_len {
-            return Err(format!(
-                "Запись HFS0 '{name}' выходит за пределы контейнера"
-            ));
-        }
         let abs_offset = base_offset
-            .checked_add(data_start)
-            .and_then(|v| v.checked_add(offset))
+            .checked_add(rel_start)
             .ok_or_else(|| "Переполнение абсолютного смещения записи HFS0".to_string())?;
+        if allow_truncated_entries {
+            // Trimmed XCI Root HFS0: allow partition `size` to exceed remaining bytes in the
+            // trimmed file as long as the partition itself starts inside the file.
+            if abs_offset >= container_end {
+                return Err(format!(
+                    "Запись HFS0 '{name}' начинается за пределами контейнера"
+                ));
+            }
+        } else {
+            let rel_end = rel_start
+                .checked_add(size)
+                .ok_or_else(|| "Переполнение смещения записи HFS0".to_string())?;
+            if rel_end > container_len {
+                return Err(format!(
+                    "Запись HFS0 '{name}' выходит за пределы контейнера"
+                ));
+            }
+        }
         entries.push(ContainerFileEntry {
             name,
             abs_offset,
@@ -811,16 +1299,29 @@ fn parse_xci_secure_entries(
         return Err("Не найден корневой раздел HFS0 внутри XCI".to_string());
     };
 
-    let root_entries = parse_hfs0_at(
+    // Trimmed XCI images frequently keep the original full-cartridge `secure` partition size in
+    // Root HFS0 while trimming trailing padding bytes. Allow Root HFS0 partition sizes to exceed
+    // EOF and clamp `secure_avail` to available bytes, while strictly checking all entries inside `secure`.
+    let root_entries = parse_hfs0_at_impl(
         file,
         base_offset + root_hfs0_rel,
         container_len - root_hfs0_rel,
+        true,
     )?;
     let secure = root_entries
         .iter()
         .find(|e| e.name.eq_ignore_ascii_case("secure"))
         .ok_or_else(|| "В XCI отсутствует раздел secure".to_string())?;
-    parse_hfs0_at(file, secure.abs_offset, secure.size)
+    let container_end = base_offset
+        .checked_add(container_len)
+        .ok_or_else(|| "Переполнение границы XCI".to_string())?;
+    if secure.abs_offset >= container_end {
+        return Err("Раздел secure в XCI выходит за пределы файла".to_string());
+    }
+    let secure_avail = secure
+        .size
+        .min(container_end.saturating_sub(secure.abs_offset));
+    parse_hfs0_at(file, secure.abs_offset, secure_avail)
 }
 
 #[derive(Clone)]
@@ -850,7 +1351,7 @@ fn parse_ticket(data: &[u8]) -> Option<TicketInfo> {
         (0x0001_0003, _) | (_, 0x0001_0003) | (0x0001_0000, _) | (_, 0x0001_0000) => 0x240,
         (0x0001_0004, _) | (_, 0x0001_0004) | (0x0001_0001, _) | (_, 0x0001_0001) => 0x140,
         (0x0001_0005, _) | (_, 0x0001_0005) | (0x0001_0002, _) | (_, 0x0001_0002) => 0x80,
-        _ => 0x140,
+        _ => return None,
     };
     if data.len() < body_off + 0x170 {
         return None;
@@ -963,12 +1464,13 @@ fn parse_ncz_header(
         let _version = blk_hdr[0];
         let _block_type = blk_hdr[1];
         let block_size_exp = blk_hdr[3];
-        if !(14..=30).contains(&block_size_exp) {
+        if !(14..=26).contains(&block_size_exp) {
             return Err(format!(
                 "Некорректный block_size_exp в NCZBLOCK: {block_size_exp}"
             ));
         }
         let block_size = 1u64 << block_size_exp;
+        let max_comp_size = block_size.saturating_add(1024 * 1024);
         let num_blocks = u32_le(&blk_hdr, 4) as usize;
         let decompressed_size = u64_le(&blk_hdr, 8);
         if num_blocks > 4_000_000 {
@@ -983,6 +1485,11 @@ fn parse_ncz_header(
         let mut block_offsets = Vec::with_capacity(num_blocks);
         for i in 0..num_blocks {
             let csize = u32_le(&sizes_buf, i * 4);
+            if (csize as u64) > max_comp_size {
+                return Err(format!(
+                    "Сжатый размер блока NCZBLOCK #{i} ({csize}) превышает допустимый предел ({max_comp_size})"
+                ));
+            }
             let next = cursor
                 .checked_add(csize as u64)
                 .ok_or_else(|| "Переполнение смещения NCZBLOCK".to_string())?;
@@ -1141,11 +1648,24 @@ fn parse_nca_header_bytes(hdr: &[u8; NCA_HEADER_SIZE]) -> Result<ParsedNcaHeader
     })
 }
 
-fn resolve_nca_body_key(
+fn push_unique_key(out: &mut Vec<[u8; 16]>, key: [u8; 16]) {
+    if !out.contains(&key) {
+        out.push(key);
+    }
+}
+
+/// Resolve ordered candidate AES-128 body keys for an NCA.
+///
+/// For rights-ID NCAs backed by `title.keys`, real Switch `title.keys` (Lockpick_RCM) stores
+/// `titlekek`-encrypted title keys (`AES_ECB_ENC(titlekek[master_rev], body_key)`). When
+/// `titlekek(nca.master_rev)` is available, we always try the `titlekek`-decrypted key FIRST and
+/// include the raw `title.keys` bytes as a secondary fallback in case the user supplied a rare
+/// pre-decrypted `title.keys` (verified by PFS0 / RomFS magic bytes when opening the section).
+fn resolve_nca_body_key_candidates(
     nca: &ParsedNcaHeader,
     keys: &KeySet,
     tickets: &HashMap<[u8; 16], TicketInfo>,
-) -> Result<[u8; 16], String> {
+) -> Result<Vec<[u8; 16]>, String> {
     let has_rights_id = nca.rights_id.iter().any(|&b| b != 0);
     if !has_rights_id {
         let kak = keys.key_area_key(nca.key_area_index, nca.master_rev).ok_or_else(|| {
@@ -1154,38 +1674,62 @@ fn resolve_nca_body_key(
                 nca.master_rev
             )
         })?;
-        Ok(aes128_ecb_decrypt(&kak, &nca.enc_key_area_slot2))
-    } else if let Some(tik) = tickets.get(&nca.rights_id) {
+        return Ok(vec![aes128_ecb_decrypt(&kak, &nca.enc_key_area_slot2)]);
+    }
+
+    // `nca.master_rev` is authoritative (never fall back to `tik.master_key_rev` which can be off-by-one).
+    let rev = nca.master_rev;
+    let titlekek = keys.titlekek(rev);
+    let mut candidates = Vec::new();
+
+    if let Some(tik) = tickets.get(&nca.rights_id) {
         if tik.title_key_type == 0 {
-            let rev = nca.master_rev;
-            if let Some(titlekek) = keys
-                .titlekek(rev)
-                .or_else(|| keys.titlekek(tik.master_key_rev))
-            {
-                Ok(aes128_ecb_decrypt(&titlekek, &tik.enc_title_key))
-            } else if let Some(dec_tk) = keys.decrypted_title_key(&nca.rights_id) {
-                Ok(dec_tk)
+            if let Some(tkek) = titlekek {
+                push_unique_key(&mut candidates, aes128_ecb_decrypt(&tkek, &tik.enc_title_key));
+                if let Some(raw_tk) = keys.raw_title_key(&nca.rights_id) {
+                    push_unique_key(&mut candidates, aes128_ecb_decrypt(&tkek, &raw_tk));
+                    push_unique_key(&mut candidates, raw_tk);
+                }
+            } else if let Some(raw_tk) = keys.raw_title_key(&nca.rights_id) {
+                push_unique_key(&mut candidates, raw_tk);
             } else {
-                Err(format!(
+                return Err(format!(
                     "В prod.keys отсутствует ключ titlekek_{rev:02x} для расшифровки тикета"
-                ))
+                ));
             }
-        } else if let Some(dec_tk) = keys.decrypted_title_key(&nca.rights_id) {
-            Ok(dec_tk)
+        } else if let Some(raw_tk) = keys.raw_title_key(&nca.rights_id) {
+            if let Some(tkek) = titlekek {
+                push_unique_key(&mut candidates, aes128_ecb_decrypt(&tkek, &raw_tk));
+            }
+            push_unique_key(&mut candidates, raw_tk);
         } else {
-            Err(
+            return Err(
                 "Обнаружен персонализированный тикет (.tik): для расшифровки требуется title.keys с вашей консоли"
                     .to_string(),
-            )
+            );
         }
-    } else if let Some(dec_tk) = keys.decrypted_title_key(&nca.rights_id) {
-        Ok(dec_tk)
+    } else if let Some(raw_tk) = keys.raw_title_key(&nca.rights_id) {
+        if let Some(tkek) = titlekek {
+            push_unique_key(&mut candidates, aes128_ecb_decrypt(&tkek, &raw_tk));
+        }
+        push_unique_key(&mut candidates, raw_tk);
     } else {
-        Err(
+        return Err(
             "Для расшифровки этого NCA требуется тикет (.tik) внутри NSP или запись в title.keys"
                 .to_string(),
-        )
+        );
     }
+
+    Ok(candidates)
+}
+
+#[cfg_attr(not(test), allow(dead_code))]
+fn resolve_nca_body_key(
+    nca: &ParsedNcaHeader,
+    keys: &KeySet,
+    tickets: &HashMap<[u8; 16], TicketInfo>,
+) -> Result<[u8; 16], String> {
+    resolve_nca_body_key_candidates(nca, keys, tickets).map(|mut cands| cands.remove(0))
 }
 
 // ---------------------------------------------------------------------------
@@ -1250,7 +1794,7 @@ fn decode_zstd_exact(comp_buf: &[u8], expected_uncomp: usize) -> Result<Vec<u8>,
 
 impl NcaPayloadReader {
     fn open(file_path: &Path, entry_base: u64, entry_len: u64, name: &str) -> Result<Self, String> {
-        let mut file = File::open(file_path)
+        let mut file = open_file_long(file_path)
             .map_err(|e| format!("Не удалось открыть {}: {e}", file_path.display()))?;
         if is_ncz_entry(&mut file, entry_base, entry_len, name) {
             let ncz = parse_ncz_header(&mut file, entry_base, entry_len)?;
@@ -1369,6 +1913,11 @@ impl NcaPayloadReader {
                         .min(decompressed_size.saturating_sub(blk_start))
                         as usize;
                     if *cached_block_idx != Some(blk_idx) {
+                        // Release previous cached block BEFORE allocating comp_buf/decompressed (cuts peak RAM ~3x).
+                        *cached_block_idx = None;
+                        cached_block_data.clear();
+                        cached_block_data.shrink_to_fit();
+
                         let &(blk_off, comp_size) = block_offsets.get(blk_idx).ok_or_else(|| {
                             "Индекс блока NCZBLOCK выходит за пределы таблицы".to_string()
                         })?;
@@ -1384,9 +1933,11 @@ impl NcaPayloadReader {
                                 comp_buf
                             }
                         } else {
-                            decode_zstd_exact(&comp_buf, expected_uncomp).map_err(|e| {
+                            let dec = decode_zstd_exact(&comp_buf, expected_uncomp).map_err(|e| {
                                 format!("Ошибка распаковки Zstd-блока NCZBLOCK #{blk_idx}: {e}")
-                            })?
+                            })?;
+                            drop(comp_buf);
+                            dec
                         };
                         if decompressed.len() != expected_uncomp {
                             return Err(format!(
@@ -1421,7 +1972,7 @@ impl NcaPayloadReader {
                 ..
             } => {
                 let (read_nca_offset, target_buf) = if nca_offset < *payload_base {
-                    let mut raw_file = File::open(file_path.as_path())
+                    let mut raw_file = open_file_long(file_path.as_path())
                         .map_err(|e| format!("Не удалось открыть {}: {e}", file_path.display()))?;
                     let raw_part = (*payload_base - nca_offset).min(buf.len() as u64) as usize;
                     read_exact_at(
@@ -1755,6 +2306,45 @@ fn find_exefs_section<'a>(
     })))
 }
 
+type ResolvedExeFs<'a> = (&'a NcaSectionInfo, Vec<SectionPfs0Entry>, Option<[u8; 16]>);
+
+fn resolve_exefs_with_key_candidates<'a>(
+    reader: &mut NcaPayloadReader,
+    nca: &'a ParsedNcaHeader,
+    key_candidates: &Result<Vec<[u8; 16]>, String>,
+    cancel: Option<&AtomicBool>,
+    max_solid_end: Option<u64>,
+) -> Result<ResolvedExeFs<'a>, FindExeFsError> {
+    match key_candidates {
+        Err(err_msg) => {
+            // Unencrypted or NCZ-plaintext sections may still open without a body key.
+            let (sec, entries) =
+                find_exefs_section(reader, nca, Err(err_msg.as_str()), cancel, max_solid_end)?;
+            Ok((sec, entries, None))
+        }
+        Ok(candidates) => {
+            let mut last_err: Option<String> = None;
+            for key in candidates {
+                if let Some(c) = cancel {
+                    if let Err(e) = check_cancel(c) {
+                        return Err(FindExeFsError::Message(e));
+                    }
+                }
+                match find_exefs_section(reader, nca, Ok(key), cancel, max_solid_end) {
+                    Ok((sec, entries)) => return Ok((sec, entries, Some(*key))),
+                    Err(FindExeFsError::DeferredSolidLimit) => {
+                        return Err(FindExeFsError::DeferredSolidLimit);
+                    }
+                    Err(FindExeFsError::Message(e)) => last_err = Some(e),
+                }
+            }
+            Err(FindExeFsError::Message(last_err.unwrap_or_else(|| {
+                "В Program NCA не найдена секция ExeFS с файлами main и sdk".to_string()
+            })))
+        }
+    }
+}
+
 fn hash_section_range(
     reader: &mut NcaPayloadReader,
     section: &NcaSectionInfo,
@@ -1786,7 +2376,7 @@ fn extract_exefs_from_nca(
     cancel: &AtomicBool,
     on_progress: &mut dyn FnMut(u64, u64, &str),
 ) -> Result<(String, String), String> {
-    fs::create_dir_all(exefs_out_dir)
+    create_dir_all_long(exefs_out_dir)
         .map_err(|e| format!("Не удалось создать папку ExeFS: {e}"))?;
 
     // Sort by ascending NCA offset for sequential streaming (crucial for solid NCZ)
@@ -1803,7 +2393,7 @@ fn extract_exefs_from_nca(
     for entry in &entries {
         check_cancel(cancel)?;
         let out_path = exefs_out_dir.join(&entry.name);
-        let file = File::create(&out_path)
+        let file = create_file_long(&out_path)
             .map_err(|e| format!("Не удалось создать {}: {e}", out_path.display()))?;
         let mut writer = BufWriter::with_capacity(IO_CHUNK_SIZE, file);
 
@@ -2064,8 +2654,9 @@ fn parse_romfs_index(
         }
     }
 
-    // Sort files by ascending NCA byte offset: fast sequential I/O AND single-pass solid NCZ!
-    files.sort_by_key(|f| f.nca_data_offset);
+    // Sort files by ascending (nca_data_offset, size): fast sequential I/O, single-pass solid NCZ,
+    // and keeps deduplicated RomFS entries adjacent so Solid NCZ can copy without rewinding.
+    files.sort_by_key(|f| (f.nca_data_offset, f.size));
 
     Ok(RomFsIndex {
         dirs,
@@ -2082,7 +2673,7 @@ fn extract_romfs_from_nca(
     cancel: &AtomicBool,
     on_progress: &mut dyn FnMut(u64, u64, &str),
 ) -> Result<(), String> {
-    fs::create_dir_all(romfs_out_dir)
+    create_dir_all_long(romfs_out_dir)
         .map_err(|e| format!("Не удалось создать папку RomFS: {e}"))?;
 
     on_progress(0, 1, "Чтение оглавления RomFS...");
@@ -2091,7 +2682,7 @@ fn extract_romfs_from_nca(
     for rel_dir in &index.dirs {
         check_cancel(cancel)?;
         let full = romfs_out_dir.join(rel_dir);
-        fs::create_dir_all(&full)
+        create_dir_all_long(&full)
             .map_err(|e| format!("Не удалось создать каталог {}: {e}", full.display()))?;
     }
 
@@ -2099,6 +2690,7 @@ fn extract_romfs_from_nca(
     let mut done_bytes = 0u64;
     let mut last_reported = 0u64;
     let mut buf = vec![0u8; IO_CHUNK_SIZE];
+    let mut last_extracted: Option<(u64, u64, PathBuf)> = None;
 
     on_progress(0, total_bytes, "Распаковка RomFS...");
 
@@ -2106,12 +2698,29 @@ fn extract_romfs_from_nca(
         check_cancel(cancel)?;
         let out_path = romfs_out_dir.join(&entry.rel_path);
         if let Some(parent) = out_path.parent() {
-            if !parent.exists() {
-                fs::create_dir_all(parent)
+            if !exists_long(parent) {
+                create_dir_all_long(parent)
                     .map_err(|e| format!("Не удалось создать каталог {}: {e}", parent.display()))?;
             }
         }
-        let file = File::create(&out_path)
+        // Deduplicated RomFS entries sharing the exact same (nca_data_offset, size): copy the
+        // already-extracted file instead of rewinding a Solid NCZ Zstd stream back to 0x4000!
+        if entry.size > 0 {
+            if let Some((prev_off, prev_sz, prev_path)) = &last_extracted {
+                if *prev_off == entry.nca_data_offset && *prev_sz == entry.size {
+                    copy_file_long(prev_path, &out_path).map_err(|e| {
+                        format!("Ошибка копирования дубликата {}: {e}", out_path.display())
+                    })?;
+                    done_bytes = done_bytes.saturating_add(entry.size);
+                    if done_bytes.saturating_sub(last_reported) >= 2 * 1024 * 1024 {
+                        last_reported = done_bytes;
+                        on_progress(done_bytes, total_bytes, "Распаковка RomFS...");
+                    }
+                    continue;
+                }
+            }
+        }
+        let file = create_file_long(&out_path)
             .map_err(|e| format!("Не удалось создать {}: {e}", out_path.display()))?;
         let mut writer = BufWriter::with_capacity(IO_CHUNK_SIZE, file);
 
@@ -2142,6 +2751,10 @@ fn extract_romfs_from_nca(
         writer
             .flush()
             .map_err(|e| format!("Ошибка flush {}: {e}", out_path.display()))?;
+        drop(writer);
+        if entry.size > 0 {
+            last_extracted = Some((entry.nca_data_offset, entry.size, out_path));
+        }
     }
 
     on_progress(total_bytes, total_bytes, "RomFS успешно распакован");
@@ -2181,8 +2794,7 @@ fn inspect_or_extract_control_icon(
     cancel: Option<&AtomicBool>,
 ) -> Option<PathBuf> {
     let romfs_sec = candidate.header.sections.iter().find(|s| s.fs_type == 0)?;
-    let body_key_res = resolve_nca_body_key(&candidate.header, keys, tickets);
-    let body_key_ref = body_key_res.as_ref().map_err(|s| s.as_str());
+    let key_candidates = resolve_nca_body_key_candidates(&candidate.header, keys, tickets);
     let mut reader = NcaPayloadReader::open(
         &candidate.file_path,
         candidate.entry_base,
@@ -2205,9 +2817,40 @@ fn inspect_or_extract_control_icon(
             return None;
         }
     }
-    let index = parse_romfs_index(&mut reader, romfs_sec, body_key_ref, cancel, None).ok()?;
+
+    let (index, verified_key) = match &key_candidates {
+        Err(err_msg) => {
+            let idx =
+                parse_romfs_index(&mut reader, romfs_sec, Err(err_msg.as_str()), cancel, None)
+                    .ok()?;
+            (idx, None)
+        }
+        Ok(cands) => {
+            let mut found = None;
+            for key in cands {
+                if let Some(c) = cancel {
+                    if check_cancel(c).is_err() {
+                        return None;
+                    }
+                }
+                if let Ok(idx) =
+                    parse_romfs_index(&mut reader, romfs_sec, Ok(key), cancel, None)
+                {
+                    found = Some((idx, Some(*key)));
+                    break;
+                }
+            }
+            found?
+        }
+    };
+    let body_key_ref: Result<&[u8; 16], &str> = match (&verified_key, &key_candidates) {
+        (Some(k), _) => Ok(k),
+        (None, Err(e)) => Err(e.as_str()),
+        (None, Ok(_)) => return None,
+    };
+
     let icon_entry = select_control_icon_entry(&index.files)?;
-    if icon_entry.size > MAX_CONTROL_ICON_BYTES {
+    if icon_entry.size == 0 || icon_entry.size > MAX_CONTROL_ICON_BYTES {
         return None;
     }
     let icon_name = icon_entry
@@ -2217,14 +2860,24 @@ fn inspect_or_extract_control_icon(
         .unwrap_or("icon_AmericanEnglish.dat");
 
     let Some(out_dir) = extract_dir else {
-        // Inspection only: return synthetic sentinel PathBuf indicating icon exists
+        // Inspection only: verify JPEG SOI / PNG magic bytes before reporting an icon exists.
+        let probe_len = (icon_entry.size as usize).min(4);
+        let mut magic = [0u8; 4];
+        reader
+            .read_section_plaintext(
+                romfs_sec,
+                body_key_ref,
+                icon_entry.nca_data_offset,
+                &mut magic[..probe_len],
+                cancel,
+            )
+            .ok()?;
+        if !is_valid_control_icon_magic(&magic[..probe_len]) {
+            return None;
+        }
         return Some(PathBuf::from(icon_name));
     };
 
-    if fs::create_dir_all(out_dir).is_err() {
-        return None;
-    }
-    let out_path = out_dir.join(icon_name);
     let mut data = vec![0u8; icon_entry.size as usize];
     reader
         .read_section_plaintext(
@@ -2235,7 +2888,14 @@ fn inspect_or_extract_control_icon(
             cancel,
         )
         .ok()?;
-    fs::write(&out_path, &data).ok()?;
+    if !is_valid_control_icon_magic(&data) {
+        return None;
+    }
+    if create_dir_all_long(out_dir).is_err() {
+        return None;
+    }
+    let out_path = out_dir.join(icon_name);
+    write_long(&out_path, &data).ok()?;
     Some(out_path)
 }
 
@@ -2268,15 +2928,25 @@ fn scan_nca_entries(
     let mut largest_entry_bytes = 0u64;
 
     for (file_path, name, abs_offset, size) in entries {
+        let base_name = name.rsplit(['/', '\\']).next().unwrap_or(name);
+        if is_macos_junk_component(base_name) {
+            continue;
+        }
         largest_entry_bytes = largest_entry_bytes.max(*size);
         let low = name.to_ascii_lowercase();
 
         if low.ends_with(".tik") && *size >= 0x200 && *size <= 64 * 1024 {
-            if let Ok(mut f) = File::open(file_path) {
+            if let Ok(mut f) = open_file_long(file_path) {
                 let mut buf = vec![0u8; *size as usize];
                 if read_exact_at(&mut f, *abs_offset, *size, 0, &mut buf).is_ok() {
                     if let Some(tik) = parse_ticket(&buf) {
-                        tickets.insert(tik.rights_id, tik);
+                        // Never overwrite an existing common ticket (type 0) with a personalized ticket (type != 0).
+                        let preserve_existing = tickets
+                            .get(&tik.rights_id)
+                            .is_some_and(|existing| existing.title_key_type == 0 && tik.title_key_type != 0);
+                        if !preserve_existing {
+                            tickets.insert(tik.rights_id, tik);
+                        }
                     }
                 }
             }
@@ -2291,7 +2961,7 @@ fn scan_nca_entries(
             continue;
         }
 
-        let mut f = File::open(file_path)
+        let mut f = open_file_long(file_path)
             .map_err(|e| format!("Не удалось открыть {}: {e}", file_path.display()))?;
         if !has_nca_ext && !is_ncz_entry(&mut f, *abs_offset, *size, name) {
             continue;
@@ -2466,7 +3136,7 @@ fn inspect_nca_bundle(
     entries: &[(PathBuf, String, u64, u64)],
     prod_keys_path: Option<&Path>,
 ) -> Result<SwitchSourceInspection, String> {
-    let found_keys_path = discover_prod_keys(source_path, prod_keys_path);
+    let found_keys_path = resolve_effective_prod_keys_path(source_path, prod_keys_path);
     let fallback_size = entries.iter().map(|e| e.3).max().unwrap_or(0);
 
     let Some(keys_path) = found_keys_path else {
@@ -2485,7 +3155,7 @@ fn inspect_nca_bundle(
         });
     };
 
-    let keys = match KeySet::load_from_file(&keys_path) {
+    let keys = match KeySet::load_from_file_with_source(&keys_path, Some(source_path)) {
         Ok(k) => k,
         Err(e) => {
             return Ok(SwitchSourceInspection {
@@ -2569,8 +3239,7 @@ fn inspect_nca_bundle(
 
     let has_control_icon = find_control_icon_in_bundle(&bundle, &keys, None, None).is_some();
 
-    let body_key_res = resolve_nca_body_key(&program.header, &keys, &bundle.tickets);
-    let body_key_ref = body_key_res.as_ref().map_err(|s| s.as_str());
+    let key_candidates = resolve_nca_body_key_candidates(&program.header, &keys, &bundle.tickets);
     let mut reader = NcaPayloadReader::open(
         &program.file_path,
         program.entry_base,
@@ -2581,40 +3250,50 @@ fn inspect_nca_bundle(
     // For solid NCZ, enforce per-candidate prefix limit inside find_exefs_section so a small Logo
     // PFS0 before a 6 GB RomFS cannot bypass the guard and stream gigabytes during quick inspect.
     let max_solid_end = reader.is_solid_ncz().then_some(MAX_SOLID_INSPECT_PREFIX_BYTES);
-    let (exefs_sec, mut exefs_entries) =
-        match find_exefs_section(&mut reader, &program.header, body_key_ref, None, max_solid_end) {
-            Ok(v) => v,
-            Err(FindExeFsError::DeferredSolidLimit) => {
-                return Ok(SwitchSourceInspection {
-                    source_path: source_path.to_string_lossy().to_string(),
-                    detected_format: detected_format.to_string(),
-                    needs_prod_keys: true,
-                    detected_prod_keys_path: Some(keys_path.to_string_lossy().to_string()),
-                    is_valid_v100: false,
-                    verification_deferred: true,
-                    has_control_icon,
-                    main_sha256: None,
-                    sdk_sha256: None,
-                    estimated_romfs_bytes,
-                    message: "Обнаружен потоковый NSZ/XCZ; проверка main/sdk будет выполнена при распаковке.".to_string(),
-                });
-            }
-            Err(FindExeFsError::Message(e)) => {
-                return Ok(SwitchSourceInspection {
-                    source_path: source_path.to_string_lossy().to_string(),
-                    detected_format: detected_format.to_string(),
-                    needs_prod_keys: true,
-                    detected_prod_keys_path: Some(keys_path.to_string_lossy().to_string()),
-                    is_valid_v100: false,
-                    verification_deferred: false,
-                    has_control_icon,
-                    main_sha256: None,
-                    sdk_sha256: None,
-                    estimated_romfs_bytes,
-                    message: e,
-                });
-            }
-        };
+    let (exefs_sec, mut exefs_entries, verified_key) = match resolve_exefs_with_key_candidates(
+        &mut reader,
+        &program.header,
+        &key_candidates,
+        None,
+        max_solid_end,
+    ) {
+        Ok(v) => v,
+        Err(FindExeFsError::DeferredSolidLimit) => {
+            return Ok(SwitchSourceInspection {
+                source_path: source_path.to_string_lossy().to_string(),
+                detected_format: detected_format.to_string(),
+                needs_prod_keys: true,
+                detected_prod_keys_path: Some(keys_path.to_string_lossy().to_string()),
+                is_valid_v100: false,
+                verification_deferred: true,
+                has_control_icon,
+                main_sha256: None,
+                sdk_sha256: None,
+                estimated_romfs_bytes,
+                message: "Обнаружен потоковый NSZ/XCZ; проверка main/sdk будет выполнена при распаковке.".to_string(),
+            });
+        }
+        Err(FindExeFsError::Message(e)) => {
+            return Ok(SwitchSourceInspection {
+                source_path: source_path.to_string_lossy().to_string(),
+                detected_format: detected_format.to_string(),
+                needs_prod_keys: true,
+                detected_prod_keys_path: Some(keys_path.to_string_lossy().to_string()),
+                is_valid_v100: false,
+                verification_deferred: false,
+                has_control_icon,
+                main_sha256: None,
+                sdk_sha256: None,
+                estimated_romfs_bytes,
+                message: e,
+            });
+        }
+    };
+    let body_key_ref: Result<&[u8; 16], &str> = match (&verified_key, &key_candidates) {
+        (Some(k), _) => Ok(k),
+        (None, Err(e)) => Err(e.as_str()),
+        (None, Ok(_)) => Err("Не удалось определить ключ секции NCA"),
+    };
 
     // Guard against malformed headers where pfs0_size == 0 masked large solid main/sdk ranges
     if let Some(limit) = max_solid_end {
@@ -2698,11 +3377,11 @@ fn extract_nca_bundle(
     expected_hashes: Option<(&str, &str)>,
 ) -> Result<ExtractedSwitchDump, String> {
     check_cancel(cancel)?;
-    let keys_path = discover_prod_keys(source_path, prod_keys_path).ok_or_else(|| {
+    let keys_path = resolve_effective_prod_keys_path(source_path, prod_keys_path).ok_or_else(|| {
         "Файл prod.keys не найден. Укажите путь к prod.keys для расшифровки дампа Switch."
             .to_string()
     })?;
-    let keys = KeySet::load_from_file(&keys_path)?;
+    let keys = KeySet::load_from_file_with_source(&keys_path, Some(source_path))?;
     let header_key = keys
         .header_key()
         .ok_or_else(|| "В файле prod.keys отсутствует header_key".to_string())?;
@@ -2728,8 +3407,7 @@ fn extract_nca_bundle(
         .find(|s| s.fs_type == 0)
         .ok_or_else(|| "В Program NCA отсутствует секция RomFS".to_string())?;
 
-    let body_key_res = resolve_nca_body_key(&program.header, &keys, &bundle.tickets);
-    let body_key_ref = body_key_res.as_ref().map_err(|s| s.as_str());
+    let key_candidates = resolve_nca_body_key_candidates(&program.header, &keys, &bundle.tickets);
     let mut reader = NcaPayloadReader::open(
         &program.file_path,
         program.entry_base,
@@ -2737,25 +3415,35 @@ fn extract_nca_bundle(
         &program.name,
     )?;
 
-    let (exefs_sec, exefs_entries) =
-        find_exefs_section(&mut reader, &program.header, body_key_ref, Some(cancel), None)
-            .map_err(|e| match e {
-                FindExeFsError::Message(msg) => msg,
-                FindExeFsError::DeferredSolidLimit => {
-                    "В Program NCA не найдена секция ExeFS с файлами main и sdk".to_string()
-                }
-            })?;
+    let (exefs_sec, exefs_entries, verified_key) = resolve_exefs_with_key_candidates(
+        &mut reader,
+        &program.header,
+        &key_candidates,
+        Some(cancel),
+        None,
+    )
+    .map_err(|e| match e {
+        FindExeFsError::Message(msg) => msg,
+        FindExeFsError::DeferredSolidLimit => {
+            "В Program NCA не найдена секция ExeFS с файлами main и sdk".to_string()
+        }
+    })?;
+    let body_key_ref: Result<&[u8; 16], &str> = match (&verified_key, &key_candidates) {
+        (Some(k), _) => Ok(k),
+        (None, Err(e)) => Err(e.as_str()),
+        (None, Ok(_)) => Err("Не удалось определить ключ секции NCA"),
+    };
 
     // Extract into an isolated staging dir inside out_dir guarded by TempDirGuard, then swap
     // atomically into out_dir/{exefs,romfs,control} after hashes & RomFS succeed so cancelled or
     // failed runs never leave stale files behind.
-    fs::create_dir_all(out_dir)
+    create_dir_all_long(out_dir)
         .map_err(|e| format!("Не удалось создать {}: {e}", out_dir.display()))?;
     let stage_dir = out_dir.join("_nca_stage");
-    if stage_dir.exists() {
-        let _ = fs::remove_dir_all(&stage_dir);
+    if exists_long(&stage_dir) {
+        let _ = remove_dir_all_resilient(&stage_dir);
     }
-    fs::create_dir_all(&stage_dir)
+    create_dir_all_long(&stage_dir)
         .map_err(|e| format!("Не удалось создать временную папку распаковки: {e}"))?;
     let _stage_guard = TempDirGuard::new(stage_dir.clone());
 
@@ -2784,6 +3472,8 @@ fn extract_nca_bundle(
         cancel,
         on_progress,
     )?;
+    // Release Program NCA reader buffers (up to 64 MiB NCZBLOCK cache / Solid Zstd stream) before Control NCA.
+    drop(reader);
 
     let staged_icon_path =
         find_control_icon_in_bundle(&bundle, &keys, Some(&stage_control), Some(cancel));
@@ -2794,30 +3484,38 @@ fn extract_nca_bundle(
     let romfs_dir = out_dir.join("romfs");
     let control_dir = out_dir.join("control");
 
-    if exefs_dir.exists() {
-        fs::remove_dir_all(&exefs_dir)
+    if exists_long(&exefs_dir) {
+        remove_dir_all_resilient(&exefs_dir)
             .map_err(|e| format!("Не удалось очистить старую папку exefs: {e}"))?;
     }
-    if romfs_dir.exists() {
-        fs::remove_dir_all(&romfs_dir)
+    if exists_long(&romfs_dir) {
+        remove_dir_all_resilient(&romfs_dir)
             .map_err(|e| format!("Не удалось очистить старую папку romfs: {e}"))?;
     }
-    if control_dir.exists() {
-        fs::remove_dir_all(&control_dir)
-            .map_err(|e| format!("Не удалось очистить старую папку control: {e}"))?;
+    // Control icon is optional: cleanup and installation must be strictly best-effort (never `?`).
+    if exists_long(&control_dir) {
+        let _ = remove_dir_all_resilient(&control_dir);
     }
 
-    fs::rename(&stage_exefs, &exefs_dir)
+    rename_resilient(&stage_exefs, &exefs_dir)
         .map_err(|e| format!("Не удалось переместить exefs: {e}"))?;
-    fs::rename(&stage_romfs, &romfs_dir)
+    rename_resilient(&stage_romfs, &romfs_dir)
         .map_err(|e| format!("Не удалось переместить romfs: {e}"))?;
 
     let control_icon_path = if let Some(staged_icon) = staged_icon_path {
-        fs::rename(&stage_control, &control_dir)
-            .map_err(|e| format!("Не удалось переместить control: {e}"))?;
-        staged_icon
-            .file_name()
-            .map(|fname| control_dir.join(fname))
+        if let Some(fname) = staged_icon.file_name() {
+            let dst = control_dir.join(fname);
+            if rename_resilient(&stage_control, &control_dir).is_ok()
+                || (create_dir_all_long(&control_dir).is_ok()
+                    && copy_file_long(&staged_icon, &dst).is_ok())
+            {
+                Some(dst)
+            } else {
+                None
+            }
+        } else {
+            None
+        }
     } else {
         None
     };
@@ -2844,34 +3542,54 @@ struct UnpackedFolderLayout {
 }
 
 fn find_child_ci(dir: &Path, target_lower: &str, want_dir: bool) -> Option<PathBuf> {
-    let entries = fs::read_dir(dir).ok()?;
+    let entries = read_dir_long(dir).ok()?;
+    let mut ci_match: Option<PathBuf> = None;
     for entry in entries.flatten() {
         let name = entry.file_name();
-        if let Some(s) = name.to_str() {
-            if s.eq_ignore_ascii_case(target_lower) {
-                let p = entry.path();
-                if (want_dir && p.is_dir()) || (!want_dir && p.is_file()) {
+        let Some(s) = name.to_str() else {
+            continue;
+        };
+        if is_macos_junk_component(s) {
+            continue;
+        }
+        if s.eq_ignore_ascii_case(target_lower) {
+            // Join onto `dir` (not `entry.path()`) so Windows `\\?\` never leaks into returned paths.
+            let p = dir.join(&name);
+            let ok = if want_dir {
+                is_dir_long(&p)
+            } else {
+                is_file_long(&p)
+            };
+            if ok {
+                if s == target_lower {
                     return Some(p);
+                }
+                if ci_match.is_none() {
+                    ci_match = Some(p);
                 }
             }
         }
     }
-    None
+    ci_match
 }
 
 fn find_icon_in_dir(dir: &Path) -> Option<PathBuf> {
-    if !dir.is_dir() {
+    if !is_dir_long(dir) {
         return None;
     }
     let mut fallback: Vec<PathBuf> = Vec::new();
-    for entry in fs::read_dir(dir).ok()?.flatten() {
-        let p = entry.path();
-        if !p.is_file() {
-            continue;
-        }
-        let Some(name) = p.file_name().and_then(|n| n.to_str()) else {
+    for entry in read_dir_long(dir).ok()?.flatten() {
+        let name_os = entry.file_name();
+        let Some(name) = name_os.to_str() else {
             continue;
         };
+        if is_macos_junk_component(name) {
+            continue;
+        }
+        let p = dir.join(&name_os);
+        if !is_valid_control_icon_file(&p) {
+            continue;
+        }
         if name.eq_ignore_ascii_case("icon_AmericanEnglish.dat") {
             return Some(p);
         }
@@ -2984,7 +3702,7 @@ fn check_unpacked_at_dir(
 }
 
 fn find_unpacked_dump_in_dir(root: &Path, search_parent: bool) -> Option<UnpackedFolderLayout> {
-    if !root.is_dir() {
+    if !is_dir_long(root) {
         return None;
     }
     let mut queue: VecDeque<(PathBuf, usize)> = VecDeque::new();
@@ -2996,13 +3714,19 @@ fn find_unpacked_dump_in_dir(root: &Path, search_parent: bool) -> Option<Unpacke
         if depth >= MAX_DIR_SEARCH_DEPTH {
             continue;
         }
-        let Ok(rd) = fs::read_dir(&dir) else {
+        let Ok(rd) = read_dir_long(&dir) else {
             continue;
         };
         let mut subdirs: Vec<PathBuf> = rd
             .flatten()
-            .filter(|e| e.file_type().is_ok_and(|ft| ft.is_dir() && !ft.is_symlink()))
-            .map(|e| e.path())
+            .filter(|e| {
+                let name_ok = e
+                    .file_name()
+                    .to_str()
+                    .is_none_or(|s| !is_macos_junk_component(s));
+                name_ok && e.file_type().is_ok_and(|ft| ft.is_dir() && !ft.is_symlink())
+            })
+            .map(|e| dir.join(e.file_name()))
             .collect();
         subdirs.sort();
         for sd in subdirs {
@@ -3012,6 +3736,91 @@ fn find_unpacked_dump_in_dir(root: &Path, search_parent: bool) -> Option<Unpacke
     None
 }
 
+fn exefs_dir_needs_lowercase_normalization(exefs_dir: &Path) -> bool {
+    let Ok(rd) = read_dir_long(exefs_dir) else {
+        return false;
+    };
+    for entry in rd.flatten() {
+        let Ok(ft) = entry.file_type() else {
+            continue;
+        };
+        if !ft.is_file() {
+            continue;
+        }
+        let name_os = entry.file_name();
+        let Some(name) = name_os.to_str() else {
+            continue;
+        };
+        if is_macos_junk_component(name) {
+            continue;
+        }
+        if is_exefs_canonical_filename(name) && name != name.to_ascii_lowercase() {
+            return true;
+        }
+    }
+    false
+}
+
+fn copy_exefs_lowercased(
+    src_exefs_dir: &Path,
+    out_dir: &Path,
+    cancel: &AtomicBool,
+) -> Result<PathBuf, String> {
+    create_dir_all_long(out_dir)
+        .map_err(|e| format!("Не удалось создать {}: {e}", out_dir.display()))?;
+    let mut target_dir = out_dir.join("exefs");
+    let canon_src = fs::canonicalize(long_path(src_exefs_dir)).ok();
+    let canon_target = fs::canonicalize(long_path(&target_dir)).ok();
+    if src_exefs_dir == target_dir || (canon_src.is_some() && canon_src == canon_target) {
+        target_dir = out_dir.join("exefs_normalized");
+    }
+
+    let stage_dir = out_dir.join("_exefs_norm_stage");
+    if exists_long(&stage_dir) {
+        let _ = remove_dir_all_resilient(&stage_dir);
+    }
+    create_dir_all_long(&stage_dir)
+        .map_err(|e| format!("Не удалось создать временную папку ExeFS: {e}"))?;
+    let _stage_guard = TempDirGuard::new(stage_dir.clone());
+
+    let rd = read_dir_long(src_exefs_dir)
+        .map_err(|e| format!("Не удалось прочитать папку ExeFS {}: {e}", src_exefs_dir.display()))?;
+    for entry in rd.flatten() {
+        check_cancel(cancel)?;
+        let Ok(ft) = entry.file_type() else {
+            continue;
+        };
+        if !ft.is_file() {
+            continue;
+        }
+        let name_os = entry.file_name();
+        let src_file = src_exefs_dir.join(&name_os);
+        let dst_name: Cow<'_, std::ffi::OsStr> = match name_os.to_str() {
+            Some(s) if is_macos_junk_component(s) => continue,
+            Some(s) if is_exefs_canonical_filename(s) => {
+                Cow::Owned(std::ffi::OsString::from(s.to_ascii_lowercase()))
+            }
+            _ => Cow::Borrowed(name_os.as_os_str()),
+        };
+        let dst_file = stage_dir.join(&*dst_name);
+        copy_file_long(&src_file, &dst_file).map_err(|e| {
+            format!(
+                "Не удалось скопировать файл ExeFS {} -> {}: {e}",
+                src_file.display(),
+                dst_file.display()
+            )
+        })?;
+    }
+
+    if exists_long(&target_dir) {
+        remove_dir_all_resilient(&target_dir)
+            .map_err(|e| format!("Не удалось очистить старую папку exefs: {e}"))?;
+    }
+    rename_resilient(&stage_dir, &target_dir)
+        .map_err(|e| format!("Не удалось переместить нормализованный exefs: {e}"))?;
+    Ok(target_dir)
+}
+
 fn sum_dir_bytes(dir: &Path) -> u64 {
     let mut total = 0u64;
     let mut stack = vec![(dir.to_path_buf(), 0usize)];
@@ -3019,10 +3828,14 @@ fn sum_dir_bytes(dir: &Path) -> u64 {
         if depth > 32 {
             continue;
         }
-        let Ok(rd) = fs::read_dir(&cur) else {
+        let Ok(rd) = read_dir_long(&cur) else {
             continue;
         };
         for entry in rd.flatten() {
+            let name_os = entry.file_name();
+            if name_os.to_str().is_some_and(is_macos_junk_component) {
+                continue;
+            }
             let Ok(ft) = entry.file_type() else {
                 continue;
             };
@@ -3030,7 +3843,7 @@ fn sum_dir_bytes(dir: &Path) -> u64 {
                 continue;
             }
             if ft.is_dir() {
-                stack.push((entry.path(), depth + 1));
+                stack.push((cur.join(&name_os), depth + 1));
             } else if ft.is_file() {
                 if let Ok(meta) = entry.metadata() {
                     total = total.saturating_add(meta.len());
@@ -3042,19 +3855,23 @@ fn sum_dir_bytes(dir: &Path) -> u64 {
 }
 
 fn collect_nca_entries_shallow(d: &Path, results: &mut Vec<(PathBuf, String, u64, u64)>) {
-    if let Ok(rd) = fs::read_dir(d) {
+    if let Ok(rd) = read_dir_long(d) {
         for entry in rd.flatten() {
-            let p = entry.path();
-            if !p.is_file() {
-                continue;
-            }
-            let Some(name) = p.file_name().and_then(|n| n.to_str()) else {
+            let name_os = entry.file_name();
+            let Some(name) = name_os.to_str() else {
                 continue;
             };
+            if is_macos_junk_component(name) {
+                continue;
+            }
+            let p = d.join(&name_os);
+            if !is_file_long(&p) {
+                continue;
+            }
             let low = name.to_ascii_lowercase();
             if low.ends_with(".nca") || low.ends_with(".ncz") || low.ends_with(".tik") {
-                if let Ok(meta) = p.metadata() {
-                    results.push((p.clone(), name.to_string(), 0, meta.len()));
+                if let Ok(meta) = metadata_long(&p) {
+                    results.push((p, name.to_string(), 0, meta.len()));
                 }
             }
         }
@@ -3063,7 +3880,7 @@ fn collect_nca_entries_shallow(d: &Path, results: &mut Vec<(PathBuf, String, u64
 
 fn collect_loose_nca_entries_in_dir(dir: &Path) -> Vec<(PathBuf, String, u64, u64)> {
     let mut results = Vec::new();
-    if !dir.is_dir() {
+    if !is_dir_long(dir) {
         return results;
     }
     let mut queue: VecDeque<(PathBuf, usize)> = VecDeque::new();
@@ -3073,13 +3890,19 @@ fn collect_loose_nca_entries_in_dir(dir: &Path) -> Vec<(PathBuf, String, u64, u6
         if depth >= MAX_DIR_SEARCH_DEPTH {
             continue;
         }
-        let Ok(rd) = fs::read_dir(&cur) else {
+        let Ok(rd) = read_dir_long(&cur) else {
             continue;
         };
         let mut subdirs: Vec<PathBuf> = rd
             .flatten()
-            .filter(|e| e.file_type().is_ok_and(|ft| ft.is_dir() && !ft.is_symlink()))
-            .map(|e| e.path())
+            .filter(|e| {
+                let name_ok = e
+                    .file_name()
+                    .to_str()
+                    .is_none_or(|s| !is_macos_junk_component(s));
+                name_ok && e.file_type().is_ok_and(|ft| ft.is_dir() && !ft.is_symlink())
+            })
+            .map(|e| cur.join(e.file_name()))
             .collect();
         subdirs.sort();
         for sd in subdirs {
@@ -3092,7 +3915,7 @@ fn collect_loose_nca_entries_in_dir(dir: &Path) -> Vec<(PathBuf, String, u64, u6
 
 fn collect_single_nca_with_sibling_tickets(file_path: &Path) -> Vec<(PathBuf, String, u64, u64)> {
     let mut entries = Vec::new();
-    if let Ok(meta) = file_path.metadata() {
+    if let Ok(meta) = metadata_long(file_path) {
         let name = file_path
             .file_name()
             .and_then(|n| n.to_str())
@@ -3101,15 +3924,20 @@ fn collect_single_nca_with_sibling_tickets(file_path: &Path) -> Vec<(PathBuf, St
         entries.push((file_path.to_path_buf(), name, 0, meta.len()));
     }
     if let Some(parent) = file_path.parent() {
-        if let Ok(rd) = fs::read_dir(parent) {
+        if let Ok(rd) = read_dir_long(parent) {
             for entry in rd.flatten() {
-                let p = entry.path();
-                if p.is_file() {
-                    if let Some(name) = p.file_name().and_then(|n| n.to_str()) {
-                        if name.to_ascii_lowercase().ends_with(".tik") {
-                            if let Ok(meta) = p.metadata() {
-                                entries.push((p.clone(), name.to_string(), 0, meta.len()));
-                            }
+                let name_os = entry.file_name();
+                let Some(name) = name_os.to_str() else {
+                    continue;
+                };
+                if is_macos_junk_component(name) {
+                    continue;
+                }
+                if name.to_ascii_lowercase().ends_with(".tik") {
+                    let p = parent.join(&name_os);
+                    if is_file_long(&p) {
+                        if let Ok(meta) = metadata_long(&p) {
+                            entries.push((p, name.to_string(), 0, meta.len()));
                         }
                     }
                 }
@@ -3154,10 +3982,10 @@ impl DetectedFormat {
 }
 
 fn detect_source_format(source_path: &Path) -> Result<DetectedFormat, String> {
-    if !source_path.exists() {
+    if !exists_long(source_path) {
         return Err(format!("Путь не найден: {}", source_path.display()));
     }
-    if source_path.is_dir() {
+    if is_dir_long(source_path) {
         if find_unpacked_dump_in_dir(source_path, true).is_some() {
             return Ok(DetectedFormat::Folder);
         }
@@ -3172,7 +4000,7 @@ fn detect_source_format(source_path: &Path) -> Result<DetectedFormat, String> {
         return Ok(DetectedFormat::Unknown);
     }
 
-    let meta = fs::metadata(source_path)
+    let meta = metadata_long(source_path)
         .map_err(|e| format!("Не удалось получить метаданные {}: {e}", source_path.display()))?;
     let file_len = meta.len();
     let ext = source_path
@@ -3181,7 +4009,7 @@ fn detect_source_format(source_path: &Path) -> Result<DetectedFormat, String> {
         .map(|s| s.to_ascii_lowercase())
         .unwrap_or_default();
 
-    let mut file = File::open(source_path)
+    let mut file = open_file_long(source_path)
         .map_err(|e| format!("Не удалось открыть {}: {e}", source_path.display()))?;
     let mut head = [0u8; 8];
     let head_read = file.read(&mut head).unwrap_or(0);
@@ -3260,21 +4088,25 @@ struct ArchiveContentHint {
     unpacked_sdk: Option<String>,
     romfs_bytes: u64,
     has_control_icon: bool,
+    control_icon_raw_name: Option<String>,
     inner_container_raw_name: Option<String>,
     inner_container_size: u64,
     has_nca: bool,
+    has_bundled_keys: bool,
 }
 
 fn analyze_archive_entries(entries: &[ArchiveEntrySummary]) -> ArchiveContentHint {
     let mut exefs_candidates: HashMap<PathBuf, (Option<String>, Option<String>)> = HashMap::new();
     let mut exefs_dir_order: Vec<PathBuf> = Vec::new();
-    let mut has_control_icon = false;
+    let mut control_icon_us: Option<String> = None;
+    let mut control_icon_other: Option<String> = None;
     let mut inner_container: Option<(String, u64)> = None;
     let mut has_nca = false;
     let mut nca_total_size = 0u64;
+    let mut has_bundled_keys = false;
 
     for e in entries {
-        if e.is_dir {
+        if e.is_dir || is_macos_junk_rel_path(&e.rel_path) {
             continue;
         }
         let fname = e
@@ -3283,9 +4115,18 @@ fn analyze_archive_entries(entries: &[ArchiveEntrySummary]) -> ArchiveContentHin
             .and_then(|n| n.to_str())
             .unwrap_or("");
         let low = fname.to_ascii_lowercase();
-        if low == "icon_americanenglish.dat" || (low.starts_with("icon_") && low.ends_with(".dat"))
-        {
-            has_control_icon = true;
+        if low == "prod.keys" || low == "title.keys" {
+            has_bundled_keys = true;
+        }
+        if e.size > 0 && e.size <= MAX_CONTROL_ICON_BYTES {
+            if low == "icon_americanenglish.dat" {
+                if control_icon_us.is_none() {
+                    control_icon_us = Some(e.raw_name.clone());
+                }
+            } else if low.starts_with("icon_") && low.ends_with(".dat") && control_icon_other.is_none()
+            {
+                control_icon_other = Some(e.raw_name.clone());
+            }
         }
         if (low.ends_with(".nsp")
             || low.ends_with(".xci")
@@ -3308,7 +4149,8 @@ fn analyze_archive_entries(entries: &[ArchiveEntrySummary]) -> ArchiveContentHin
                 .unwrap_or("")
                 .to_ascii_lowercase();
             if (parent_name == "exefs" || parent_name == "0") && (low == "main" || low == "sdk") {
-                let dir_buf = parent.to_path_buf();
+                // Lowercase map keys so mixed-case entries like `ACNH/ExeFS/MAIN` + `ACNH/exefs/sdk` pair cleanly.
+                let dir_buf = lowercase_rel_path(parent);
                 let slot = exefs_candidates.entry(dir_buf.clone()).or_insert_with(|| {
                     exefs_dir_order.push(dir_buf);
                     (None, None)
@@ -3326,12 +4168,15 @@ fn analyze_archive_entries(entries: &[ArchiveEntrySummary]) -> ArchiveContentHin
     let mut unpacked_sdk = None;
     let mut romfs_bytes = 0u64;
 
-    for exefs_dir in exefs_dir_order {
-        let Some((Some(m_raw), Some(s_raw))) = exefs_candidates.get(&exefs_dir) else {
+    for exefs_dir_lower in exefs_dir_order {
+        let Some((Some(m_raw), Some(s_raw))) = exefs_candidates.get(&exefs_dir_lower) else {
             continue;
         };
-        let dump_parent = exefs_dir.parent().map(Path::to_path_buf).unwrap_or_default();
-        let exefs_is_zero = exefs_dir
+        let dump_parent_lower = exefs_dir_lower
+            .parent()
+            .map(Path::to_path_buf)
+            .unwrap_or_default();
+        let exefs_is_zero = exefs_dir_lower
             .file_name()
             .and_then(|n| n.to_str())
             .is_some_and(|n| n == "0");
@@ -3340,12 +4185,16 @@ fn analyze_archive_entries(entries: &[ArchiveEntrySummary]) -> ArchiveContentHin
         let mut found_romfs_dir = false;
         let mut dir_romfs_bytes = 0u64;
         for e in entries {
-            if let Ok(rest) = e.rel_path.strip_prefix(&dump_parent) {
+            if is_macos_junk_rel_path(&e.rel_path) {
+                continue;
+            }
+            let rel_lower = lowercase_rel_path(&e.rel_path);
+            if let Ok(rest) = rel_lower.strip_prefix(&dump_parent_lower) {
                 if let Some(first) = rest.components().next() {
                     if first
                         .as_os_str()
                         .to_str()
-                        .is_some_and(|s| s.eq_ignore_ascii_case(expected_romfs_dir))
+                        .is_some_and(|s| s == expected_romfs_dir)
                         && (e.is_dir || rest.components().count() >= 2)
                     {
                         found_romfs_dir = true;
@@ -3364,6 +4213,9 @@ fn analyze_archive_entries(entries: &[ArchiveEntrySummary]) -> ArchiveContentHin
         }
     }
 
+    let control_icon_raw_name = control_icon_us.or(control_icon_other);
+    let has_control_icon = control_icon_raw_name.is_some();
+
     let (inner_container_raw_name, inner_container_size) = match inner_container {
         Some((n, sz)) => (Some(n), sz),
         None => (None, if has_nca { nca_total_size } else { 0 }),
@@ -3374,35 +4226,33 @@ fn analyze_archive_entries(entries: &[ArchiveEntrySummary]) -> ArchiveContentHin
         unpacked_sdk,
         romfs_bytes,
         has_control_icon,
+        control_icon_raw_name,
         inner_container_raw_name,
         inner_container_size,
         has_nca,
+        has_bundled_keys,
     }
 }
 
-fn inspect_zip_source(
-    source_path: &Path,
-    prod_keys_path: Option<&Path>,
-) -> Result<SwitchSourceInspection, String> {
-    let archive_file_size = fs::metadata(source_path).map(|m| m.len()).unwrap_or(0);
-    let file = File::open(source_path)
-        .map_err(|e| format!("Не удалось открыть ZIP {}: {e}", source_path.display()))?;
-    let mut zip =
-        ZipArchive::new(file).map_err(|e| format!("Повреждённый ZIP-архив: {e}"))?;
-
+fn scan_zip_summaries(
+    zip: &mut ZipArchive<File>,
+) -> Result<(Vec<ArchiveEntrySummary>, u64), String> {
     let mut summaries = Vec::with_capacity(zip.len());
     let mut total_uncompressed_bytes = 0u64;
     for i in 0..zip.len() {
         let entry = zip
-            .by_index(i)
+            .by_index_raw(i)
             .map_err(|e| format!("Ошибка чтения записи ZIP #{i}: {e}"))?;
         let raw_name = entry.name().to_string();
         let is_dir = entry.is_dir();
         let size = entry.size();
-        if !is_dir {
-            total_uncompressed_bytes = total_uncompressed_bytes.saturating_add(size);
-        }
         if let Some(rel_path) = sanitize_archive_rel_path(&raw_name)? {
+            if is_macos_junk_rel_path(&rel_path) {
+                continue;
+            }
+            if !is_dir {
+                total_uncompressed_bytes = total_uncompressed_bytes.saturating_add(size);
+            }
             summaries.push(ArchiveEntrySummary {
                 raw_name,
                 rel_path,
@@ -3411,7 +4261,37 @@ fn inspect_zip_source(
             });
         }
     }
+    Ok((summaries, total_uncompressed_bytes))
+}
 
+fn find_stored_zip_slice(
+    zip: &mut ZipArchive<File>,
+    inner_name: &str,
+) -> Result<Option<(u64, u64)>, String> {
+    let Some(idx) = zip.index_for_name(inner_name) else {
+        return Ok(None);
+    };
+    let entry = zip
+        .by_index_raw(idx)
+        .map_err(|e| format!("Не удалось открыть {inner_name} в ZIP: {e}"))?;
+    if entry.compression() == CompressionMethod::Stored && !entry.encrypted() {
+        Ok(Some((entry.data_start(), entry.size())))
+    } else {
+        Ok(None)
+    }
+}
+
+fn inspect_zip_source(
+    source_path: &Path,
+    prod_keys_path: Option<&Path>,
+) -> Result<SwitchSourceInspection, String> {
+    let archive_file_size = metadata_long(source_path).map(|m| m.len()).unwrap_or(0);
+    let file = open_file_long(source_path)
+        .map_err(|e| format!("Не удалось открыть ZIP {}: {e}", source_path.display()))?;
+    let mut zip =
+        ZipArchive::new(file).map_err(|e| format!("Повреждённый ZIP-архив: {e}"))?;
+
+    let (summaries, total_uncompressed_bytes) = scan_zip_summaries(&mut zip)?;
     let hint = analyze_archive_entries(&summaries);
 
     // Case 1: ZIP contains unpacked exefs/ + romfs/ -> hash main + sdk directly from ZIP!
@@ -3428,6 +4308,19 @@ fn inspect_zip_source(
                 .map_err(|e| format!("Не удалось открыть {sdk_raw} в ZIP: {e}"))?;
             sha256_reader(f, None)?
         };
+        let has_control_icon = hint
+            .control_icon_raw_name
+            .as_deref()
+            .is_some_and(|icon_raw| {
+                let Ok(mut f) = zip.by_name(icon_raw) else {
+                    return false;
+                };
+                let mut magic = [0u8; 4];
+                let Ok(n) = f.read(&mut magic) else {
+                    return false;
+                };
+                is_valid_control_icon_magic(&magic[..n])
+            });
         let (is_valid_v100, message) =
             format_inspection_message(Some(&main_sha), Some(&sdk_sha), None);
         return Ok(SwitchSourceInspection {
@@ -3437,7 +4330,7 @@ fn inspect_zip_source(
             detected_prod_keys_path: None,
             is_valid_v100,
             verification_deferred: false,
-            has_control_icon: hint.has_control_icon,
+            has_control_icon,
             main_sha256: Some(main_sha),
             sdk_sha256: Some(sdk_sha),
             estimated_romfs_bytes: hint.romfs_bytes,
@@ -3449,18 +4342,8 @@ fn inspect_zip_source(
     if hint.inner_container_raw_name.is_some() || hint.has_nca {
         // Fast path A: Stored (uncompressed) inner NSP/XCI/NSZ/XCZ -> inspect directly in-place!
         if let Some(inner_name) = &hint.inner_container_raw_name {
-            let stored_slice = {
-                let entry = zip
-                    .by_name(inner_name)
-                    .map_err(|e| format!("Не удалось открыть {inner_name} в ZIP: {e}"))?;
-                if entry.compression() == CompressionMethod::Stored {
-                    Some((entry.data_start(), entry.size()))
-                } else {
-                    None
-                }
-            };
-            if let Some((data_start, size)) = stored_slice {
-                let mut f = File::open(source_path)
+            if let Some((data_start, size)) = find_stored_zip_slice(&mut zip, inner_name)? {
+                let mut f = open_file_long(source_path)
                     .map_err(|e| format!("Не удалось открыть {}: {e}", source_path.display()))?;
                 let inner_entries = parse_container_entries_at(
                     source_path,
@@ -3538,8 +4421,10 @@ fn inspect_7z_source(
     source_path: &Path,
     prod_keys_path: Option<&Path>,
 ) -> Result<SwitchSourceInspection, String> {
-    let archive_file_size = fs::metadata(source_path).map(|m| m.len()).unwrap_or(0);
-    let reader = SevenZReader::open(source_path, Password::empty())
+    let archive_file_size = metadata_long(source_path).map(|m| m.len()).unwrap_or(0);
+    let file = open_file_long(source_path)
+        .map_err(|e| format!("Не удалось открыть 7z-архив {}: {e}", source_path.display()))?;
+    let reader = ArchiveReader::new(file, Password::empty())
         .map_err(|e| format!("Не удалось открыть 7z-архив: {e}"))?;
 
     let mut summaries = Vec::with_capacity(reader.archive().files.len());
@@ -3548,10 +4433,13 @@ fn inspect_7z_source(
         let raw_name = entry.name().to_string();
         let is_dir = entry.is_directory();
         let size = entry.size();
-        if !is_dir {
-            total_uncompressed_bytes = total_uncompressed_bytes.saturating_add(size);
-        }
         if let Some(rel_path) = sanitize_archive_rel_path(&raw_name)? {
+            if is_macos_junk_rel_path(&rel_path) {
+                continue;
+            }
+            if !is_dir {
+                total_uncompressed_bytes = total_uncompressed_bytes.saturating_add(size);
+            }
             summaries.push(ArchiveEntrySummary {
                 raw_name,
                 rel_path,
@@ -3648,18 +4536,24 @@ fn extract_zip_safe(
     cancel: &AtomicBool,
     on_progress: &mut dyn FnMut(u64, u64, &str),
 ) -> Result<(), String> {
-    fs::create_dir_all(dest_dir)
+    create_dir_all_long(dest_dir)
         .map_err(|e| format!("Не удалось создать папку распаковки: {e}"))?;
-    let file = File::open(zip_path)
+    let file = open_file_long(zip_path)
         .map_err(|e| format!("Не удалось открыть ZIP {}: {e}", zip_path.display()))?;
     let mut zip = ZipArchive::new(file).map_err(|e| format!("Повреждённый ZIP-архив: {e}"))?;
 
+    // Metadata pre-pass using raw entry headers (does not instantiate decompressors).
     let mut total_bytes = 0u64;
     for i in 0..zip.len() {
         let entry = zip
-            .by_index(i)
+            .by_index_raw(i)
             .map_err(|e| format!("Ошибка чтения заголовка ZIP #{i}: {e}"))?;
-        let _ = sanitize_archive_rel_path(entry.name())?;
+        let Some(rel) = sanitize_archive_rel_path(entry.name())? else {
+            continue;
+        };
+        if is_macos_junk_rel_path(&rel) {
+            continue;
+        }
         if !entry.is_dir() {
             total_bytes = total_bytes.saturating_add(entry.size());
         }
@@ -3672,23 +4566,30 @@ fn extract_zip_safe(
 
     for i in 0..zip.len() {
         check_cancel(cancel)?;
+        let Some(raw_name) = zip.name_for_index(i).map(str::to_string) else {
+            continue;
+        };
+        let Some(rel) = sanitize_archive_rel_path(&raw_name)? else {
+            continue;
+        };
+        if is_macos_junk_rel_path(&rel) {
+            continue;
+        }
         let mut entry = zip
             .by_index(i)
             .map_err(|e| format!("Ошибка чтения записи ZIP #{i}: {e}"))?;
-        let Some(rel) = sanitize_archive_rel_path(entry.name())? else {
-            continue;
-        };
+        let rel = normalize_archive_exefs_path(rel, entry.is_dir());
         let out_path = dest_dir.join(&rel);
         if entry.is_dir() {
-            fs::create_dir_all(&out_path)
+            create_dir_all_long(&out_path)
                 .map_err(|e| format!("Не удалось создать каталог {}: {e}", out_path.display()))?;
             continue;
         }
         if let Some(parent) = out_path.parent() {
-            fs::create_dir_all(parent)
+            create_dir_all_long(parent)
                 .map_err(|e| format!("Не удалось создать каталог {}: {e}", parent.display()))?;
         }
-        let out_file = File::create(&out_path)
+        let out_file = create_file_long(&out_path)
             .map_err(|e| format!("Не удалось создать {}: {e}", out_path.display()))?;
         let mut writer = BufWriter::with_capacity(IO_CHUNK_SIZE, out_file);
         loop {
@@ -3722,76 +4623,96 @@ fn extract_7z_safe(
     cancel: &AtomicBool,
     on_progress: &mut dyn FnMut(u64, u64, &str),
 ) -> Result<(), String> {
-    fs::create_dir_all(dest_dir)
+    create_dir_all_long(dest_dir)
         .map_err(|e| format!("Не удалось создать папку распаковки: {e}"))?;
-    let mut reader = SevenZReader::open(sevenz_path, Password::empty())
+    let file = open_file_long(sevenz_path)
+        .map_err(|e| format!("Не удалось открыть 7z-архив {}: {e}", sevenz_path.display()))?;
+    let mut reader = ArchiveReader::new(file, Password::empty())
         .map_err(|e| format!("Не удалось открыть 7z-архив: {e}"))?;
 
     let mut total_bytes = 0u64;
+    let mut expected_non_empty_files = 0usize;
+    let mut expected_total_files = 0usize;
     for entry in &reader.archive().files {
-        let _ = sanitize_archive_rel_path(entry.name())?;
+        let Some(rel) = sanitize_archive_rel_path(entry.name())? else {
+            continue;
+        };
+        if is_macos_junk_rel_path(&rel) {
+            continue;
+        }
         if !entry.is_directory() {
-            total_bytes = total_bytes.saturating_add(entry.size());
+            expected_total_files += 1;
+            if entry.size() > 0 {
+                expected_non_empty_files += 1;
+                total_bytes = total_bytes.saturating_add(entry.size());
+            }
         }
     }
 
     let mut done = 0u64;
     let mut last_reported = 0u64;
     let mut buf = vec![0u8; IO_CHUNK_SIZE];
+    let mut extracted_non_empty_files = 0usize;
+    let mut extracted_total_files = 0usize;
     on_progress(0, total_bytes, "Распаковка 7z-архива...");
 
     let mut extract_err: Option<String> = None;
-    let res = reader.for_each_entries(|entry, data_reader| {
+    let res = reader.for_each_entries_with_decision(|entry, data_reader| {
         if let Err(e) = check_cancel(cancel) {
             extract_err = Some(e);
-            return Err(sevenz_rust::Error::other("aborted"));
+            return Ok(EntryDecision::Stop);
         }
         let rel = match sanitize_archive_rel_path(entry.name()) {
             Ok(Some(r)) => r,
-            Ok(None) => return Ok(true),
+            Ok(None) => return Ok(EntryDecision::Continue),
             Err(e) => {
                 extract_err = Some(e);
-                return Err(sevenz_rust::Error::other("aborted"));
+                return Ok(EntryDecision::Stop);
             }
         };
+        if is_macos_junk_rel_path(&rel) {
+            return Ok(EntryDecision::Continue);
+        }
+        let rel = normalize_archive_exefs_path(rel, entry.is_directory());
         let out_path = dest_dir.join(&rel);
         if entry.is_directory() {
-            if let Err(e) = fs::create_dir_all(&out_path) {
+            if let Err(e) = create_dir_all_long(&out_path) {
                 extract_err = Some(format!(
                     "Не удалось создать каталог {}: {e}",
                     out_path.display()
                 ));
-                return Err(sevenz_rust::Error::other("aborted"));
+                return Ok(EntryDecision::Stop);
             }
-            return Ok(true);
+            return Ok(EntryDecision::Continue);
         }
         if let Some(parent) = out_path.parent() {
-            if let Err(e) = fs::create_dir_all(parent) {
+            if let Err(e) = create_dir_all_long(parent) {
                 extract_err = Some(format!(
                     "Не удалось создать каталог {}: {e}",
                     parent.display()
                 ));
-                return Err(sevenz_rust::Error::other("aborted"));
+                return Ok(EntryDecision::Stop);
             }
         }
-        let out_file = match File::create(&out_path) {
+        let out_file = match create_file_long(&out_path) {
             Ok(f) => f,
             Err(e) => {
                 extract_err = Some(format!("Не удалось создать {}: {e}", out_path.display()));
-                return Err(sevenz_rust::Error::other("aborted"));
+                return Ok(EntryDecision::Stop);
             }
         };
         let mut writer = BufWriter::with_capacity(IO_CHUNK_SIZE, out_file);
+        let mut entry_written = 0u64;
         loop {
             if let Err(e) = check_cancel(cancel) {
                 extract_err = Some(e);
-                return Err(sevenz_rust::Error::other("aborted"));
+                return Ok(EntryDecision::Stop);
             }
             let n = match data_reader.read(&mut buf) {
                 Ok(n) => n,
                 Err(e) => {
                     extract_err = Some(format!("Ошибка чтения данных 7z: {e}"));
-                    return Err(sevenz_rust::Error::other("aborted"));
+                    return Ok(EntryDecision::Stop);
                 }
             };
             if n == 0 {
@@ -3799,8 +4720,9 @@ fn extract_7z_safe(
             }
             if let Err(e) = writer.write_all(&buf[..n]) {
                 extract_err = Some(format!("Ошибка записи {}: {e}", out_path.display()));
-                return Err(sevenz_rust::Error::other("aborted"));
+                return Ok(EntryDecision::Stop);
             }
+            entry_written = entry_written.saturating_add(n as u64);
             done = done.saturating_add(n as u64);
             if done.saturating_sub(last_reported) >= 2 * 1024 * 1024 {
                 last_reported = done;
@@ -3809,15 +4731,34 @@ fn extract_7z_safe(
         }
         if let Err(e) = writer.flush() {
             extract_err = Some(format!("Ошибка flush {}: {e}", out_path.display()));
-            return Err(sevenz_rust::Error::other("aborted"));
+            return Ok(EntryDecision::Stop);
         }
-        Ok(true)
+        if entry_written != entry.size() {
+            extract_err = Some(format!(
+                "Несоответствие размера файла {} при распаковке 7z ({entry_written} != {})",
+                out_path.display(),
+                entry.size()
+            ));
+            return Ok(EntryDecision::Stop);
+        }
+        extracted_total_files += 1;
+        if entry.size() > 0 {
+            extracted_non_empty_files += 1;
+        }
+        Ok(EntryDecision::Continue)
     });
 
     if let Some(err) = extract_err {
         return Err(err);
     }
     res.map_err(|e| format!("Ошибка распаковки 7z-архива: {e}"))?;
+    if extracted_non_empty_files != expected_non_empty_files
+        || extracted_total_files != expected_total_files
+    {
+        return Err(format!(
+            "Неполная распаковка 7z-архива: извлечено {extracted_non_empty_files}/{expected_non_empty_files} непустых файлов (всего {extracted_total_files}/{expected_total_files})"
+        ));
+    }
     on_progress(total_bytes, total_bytes, "7z-архив распакован");
     Ok(())
 }
@@ -3832,19 +4773,23 @@ fn find_extracted_switch_target(stage_dir: &Path) -> Option<PathBuf> {
     let mut queue: VecDeque<(PathBuf, usize)> = VecDeque::new();
     queue.push_back((stage_dir.to_path_buf(), 0));
     while let Some((dir, depth)) = queue.pop_front() {
-        let Ok(rd) = fs::read_dir(&dir) else {
+        let Ok(rd) = read_dir_long(&dir) else {
             continue;
         };
         let mut subdirs = Vec::new();
         let mut files = Vec::new();
         for entry in rd.flatten() {
+            let name_os = entry.file_name();
+            if name_os.to_str().is_some_and(is_macos_junk_component) {
+                continue;
+            }
             let Ok(ft) = entry.file_type() else {
                 continue;
             };
             if ft.is_symlink() {
                 continue;
             }
-            let p = entry.path();
+            let p = dir.join(&name_os);
             if ft.is_dir() {
                 if depth < MAX_DIR_SEARCH_DEPTH {
                     subdirs.push(p);
@@ -3861,7 +4806,7 @@ fn find_extracted_switch_target(stage_dir: &Path) -> Option<PathBuf> {
                 .map(|s| s.to_ascii_lowercase())
                 .unwrap_or_default();
             if matches!(ext.as_str(), "nsp" | "xci" | "nsz" | "xcz") {
-                let sz = p.metadata().map(|m| m.len()).unwrap_or(0);
+                let sz = metadata_long(&p).map(|m| m.len()).unwrap_or(0);
                 if best_container.as_ref().is_none_or(|(_, b)| sz > *b) {
                     best_container = Some((p, sz));
                 }
@@ -3957,10 +4902,10 @@ pub fn inspect_switch_source(
         }
 
         DetectedFormat::Nsp | DetectedFormat::Nsz => {
-            let file_len = fs::metadata(source_path)
+            let file_len = metadata_long(source_path)
                 .map_err(|e| format!("Ошибка метаданных: {e}"))?
                 .len();
-            let mut f = File::open(source_path)
+            let mut f = open_file_long(source_path)
                 .map_err(|e| format!("Не удалось открыть {}: {e}", source_path.display()))?;
             let pfs0 = parse_pfs0_at(&mut f, 0, file_len)?;
             let entries: Vec<(PathBuf, String, u64, u64)> = pfs0
@@ -3971,10 +4916,10 @@ pub fn inspect_switch_source(
         }
 
         DetectedFormat::Xci | DetectedFormat::Xcz => {
-            let file_len = fs::metadata(source_path)
+            let file_len = metadata_long(source_path)
                 .map_err(|e| format!("Ошибка метаданных: {e}"))?
                 .len();
-            let mut f = File::open(source_path)
+            let mut f = open_file_long(source_path)
                 .map_err(|e| format!("Не удалось открыть {}: {e}", source_path.display()))?;
             let secure = parse_xci_secure_entries(&mut f, 0, file_len)?;
             let entries: Vec<(PathBuf, String, u64, u64)> = secure
@@ -4053,9 +4998,17 @@ fn extract_switch_source_with_expected(
             on_progress(1, 2, "Проверка SHA-256 файла sdk...");
             let sdk_sha256 = sha256_file(&layout.sdk_path, Some(cancel))?;
             verify_v100_hashes(&main_sha256, &sdk_sha256, expected_hashes)?;
+            // If an unpacked folder has uppercase ExeFS filenames (e.g. MAIN/SDK/MAIN.NPDM from
+            // FAT32 on case-sensitive Linux), copy ONLY ~30 MiB ExeFS lowercased into out_dir/exefs
+            // while keeping the 6.3 GB romfs_dir zero-copy!
+            let exefs_dir = if exefs_dir_needs_lowercase_normalization(&layout.exefs_dir) {
+                copy_exefs_lowercased(&layout.exefs_dir, out_dir, cancel)?
+            } else {
+                layout.exefs_dir
+            };
             on_progress(2, 2, "Распакованный дамп Switch подтверждён");
             Ok(ExtractedSwitchDump {
-                exefs_dir: layout.exefs_dir,
+                exefs_dir,
                 romfs_dir: layout.romfs_dir,
                 control_icon_path: layout.control_icon_path,
                 main_sha256,
@@ -4064,12 +5017,12 @@ fn extract_switch_source_with_expected(
         }
 
         DetectedFormat::Nsp | DetectedFormat::Nsz => {
-            fs::create_dir_all(out_dir)
+            create_dir_all_long(out_dir)
                 .map_err(|e| format!("Не удалось создать {}: {e}", out_dir.display()))?;
-            let file_len = fs::metadata(source_path)
+            let file_len = metadata_long(source_path)
                 .map_err(|e| format!("Ошибка метаданных: {e}"))?
                 .len();
-            let mut f = File::open(source_path)
+            let mut f = open_file_long(source_path)
                 .map_err(|e| format!("Не удалось открыть {}: {e}", source_path.display()))?;
             let pfs0 = parse_pfs0_at(&mut f, 0, file_len)?;
             let entries: Vec<(PathBuf, String, u64, u64)> = pfs0
@@ -4088,12 +5041,12 @@ fn extract_switch_source_with_expected(
         }
 
         DetectedFormat::Xci | DetectedFormat::Xcz => {
-            fs::create_dir_all(out_dir)
+            create_dir_all_long(out_dir)
                 .map_err(|e| format!("Не удалось создать {}: {e}", out_dir.display()))?;
-            let file_len = fs::metadata(source_path)
+            let file_len = metadata_long(source_path)
                 .map_err(|e| format!("Ошибка метаданных: {e}"))?
                 .len();
-            let mut f = File::open(source_path)
+            let mut f = open_file_long(source_path)
                 .map_err(|e| format!("Не удалось открыть {}: {e}", source_path.display()))?;
             let secure = parse_xci_secure_entries(&mut f, 0, file_len)?;
             let entries: Vec<(PathBuf, String, u64, u64)> = secure
@@ -4112,7 +5065,7 @@ fn extract_switch_source_with_expected(
         }
 
         DetectedFormat::NcaFile => {
-            fs::create_dir_all(out_dir)
+            create_dir_all_long(out_dir)
                 .map_err(|e| format!("Не удалось создать {}: {e}", out_dir.display()))?;
             let entries = collect_single_nca_with_sibling_tickets(source_path);
             extract_nca_bundle(
@@ -4127,7 +5080,7 @@ fn extract_switch_source_with_expected(
         }
 
         DetectedFormat::NcaDir => {
-            fs::create_dir_all(out_dir)
+            create_dir_all_long(out_dir)
                 .map_err(|e| format!("Не удалось создать {}: {e}", out_dir.display()))?;
             let entries = collect_loose_nca_entries_in_dir(source_path);
             extract_nca_bundle(
@@ -4142,11 +5095,53 @@ fn extract_switch_source_with_expected(
         }
 
         DetectedFormat::Zip | DetectedFormat::SevenZ => {
-            fs::create_dir_all(out_dir)
+            // Zero-copy fast path for Stored (uncompressed) .nsp/.xci/.nsz/.xcz inside .zip:
+            // read directly from the ZIP byte range without copying 6.5 GB to _archive_stage!
+            if fmt == DetectedFormat::Zip {
+                let file = open_file_long(source_path)
+                    .map_err(|e| format!("Не удалось открыть ZIP {}: {e}", source_path.display()))?;
+                let mut zip =
+                    ZipArchive::new(file).map_err(|e| format!("Повреждённый ZIP-архив: {e}"))?;
+                let (summaries, _) = scan_zip_summaries(&mut zip)?;
+                let hint = analyze_archive_entries(&summaries);
+                if hint.unpacked_main.is_none() && !hint.has_bundled_keys {
+                    if let Some(inner_name) = &hint.inner_container_raw_name {
+                        if let Some((data_start, size)) =
+                            find_stored_zip_slice(&mut zip, inner_name)?
+                        {
+                            drop(zip);
+                            create_dir_all_long(out_dir).map_err(|e| {
+                                format!("Не удалось создать {}: {e}", out_dir.display())
+                            })?;
+                            let mut f = open_file_long(source_path).map_err(|e| {
+                                format!("Не удалось открыть {}: {e}", source_path.display())
+                            })?;
+                            let inner_entries = parse_container_entries_at(
+                                source_path,
+                                &mut f,
+                                data_start,
+                                size,
+                                inner_name,
+                            )?;
+                            return extract_nca_bundle(
+                                source_path,
+                                &inner_entries,
+                                prod_keys_path,
+                                out_dir,
+                                cancel,
+                                on_progress,
+                                expected_hashes,
+                            );
+                        }
+                    }
+                }
+            }
+
+            create_dir_all_long(out_dir)
                 .map_err(|e| format!("Не удалось создать {}: {e}", out_dir.display()))?;
             let stage_dir = out_dir.join("_archive_stage");
-            if stage_dir.exists() {
-                let _ = fs::remove_dir_all(&stage_dir);
+            if exists_long(&stage_dir) {
+                let _ = remove_dir_all_resilient(&stage_dir);
             }
             let mut guard = TempDirGuard::new(stage_dir.clone());
 
@@ -4165,27 +5160,30 @@ fn extract_switch_source_with_expected(
 
                 let final_exefs = out_dir.join("exefs");
                 let final_romfs = out_dir.join("romfs");
-                if final_exefs.exists() {
-                    let _ = fs::remove_dir_all(&final_exefs);
+                let final_control = out_dir.join("control");
+                if exists_long(&final_exefs) {
+                    let _ = remove_dir_all_resilient(&final_exefs);
                 }
-                if final_romfs.exists() {
-                    let _ = fs::remove_dir_all(&final_romfs);
+                if exists_long(&final_romfs) {
+                    let _ = remove_dir_all_resilient(&final_romfs);
                 }
-                fs::rename(&layout.exefs_dir, &final_exefs)
+                if exists_long(&final_control) {
+                    let _ = remove_dir_all_resilient(&final_control);
+                }
+                rename_resilient(&layout.exefs_dir, &final_exefs)
                     .map_err(|e| format!("Не удалось переместить exefs: {e}"))?;
-                fs::rename(&layout.romfs_dir, &final_romfs)
+                rename_resilient(&layout.romfs_dir, &final_romfs)
                     .map_err(|e| format!("Не удалось переместить romfs: {e}"))?;
 
                 let final_icon = if let Some(icon_src) = &layout.control_icon_path {
-                    let ctrl_dir = out_dir.join("control");
                     let fname = icon_src
                         .file_name()
                         .and_then(|n| n.to_str())
                         .unwrap_or("icon_AmericanEnglish.dat");
-                    let dst = ctrl_dir.join(fname);
-                    let canon_stage = fs::canonicalize(&stage_dir).ok();
-                    let canon_src = fs::canonicalize(icon_src).ok();
-                    let canon_dst = fs::canonicalize(&dst).ok();
+                    let dst = final_control.join(fname);
+                    let canon_stage = fs::canonicalize(long_path(&stage_dir)).ok();
+                    let canon_src = fs::canonicalize(long_path(icon_src)).ok();
+                    let canon_dst = fs::canonicalize(long_path(&dst)).ok();
                     let inside_stage = icon_src.starts_with(&stage_dir)
                         && match (&canon_src, &canon_stage) {
                             (Some(s), Some(st)) => s.starts_with(st),
@@ -4194,8 +5192,8 @@ fn extract_switch_source_with_expected(
                     let is_same_file =
                         icon_src == &dst || (canon_src.is_some() && canon_src == canon_dst);
                     if inside_stage && !is_same_file {
-                        let _ = fs::create_dir_all(&ctrl_dir);
-                        fs::copy(icon_src, &dst).ok().map(|_| dst)
+                        let _ = create_dir_all_long(&final_control);
+                        copy_file_long(icon_src, &dst).ok().map(|_| dst)
                     } else {
                         None
                     }
@@ -5164,7 +6162,7 @@ mod tests {
         let main_bytes = b"XCI_MAIN_DATA_001";
         let sdk_bytes = b"XCI_SDK_DATA_002";
         let rom_bytes = b"XCI_ROMFS_LAYOUT_BYTES";
-        let icon_bytes = b"XCI_CONTROL_ICON";
+        let icon_bytes = b"\xFF\xD8\xFF\xE0XCI_CONTROL_ICON\xFF\xD9";
         let main_sha = sha256_bytes(main_bytes);
         let sdk_sha = sha256_bytes(sdk_bytes);
 
@@ -5229,7 +6227,7 @@ mod tests {
         let main_bytes = b"NSZ_MAIN_PAYLOAD_REPEAT_".repeat(1200);
         let sdk_bytes = b"NSZ_SDK_PAYLOAD_REPEAT_".repeat(800);
         let rom_big = b"ACNH_ROMFS_CHUNK_DATA_0123456789".repeat(2000);
-        let icon_bytes = b"NSZ_ICON_BYTES";
+        let icon_bytes = b"\xFF\xD8\xFF\xE0NSZ_ICON_BYTES\xFF\xD9";
         let main_sha = sha256_bytes(&main_bytes);
         let sdk_sha = sha256_bytes(&sdk_bytes);
 
@@ -5323,7 +6321,7 @@ mod tests {
         let main_bytes = b"FOLDER_MAIN";
         let sdk_bytes = b"FOLDER_SDK";
         let rom_bytes = b"FOLDER_ROMFS_RSTB";
-        let icon_bytes = b"FOLDER_ICON";
+        let icon_bytes = b"\xFF\xD8\xFF\xE0FOLDER_ICON\xFF\xD9";
         let main_sha = sha256_bytes(main_bytes);
         let sdk_sha = sha256_bytes(sdk_bytes);
 
@@ -5387,7 +6385,7 @@ mod tests {
         let main_bytes = b"ZIP_MAIN_DATA";
         let sdk_bytes = b"ZIP_SDK_DATA";
         let rom_bytes = b"ZIP_ROMFS_DATA";
-        let icon_bytes = b"ZIP_ICON_DATA";
+        let icon_bytes = b"\xFF\xD8\xFF\xE0ZIP_ICON_DATA\xFF\xD9";
         let main_sha = sha256_bytes(main_bytes);
         let sdk_sha = sha256_bytes(sdk_bytes);
 
@@ -6129,6 +7127,24 @@ mod tests {
         let main_sha = sha256_bytes(main_bytes);
         let sdk_sha = sha256_bytes(sdk_bytes);
 
+        // 1. Direct check: find_unpacked_dump_in_dir(&stage, false) MUST NEVER climb into parent/control!
+        let parent_dir = tmp.path().join("parent_isolation");
+        let parent_icon = parent_dir.join("control/icon_AmericanEnglish.dat");
+        fs::create_dir_all(parent_icon.parent().unwrap()).unwrap();
+        let valid_jpeg = b"\xFF\xD8\xFF\xE0PREEXISTING_VALID_ICON_BYTES\xFF\xD9";
+        fs::write(&parent_icon, valid_jpeg).unwrap();
+        let child_stage = parent_dir.join("_archive_stage");
+        fs::create_dir_all(child_stage.join("acnh/exefs")).unwrap();
+        fs::create_dir_all(child_stage.join("acnh/romfs")).unwrap();
+        fs::write(child_stage.join("acnh/exefs/main"), main_bytes).unwrap();
+        fs::write(child_stage.join("acnh/exefs/sdk"), sdk_bytes).unwrap();
+        fs::write(child_stage.join("acnh/romfs/test.bin"), rom_bytes).unwrap();
+        let stage_layout = find_unpacked_dump_in_dir(&child_stage, false).unwrap();
+        assert!(stage_layout.control_icon_path.is_none());
+        assert_eq!(fs::read(&parent_icon).unwrap(), valid_jpeg);
+
+        // 2. Unpacked ZIP extraction replacing out_dir MUST NOT pick up out_dir/control/icon_*.dat
+        //    and MUST clean stale out_dir/control cleanly!
         let zip_path = tmp.path().join("no_icon.zip");
         {
             let f = File::create(&zip_path).unwrap();
@@ -6146,7 +7162,7 @@ mod tests {
         let out_dir = tmp.path().join("out_zip_noicon");
         let existing_icon = out_dir.join("control/icon_AmericanEnglish.dat");
         fs::create_dir_all(existing_icon.parent().unwrap()).unwrap();
-        fs::write(&existing_icon, b"PREEXISTING_VALID_ICON_BYTES").unwrap();
+        fs::write(&existing_icon, valid_jpeg).unwrap();
 
         let cancel = AtomicBool::new(false);
         let dump = extract_switch_source_with_expected(
@@ -6159,11 +7175,7 @@ mod tests {
         )
         .unwrap();
         assert!(dump.control_icon_path.is_none());
-        // Pre-existing out_dir/control/icon_*.dat MUST NOT be self-truncated to 0 bytes!
-        assert_eq!(
-            fs::read(&existing_icon).unwrap(),
-            b"PREEXISTING_VALID_ICON_BYTES"
-        );
+        assert!(!out_dir.join("control").exists());
     }
 
     #[test]
@@ -6336,24 +7348,48 @@ mod tests {
                 rights_id,
                 enc_title_key: enc_tk,
                 title_key_type: 0,
-                master_key_rev: 9,
+                // Even if ticket header claims rev 8 while NCA header demands rev 9,
+                // we MUST NEVER fall back to titlekek_08!
+                master_key_rev: 8,
             },
         );
 
-        // Missing titlekek_09 MUST fail instead of silently using titlekek_08!
+        // Missing titlekek_09 MUST fail instead of silently using titlekek_08 (via tik.master_key_rev)!
         let keys_no_tk = KeySet::load_from_file(&pk_path).unwrap();
         let err = resolve_nca_body_key(&nca, &keys_no_tk, &tickets).unwrap_err();
         assert!(err.contains("titlekek_09"), "unexpected err: {err}");
 
-        // With title.keys fallback present, resolve_nca_body_key MUST recover the exact title key!
+        // With titlekek_09 missing and pre-decrypted title.keys present, fallback recovers raw bytes!
         fs::write(
             tmp.path().join("title.keys"),
             format!("{} = {}\n", hex::encode(rights_id), hex::encode(true_body_key)),
         )
         .unwrap();
-        let keys_with_tk = KeySet::load_from_file(&pk_path).unwrap();
-        let resolved = resolve_nca_body_key(&nca, &keys_with_tk, &tickets).unwrap();
-        assert_eq!(resolved, true_body_key);
+        let keys_with_raw_tk = KeySet::load_from_file(&pk_path).unwrap();
+        let resolved_raw = resolve_nca_body_key(&nca, &keys_with_raw_tk, &tickets).unwrap();
+        assert_eq!(resolved_raw, true_body_key);
+
+        // With titlekek_09 present AND real titlekek-encrypted title.keys (no ticket),
+        // resolve_nca_body_key MUST decrypt title.keys with titlekek_09 FIRST!
+        fs::write(
+            &pk_path,
+            format!(
+                "titlekek_08 = {}\ntitlekek_09 = {}\n",
+                hex::encode(tk8),
+                hex::encode(tk9)
+            ),
+        )
+        .unwrap();
+        fs::write(
+            tmp.path().join("title.keys"),
+            format!("{} = {}\n", hex::encode(rights_id), hex::encode(enc_tk)),
+        )
+        .unwrap();
+        let keys_with_enc_tk = KeySet::load_from_file(&pk_path).unwrap();
+        let empty_tickets = HashMap::new();
+        let cands = resolve_nca_body_key_candidates(&nca, &keys_with_enc_tk, &empty_tickets).unwrap();
+        assert_eq!(cands[0], true_body_key);
+        assert_eq!(cands[1], enc_tk);
     }
 
     #[test]
@@ -6712,5 +7748,869 @@ mod tests {
             saw_solid_romfs_skip_progress,
             "Expected Solid NCZ parse_romfs_index skip progress callback"
         );
+    }
+
+    #[test]
+    fn test_trimmed_xci_and_zero_copy_stored_zip_extraction() {
+        let tmp = TempDir::new().unwrap();
+        let tk = TestKeys::sample();
+        let pk_path = tmp.path().join("prod.keys");
+        tk.write_prod_keys(&pk_path);
+
+        let main_bytes = b"TRIMMED_XCI_MAIN_BYTES";
+        let sdk_bytes = b"TRIMMED_XCI_SDK_BYTES";
+        let rom_bytes = b"TRIMMED_XCI_ROMFS_DATA";
+        let icon_bytes = b"\xFF\xD8\xFF\xE0TRIMMED_XCI_ICON\xFF\xD9";
+        let main_sha = sha256_bytes(main_bytes);
+        let sdk_sha = sha256_bytes(sdk_bytes);
+
+        let (prog_nca, _) = build_program_nca3(
+            &tk,
+            ACNH_TITLE_ID_SWITCH,
+            None,
+            &[0x41u8; 16],
+            &[("main", main_bytes), ("sdk", sdk_bytes)],
+            &[("Data/trimmed.bin", rom_bytes)],
+            false,
+            false,
+        );
+        let ctrl_nca = build_control_nca3(&tk, ACNH_TITLE_ID_SWITCH, &[0x42u8; 16], icon_bytes);
+
+        // Build a normal XCI and patch the Root HFS0 `secure` entry's size to 4 GiB (simulating
+        // a cartridge-trimmed XCI where Root HFS0 retains the full 4 GiB cartridge partition size).
+        let mut trimmed_xci = build_xci_bytes(
+            &[("prog.nca", &prog_nca), ("ctrl.nca", &ctrl_nca)],
+            false,
+        );
+        let root_hfs0_off = 0xF000usize;
+        assert_eq!(&trimmed_xci[root_hfs0_off..root_hfs0_off + 4], b"HFS0");
+        let fake_full_cart_size: u64 = 4u64 * 1024 * 1024 * 1024;
+        // Entry 0 in Root HFS0 starts at +0x10; size field is at +0x10 + 8 = +0x18
+        trimmed_xci[root_hfs0_off + 0x18..root_hfs0_off + 0x20]
+            .copy_from_slice(&fake_full_cart_size.to_le_bytes());
+
+        let trimmed_path = tmp.path().join("acnh_trimmed.xci");
+        fs::write(&trimmed_path, &trimmed_xci).unwrap();
+
+        let insp = inspect_switch_source(&trimmed_path, Some(&pk_path)).unwrap();
+        assert_eq!(insp.detected_format, "xci");
+        assert!(insp.has_control_icon);
+        assert_eq!(insp.main_sha256.as_deref(), Some(main_sha.as_str()));
+        assert_eq!(insp.sdk_sha256.as_deref(), Some(sdk_sha.as_str()));
+
+        let cancel = AtomicBool::new(false);
+        let out_trim = tmp.path().join("out_trimmed_xci");
+        let dump = extract_switch_source_with_expected(
+            &trimmed_path,
+            Some(&pk_path),
+            &out_trim,
+            &cancel,
+            &mut |_, _, _| {},
+            Some((&main_sha, &sdk_sha)),
+        )
+        .unwrap();
+        assert_eq!(
+            fs::read(dump.romfs_dir.join("Data/trimmed.bin")).unwrap(),
+            rom_bytes
+        );
+        assert_eq!(fs::read(dump.control_icon_path.unwrap()).unwrap(), icon_bytes);
+
+        // Truncated NCA inside `secure` (file cut 16 bytes short) MUST still be strictly rejected!
+        let truncated_path = tmp.path().join("acnh_truncated.xci");
+        fs::write(&truncated_path, &trimmed_xci[..trimmed_xci.len() - 16]).unwrap();
+        assert!(inspect_switch_source(&truncated_path, Some(&pk_path)).is_err());
+
+        // Trimmed XCI stored uncompressed inside a ZIP MUST use the zero-copy fast path
+        // (inspect + extract directly from ZIP byte range, never creating `_archive_stage`)!
+        let stored_zip_path = tmp.path().join("stored_trimmed_xci.zip");
+        {
+            let f = File::create(&stored_zip_path).unwrap();
+            let mut zw = ZipWriter::new(f);
+            let opts = SimpleFileOptions::default().compression_method(CompressionMethod::Stored);
+            zw.start_file("release/acnh_trimmed.xci", opts).unwrap();
+            zw.write_all(&trimmed_xci).unwrap();
+            zw.finish().unwrap();
+        }
+        let insp_zip = inspect_switch_source(&stored_zip_path, Some(&pk_path)).unwrap();
+        assert_eq!(insp_zip.detected_format, "zip");
+        assert_eq!(insp_zip.main_sha256.as_deref(), Some(main_sha.as_str()));
+        assert_eq!(insp_zip.sdk_sha256.as_deref(), Some(sdk_sha.as_str()));
+
+        let out_zip = tmp.path().join("out_stored_zip");
+        let dump_zip = extract_switch_source_with_expected(
+            &stored_zip_path,
+            Some(&pk_path),
+            &out_zip,
+            &cancel,
+            &mut |_, _, _| {},
+            Some((&main_sha, &sdk_sha)),
+        )
+        .unwrap();
+        assert!(!out_zip.join("_archive_stage").exists());
+        assert_eq!(
+            fs::read(dump_zip.romfs_dir.join("Data/trimmed.bin")).unwrap(),
+            rom_bytes
+        );
+    }
+
+    #[test]
+    fn test_titlekek_encrypted_title_keys_and_ticket_precedence() {
+        let tmp = TempDir::new().unwrap();
+        let tk = TestKeys::sample();
+
+        let main_bytes = b"TITLEKEYS_MAIN_V100";
+        let sdk_bytes = b"TITLEKEYS_SDK_V100";
+        let rom_bytes = b"TITLEKEYS_ROMFS_DATA";
+        let main_sha = sha256_bytes(main_bytes);
+        let sdk_sha = sha256_bytes(sdk_bytes);
+
+        let rights_id: [u8; 16] = [
+            0x01, 0x00, 0x6F, 0x80, 0x02, 0x32, 0x60, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+            0x00, 0x0A,
+        ];
+        let true_body_key = [0xE4u8; 16];
+        let enc_title_key = aes128_ecb_encrypt_test(&tk.titlekek_09, &true_body_key);
+
+        let (prog_nca, _) = build_program_nca3(
+            &tk,
+            ACNH_TITLE_ID_SWITCH,
+            Some(rights_id),
+            &true_body_key,
+            &[("main", main_bytes), ("sdk", sdk_bytes)],
+            &[("Data/tk.bin", rom_bytes)],
+            false,
+            false,
+        );
+
+        // 1. Real Lockpick_RCM title.keys (titlekek-encrypted) + personalized ticket in NSP -> decrypts cleanly!
+        let dir_enc = tmp.path().join("enc_title_keys");
+        fs::create_dir_all(&dir_enc).unwrap();
+        let pk_enc = dir_enc.join("prod.keys");
+        tk.write_prod_keys(&pk_enc);
+        fs::write(
+            dir_enc.join("title.keys"),
+            format!("{} = {}\n", hex::encode(rights_id), hex::encode(enc_title_key)),
+        )
+        .unwrap();
+
+        let mut personalized_tik = build_ticket_bytes(&rights_id, &[0xFFu8; 16], &tk.titlekek_09, 9);
+        personalized_tik[0x281] = 1; // Personalized ticket
+        let nsp_pers = dir_enc.join("personalized.nsp");
+        fs::write(
+            &nsp_pers,
+            build_pfs0_bytes(&[("pers.tik", &personalized_tik), ("prog.nca", &prog_nca)]),
+        )
+        .unwrap();
+
+        let insp_enc = inspect_switch_source(&nsp_pers, Some(&pk_enc)).unwrap();
+        assert_eq!(insp_enc.main_sha256.as_deref(), Some(main_sha.as_str()));
+        assert_eq!(insp_enc.sdk_sha256.as_deref(), Some(sdk_sha.as_str()));
+
+        let cancel = AtomicBool::new(false);
+        let dump_enc = extract_switch_source_with_expected(
+            &nsp_pers,
+            Some(&pk_enc),
+            &tmp.path().join("out_enc_tk"),
+            &cancel,
+            &mut |_, _, _| {},
+            Some((&main_sha, &sdk_sha)),
+        )
+        .unwrap();
+        assert_eq!(fs::read(dump_enc.romfs_dir.join("Data/tk.bin")).unwrap(), rom_bytes);
+
+        // 2. Rare pre-decrypted title.keys (raw body_key) when titlekek_09 IS also in prod.keys:
+        //    tries titlekek-decrypted first, fails PFS0 magic, falls back to raw bytes and succeeds!
+        let dir_raw = tmp.path().join("raw_title_keys");
+        fs::create_dir_all(&dir_raw).unwrap();
+        let pk_raw = dir_raw.join("prod.keys");
+        tk.write_prod_keys(&pk_raw);
+        fs::write(
+            dir_raw.join("title.keys"),
+            format!("{} = {}\n", hex::encode(rights_id), hex::encode(true_body_key)),
+        )
+        .unwrap();
+        let nsp_notik = dir_raw.join("no_ticket.nsp");
+        fs::write(&nsp_notik, build_pfs0_bytes(&[("prog.nca", &prog_nca)])).unwrap();
+
+        let insp_raw = inspect_switch_source(&nsp_notik, Some(&pk_raw)).unwrap();
+        assert_eq!(insp_raw.main_sha256.as_deref(), Some(main_sha.as_str()));
+        assert_eq!(insp_raw.sdk_sha256.as_deref(), Some(sdk_sha.as_str()));
+
+        let dump_raw = extract_switch_source_with_expected(
+            &nsp_notik,
+            Some(&pk_raw),
+            &tmp.path().join("out_raw_tk"),
+            &cancel,
+            &mut |_, _, _| {},
+            Some((&main_sha, &sdk_sha)),
+        )
+        .unwrap();
+        assert_eq!(fs::read(dump_raw.romfs_dir.join("Data/tk.bin")).unwrap(), rom_bytes);
+
+        // 3. Hardened parse_ticket: unknown signature type (e.g. 4 KiB macOS AppleDouble `._*.tik`) MUST return None!
+        let mut apple_double = vec![0u8; 4096];
+        apple_double[0..4].copy_from_slice(&[0x00, 0x05, 0x16, 0x07]); // AppleDouble magic
+        assert!(parse_ticket(&apple_double).is_none());
+
+        // 4. Ticket precedence: common ticket (type 0) MUST NEVER be overwritten by personalized ticket (type 1)
+        let common_tik = build_ticket_bytes(&rights_id, &true_body_key, &tk.titlekek_09, 9);
+        let dir_prec = tmp.path().join("ticket_precedence");
+        fs::create_dir_all(&dir_prec).unwrap();
+        let pk_prec = dir_prec.join("prod.keys");
+        tk.write_prod_keys(&pk_prec);
+        let nsp_prec = dir_prec.join("common_then_pers.nsp");
+        fs::write(
+            &nsp_prec,
+            build_pfs0_bytes(&[
+                ("a_common.tik", &common_tik),
+                ("z_personalized.tik", &personalized_tik),
+                ("prog.nca", &prog_nca),
+            ]),
+        )
+        .unwrap();
+        let insp_prec = inspect_switch_source(&nsp_prec, Some(&pk_prec)).unwrap();
+        assert_eq!(insp_prec.main_sha256.as_deref(), Some(main_sha.as_str()));
+        assert_eq!(insp_prec.sdk_sha256.as_deref(), Some(sdk_sha.as_str()));
+    }
+
+    #[test]
+    fn test_utf16_keys_size_cap_uppercase_and_non_shadowing_discovery() {
+        let tmp = TempDir::new().unwrap();
+        let tk = TestKeys::sample();
+
+        // 1. UTF-16 LE BOM prod.keys + UTF-16 BE BOM TITLE.KEYS + non-UTF-8/CP1251 comment
+        let utf16_dir = tmp.path().join("utf16_fat32");
+        fs::create_dir_all(&utf16_dir).unwrap();
+        let pk_text = format!(
+            "# Ключи консоли\r\nheader_key = {}\r\nkey_area_key_application_09 = {}\r\ntitlekek_09 = {}\r\n",
+            hex::encode(tk.header_key),
+            hex::encode(tk.kak_app_09),
+            hex::encode(tk.titlekek_09),
+        );
+        let mut utf16_le = vec![0xFFu8, 0xFE];
+        for u in pk_text.encode_utf16() {
+            utf16_le.extend_from_slice(&u.to_le_bytes());
+        }
+        let upper_pk_path = utf16_dir.join("PROD.KEYS");
+        fs::write(&upper_pk_path, &utf16_le).unwrap();
+
+        let rights_id = [0x77u8; 16];
+        let enc_tk = [0x88u8; 16];
+        let tk_text = format!("{} = {}\n", hex::encode(rights_id), hex::encode(enc_tk));
+        let mut utf16_be = vec![0xFEu8, 0xFF];
+        for u in tk_text.encode_utf16() {
+            utf16_be.extend_from_slice(&u.to_be_bytes());
+        }
+        fs::write(utf16_dir.join("TITLE.KEYS"), &utf16_be).unwrap();
+
+        let ks = KeySet::load_from_file(&upper_pk_path).unwrap();
+        assert_eq!(ks.header_key(), Some(tk.header_key));
+        assert_eq!(ks.titlekek(9), Some(tk.titlekek_09));
+        assert_eq!(ks.raw_title_key(&rights_id), Some(enc_tk));
+
+        // 2. Non-UTF-8 (CP1251) comment in prod.keys must still parse cleanly via lossy decoding
+        let cp1251_pk = tmp.path().join("cp1251_prod.keys");
+        let mut raw_bytes = Vec::new();
+        raw_bytes.extend_from_slice(b"# \xCA\xEB\xFE\xF7\xE8 Switch\n");
+        raw_bytes.extend_from_slice(format!("header_key = {}\n", hex::encode(tk.header_key)).as_bytes());
+        fs::write(&cp1251_pk, &raw_bytes).unwrap();
+        let ks_cp = KeySet::load_from_file(&cp1251_pk).unwrap();
+        assert_eq!(ks_cp.header_key(), Some(tk.header_key));
+
+        // 3. Key file > 8 MiB MUST be rejected via metadata before reading
+        let huge_pk = tmp.path().join("fake_nsp_as_prod.keys");
+        {
+            let f = File::create(&huge_pk).unwrap();
+            f.set_len(MAX_KEY_FILE_BYTES + 1).unwrap();
+        }
+        let err = KeySet::load_from_file(&huge_pk).unwrap_err();
+        assert!(err.contains("8 МБ"), "unexpected oversized key err: {err}");
+
+        // 4. discover_prod_keys MUST find uppercase PROD.KEYS and skip an empty/headerless explicit candidate!
+        let empty_explicit = tmp.path().join("empty_prod.keys");
+        fs::write(&empty_explicit, "# empty stale keys file\n").unwrap();
+        let dummy_src = utf16_dir.join("game.nsp");
+        fs::write(&dummy_src, b"PFS0").unwrap();
+        let discovered = discover_prod_keys(&dummy_src, Some(&empty_explicit));
+        assert_eq!(discovered, Some(upper_pk_path));
+    }
+
+    #[test]
+    fn test_macos_junk_filtering_windows_segment_sanitization_and_icon_magic() {
+        let tmp = TempDir::new().unwrap();
+        let main_bytes = b"MACOS_FILTER_MAIN";
+        let sdk_bytes = b"MACOS_FILTER_SDK";
+        let rom_bytes = b"MACOS_FILTER_ROM";
+        let png_icon = b"\x89PNG\r\n\x1a\nFAKE_PNG_ICON";
+        let main_sha = sha256_bytes(main_bytes);
+        let sdk_sha = sha256_bytes(sdk_bytes);
+
+        // 1. sanitize_archive_rel_path sanitizes Windows-forbidden segment characters & reserved names
+        //    while still rejecting Zip-Slip / absolute / Windows drive prefix / NUL
+        assert_eq!(
+            sanitize_archive_rel_path("Animal Crossing: New Horizons/CON.txt").unwrap(),
+            Some(PathBuf::from("Animal Crossing_ New Horizons/_CON.txt"))
+        );
+        assert_eq!(
+            sanitize_archive_rel_path("dir. /NUL/sub<>\"|?*\x07/file. ").unwrap(),
+            Some(PathBuf::from("dir/_NUL/sub_______/file"))
+        );
+        assert!(sanitize_archive_rel_path("../../evil").is_err());
+        assert!(sanitize_archive_rel_path("/etc/passwd").is_err());
+        assert!(sanitize_archive_rel_path("C:\\evil.txt").is_err());
+        assert!(sanitize_archive_rel_path("a\0b").is_err());
+
+        // 2. ZIP with __MACOSX/, .DS_Store, ._* AppleDouble junk + Windows-forbidden `:` in folder name + PNG icon
+        let zip_path = tmp.path().join("macos_noisy.zip");
+        {
+            let f = File::create(&zip_path).unwrap();
+            let mut zw = ZipWriter::new(f);
+            let opts = SimpleFileOptions::default().compression_method(CompressionMethod::Deflated);
+            zw.start_file("__MACOSX/Animal Crossing: New Horizons/exefs/._main", opts)
+                .unwrap();
+            zw.write_all(b"APPLEDOUBLE_JUNK").unwrap();
+            zw.start_file("Animal Crossing: New Horizons/.DS_Store", opts)
+                .unwrap();
+            zw.write_all(b"DSSTORE").unwrap();
+            zw.start_file("Animal Crossing: New Horizons/control/._icon_AmericanEnglish.dat", opts)
+                .unwrap();
+            zw.write_all(b"APPLEDOUBLE_ICON").unwrap();
+            zw.start_file("Animal Crossing: New Horizons/exefs/main", opts)
+                .unwrap();
+            zw.write_all(main_bytes).unwrap();
+            zw.start_file("Animal Crossing: New Horizons/exefs/sdk", opts)
+                .unwrap();
+            zw.write_all(sdk_bytes).unwrap();
+            zw.start_file("Animal Crossing: New Horizons/romfs/CON.txt", opts)
+                .unwrap();
+            zw.write_all(rom_bytes).unwrap();
+            zw.start_file("Animal Crossing: New Horizons/control/icon_AmericanEnglish.dat", opts)
+                .unwrap();
+            zw.write_all(png_icon).unwrap();
+            zw.finish().unwrap();
+        }
+
+        let insp = inspect_switch_source(&zip_path, None).unwrap();
+        assert_eq!(insp.detected_format, "zip");
+        assert!(insp.has_control_icon);
+        assert_eq!(insp.main_sha256.as_deref(), Some(main_sha.as_str()));
+        assert_eq!(insp.sdk_sha256.as_deref(), Some(sdk_sha.as_str()));
+
+        let cancel = AtomicBool::new(false);
+        let out_dir = tmp.path().join("out_macos_zip");
+        let dump = extract_switch_source_with_expected(
+            &zip_path,
+            None,
+            &out_dir,
+            &cancel,
+            &mut |_, _, _| {},
+            Some((&main_sha, &sdk_sha)),
+        )
+        .unwrap();
+        assert_eq!(fs::read(dump.romfs_dir.join("_CON.txt")).unwrap(), rom_bytes);
+        assert_eq!(fs::read(dump.control_icon_path.unwrap()).unwrap(), png_icon);
+        assert!(!out_dir.join("__MACOSX").exists());
+
+        // 3. Invalid/0-byte icon in Control NCA and folder MUST be rejected (has_control_icon == false)
+        let bad_icon_dir = tmp.path().join("bad_icon_folder");
+        fs::create_dir_all(bad_icon_dir.join("exefs")).unwrap();
+        fs::create_dir_all(bad_icon_dir.join("romfs")).unwrap();
+        fs::create_dir_all(bad_icon_dir.join("control")).unwrap();
+        fs::write(bad_icon_dir.join("exefs/main"), main_bytes).unwrap();
+        fs::write(bad_icon_dir.join("exefs/sdk"), sdk_bytes).unwrap();
+        fs::write(bad_icon_dir.join("romfs/a.bin"), rom_bytes).unwrap();
+        fs::write(bad_icon_dir.join("control/icon_AmericanEnglish.dat"), b"NOT_A_JPEG_OR_PNG")
+            .unwrap();
+        let insp_bad_icon = inspect_switch_source(&bad_icon_dir, None).unwrap();
+        assert!(!insp_bad_icon.has_control_icon);
+
+        let tk = TestKeys::sample();
+        let pk_path = tmp.path().join("prod.keys");
+        tk.write_prod_keys(&pk_path);
+        let (prog_nca, _) = build_program_nca3(
+            &tk,
+            ACNH_TITLE_ID_SWITCH,
+            None,
+            &[0x15u8; 16],
+            &[("main", main_bytes), ("sdk", sdk_bytes)],
+            &[("a.bin", rom_bytes)],
+            false,
+            false,
+        );
+        let bad_ctrl_nca =
+            build_control_nca3(&tk, ACNH_TITLE_ID_SWITCH, &[0x16u8; 16], b"GARBAGE_ICON_DATA");
+        let bad_nsp = tmp.path().join("bad_icon.nsp");
+        fs::write(
+            &bad_nsp,
+            build_pfs0_bytes(&[("prog.nca", &prog_nca), ("ctrl.nca", &bad_ctrl_nca)]),
+        )
+        .unwrap();
+        let insp_bad_nsp = inspect_switch_source(&bad_nsp, Some(&pk_path)).unwrap();
+        assert!(!insp_bad_nsp.has_control_icon);
+        let dump_bad_nsp = extract_switch_source_with_expected(
+            &bad_nsp,
+            Some(&pk_path),
+            &tmp.path().join("out_bad_nsp"),
+            &cancel,
+            &mut |_, _, _| {},
+            Some((&main_sha, &sdk_sha)),
+        )
+        .unwrap();
+        assert!(dump_bad_nsp.control_icon_path.is_none());
+    }
+
+    #[test]
+    fn test_uppercase_exefs_normalization_folder_and_archive() {
+        let tmp = TempDir::new().unwrap();
+        let main_bytes = b"UPPER_MAIN_PAYLOAD";
+        let sdk_bytes = b"UPPER_SDK_PAYLOAD";
+        let npdm_bytes = b"UPPER_NPDM_PAYLOAD";
+        let rtld_bytes = b"UPPER_RTLD_PAYLOAD";
+        let subsdk_bytes = b"UPPER_SUBSDK0_PAYLOAD";
+        let rom_bytes = b"UPPER_ROMFS_PAYLOAD";
+        let main_sha = sha256_bytes(main_bytes);
+        let sdk_sha = sha256_bytes(sdk_bytes);
+
+        // 1. Unpacked folder with uppercase EXEFS/{MAIN,SDK,MAIN.NPDM,RTLD,SUBSDK0} + ROMFS/
+        let src_dir = tmp.path().join("fat32_upper_dump");
+        fs::create_dir_all(src_dir.join("EXEFS")).unwrap();
+        fs::create_dir_all(src_dir.join("ROMFS/System")).unwrap();
+        fs::write(src_dir.join("EXEFS/MAIN"), main_bytes).unwrap();
+        fs::write(src_dir.join("EXEFS/SDK"), sdk_bytes).unwrap();
+        fs::write(src_dir.join("EXEFS/MAIN.NPDM"), npdm_bytes).unwrap();
+        fs::write(src_dir.join("EXEFS/RTLD"), rtld_bytes).unwrap();
+        fs::write(src_dir.join("EXEFS/SUBSDK0"), subsdk_bytes).unwrap();
+        fs::write(src_dir.join("ROMFS/System/data.bin"), rom_bytes).unwrap();
+
+        let insp = inspect_switch_source(&src_dir, None).unwrap();
+        assert_eq!(insp.detected_format, "folder");
+        assert_eq!(insp.main_sha256.as_deref(), Some(main_sha.as_str()));
+        assert_eq!(insp.sdk_sha256.as_deref(), Some(sdk_sha.as_str()));
+
+        let cancel = AtomicBool::new(false);
+        let out_dir = tmp.path().join("out_norm_folder");
+        let dump = extract_switch_source_with_expected(
+            &src_dir,
+            None,
+            &out_dir,
+            &cancel,
+            &mut |_, _, _| {},
+            Some((&main_sha, &sdk_sha)),
+        )
+        .unwrap();
+
+        // ExeFS was copied & lowercased into out_dir/exefs, while romfs_dir stayed ZERO-COPY!
+        assert_eq!(dump.exefs_dir, out_dir.join("exefs"));
+        assert_eq!(dump.romfs_dir, src_dir.join("ROMFS"));
+        assert!(!out_dir.join("romfs").exists());
+
+        let mut actual_exefs_names: Vec<String> = fs::read_dir(&dump.exefs_dir)
+            .unwrap()
+            .flatten()
+            .filter_map(|e| e.file_name().into_string().ok())
+            .collect();
+        actual_exefs_names.sort();
+        assert_eq!(
+            actual_exefs_names,
+            vec!["main", "main.npdm", "rtld", "sdk", "subsdk0"]
+        );
+        assert_eq!(fs::read(dump.exefs_dir.join("main")).unwrap(), main_bytes);
+        assert_eq!(fs::read(dump.exefs_dir.join("sdk")).unwrap(), sdk_bytes);
+        assert_eq!(fs::read(dump.exefs_dir.join("main.npdm")).unwrap(), npdm_bytes);
+
+        // 2. Mixed-case ZIP (`ACNH/ExeFS/MAIN` + `ACNH/exefs/SDK` + `ACNH/EXEFS/MAIN.NPDM` + `acnh/ROMFS/`)
+        let zip_path = tmp.path().join("mixed_case.zip");
+        {
+            let f = File::create(&zip_path).unwrap();
+            let mut zw = ZipWriter::new(f);
+            let opts = SimpleFileOptions::default();
+            zw.start_file("ACNH/ExeFS/MAIN", opts).unwrap();
+            zw.write_all(main_bytes).unwrap();
+            zw.start_file("ACNH/exefs/SDK", opts).unwrap();
+            zw.write_all(sdk_bytes).unwrap();
+            zw.start_file("ACNH/EXEFS/MAIN.NPDM", opts).unwrap();
+            zw.write_all(npdm_bytes).unwrap();
+            zw.start_file("acnh/ROMFS/System/data.bin", opts).unwrap();
+            zw.write_all(rom_bytes).unwrap();
+            zw.finish().unwrap();
+        }
+        let insp_zip = inspect_switch_source(&zip_path, None).unwrap();
+        assert_eq!(insp_zip.main_sha256.as_deref(), Some(main_sha.as_str()));
+        assert_eq!(insp_zip.sdk_sha256.as_deref(), Some(sdk_sha.as_str()));
+
+        let out_zip = tmp.path().join("out_norm_zip");
+        let dump_zip = extract_switch_source_with_expected(
+            &zip_path,
+            None,
+            &out_zip,
+            &cancel,
+            &mut |_, _, _| {},
+            Some((&main_sha, &sdk_sha)),
+        )
+        .unwrap();
+        let mut zip_exefs_names: Vec<String> = fs::read_dir(&dump_zip.exefs_dir)
+            .unwrap()
+            .flatten()
+            .filter_map(|e| e.file_name().into_string().ok())
+            .collect();
+        zip_exefs_names.sort();
+        assert_eq!(zip_exefs_names, vec!["main", "main.npdm", "sdk"]);
+        assert_eq!(
+            fs::read(dump_zip.romfs_dir.join("System/data.bin")).unwrap(),
+            rom_bytes
+        );
+    }
+
+    #[test]
+    fn test_solid_7z_interleaved_dirs_and_zero_byte_files() {
+        fn crc32(data: &[u8]) -> u32 {
+            let mut crc = 0xFFFF_FFFFu32;
+            for &b in data {
+                crc ^= b as u32;
+                for _ in 0..8 {
+                    let mask = (crc & 1).wrapping_neg();
+                    crc = (crc >> 1) ^ (0xEDB8_8320 & mask);
+                }
+            }
+            !crc
+        }
+        fn write_7z_u64(out: &mut Vec<u8>, val: u64) {
+            if val < 0x80 {
+                out.push(val as u8);
+            } else if val < 0x4000 {
+                out.push(0x80 | ((val >> 8) as u8));
+                out.push((val & 0xFF) as u8);
+            } else {
+                out.push(0xC0 | ((val >> 16) as u8));
+                out.push((val & 0xFF) as u8);
+                out.push(((val >> 8) & 0xFF) as u8);
+            }
+        }
+        fn pack_bits(bits: &[bool]) -> Vec<u8> {
+            let mut out = vec![0u8; bits.len().div_ceil(8)];
+            for (i, &b) in bits.iter().enumerate() {
+                if b {
+                    out[i / 8] |= 0x80 >> (i % 8);
+                }
+            }
+            out
+        }
+
+        enum EntrySpec<'a> {
+            Dir(&'a str),
+            EmptyFile(&'a str),
+            File(&'a str, &'a [u8]),
+        }
+
+        fn build_solid_7z_with_dirs_and_empties(entries: &[EntrySpec<'_>]) -> Vec<u8> {
+            let mut packed = Vec::new();
+            let mut non_empty_data: Vec<&[u8]> = Vec::new();
+            let mut empty_stream_bits: Vec<bool> = Vec::with_capacity(entries.len());
+            let mut empty_file_bits: Vec<bool> = Vec::new();
+
+            for e in entries {
+                match e {
+                    EntrySpec::Dir(_) => {
+                        empty_stream_bits.push(true);
+                        empty_file_bits.push(false);
+                    }
+                    EntrySpec::EmptyFile(_) => {
+                        empty_stream_bits.push(true);
+                        empty_file_bits.push(true);
+                    }
+                    EntrySpec::File(_, data) => {
+                        assert!(!data.is_empty());
+                        empty_stream_bits.push(false);
+                        packed.extend_from_slice(data);
+                        non_empty_data.push(data);
+                    }
+                }
+            }
+
+            let mut hdr = Vec::new();
+            hdr.push(0x01); // kHeader
+            hdr.push(0x04); // kMainStreamsInfo
+            hdr.push(0x06); // kPackInfo
+            write_7z_u64(&mut hdr, 0);
+            write_7z_u64(&mut hdr, 1);
+            hdr.push(0x09); // kSize
+            write_7z_u64(&mut hdr, packed.len() as u64);
+            hdr.push(0x00); // kEnd PackInfo
+
+            hdr.push(0x07); // kUnPackInfo
+            hdr.push(0x0B); // kFolder
+            write_7z_u64(&mut hdr, 1);
+            hdr.push(0x00); // external = 0
+            write_7z_u64(&mut hdr, 1); // 1 coder
+            hdr.push(0x01); // id_size=1
+            hdr.push(0x00); // Copy codec
+            hdr.push(0x0C); // kCodersUnPackSize
+            write_7z_u64(&mut hdr, packed.len() as u64);
+            hdr.push(0x00); // kEnd UnPackInfo
+
+            hdr.push(0x08); // kSubStreamsInfo
+            hdr.push(0x0D); // kNumUnPackStream
+            write_7z_u64(&mut hdr, non_empty_data.len() as u64);
+            if non_empty_data.len() > 1 {
+                hdr.push(0x09); // kSize (N-1 sizes)
+                for data in &non_empty_data[..non_empty_data.len() - 1] {
+                    write_7z_u64(&mut hdr, data.len() as u64);
+                }
+            }
+            hdr.push(0x0A); // kCRC
+            hdr.push(0x01); // all_defined = 1
+            for data in &non_empty_data {
+                hdr.extend_from_slice(&crc32(data).to_le_bytes());
+            }
+            hdr.push(0x00); // kEnd SubStreamsInfo
+            hdr.push(0x00); // kEnd MainStreamsInfo
+
+            hdr.push(0x05); // kFilesInfo
+            write_7z_u64(&mut hdr, entries.len() as u64);
+
+            // kEmptyStream (0x0E)
+            let es_bytes = pack_bits(&empty_stream_bits);
+            hdr.push(0x0E);
+            write_7z_u64(&mut hdr, es_bytes.len() as u64);
+            hdr.extend_from_slice(&es_bytes);
+
+            // kEmptyFile (0x0F)
+            let ef_bytes = pack_bits(&empty_file_bits);
+            hdr.push(0x0F);
+            write_7z_u64(&mut hdr, ef_bytes.len() as u64);
+            hdr.extend_from_slice(&ef_bytes);
+
+            // kName (0x11)
+            let mut names_bytes = vec![0x00u8];
+            for e in entries {
+                let name = match e {
+                    EntrySpec::Dir(n) | EntrySpec::EmptyFile(n) | EntrySpec::File(n, _) => n,
+                };
+                for u in name.encode_utf16() {
+                    names_bytes.extend_from_slice(&u.to_le_bytes());
+                }
+                names_bytes.extend_from_slice(&0u16.to_le_bytes());
+            }
+            hdr.push(0x11);
+            write_7z_u64(&mut hdr, names_bytes.len() as u64);
+            hdr.extend_from_slice(&names_bytes);
+            hdr.push(0x00); // kEnd FilesInfo
+            hdr.push(0x00); // kEnd Header
+
+            let mut start_hdr = Vec::with_capacity(20);
+            start_hdr.extend_from_slice(&(packed.len() as u64).to_le_bytes());
+            start_hdr.extend_from_slice(&(hdr.len() as u64).to_le_bytes());
+            start_hdr.extend_from_slice(&crc32(&hdr).to_le_bytes());
+
+            let mut out = Vec::with_capacity(32 + packed.len() + hdr.len());
+            out.extend_from_slice(&[b'7', b'z', 0xBC, 0xAF, 0x27, 0x1C]);
+            out.extend_from_slice(&[0x00, 0x04]);
+            out.extend_from_slice(&crc32(&start_hdr).to_le_bytes());
+            out.extend_from_slice(&start_hdr);
+            out.extend_from_slice(&packed);
+            out.extend_from_slice(&hdr);
+            out
+        }
+
+        let tmp = TempDir::new().unwrap();
+        let main_bytes = b"SOLID_7Z_MAIN_PAYLOAD";
+        let sdk_bytes = b"SOLID_7Z_SDK_PAYLOAD";
+        let rom_mid = b"SOLID_7Z_ROMFS_MID";
+        let rom_tail = b"SOLID_7Z_ROMFS_TAIL_AFTER_DIRS_AND_ZEROS";
+        let main_sha = sha256_bytes(main_bytes);
+        let sdk_sha = sha256_bytes(sdk_bytes);
+
+        let sz_bytes = build_solid_7z_with_dirs_and_empties(&[
+            EntrySpec::Dir("acnh"),
+            EntrySpec::Dir("acnh/EXEFS"),
+            EntrySpec::File("acnh/EXEFS/MAIN", main_bytes),
+            EntrySpec::Dir("acnh/romfs"),
+            EntrySpec::EmptyFile("acnh/romfs/empty_first.dat"),
+            EntrySpec::File("__MACOSX/acnh/._junk", b"SKIP_ME"),
+            EntrySpec::File("acnh/EXEFS/SDK", sdk_bytes),
+            EntrySpec::Dir("acnh/romfs/sub"),
+            EntrySpec::File("acnh/romfs/sub/mid.bin", rom_mid),
+            EntrySpec::EmptyFile("acnh/romfs/sub/empty_second.dat"),
+            EntrySpec::File("acnh/romfs/sub/tail.bin", rom_tail),
+        ]);
+        let sz_path = tmp.path().join("solid_interleaved.7z");
+        fs::write(&sz_path, &sz_bytes).unwrap();
+
+        let insp = inspect_switch_source(&sz_path, None).unwrap();
+        assert_eq!(insp.detected_format, "7z");
+        assert_eq!(insp.main_sha256.as_deref(), Some(main_sha.as_str()));
+        assert_eq!(insp.sdk_sha256.as_deref(), Some(sdk_sha.as_str()));
+
+        let cancel = AtomicBool::new(false);
+        let out_dir = tmp.path().join("out_solid_7z");
+        let dump = extract_switch_source_with_expected(
+            &sz_path,
+            None,
+            &out_dir,
+            &cancel,
+            &mut |_, _, _| {},
+            Some((&main_sha, &sdk_sha)),
+        )
+        .unwrap();
+
+        assert_eq!(fs::read(dump.exefs_dir.join("main")).unwrap(), main_bytes);
+        assert_eq!(fs::read(dump.exefs_dir.join("sdk")).unwrap(), sdk_bytes);
+        assert_eq!(
+            fs::read(dump.romfs_dir.join("empty_first.dat")).unwrap(),
+            b""
+        );
+        assert_eq!(
+            fs::read(dump.romfs_dir.join("sub/mid.bin")).unwrap(),
+            rom_mid
+        );
+        assert_eq!(
+            fs::read(dump.romfs_dir.join("sub/empty_second.dat")).unwrap(),
+            b""
+        );
+        assert_eq!(
+            fs::read(dump.romfs_dir.join("sub/tail.bin")).unwrap(),
+            rom_tail
+        );
+    }
+
+    #[test]
+    fn test_nczblock_caps_and_solid_ncz_duplicate_offset_dedup() {
+        let tmp = TempDir::new().unwrap();
+
+        // 1. block_size_exp == 27 (> 26 / 64 MiB cap) MUST be rejected in parse_ncz_header
+        let mut bad_exp = vec![0u8; NCZ_UNCOMPRESSED_HEADER_SIZE as usize];
+        bad_exp.extend_from_slice(b"NCZSECTN");
+        bad_exp.extend_from_slice(&0u64.to_le_bytes());
+        bad_exp.extend_from_slice(b"NCZBLOCK");
+        bad_exp.extend_from_slice(&[2, 1, 0, 27]); // block_size_exp = 27 -> > 26
+        bad_exp.extend_from_slice(&0u32.to_le_bytes());
+        bad_exp.extend_from_slice(&0u64.to_le_bytes());
+        let bad_exp_path = tmp.path().join("bad_exp.ncz");
+        fs::write(&bad_exp_path, &bad_exp).unwrap();
+        let mut f_exp = File::open(&bad_exp_path).unwrap();
+        assert!(parse_ncz_header(&mut f_exp, 0, bad_exp.len() as u64).is_err());
+
+        // 2. comp_size > block_size + 1 MiB MUST be rejected in parse_ncz_header
+        let block_exp = 14u8; // 16 KiB
+        let block_size = 1u64 << block_exp;
+        let bad_csize = (block_size + 1024 * 1024 + 1) as u32;
+        let mut bad_csize_ncz = vec![0u8; NCZ_UNCOMPRESSED_HEADER_SIZE as usize];
+        bad_csize_ncz.extend_from_slice(b"NCZSECTN");
+        bad_csize_ncz.extend_from_slice(&0u64.to_le_bytes());
+        bad_csize_ncz.extend_from_slice(b"NCZBLOCK");
+        bad_csize_ncz.extend_from_slice(&[2, 1, 0, block_exp]);
+        bad_csize_ncz.extend_from_slice(&1u32.to_le_bytes());
+        bad_csize_ncz.extend_from_slice(&block_size.to_le_bytes());
+        bad_csize_ncz.extend_from_slice(&bad_csize.to_le_bytes());
+        let bad_cs_path = tmp.path().join("bad_csize.ncz");
+        fs::write(&bad_cs_path, &bad_csize_ncz).unwrap();
+        let mut f_cs = File::open(&bad_cs_path).unwrap();
+        assert!(parse_ncz_header(&mut f_cs, 0, bad_csize_ncz.len() as u64).is_err());
+
+        // 3. Solid NCZ RomFS with two files pointing to the exact same (nca_data_offset, size)
+        //    must extract both identically via fs::copy without rewinding from 0x4000!
+        let tk = TestKeys::sample();
+        let pk_path = tmp.path().join("prod.keys");
+        tk.write_prod_keys(&pk_path);
+        let body_key = [0xD4u8; 16];
+        let main_bytes = b"DEDUP_MAIN";
+        let sdk_bytes = b"DEDUP_SDK";
+        let shared_payload = b"SHARED_ROMFS_DEDUP_BLOCK_0123456789".repeat(50);
+        let main_sha = sha256_bytes(main_bytes);
+        let sdk_sha = sha256_bytes(sdk_bytes);
+
+        let mut romfs = build_romfs_bytes(&[
+            ("a.bin", &shared_payload),
+            ("b.bin", &shared_payload),
+        ]);
+        // Patch second file entry's data_off to match first file entry's data_off (0)
+        let file_meta_off = u64_le(&romfs, 0x38) as usize;
+        let first_sibling = u32_le(&romfs, file_meta_off + 0x04) as usize;
+        let first_data_off = u64_le(&romfs, file_meta_off + 0x08);
+        romfs[file_meta_off + first_sibling + 0x08..file_meta_off + first_sibling + 0x10]
+            .copy_from_slice(&first_data_off.to_le_bytes());
+
+        // Wrap custom deduplicated RomFS into a Solid NCZ Program NCA
+        let exefs_pfs0 = build_pfs0_bytes(&[("main", main_bytes), ("sdk", sdk_bytes)]);
+        let mut body = vec![0u8; 0x4000];
+        let mut plain_hdr = [0u8; NCA_HEADER_SIZE];
+        plain_hdr[0x200..0x204].copy_from_slice(b"NCA3");
+        plain_hdr[0x205] = 0;
+        plain_hdr[0x210..0x218].copy_from_slice(&ACNH_TITLE_ID_SWITCH.to_le_bytes());
+        plain_hdr[0x220] = 10;
+        let wrapped = aes128_ecb_encrypt_test(&tk.kak_app_09, &body_key);
+        plain_hdr[0x320..0x330].copy_from_slice(&wrapped);
+
+        let exefs_start = 0x4000usize;
+        let pfs0_rel = 0x200u64;
+        let exefs_len = align_up(pfs0_rel as usize + exefs_pfs0.len(), 0x200);
+        body.resize(exefs_start + exefs_len, 0);
+        body[exefs_start + pfs0_rel as usize..exefs_start + pfs0_rel as usize + exefs_pfs0.len()]
+            .copy_from_slice(&exefs_pfs0);
+        let ctr0 = [1u8; 8];
+        apply_nca_aes_ctr(&body_key, &ctr0, exefs_start as u64, &mut body[exefs_start..exefs_start + exefs_len]);
+        plain_hdr[0x240..0x244].copy_from_slice(&((exefs_start / 0x200) as u32).to_le_bytes());
+        plain_hdr[0x244..0x248]
+            .copy_from_slice(&(((exefs_start + exefs_len) / 0x200) as u32).to_le_bytes());
+        {
+            let fs = &mut plain_hdr[0x400..0x600];
+            fs[0x00..0x02].copy_from_slice(&2u16.to_le_bytes());
+            fs[0x02] = 1;
+            fs[0x03] = 2;
+            fs[0x04] = 3;
+            fs[0x40..0x48].copy_from_slice(&pfs0_rel.to_le_bytes());
+            fs[0x48..0x50].copy_from_slice(&(exefs_pfs0.len() as u64).to_le_bytes());
+            fs[0x140..0x148].copy_from_slice(&ctr0);
+        }
+
+        let romfs_start = align_up(body.len(), 0x200);
+        body.resize(romfs_start, 0);
+        let lvl6_rel = 0x400u64;
+        let romfs_len = align_up(lvl6_rel as usize + romfs.len(), 0x200);
+        body.resize(romfs_start + romfs_len, 0);
+        body[romfs_start + lvl6_rel as usize..romfs_start + lvl6_rel as usize + romfs.len()]
+            .copy_from_slice(&romfs);
+        let ctr1 = [2u8; 8];
+        apply_nca_aes_ctr(&body_key, &ctr1, romfs_start as u64, &mut body[romfs_start..romfs_start + romfs_len]);
+        plain_hdr[0x250..0x254].copy_from_slice(&((romfs_start / 0x200) as u32).to_le_bytes());
+        plain_hdr[0x254..0x258]
+            .copy_from_slice(&(((romfs_start + romfs_len) / 0x200) as u32).to_le_bytes());
+        {
+            let fs = &mut plain_hdr[0x600..0x800];
+            fs[0x00..0x02].copy_from_slice(&2u16.to_le_bytes());
+            fs[0x02] = 0;
+            fs[0x03] = 3;
+            fs[0x04] = 3;
+            fs[0x08..0x0C].copy_from_slice(b"IVFC");
+            fs[0x14..0x18].copy_from_slice(&7u32.to_le_bytes());
+            fs[0x90..0x98].copy_from_slice(&lvl6_rel.to_le_bytes());
+            fs[0x98..0xA0].copy_from_slice(&(romfs.len() as u64).to_le_bytes());
+            fs[0x140..0x148].copy_from_slice(&ctr1);
+        }
+        plain_hdr[0x208..0x210].copy_from_slice(&(body.len() as u64).to_le_bytes());
+        let enc_hdr = encrypt_nca3_header_test(&plain_hdr, &tk.header_key, false);
+        body[0..NCA_HEADER_SIZE].copy_from_slice(&enc_hdr);
+
+        let sec_meta = vec![
+            (exefs_start as u64, exefs_len as u64, ctr0),
+            (romfs_start as u64, romfs_len as u64, ctr1),
+        ];
+        let solid_ncz = build_ncz_from_nca(&body, &sec_meta, &body_key, false);
+        let nsz_path = tmp.path().join("dedup_solid.nsz");
+        fs::write(&nsz_path, build_pfs0_bytes(&[("prog.ncz", &solid_ncz)])).unwrap();
+
+        let cancel = AtomicBool::new(false);
+        let out_dedup = tmp.path().join("out_dedup_solid");
+        let dump = extract_switch_source_with_expected(
+            &nsz_path,
+            Some(&pk_path),
+            &out_dedup,
+            &cancel,
+            &mut |_, _, _| {},
+            Some((&main_sha, &sdk_sha)),
+        )
+        .unwrap();
+        assert_eq!(fs::read(dump.romfs_dir.join("a.bin")).unwrap(), shared_payload);
+        assert_eq!(fs::read(dump.romfs_dir.join("b.bin")).unwrap(), shared_payload);
     }
 }

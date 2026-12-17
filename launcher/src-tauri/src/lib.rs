@@ -22,7 +22,7 @@ mod gui_app {
     use std::path::PathBuf;
     use std::sync::atomic::{AtomicBool, Ordering};
     use std::sync::Arc;
-    use tauri::{AppHandle, Emitter, State};
+    use tauri::{AppHandle, Emitter, Manager, State, WindowEvent};
     use tokio::sync::Mutex;
 
     pub struct AppState {
@@ -299,6 +299,17 @@ mod gui_app {
             .plugin(tauri_plugin_dialog::init())
             .plugin(tauri_plugin_opener::init())
             .manage(AppState::default())
+            .on_window_event(|window, event| {
+                if let WindowEvent::CloseRequested { api, .. } = event {
+                    let state = window.state::<AppState>();
+                    let install_busy = state.install_lock.try_lock().is_err();
+                    let byoa_busy = state.byoa_lock.try_lock().is_err();
+                    if install_busy || byoa_busy {
+                        api.prevent_close();
+                        let _ = window.app_handle().emit("parhelio-close-blocked", ());
+                    }
+                }
+            })
             .invoke_handler(tauri::generate_handler![
                 fetch_catalog,
                 probe_mirrors,

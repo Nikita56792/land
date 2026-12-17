@@ -992,6 +992,48 @@ fn strip_windows_verbatim_prefix(p: PathBuf) -> PathBuf {
     p
 }
 
+#[cfg(target_os = "windows")]
+fn windows_disk_free_space(path: &Path) -> Option<u64> {
+    use std::os::windows::ffi::OsStrExt;
+
+    extern "system" {
+        fn GetDiskFreeSpaceExW(
+            lp_directory_name: *const u16,
+            lp_free_bytes_available_to_caller: *mut u64,
+            lp_total_number_of_bytes: *mut u64,
+            lp_total_number_of_free_bytes: *mut u64,
+        ) -> i32;
+    }
+
+    let dir_path = if path.is_file() {
+        path.parent().unwrap_or(path)
+    } else {
+        path
+    };
+    let wide: Vec<u16> = dir_path
+        .as_os_str()
+        .encode_wide()
+        .chain(std::iter::once(0))
+        .collect();
+    let mut free_avail: u64 = 0;
+    let mut total_bytes: u64 = 0;
+    let mut total_free: u64 = 0;
+    // SAFETY: `wide` is NUL-terminated UTF-16 and output pointers are valid aligned `u64`s.
+    let ok = unsafe {
+        GetDiskFreeSpaceExW(
+            wide.as_ptr(),
+            &mut free_avail,
+            &mut total_bytes,
+            &mut total_free,
+        )
+    };
+    if ok != 0 {
+        Some(free_avail)
+    } else {
+        None
+    }
+}
+
 /// Finds available free bytes on the filesystem hosting `path` (or its closest existing ancestor).
 pub fn available_space_for_path(path: &Path) -> Option<u64> {
     let mut existing: PathBuf = path.to_path_buf();
@@ -1003,6 +1045,12 @@ pub fn available_space_for_path(path: &Path) -> Option<u64> {
     if existing.as_os_str().is_empty() {
         existing = PathBuf::from(".");
     }
+
+    #[cfg(target_os = "windows")]
+    if let Some(free) = windows_disk_free_space(&existing) {
+        return Some(free);
+    }
+
     let resolved = strip_windows_verbatim_prefix(
         std::fs::canonicalize(&existing).unwrap_or(existing),
     );

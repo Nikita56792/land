@@ -3,20 +3,23 @@ use crate::acnh_builder::switch_ingest::{self, ExtractedSwitchDump};
 use crate::acnh_builder::wup_pack;
 use crate::drives::available_space_for_path;
 use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
 use std::collections::{HashSet, VecDeque};
-use std::fs::{self, File};
-use std::io::Read;
+use std::fs::{self, File, OpenOptions};
+use std::io::{ErrorKind, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use sysinfo::{Pid, ProcessRefreshKind, ProcessesToUpdate, System};
 use tokio::io::{AsyncBufReadExt, BufReader};
 use tokio::process::Command;
 
 const DEFAULT_WUP_FOLDER_NAME: &str = "ACNH_WiiU_WUP_NoLog";
-const DECRYPTED_FOLDER_NAME: &str = "ACNH_WiiU_Decrypted";
+const DEFAULT_DECRYPTED_FOLDER_NAME: &str = "ACNH_WiiU";
+const SWITCH_DUMP_MANIFEST_FILE: &str = ".source_manifest.json";
+const WORKSPACE_LOCK_FILE: &str = ".build.lock";
 const EXPECTED_GAME_RPL_COUNT: usize = 11;
 const REQUIRED_GAME_RPLS: [&str; EXPECTED_GAME_RPL_COUNT] = [
     "acnh_hot_0.rpl",
@@ -47,10 +50,162 @@ const STDOUT_TAIL_MAX_LINES: usize = 30;
 const MAX_DIAG_LINE_LEN: usize = 512;
 
 const GIB: u64 = 1024 * 1024 * 1024;
-const MIN_FULL_WORKSPACE_FREE_BYTES: u64 = 16 * GIB;
+const MIN_FULL_WORKSPACE_FREE_BYTES: u64 = 22 * GIB;
+const KIT_DOWNLOAD_RESERVE_BYTES: u64 = 2 * GIB;
 const MIN_RUNTIME_ONLY_WORKSPACE_FREE_BYTES: u64 = 1 * GIB;
 const MIN_SD_STAGE_WORKSPACE_FREE_BYTES: u64 = 8 * GIB;
 const MIN_TARGET_FREE_BYTES: u64 = 8 * GIB;
+
+static ACTIVE_PIPELINE_PID: AtomicU32 = AtomicU32::new(0);
+
+struct ActivePipelinePidGuard;
+
+impl ActivePipelinePidGuard {
+    fn register(pid: Option<u32>) -> Self {
+        if let Some(p) = pid {
+            ACTIVE_PIPELINE_PID.store(p, Ordering::SeqCst);
+        }
+        Self
+    }
+}
+
+impl Drop for ActivePipelinePidGuard {
+    fn drop(&mut self) {
+        ACTIVE_PIPELINE_PID.store(0, Ordering::SeqCst);
+    }
+}
+
+/// Immediately terminates the currently running Python pipeline process tree (if any).
+/// Intended for hard exit paths such as a 2nd Ctrl-C in the standalone CLI.
+pub fn force_kill_active_child() {
+    let pid = ACTIVE_PIPELINE_PID.swap(0, Ordering::SeqCst);
+    if pid != 0 {
+        kill_process_tree(pid);
+    }
+}
+
+/// Removes the default workspace `.build.lock` if it is currently owned by this process.
+pub fn release_workspace_lock_if_owned() {
+    let lock_path = kit::default_workspace_root().join(WORKSPACE_LOCK_FILE);
+    if let Ok(content) = fs::read_to_string(&lock_path) {
+        if parse_lock_pid(&content) == Some(std::process::id()) {
+            let _ = wup_pack::retry_transient_io(None, || fs::remove_file(&lock_path));
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+struct SwitchDumpSourceManifest {
+    canonical_path: String,
+    source_len: u64,
+    source_mtime_nanos: u128,
+    main_sha256: String,
+    sdk_sha256: String,
+    romfs_file_count: usize,
+    romfs_total_bytes: u64,
+    control_icon_rel: Option<String>,
+}
+
+struct WorkspaceLockGuard {
+    path: PathBuf,
+}
+
+fn parse_lock_pid(content: &str) -> Option<u32> {
+    for line in content.lines() {
+        let trimmed = line.trim();
+        if let Some(rest) = trimmed.strip_prefix("pid=") {
+            if let Ok(pid) = rest.trim().parse::<u32>() {
+                return Some(pid);
+            }
+        }
+    }
+    content.trim().parse::<u32>().ok()
+}
+
+fn is_process_alive(pid: u32) -> bool {
+    if pid == 0 {
+        return false;
+    }
+    if pid == std::process::id() {
+        return true;
+    }
+    let mut sys = System::new();
+    let target = Pid::from_u32(pid);
+    sys.refresh_processes_specifics(
+        ProcessesToUpdate::Some(&[target]),
+        true,
+        ProcessRefreshKind::nothing(),
+    );
+    sys.process(target).is_some()
+}
+
+impl WorkspaceLockGuard {
+    fn acquire(workspace_root: &Path) -> Result<Self, String> {
+        let lock_path = workspace_root.join(WORKSPACE_LOCK_FILE);
+        let my_pid = std::process::id();
+
+        for _ in 0..3 {
+            match OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .open(&lock_path)
+            {
+                Ok(mut f) => {
+                    let ts = SystemTime::now()
+                        .duration_since(UNIX_EPOCH)
+                        .unwrap_or_default()
+                        .as_secs();
+                    let _ = writeln!(f, "pid={my_pid}\ntimestamp={ts}");
+                    let _ = f.sync_all();
+                    return Ok(Self { path: lock_path });
+                }
+                Err(e) if e.kind() == ErrorKind::AlreadyExists => {
+                    let content = fs::read_to_string(&lock_path).unwrap_or_default();
+                    if let Some(owner_pid) = parse_lock_pid(&content) {
+                        if is_process_alive(owner_pid) {
+                            return Err(format!(
+                                "Рабочая папка сборки уже занята другим процессом (PID {owner_pid}, файл блокировки: {}). Дождитесь завершения текущей сборки в GUI или CLI.",
+                                lock_path.display()
+                            ));
+                        }
+                    } else {
+                        // Lock file may have just been created and not yet flushed by another process.
+                        let is_fresh = fs::metadata(&lock_path)
+                            .and_then(|m| m.modified())
+                            .ok()
+                            .and_then(|mt| SystemTime::now().duration_since(mt).ok())
+                            .is_some_and(|age| age < Duration::from_secs(5));
+                        if is_fresh {
+                            return Err(format!(
+                                "Рабочая папка сборки уже занята другим процессом (файл блокировки: {}). Дождитесь завершения текущей сборки.",
+                                lock_path.display()
+                            ));
+                        }
+                    }
+                    // Stale lock from a crashed/killed process — clean up and retry acquire.
+                    let _ = wup_pack::retry_transient_io(None, || fs::remove_file(&lock_path));
+                }
+                Err(e) => {
+                    return Err(format!(
+                        "Не удалось создать файл блокировки рабочей папки '{}': {e}",
+                        lock_path.display()
+                    ));
+                }
+            }
+        }
+
+        Err(format!(
+            "Не удалось захватить блокировку рабочей папки '{}' после повторных попыток.",
+            lock_path.display()
+        ))
+    }
+}
+
+impl Drop for WorkspaceLockGuard {
+    fn drop(&mut self) {
+        let _ = wup_pack::retry_transient_io(None, || fs::remove_file(&self.path));
+    }
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -164,8 +319,14 @@ impl Drop for DirCleanupGuard {
     }
 }
 
+struct ProgressEmitterState<F> {
+    callback: F,
+    last_percent: f64,
+    terminal_emitted: bool,
+}
+
 struct ProgressEmitter<F> {
-    callback: Arc<Mutex<F>>,
+    state: Arc<Mutex<ProgressEmitterState<F>>>,
     started_at: Instant,
     destination_path: String,
 }
@@ -173,7 +334,7 @@ struct ProgressEmitter<F> {
 impl<F> Clone for ProgressEmitter<F> {
     fn clone(&self) -> Self {
         Self {
-            callback: Arc::clone(&self.callback),
+            state: Arc::clone(&self.state),
             started_at: self.started_at,
             destination_path: self.destination_path.clone(),
         }
@@ -186,7 +347,11 @@ where
 {
     fn new(callback: F, started_at: Instant, destination_path: String) -> Self {
         Self {
-            callback: Arc::new(Mutex::new(callback)),
+            state: Arc::new(Mutex::new(ProgressEmitterState {
+                callback,
+                last_percent: 0.0,
+                terminal_emitted: false,
+            })),
             started_at,
             destination_path,
         }
@@ -206,19 +371,50 @@ where
         } else {
             0.0
         };
+        let rounded_pct = (clamped * 10.0).round() / 10.0;
         let elapsed_seconds = (self.started_at.elapsed().as_secs_f64() * 10.0).round() / 10.0;
-        let event = AcnhBuildProgress {
-            stage: stage.to_string(),
-            percent: (clamped * 10.0).round() / 10.0,
-            stage_current,
-            stage_total,
-            speed_bytes_per_sec,
-            detail: detail.into(),
-            elapsed_seconds,
-            destination_path: self.destination_path.clone(),
-        };
-        if let Ok(mut cb) = self.callback.lock() {
-            cb(event);
+        if let Ok(mut st) = self.state.lock() {
+            let effective_pct = if matches!(stage, "error" | "cancelled") {
+                rounded_pct.max(st.last_percent)
+            } else {
+                st.last_percent = st.last_percent.max(rounded_pct);
+                rounded_pct
+            };
+            if matches!(stage, "done" | "error" | "cancelled") {
+                st.terminal_emitted = true;
+            }
+            let event = AcnhBuildProgress {
+                stage: stage.to_string(),
+                percent: effective_pct,
+                stage_current,
+                stage_total,
+                speed_bytes_per_sec,
+                detail: detail.into(),
+                elapsed_seconds,
+                destination_path: self.destination_path.clone(),
+            };
+            (st.callback)(event);
+        }
+    }
+
+    fn emit_terminal_once(&self, stage: &str, detail: impl Into<String>) {
+        let elapsed_seconds = (self.started_at.elapsed().as_secs_f64() * 10.0).round() / 10.0;
+        if let Ok(mut st) = self.state.lock() {
+            if st.terminal_emitted {
+                return;
+            }
+            st.terminal_emitted = true;
+            let event = AcnhBuildProgress {
+                stage: stage.to_string(),
+                percent: st.last_percent,
+                stage_current: 0,
+                stage_total: 0,
+                speed_bytes_per_sec: 0,
+                detail: detail.into(),
+                elapsed_seconds,
+                destination_path: self.destination_path.clone(),
+            };
+            (st.callback)(event);
         }
     }
 }
@@ -290,6 +486,7 @@ pub fn clear_build_cache_at(workspace_root: &Path, keep_kit: bool) -> Result<(),
     if !workspace_root.exists() {
         return Ok(());
     }
+    let _workspace_lock = WorkspaceLockGuard::acquire(workspace_root)?;
 
     remove_path_if_exists(&workspace_root.join("work"))?;
     remove_path_if_exists(&workspace_root.join("downloads"))?;
@@ -325,10 +522,9 @@ where
 
     let mode = req.target_mode.trim().to_ascii_lowercase();
     let target_root = PathBuf::from(req.target_path.trim());
-    let wup_folder = sanitize_wup_folder_name(req.wup_folder_name.as_deref()).unwrap_or_else(|_| {
-        DEFAULT_WUP_FOLDER_NAME.to_string()
-    });
-    let preliminary_dest = compute_destination_path(&mode, &target_root, &wup_folder);
+    let output_folder = sanitize_output_folder_name(req.wup_folder_name.as_deref(), &mode)
+        .unwrap_or_else(|_| default_folder_name_for_mode(&mode).to_string());
+    let preliminary_dest = compute_destination_path(&mode, &target_root, &output_folder);
     let emitter = ProgressEmitter::new(
         on_progress,
         started_at,
@@ -338,10 +534,12 @@ where
     match run_acnh_build_inner(req, Arc::clone(&cancel), emitter.clone(), started_at).await {
         Ok(result) => Ok(result),
         Err(err) => {
+            let err_lower = err.to_ascii_lowercase();
             let is_cancelled = cancel.load(Ordering::Relaxed)
-                || err.to_ascii_lowercase().contains("(cancelled)");
+                || err_lower.contains("(cancelled)")
+                || err_lower.contains("operation cancelled");
             let terminal_stage = if is_cancelled { "cancelled" } else { "error" };
-            emitter.emit(terminal_stage, 0.0, 0, 0, 0, err.clone());
+            emitter.emit_terminal_once(terminal_stage, err.clone());
             Err(err)
         }
     }
@@ -377,14 +575,22 @@ where
         return Err("Не выбрана SD-карта или папка назначения.".to_string());
     }
     let target_root = PathBuf::from(target_path_trimmed);
-    if !target_root.exists() || !target_root.is_dir() {
+    if target_mode == "sd_auto" {
+        if !target_root.exists() || !target_root.is_dir() {
+            return Err(format!(
+                "Целевой каталог недоступен или SD-карта отключена: {}",
+                target_root.display()
+            ));
+        }
+    } else if target_root.exists() && !target_root.is_dir() {
         return Err(format!(
-            "Целевой каталог недоступен или SD-карта отключена: {}",
+            "Целевой путь существует, но не является каталогом: {}",
             target_root.display()
         ));
     }
 
-    let wup_folder_name = sanitize_wup_folder_name(req.wup_folder_name.as_deref())?;
+    let wup_folder_name =
+        sanitize_output_folder_name(req.wup_folder_name.as_deref(), &target_mode)?;
     let final_dest_path = compute_destination_path(&target_mode, &target_root, &wup_folder_name);
 
     // Validate Wii U Common Key / otp.bin immediately whenever WUP packing is requested
@@ -408,9 +614,28 @@ where
 
     let workspace_root = kit::default_workspace_root();
     kit::ensure_workspace_dir(&workspace_root)?;
+    let _workspace_lock = WorkspaceLockGuard::acquire(&workspace_root)?;
+
+    // Reject overlapping destination/workspace paths BEFORE creating any target directories.
+    wup_pack::ensure_non_overlapping_dirs(
+        &workspace_root,
+        &final_dest_path,
+        "Рабочая папка сборки",
+        "Папка назначения",
+    )?;
+
+    if matches!(target_mode.as_str(), "folder" | "decrypt") && !target_root.exists() {
+        fs::create_dir_all(&target_root).map_err(|e| {
+            format!(
+                "Не удалось создать целевой каталог '{}': {e}",
+                target_root.display()
+            )
+        })?;
+    }
 
     // Check either cached game build (runtime-only update) or Switch v1.0.0 source (full build)
     let mut resolved_prod_keys: Option<PathBuf> = None;
+    let mut source_is_unpacked_folder = false;
     let source_path = PathBuf::from(req.source_path.trim());
 
     if req.runtime_only_update {
@@ -478,6 +703,8 @@ where
         resolved_prod_keys = discovered_keys
             .or(explicit_keys)
             .or_else(|| inspection.detected_prod_keys_path.as_ref().map(PathBuf::from));
+        source_is_unpacked_folder =
+            source_path.is_dir() && inspection.detected_format.eq_ignore_ascii_case("folder");
 
         if inspection.needs_prod_keys && resolved_prod_keys.is_none() {
             return Err(
@@ -497,6 +724,24 @@ where
         }
     }
 
+    let local_kit_path = req
+        .local_kit_dir
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(PathBuf::from);
+    let has_kit = local_kit_path.is_some() || kit::has_installed_kit(&workspace_root).0;
+    let reusable_switch_dump_bytes = if !req.runtime_only_update && source_path.is_file() {
+        estimate_reusable_switch_dump_bytes(
+            &source_path,
+            &workspace_root.join("work").join("switch_dump"),
+            switch_ingest::EXPECTED_MAIN_SHA256,
+            switch_ingest::EXPECTED_SDK_SHA256,
+        )
+    } else {
+        0
+    };
+
     // Free disk space check (workspace + target)
     check_free_disk_space(
         &workspace_root,
@@ -504,6 +749,8 @@ where
         &final_dest_path,
         &target_mode,
         req.runtime_only_update,
+        has_kit,
+        reusable_switch_dump_bytes,
     )?;
 
     if cancel.load(Ordering::Relaxed) {
@@ -527,12 +774,6 @@ where
         "Проверка и загрузка компонентов сборки...",
     );
 
-    let local_kit_path = req
-        .local_kit_dir
-        .as_deref()
-        .map(str::trim)
-        .filter(|s| !s.is_empty())
-        .map(PathBuf::from);
     let emitter_kit = emitter.clone();
     let resolved_kit: ResolvedKit = kit::ensure_clean_room_kit(
         &workspace_root,
@@ -576,6 +817,7 @@ where
     fs::create_dir_all(&work_dir)
         .map_err(|e| format!("Не удалось создать рабочий каталог '{}': {e}", work_dir.display()))?;
 
+    let dump_dir = work_dir.join("switch_dump");
     let extracted_dump: Option<ExtractedSwitchDump> = if !req.runtime_only_update {
         emitter.emit(
             "extracting_switch",
@@ -586,13 +828,42 @@ where
             "Извлечение и проверка SHA-256 дампа Switch v1.0.0...",
         );
 
-        let dump_dir = work_dir.join("switch_dump");
         let src_for_extract = source_path.clone();
+        let dump_dir_for_extract = dump_dir.clone();
         let keys_for_extract = resolved_prod_keys.clone();
         let cancel_for_extract = Arc::clone(&cancel);
         let emitter_extract = emitter.clone();
 
         let dump = tokio::task::spawn_blocking(move || {
+            if source_is_unpacked_folder {
+                // Unpacked folder source is read directly in place; reclaim any stale
+                // work/switch_dump/ (~6.31 GiB) upfront.
+                remove_path_if_exists(&dump_dir_for_extract)?;
+            } else if src_for_extract.is_file() {
+                if let Some(reused) = try_reuse_cached_switch_dump(
+                    &src_for_extract,
+                    &dump_dir_for_extract,
+                    switch_ingest::EXPECTED_MAIN_SHA256,
+                    switch_ingest::EXPECTED_SDK_SHA256,
+                    &cancel_for_extract,
+                )? {
+                    emitter_extract.emit(
+                        "extracting_switch",
+                        20.0,
+                        1,
+                        1,
+                        0,
+                        "Используется проверенный кэш дампа Switch v1.0.0.",
+                    );
+                    return Ok::<_, String>(reused);
+                }
+                // Cache miss: reclaim old work/switch_dump/ upfront BEFORE extracting
+                // so we never double-copy 6.31 GiB on top of a previous extraction.
+                remove_path_if_exists(&dump_dir_for_extract)?;
+            } else {
+                remove_path_if_exists(&dump_dir_for_extract)?;
+            }
+
             let mut progress_cb = |cur: u64, total: u64, detail: &str| {
                 let frac = if total > 0 {
                     (cur as f64 / total as f64).clamp(0.0, 1.0)
@@ -602,38 +873,48 @@ where
                 let pct = 10.0 + frac * 10.0;
                 emitter_extract.emit("extracting_switch", pct, cur, total, 0, detail);
             };
-            switch_ingest::extract_switch_source(
+            let extracted = switch_ingest::extract_switch_source(
                 &src_for_extract,
                 keys_for_extract.as_deref(),
-                &dump_dir,
+                &dump_dir_for_extract,
                 &cancel_for_extract,
                 &mut progress_cb,
-            )
+            )?;
+
+            // Defense-in-depth SHA-256 check against v1.0.0 golden hashes
+            if !extracted
+                .main_sha256
+                .eq_ignore_ascii_case(switch_ingest::EXPECTED_MAIN_SHA256)
+            {
+                return Err(format!(
+                    "SHA-256 исполняемого файла 'main' не соответствует ACNH v1.0.0 (ожидалось {}, получено {})",
+                    switch_ingest::EXPECTED_MAIN_SHA256,
+                    extracted.main_sha256
+                ));
+            }
+            if !extracted
+                .sdk_sha256
+                .eq_ignore_ascii_case(switch_ingest::EXPECTED_SDK_SHA256)
+            {
+                return Err(format!(
+                    "SHA-256 модуля 'sdk' не соответствует ACNH v1.0.0 (ожидалось {}, получено {})",
+                    switch_ingest::EXPECTED_SDK_SHA256,
+                    extracted.sdk_sha256
+                ));
+            }
+
+            if src_for_extract.is_file() && extracted.exefs_dir.starts_with(&dump_dir_for_extract) {
+                let _ = write_switch_dump_manifest_atomic(
+                    &src_for_extract,
+                    &dump_dir_for_extract,
+                    &extracted,
+                );
+            }
+
+            Ok::<_, String>(extracted)
         })
         .await
         .map_err(|e| format!("Ошибка потока извлечения дампа Switch: {e}"))??;
-
-        // Defense-in-depth SHA-256 check against v1.0.0 golden hashes
-        if !dump
-            .main_sha256
-            .eq_ignore_ascii_case(switch_ingest::EXPECTED_MAIN_SHA256)
-        {
-            return Err(format!(
-                "SHA-256 исполняемого файла 'main' не соответствует ACNH v1.0.0 (ожидалось {}, получено {})",
-                switch_ingest::EXPECTED_MAIN_SHA256,
-                dump.main_sha256
-            ));
-        }
-        if !dump
-            .sdk_sha256
-            .eq_ignore_ascii_case(switch_ingest::EXPECTED_SDK_SHA256)
-        {
-            return Err(format!(
-                "SHA-256 модуля 'sdk' не соответствует ACNH v1.0.0 (ожидалось {}, получено {})",
-                switch_ingest::EXPECTED_SDK_SHA256,
-                dump.sdk_sha256
-            ));
-        }
 
         emitter.emit(
             "extracting_switch",
@@ -645,6 +926,9 @@ where
         );
         Some(dump)
     } else {
+        // Reclaim any stale work/switch_dump/ left by an interrupted full build before
+        // staging runtime updates or WUP archives.
+        let _ = remove_path_if_exists(&dump_dir);
         None
     };
 
@@ -702,8 +986,14 @@ where
                 0,
                 0,
                 0,
-                "Копирование распакованного пакета...",
+                "Проверка целостности и копирование распакованного пакета...",
             );
+
+            // Validate complete Wii U title tree BEFORE verified copy.
+            let title_pre_check = out_title_dir.clone();
+            tokio::task::spawn_blocking(move || wup_pack::validate_title_dir(&title_pre_check))
+                .await
+                .map_err(|e| format!("Ошибка потока проверки дерева титула: {e}"))??;
 
             let (tmp_dest, mut tmp_guard) = prepare_atomic_dest_staging(
                 &target_root,
@@ -730,6 +1020,12 @@ where
             })
             .await
             .map_err(|e| format!("Ошибка потока копирования расшифрованной игры: {e}"))??;
+
+            // Validate complete Wii U title tree AFTER verified copy (before atomic swap).
+            let title_post_check = tmp_dest.clone();
+            tokio::task::spawn_blocking(move || wup_pack::validate_title_dir(&title_post_check))
+                .await
+                .map_err(|e| format!("Ошибка потока проверки скопированного титула: {e}"))??;
 
             atomic_swap_dir(&tmp_dest, &final_dest_path)?;
             tmp_guard.disarm();
@@ -976,6 +1272,135 @@ where
     })
 }
 
+fn strip_windows_verbatim_prefix(p: PathBuf) -> PathBuf {
+    #[cfg(target_os = "windows")]
+    {
+        let s = p.to_string_lossy();
+        if let Some(rest) = s.strip_prefix(r"\\?\UNC\") {
+            return PathBuf::from(format!(r"\\{rest}"));
+        }
+        if let Some(rest) = s.strip_prefix(r"\\?\") {
+            return PathBuf::from(rest);
+        }
+    }
+    p
+}
+
+fn absolutize_path(path: &Path) -> PathBuf {
+    let abs = if path.is_absolute() {
+        path.to_path_buf()
+    } else {
+        std::env::current_dir()
+            .map(|cwd| cwd.join(path))
+            .unwrap_or_else(|_| path.to_path_buf())
+    };
+    strip_windows_verbatim_prefix(fs::canonicalize(&abs).unwrap_or(abs))
+}
+
+fn build_sanitized_pipeline_path(abs_kit_dir: &Path, abs_python_bin: &Path) -> Option<std::ffi::OsString> {
+    let mut dirs: Vec<PathBuf> = Vec::new();
+    let mut push_unique = |p: PathBuf| {
+        if !p.as_os_str().is_empty() && !dirs.iter().any(|existing| existing == &p) {
+            dirs.push(p);
+        }
+    };
+
+    if let Some(py_parent) = abs_python_bin.parent() {
+        push_unique(py_parent.to_path_buf());
+    }
+    let kit_bin = abs_kit_dir.join("bin");
+    if kit_bin.is_dir() {
+        push_unique(kit_bin);
+    }
+    let bundled_dkp = abs_kit_dir.join("devkitpro");
+    let dkp_tools_bin = bundled_dkp.join("tools").join("bin");
+    if dkp_tools_bin.is_dir() {
+        push_unique(dkp_tools_bin);
+    }
+    let dkp_ppc_bin = bundled_dkp.join("devkitPPC").join("bin");
+    if dkp_ppc_bin.is_dir() {
+        push_unique(dkp_ppc_bin);
+    }
+
+    // If devkitPro is NOT bundled inside the kit, keep external DEVKITPRO tool dirs reachable
+    // for local developer builds while keeping PATH free of arbitrary user pollution.
+    if !bundled_dkp.is_dir() {
+        if let Some(host_dkp) = std::env::var_os("DEVKITPRO") {
+            let dkp = PathBuf::from(host_dkp);
+            for sub in [dkp.join("tools").join("bin"), dkp.join("devkitPPC").join("bin")] {
+                if sub.is_dir() {
+                    push_unique(sub);
+                }
+            }
+        }
+    }
+
+    #[cfg(target_os = "windows")]
+    {
+        let sys_root = std::env::var_os("SystemRoot")
+            .map(PathBuf::from)
+            .unwrap_or_else(|| PathBuf::from(r"C:\Windows"));
+        push_unique(sys_root.join("System32"));
+        push_unique(sys_root.clone());
+        push_unique(sys_root.join("System32").join("Wbem"));
+        push_unique(
+            sys_root
+                .join("System32")
+                .join("WindowsPowerShell")
+                .join("v1.0"),
+        );
+    }
+    #[cfg(target_os = "macos")]
+    {
+        for sys_dir in [
+            "/usr/bin",
+            "/bin",
+            "/usr/sbin",
+            "/sbin",
+            "/opt/homebrew/bin",
+            "/usr/local/bin",
+        ] {
+            push_unique(PathBuf::from(sys_dir));
+        }
+    }
+    #[cfg(all(unix, not(target_os = "macos")))]
+    {
+        for sys_dir in ["/usr/local/bin", "/usr/bin", "/bin", "/usr/sbin", "/sbin"] {
+            push_unique(PathBuf::from(sys_dir));
+        }
+    }
+
+    std::env::join_paths(dirs).ok()
+}
+
+const PIPELINE_STRIPPED_ENV_VARS: [&str; 25] = [
+    "PYTHONPATH",
+    "PYTHONHOME",
+    "PYTHONUSERBASE",
+    "PYTHONSTARTUP",
+    "PYTHONINSPECT",
+    "PYTHONCASEOK",
+    "PYTHONLEGACYWINDOWSFSENCODING",
+    "PYTHONLEGACYWINDOWSSTDIO",
+    "VIRTUAL_ENV",
+    "CONDA_PREFIX",
+    "CONDA_PYTHON_EXE",
+    "CPATH",
+    "C_INCLUDE_PATH",
+    "CPLUS_INCLUDE_PATH",
+    "LIBRARY_PATH",
+    "GCC_EXEC_PREFIX",
+    "COMPILER_PATH",
+    "CFLAGS",
+    "CXXFLAGS",
+    "LDFLAGS",
+    "CPPFLAGS",
+    "LD_LIBRARY_PATH",
+    "DYLD_LIBRARY_PATH",
+    "DYLD_FALLBACK_LIBRARY_PATH",
+    "DYLD_INSERT_LIBRARIES",
+];
+
 #[allow(clippy::too_many_arguments)]
 async fn run_python_pipeline<F>(
     resolved_kit: &ResolvedKit,
@@ -1009,17 +1434,37 @@ where
         },
     );
 
-    let mut cmd = Command::new(&resolved_kit.python_bin);
-    cmd.arg("-u")
-        .arg(&resolved_kit.pipeline_script)
+    let abs_kit_dir = absolutize_path(&resolved_kit.kit_dir);
+    let abs_runtime_dir = absolutize_path(&resolved_kit.runtime_dir);
+    let abs_work_dir = absolutize_path(work_dir);
+    let abs_out_title_dir = absolutize_path(out_title_dir);
+    let abs_pipeline_script = absolutize_path(&resolved_kit.pipeline_script);
+    let abs_python_bin = absolutize_path(&resolved_kit.python_bin);
+
+    let work_tmp_dir = abs_work_dir.join("tmp");
+    fs::create_dir_all(&work_tmp_dir).map_err(|e| {
+        format!(
+            "Не удалось создать временный каталог сборки '{}': {e}",
+            work_tmp_dir.display()
+        )
+    })?;
+
+    let is_bundled_py = kit::is_bundled_python(&abs_kit_dir, &abs_python_bin);
+
+    let mut cmd = Command::new(&abs_python_bin);
+    cmd.arg("-u");
+    if is_bundled_py {
+        cmd.arg("-s");
+    }
+    cmd.arg(&abs_pipeline_script)
         .arg("--kit-dir")
-        .arg(&resolved_kit.kit_dir)
+        .arg(&abs_kit_dir)
         .arg("--runtime-dir")
-        .arg(&resolved_kit.runtime_dir)
+        .arg(&abs_runtime_dir)
         .arg("--work-dir")
-        .arg(work_dir)
+        .arg(&abs_work_dir)
         .arg("--out-title-dir")
-        .arg(out_title_dir)
+        .arg(&abs_out_title_dir)
         .arg("--json-progress");
 
     if let Some(j) = jobs.filter(|&n| n > 0) {
@@ -1030,21 +1475,41 @@ where
         cmd.arg("--runtime-only");
     } else if let Some(dump) = extracted_dump {
         cmd.arg("--exefs-dir")
-            .arg(&dump.exefs_dir)
+            .arg(absolutize_path(&dump.exefs_dir))
             .arg("--romfs-dir")
-            .arg(&dump.romfs_dir);
+            .arg(absolutize_path(&dump.romfs_dir));
         if let Some(ref icon_path) = dump.control_icon_path {
-            cmd.arg("--control-icon").arg(icon_path);
+            cmd.arg("--control-icon").arg(absolutize_path(icon_path));
         }
     }
 
-    cmd.env("PYTHONUNBUFFERED", "1")
+    for var in PIPELINE_STRIPPED_ENV_VARS {
+        cmd.env_remove(var);
+    }
+
+    cmd.current_dir(&abs_work_dir)
+        .env("PYTHONNOUSERSITE", "1")
+        .env("PYTHONDONTWRITEBYTECODE", "1")
+        .env("PYTHONUNBUFFERED", "1")
         .env("PYTHONIOENCODING", "utf-8")
         .env("PYTHONUTF8", "1")
+        .env("TMP", &work_tmp_dir)
+        .env("TEMP", &work_tmp_dir)
+        .env("TMPDIR", &work_tmp_dir)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .kill_on_drop(true);
+
+    if let Some(sanitized_path) = build_sanitized_pipeline_path(&abs_kit_dir, &abs_python_bin) {
+        cmd.env("PATH", sanitized_path);
+    }
+
+    let bundled_dkp = abs_kit_dir.join("devkitpro");
+    if bundled_dkp.is_dir() {
+        cmd.env("DEVKITPRO", &bundled_dkp);
+        cmd.env("DEVKITPPC", bundled_dkp.join("devkitPPC"));
+    }
 
     #[cfg(target_os = "windows")]
     {
@@ -1062,12 +1527,13 @@ where
     let mut child = cmd.spawn().map_err(|e| {
         format!(
             "Не удалось запустить скрипт сборки '{}' через '{}': {e}",
-            resolved_kit.pipeline_script.display(),
-            resolved_kit.python_bin.display()
+            abs_pipeline_script.display(),
+            abs_python_bin.display()
         )
     })?;
 
     let child_pid = child.id();
+    let _active_pid_guard = ActivePipelinePidGuard::register(child_pid);
     let stdout = child
         .stdout
         .take()
@@ -1258,7 +1724,9 @@ where
             .code()
             .map(|c| c.to_string())
             .unwrap_or_else(|| "сигнал".to_string());
-        let diag = if !stderr_tail.is_empty() {
+        let diag = if let Some(ref structured) = pipeline_error_detail {
+            structured.clone()
+        } else if !stderr_tail.is_empty() {
             stderr_tail
                 .iter()
                 .rev()
@@ -1267,8 +1735,6 @@ where
                 .cloned()
                 .collect::<Vec<_>>()
                 .join("\n")
-        } else if let Some(ref structured) = pipeline_error_detail {
-            structured.clone()
         } else if !stdout_tail.is_empty() {
             stdout_tail
                 .iter()
@@ -1298,13 +1764,38 @@ async fn terminate_child_tree(child: &mut tokio::process::Child, pid_opt: Option
 }
 
 fn kill_process_tree(root_pid: u32) {
-    // On Windows, run `taskkill /T /F` BEFORE sysinfo sweep while `root_pid` is still in
-    // the process table so the entire tree (including freshly spawned grandchildren) is killed.
+    // On Unix, send SIGKILL to the isolated child process group (-pid) BEFORE the sysinfo
+    // sweep so all workers (devkitPPC / GCC / maxwell_cli) stop immediately without reparenting.
+    #[cfg(unix)]
+    {
+        extern "C" {
+            fn kill(pid: i32, sig: i32) -> i32;
+        }
+        const SIGKILL: i32 = 9;
+        if root_pid > 0 && root_pid <= i32::MAX as u32 {
+            // SAFETY: Child was spawned with `process_group(0)` so `-root_pid` targets only
+            // the child's own process group.
+            unsafe {
+                let _ = kill(-(root_pid as i32), SIGKILL);
+            }
+        }
+    }
+
+    // On Windows, run resolved `%SystemRoot%\System32\taskkill.exe /T /F` BEFORE sysinfo sweep
+    // while `root_pid` is still in the process table so the entire tree is terminated.
     #[cfg(target_os = "windows")]
     {
         use std::os::windows::process::CommandExt;
         const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-        let _ = std::process::Command::new("taskkill")
+        let taskkill_bin = std::env::var_os("SystemRoot")
+            .map(|sr| PathBuf::from(sr).join("System32").join("taskkill.exe"))
+            .filter(|p| p.is_file())
+            .or_else(|| {
+                let fallback = PathBuf::from(r"C:\Windows\System32\taskkill.exe");
+                fallback.is_file().then_some(fallback)
+            })
+            .unwrap_or_else(|| PathBuf::from("taskkill.exe"));
+        let _ = std::process::Command::new(taskkill_bin)
             .args(["/PID", &root_pid.to_string(), "/T", "/F"])
             .creation_flags(CREATE_NO_WINDOW)
             .stdout(Stdio::null())
@@ -1312,7 +1803,7 @@ fn kill_process_tree(root_pid: u32) {
             .status();
     }
 
-    // Walk process tree via sysinfo and kill descendants bottom-up
+    // Walk process tree via sysinfo and kill any remaining descendants bottom-up
     let mut sys = System::new();
     sys.refresh_processes_specifics(
         ProcessesToUpdate::All,
@@ -1342,15 +1833,17 @@ fn kill_process_tree(root_pid: u32) {
         }
     }
 
-    // OS-level process-group hard kill on Unix to catch any freshly forked workers
     #[cfg(unix)]
     {
-        let pgid = format!("-{root_pid}");
-        let _ = std::process::Command::new("kill")
-            .args(["-9", &pgid])
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .status();
+        extern "C" {
+            fn kill(pid: i32, sig: i32) -> i32;
+        }
+        const SIGKILL: i32 = 9;
+        if root_pid > 0 && root_pid <= i32::MAX as u32 {
+            unsafe {
+                let _ = kill(-(root_pid as i32), SIGKILL);
+            }
+        }
     }
 }
 
@@ -1460,33 +1953,44 @@ pub(crate) fn map_pipeline_percent(
     lo
 }
 
-fn sanitize_wup_folder_name(raw: Option<&str>) -> Result<String, String> {
-    let trimmed = raw.map(str::trim).unwrap_or("");
-    if trimmed.is_empty() {
-        return Ok(DEFAULT_WUP_FOLDER_NAME.to_string());
+fn default_folder_name_for_mode(target_mode: &str) -> &'static str {
+    if target_mode == "decrypt" {
+        DEFAULT_DECRYPTED_FOLDER_NAME
+    } else {
+        DEFAULT_WUP_FOLDER_NAME
     }
-    if trimmed == "."
-        || trimmed == ".."
-        || trimmed.ends_with('.')
-        || trimmed.contains('/')
-        || trimmed.contains('\\')
-        || trimmed.contains(':')
-        || trimmed.contains('\0')
-        || trimmed
-            .chars()
-            .any(|c| c.is_control() || matches!(c, '*' | '?' | '"' | '<' | '>' | '|'))
-    {
-        return Err(format!("Некорректное имя папки WUP: {trimmed}"));
+}
+
+fn validate_output_folder_segment(trimmed: &str) -> Result<String, String> {
+    if trimmed.starts_with('.') || !trimmed.is_ascii() || trimmed.len() > 128 {
+        return Err(format!(
+            "Некорректное имя выходной папки '{trimmed}' (допускается только ASCII до 128 символов, без ведущей точки)"
+        ));
     }
+    wup_pack::validate_fat32_segment(trimmed)
+        .map_err(|e| format!("Некорректное имя выходной папки '{trimmed}': {e}"))?;
     Ok(trimmed.to_string())
 }
 
-fn compute_destination_path(target_mode: &str, target_root: &Path, wup_folder_name: &str) -> PathBuf {
+#[cfg(test)]
+fn sanitize_wup_folder_name(raw: Option<&str>) -> Result<String, String> {
+    sanitize_output_folder_name(raw, "sd_auto")
+}
+
+fn sanitize_output_folder_name(raw: Option<&str>, target_mode: &str) -> Result<String, String> {
+    let trimmed = raw.map(str::trim).unwrap_or("");
+    if trimmed.is_empty() {
+        return Ok(default_folder_name_for_mode(target_mode).to_string());
+    }
+    validate_output_folder_segment(trimmed)
+}
+
+fn compute_destination_path(target_mode: &str, target_root: &Path, folder_name: &str) -> PathBuf {
     match target_mode {
-        "decrypt" => target_root.join(DECRYPTED_FOLDER_NAME),
-        "folder" => target_root.join(wup_folder_name),
-        "sd_auto" => target_root.join("install").join(wup_folder_name),
-        _ => target_root.join(wup_folder_name),
+        "decrypt" => target_root.join(folder_name),
+        "folder" => target_root.join(folder_name),
+        "sd_auto" => target_root.join("install").join(folder_name),
+        _ => target_root.join(folder_name),
     }
 }
 
@@ -1498,6 +2002,32 @@ fn closest_existing_ancestor(path: &Path) -> PathBuf {
         }
     }
     cur
+}
+
+#[cfg(any(not(unix), test))]
+fn normalize_windows_volume_path(raw: &str) -> String {
+    let stripped = if let Some(rest) = raw.strip_prefix(r"\\?\UNC\") {
+        format!(r"\\{rest}")
+    } else if let Some(rest) = raw.strip_prefix(r"\\?\") {
+        rest.to_string()
+    } else {
+        raw.to_string()
+    };
+    stripped.replace('/', "\\").to_ascii_uppercase()
+}
+
+#[cfg(any(not(unix), test))]
+fn windows_path_starts_with_mount(norm_target: &str, norm_mount: &str) -> bool {
+    let mount_trimmed = norm_mount.trim_end_matches('\\');
+    if mount_trimmed.is_empty() {
+        return false;
+    }
+    if norm_target == mount_trimmed {
+        return true;
+    }
+    norm_target
+        .strip_prefix(mount_trimmed)
+        .is_some_and(|rest| rest.starts_with('\\'))
 }
 
 fn paths_on_same_volume(a: &Path, b: &Path) -> bool {
@@ -1516,43 +2046,113 @@ fn paths_on_same_volume(a: &Path, b: &Path) -> bool {
     {
         let res_a = fs::canonicalize(&anc_a).unwrap_or(anc_a);
         let res_b = fs::canonicalize(&anc_b).unwrap_or(anc_b);
+        let norm_a = normalize_windows_volume_path(&res_a.to_string_lossy());
+        let norm_b = normalize_windows_volume_path(&res_b.to_string_lossy());
 
         let disks = sysinfo::Disks::new_with_refreshed_list();
-        let mount_for = |target: &Path| -> Option<String> {
+        let mount_for = |norm_target: &str| -> Option<String> {
             let mut best: Option<(usize, String)> = None;
             for disk in disks.list() {
                 let mp = disk.mount_point();
                 let mp_res = fs::canonicalize(mp).unwrap_or_else(|_| mp.to_path_buf());
-                if target.starts_with(&mp_res) {
-                    let depth = mp_res.as_os_str().len();
+                let norm_mp = normalize_windows_volume_path(&mp_res.to_string_lossy());
+                if windows_path_starts_with_mount(norm_target, &norm_mp) {
+                    let key = norm_mp.trim_end_matches('\\').to_string();
+                    let depth = key.len();
                     if best.as_ref().map_or(true, |(d, _)| depth > *d) {
-                        best = Some((
-                            depth,
-                            mp_res
-                                .to_string_lossy()
-                                .trim_end_matches(['\\', '/'])
-                                .to_ascii_uppercase(),
-                        ));
+                        best = Some((depth, key));
                     }
                 }
             }
             best.map(|(_, m)| m)
         };
 
-        if let (Some(ma), Some(mb)) = (mount_for(&res_a), mount_for(&res_b)) {
+        if let (Some(ma), Some(mb)) = (mount_for(&norm_a), mount_for(&norm_b)) {
             return ma == mb;
         }
 
-        // Fallback on Windows: compare drive prefix
-        if let (
-            Some(std::path::Component::Prefix(pa)),
-            Some(std::path::Component::Prefix(pb)),
-        ) = (res_a.components().next(), res_b.components().next())
-        {
-            return pa == pb;
+        // Fallback on Windows: case-insensitive drive prefix compare after stripping `\\?\`
+        let drive_prefix = |norm: &str| -> Option<&str> {
+            let b = norm.as_bytes();
+            if b.len() >= 2 && b[0].is_ascii_alphabetic() && b[1] == b':' {
+                Some(&norm[..2])
+            } else {
+                None
+            }
+        };
+        if let (Some(da), Some(db)) = (drive_prefix(&norm_a), drive_prefix(&norm_b)) {
+            return da == db;
         }
         false
     }
+}
+
+fn verified_reusable_work_bytes(work_dir: &Path, reusable_switch_dump_bytes: u64) -> u64 {
+    let mut reusable = reusable_switch_dump_bytes;
+
+    // 1. Verified ELF game RPLs
+    let rpls_dir = work_dir.join("rpls");
+    for name in REQUIRED_GAME_RPLS {
+        let p = rpls_dir.join(name);
+        if read_regular_file_prefix::<4>(&p, 4).is_some_and(|magic| &magic == b"\x7fELF") {
+            if let Some(len) = regular_file_len(&p) {
+                reusable = reusable.saturating_add(len);
+            }
+        }
+    }
+
+    // 2. Verified shaders
+    if has_cached_shaders_pak(work_dir) {
+        let shaders_dir = work_dir.join("shaders");
+        for name in ["wiiu_shaders.pak", "wiiu_shader_cb1.bin"] {
+            if let Some(len) = regular_file_len(&shaders_dir.join(name)) {
+                reusable = reusable.saturating_add(len);
+            }
+        }
+    }
+
+    // 3. Verified RomFS paks + index + BIMA
+    if has_cached_romfs_pak(work_dir) {
+        let romfs_dir = work_dir.join("romfs_pak");
+        if let Some(hdr) = read_regular_file_prefix::<48>(&romfs_dir.join("romfs_index.bin"), 48 + 0x200) {
+            let npaks = u32::from_be_bytes([hdr[36], hdr[37], hdr[38], hdr[39]]);
+            for name in ["romfs_index.bin", "wiiu_bars_ima.bin"] {
+                if let Some(len) = regular_file_len(&romfs_dir.join(name)) {
+                    reusable = reusable.saturating_add(len);
+                }
+            }
+            for pid in 0..npaks {
+                if let Some(len) = regular_file_len(&romfs_dir.join(format!("romfs_{pid}.pak"))) {
+                    reusable = reusable.saturating_add(len);
+                }
+            }
+        }
+    }
+
+    // 4. Verified meta binaries
+    if has_cached_meta_binaries(work_dir) {
+        let meta_dir = work_dir.join("meta");
+        for name in REQUIRED_META_BINARIES {
+            if let Some(len) = regular_file_len(&meta_dir.join(name)) {
+                reusable = reusable.saturating_add(len);
+            }
+        }
+    }
+
+    // 5. Verified ExeFS cache
+    let exefs_dir = work_dir.join("exefs");
+    if REQUIRED_EXEFS_FILES
+        .iter()
+        .all(|name| regular_file_len(&exefs_dir.join(name)).is_some_and(|len| len > 0))
+    {
+        for name in REQUIRED_EXEFS_FILES {
+            if let Some(len) = regular_file_len(&exefs_dir.join(name)) {
+                reusable = reusable.saturating_add(len);
+            }
+        }
+    }
+
+    reusable
 }
 
 fn check_free_disk_space(
@@ -1561,9 +2161,12 @@ fn check_free_disk_space(
     final_dest_path: &Path,
     target_mode: &str,
     runtime_only_update: bool,
+    has_kit: bool,
+    reusable_switch_dump_bytes: u64,
 ) -> Result<(), String> {
-    let existing_work = dir_size_bytes(&workspace_root.join("work"));
-    let ws_required = if runtime_only_update {
+    let work_dir = workspace_root.join("work");
+    let reusable_work = verified_reusable_work_bytes(&work_dir, reusable_switch_dump_bytes);
+    let base_ws_required = if runtime_only_update {
         if target_mode == "sd_auto" {
             MIN_SD_STAGE_WORKSPACE_FREE_BYTES
         } else {
@@ -1571,13 +2174,18 @@ fn check_free_disk_space(
         }
     } else {
         let base = MIN_FULL_WORKSPACE_FREE_BYTES
-            .saturating_sub(existing_work)
+            .saturating_sub(reusable_work)
             .max(2 * GIB);
         if target_mode == "sd_auto" {
             base.max(MIN_SD_STAGE_WORKSPACE_FREE_BYTES)
         } else {
             base
         }
+    };
+    let ws_required = if has_kit {
+        base_ws_required
+    } else {
+        base_ws_required.saturating_add(KIT_DOWNLOAD_RESERVE_BYTES)
     };
 
     let existing_dest = if final_dest_path.exists() {
@@ -1628,6 +2236,270 @@ fn check_free_disk_space(
         }
     }
 
+    Ok(())
+}
+
+// ---------------------------------------------------------------------------
+// Atomic `work/switch_dump/.source_manifest.json` Reuse / Pre-Clean Helpers
+// ---------------------------------------------------------------------------
+
+fn source_file_fingerprint(source_path: &Path) -> Option<(String, u64, u128)> {
+    let meta = fs::metadata(source_path).ok()?;
+    if !meta.is_file() {
+        return None;
+    }
+    let canon = absolutize_path(source_path).to_string_lossy().into_owned();
+    let mtime_nanos = meta
+        .modified()
+        .ok()?
+        .duration_since(UNIX_EPOCH)
+        .ok()?
+        .as_nanos();
+    Some((canon, meta.len(), mtime_nanos))
+}
+
+fn sha256_file_cancelable(path: &Path, cancel: &AtomicBool) -> Result<String, String> {
+    let mut f = wup_pack::retry_transient_io(Some(cancel), || File::open(path))
+        .map_err(|e| format!("Не удалось открыть '{}': {e}", path.display()))?;
+    let mut hasher = Sha256::new();
+    let mut buf = vec![0u8; 256 * 1024];
+    loop {
+        if cancel.load(Ordering::Relaxed) {
+            return Err("Сборка отменена пользователем (cancelled)".to_string());
+        }
+        let n = f
+            .read(&mut buf)
+            .map_err(|e| format!("Ошибка чтения '{}': {e}", path.display()))?;
+        if n == 0 {
+            break;
+        }
+        hasher.update(&buf[..n]);
+    }
+    Ok(hex::encode(hasher.finalize()))
+}
+
+fn count_regular_files_and_bytes(root: &Path, cancel: Option<&AtomicBool>) -> Result<(usize, u64), String> {
+    let meta = fs::symlink_metadata(root)
+        .map_err(|e| format!("Не удалось проверить '{}': {e}", root.display()))?;
+    if meta.file_type().is_symlink() || !meta.is_dir() {
+        return Err(format!("Ожидался каталог: {}", root.display()));
+    }
+    let mut count = 0usize;
+    let mut total_bytes = 0u64;
+    let mut stack = vec![root.to_path_buf()];
+    while let Some(dir) = stack.pop() {
+        if cancel.is_some_and(|c| c.load(Ordering::Relaxed)) {
+            return Err("Сборка отменена пользователем (cancelled)".to_string());
+        }
+        let rd = fs::read_dir(&dir)
+            .map_err(|e| format!("Не удалось прочитать каталог '{}': {e}", dir.display()))?;
+        for entry_res in rd {
+            let entry = entry_res.map_err(|e| format!("Ошибка чтения записи каталога: {e}"))?;
+            let path = entry.path();
+            let em = fs::symlink_metadata(&path)
+                .map_err(|e| format!("Ошибка stat '{}': {e}", path.display()))?;
+            if em.file_type().is_symlink() {
+                continue;
+            }
+            if em.is_file() {
+                count = count.saturating_add(1);
+                total_bytes = total_bytes.saturating_add(em.len());
+            } else if em.is_dir() {
+                stack.push(path);
+            }
+        }
+    }
+    Ok((count, total_bytes))
+}
+
+fn read_matching_switch_dump_manifest(
+    source_path: &Path,
+    dump_dir: &Path,
+    expected_main_sha: &str,
+    expected_sdk_sha: &str,
+) -> Option<SwitchDumpSourceManifest> {
+    let (cur_canon, cur_len, cur_mtime) = source_file_fingerprint(source_path)?;
+    let raw = fs::read_to_string(dump_dir.join(SWITCH_DUMP_MANIFEST_FILE)).ok()?;
+    let manifest: SwitchDumpSourceManifest = serde_json::from_str(&raw).ok()?;
+    if manifest.canonical_path != cur_canon
+        || manifest.source_len != cur_len
+        || manifest.source_mtime_nanos != cur_mtime
+        || !manifest.main_sha256.eq_ignore_ascii_case(expected_main_sha)
+        || !manifest.sdk_sha256.eq_ignore_ascii_case(expected_sdk_sha)
+        || manifest.romfs_file_count == 0
+        || manifest.romfs_total_bytes == 0
+    {
+        return None;
+    }
+    Some(manifest)
+}
+
+fn estimate_reusable_switch_dump_bytes(
+    source_path: &Path,
+    dump_dir: &Path,
+    expected_main_sha: &str,
+    expected_sdk_sha: &str,
+) -> u64 {
+    let Some(manifest) = read_matching_switch_dump_manifest(
+        source_path,
+        dump_dir,
+        expected_main_sha,
+        expected_sdk_sha,
+    ) else {
+        return 0;
+    };
+    let rstb = dump_dir
+        .join("romfs")
+        .join("System")
+        .join("Resource")
+        .join("ResourceSizeTable.srsizetable");
+    if regular_file_len(&dump_dir.join("exefs").join("main")).is_some_and(|l| l > 0)
+        && regular_file_len(&dump_dir.join("exefs").join("sdk")).is_some_and(|l| l > 0)
+        && regular_file_len(&dump_dir.join("exefs").join("main.npdm")).is_some_and(|l| l > 0)
+        && regular_file_len(&rstb).is_some_and(|l| l > 0)
+    {
+        manifest.romfs_total_bytes
+    } else {
+        0
+    }
+}
+
+fn try_reuse_cached_switch_dump(
+    source_path: &Path,
+    dump_dir: &Path,
+    expected_main_sha: &str,
+    expected_sdk_sha: &str,
+    cancel: &AtomicBool,
+) -> Result<Option<ExtractedSwitchDump>, String> {
+    let Some(manifest) = read_matching_switch_dump_manifest(
+        source_path,
+        dump_dir,
+        expected_main_sha,
+        expected_sdk_sha,
+    ) else {
+        return Ok(None);
+    };
+
+    let exefs_dir = dump_dir.join("exefs");
+    let romfs_dir = dump_dir.join("romfs");
+    let exefs_ok = fs::symlink_metadata(&exefs_dir)
+        .is_ok_and(|m| m.is_dir() && !m.file_type().is_symlink());
+    let romfs_ok = fs::symlink_metadata(&romfs_dir)
+        .is_ok_and(|m| m.is_dir() && !m.file_type().is_symlink());
+    if !exefs_ok || !romfs_ok {
+        return Ok(None);
+    }
+
+    let main_path = exefs_dir.join("main");
+    let sdk_path = exefs_dir.join("sdk");
+    let npdm_path = exefs_dir.join("main.npdm");
+    let rstb_path = romfs_dir
+        .join("System")
+        .join("Resource")
+        .join("ResourceSizeTable.srsizetable");
+
+    if regular_file_len(&main_path).is_none_or(|l| l == 0)
+        || regular_file_len(&sdk_path).is_none_or(|l| l == 0)
+        || regular_file_len(&npdm_path).is_none_or(|l| l == 0)
+        || regular_file_len(&rstb_path).is_none_or(|l| l == 0)
+    {
+        return Ok(None);
+    }
+
+    let control_icon_path = match manifest.control_icon_rel.as_deref() {
+        Some(rel) => {
+            if rel.contains("..") || rel.starts_with('/') || rel.starts_with('\\') {
+                return Ok(None);
+            }
+            let p = dump_dir.join(rel);
+            if regular_file_len(&p).is_none_or(|l| l == 0) {
+                return Ok(None);
+            }
+            Some(p)
+        }
+        None => None,
+    };
+
+    // Re-verify `exefs/main` & `exefs/sdk` SHA-256 on disk against golden v1.0.0 hashes.
+    let actual_main = sha256_file_cancelable(&main_path, cancel)?;
+    if !actual_main.eq_ignore_ascii_case(expected_main_sha) {
+        return Ok(None);
+    }
+    let actual_sdk = sha256_file_cancelable(&sdk_path, cancel)?;
+    if !actual_sdk.eq_ignore_ascii_case(expected_sdk_sha) {
+        return Ok(None);
+    }
+
+    // Verify romfs file count & total bytes match manifest.
+    let (romfs_count, romfs_bytes) = match count_regular_files_and_bytes(&romfs_dir, Some(cancel)) {
+        Ok(pair) => pair,
+        Err(e) if e.to_ascii_lowercase().contains("(cancelled)") => return Err(e),
+        Err(_) => return Ok(None),
+    };
+    if romfs_count != manifest.romfs_file_count || romfs_bytes != manifest.romfs_total_bytes {
+        return Ok(None);
+    }
+
+    Ok(Some(ExtractedSwitchDump {
+        exefs_dir,
+        romfs_dir,
+        control_icon_path,
+        main_sha256: actual_main,
+        sdk_sha256: actual_sdk,
+    }))
+}
+
+fn write_switch_dump_manifest_atomic(
+    source_path: &Path,
+    dump_dir: &Path,
+    dump: &ExtractedSwitchDump,
+) -> Result<(), String> {
+    let Some((canonical_path, source_len, source_mtime_nanos)) =
+        source_file_fingerprint(source_path)
+    else {
+        return Ok(());
+    };
+
+    let (romfs_file_count, romfs_total_bytes) =
+        count_regular_files_and_bytes(&dump.romfs_dir, None)?;
+    let control_icon_rel = dump
+        .control_icon_path
+        .as_ref()
+        .and_then(|p| p.strip_prefix(dump_dir).ok())
+        .map(|rel| rel.to_string_lossy().replace('\\', "/"));
+
+    let manifest = SwitchDumpSourceManifest {
+        canonical_path,
+        source_len,
+        source_mtime_nanos,
+        main_sha256: dump.main_sha256.to_ascii_lowercase(),
+        sdk_sha256: dump.sdk_sha256.to_ascii_lowercase(),
+        romfs_file_count,
+        romfs_total_bytes,
+        control_icon_rel,
+    };
+
+    let payload = serde_json::to_vec_pretty(&manifest)
+        .map_err(|e| format!("Ошибка сериализации манифеста дампа Switch: {e}"))?;
+    let final_path = dump_dir.join(SWITCH_DUMP_MANIFEST_FILE);
+    let tmp_path = dump_dir.join(format!(
+        "{SWITCH_DUMP_MANIFEST_FILE}.tmp-{}",
+        std::process::id()
+    ));
+
+    let mut f = wup_pack::retry_transient_io(None, || File::create(&tmp_path))
+        .map_err(|e| format!("Не удалось создать '{}': {e}", tmp_path.display()))?;
+    f.write_all(&payload)
+        .map_err(|e| format!("Ошибка записи '{}': {e}", tmp_path.display()))?;
+    f.sync_all()
+        .map_err(|e| format!("Ошибка синхронизации '{}': {e}", tmp_path.display()))?;
+    drop(f);
+
+    if final_path.exists() {
+        let _ = wup_pack::retry_transient_io(None, || fs::remove_file(&final_path));
+    }
+    wup_pack::retry_transient_io(None, || fs::rename(&tmp_path, &final_path))
+        .map_err(|e| format!("Не удалось атомарно сохранить '{}': {e}", final_path.display()))?;
     Ok(())
 }
 
@@ -1751,6 +2623,52 @@ fn has_cached_exefs_files(work_dir: &Path) -> bool {
     })
 }
 
+#[cfg(target_os = "windows")]
+fn windows_file_identity(path: &Path) -> Option<(u32, u32, u32)> {
+    use std::os::windows::io::AsRawHandle;
+
+    #[repr(C)]
+    struct FileTime {
+        dw_low_date_time: u32,
+        dw_high_date_time: u32,
+    }
+
+    #[repr(C)]
+    struct ByHandleFileInformation {
+        dw_file_attributes: u32,
+        ft_creation_time: FileTime,
+        ft_last_access_time: FileTime,
+        ft_last_write_time: FileTime,
+        dw_volume_serial_number: u32,
+        n_file_size_high: u32,
+        n_file_size_low: u32,
+        n_number_of_links: u32,
+        n_file_index_high: u32,
+        n_file_index_low: u32,
+    }
+
+    extern "system" {
+        fn GetFileInformationByHandle(
+            h_file: *mut std::ffi::c_void,
+            lp_file_information: *mut ByHandleFileInformation,
+        ) -> i32;
+    }
+
+    let file = File::open(path).ok()?;
+    let mut info = std::mem::MaybeUninit::<ByHandleFileInformation>::zeroed();
+    // SAFETY: `file` holds a valid OS handle and `info` points to properly aligned writable memory.
+    let ok = unsafe { GetFileInformationByHandle(file.as_raw_handle(), info.as_mut_ptr()) };
+    if ok == 0 {
+        return None;
+    }
+    let info = unsafe { info.assume_init() };
+    Some((
+        info.dw_volume_serial_number,
+        info.n_file_index_high,
+        info.n_file_index_low,
+    ))
+}
+
 fn dir_size_bytes(root: &Path) -> u64 {
     if !root.exists() {
         return 0;
@@ -1759,6 +2677,8 @@ fn dir_size_bytes(root: &Path) -> u64 {
     use std::os::unix::fs::MetadataExt;
     #[cfg(unix)]
     let mut seen_inodes: HashSet<(u64, u64)> = HashSet::new();
+    #[cfg(target_os = "windows")]
+    let mut seen_win_files: HashSet<(u32, u32, u32)> = HashSet::new();
 
     let mut total = 0u64;
     let mut stack = vec![root.to_path_buf()];
@@ -1779,6 +2699,14 @@ fn dir_size_bytes(root: &Path) -> u64 {
                 {
                     if !seen_inodes.insert((meta.dev(), meta.ino())) {
                         continue;
+                    }
+                }
+                #[cfg(target_os = "windows")]
+                {
+                    if let Some(id) = windows_file_identity(&path) {
+                        if !seen_win_files.insert(id) {
+                            continue;
+                        }
                     }
                 }
                 total = total.saturating_add(meta.len());
@@ -1826,11 +2754,23 @@ fn remove_path_if_exists(path: &Path) -> Result<(), String> {
         )
     })?;
     if meta.is_dir() && !meta.file_type().is_symlink() {
-        fs::remove_dir_all(path)
-            .map_err(|e| format!("Не удалось удалить каталог '{}': {e}", path.display()))?;
+        wup_pack::clear_readonly_tree(path);
+        wup_pack::retry_transient_io(None, || {
+            wup_pack::clear_readonly_tree(path);
+            fs::remove_dir_all(path)
+        })
+        .map_err(|e| format!("Не удалось удалить каталог '{}': {e}", path.display()))?;
     } else {
-        fs::remove_file(path)
-            .map_err(|e| format!("Не удалось удалить файл '{}': {e}", path.display()))?;
+        if !meta.file_type().is_symlink() {
+            wup_pack::clear_readonly_tree(path);
+        }
+        wup_pack::retry_transient_io(None, || {
+            if !meta.file_type().is_symlink() {
+                wup_pack::clear_readonly_tree(path);
+            }
+            fs::remove_file(path)
+        })
+        .map_err(|e| format!("Не удалось удалить файл '{}': {e}", path.display()))?;
     }
     Ok(())
 }
@@ -1849,6 +2789,27 @@ fn prepare_atomic_dest_staging(
         ));
     }
 
+    let base_name = final_dest_path
+        .file_name()
+        .and_then(|s| s.to_str())
+        .unwrap_or("output");
+
+    // Reclaim stale `.{base}.tmp-*` / `.{base}.old-*` sibling directories left by
+    // any previously crashed/interrupted runs BEFORE evaluating available free space.
+    if let Some(parent_dir) = final_dest_path.parent() {
+        let tmp_prefix = format!(".{base_name}.tmp-");
+        let old_prefix = format!(".{base_name}.old-");
+        if let Ok(entries) = fs::read_dir(parent_dir) {
+            for entry in entries.filter_map(Result::ok) {
+                let name = entry.file_name();
+                let name_str = name.to_string_lossy();
+                if name_str.starts_with(&tmp_prefix) || name_str.starts_with(&old_prefix) {
+                    let _ = remove_path_if_exists(&entry.path());
+                }
+            }
+        }
+    }
+
     // If an old output already exists and free space does not allow side-by-side staging,
     // remove the old copy upfront; otherwise preserve it until atomic swap succeeds.
     if final_dest_path.exists() {
@@ -1859,10 +2820,6 @@ fn prepare_atomic_dest_staging(
         }
     }
 
-    let base_name = final_dest_path
-        .file_name()
-        .and_then(|s| s.to_str())
-        .unwrap_or("output");
     let tmp_dir = final_dest_path.with_file_name(format!(".{base_name}.tmp-{}", std::process::id()));
     remove_path_if_exists(&tmp_dir)?;
     fs::create_dir_all(&tmp_dir).map_err(|e| {
@@ -1888,17 +2845,19 @@ fn atomic_swap_dir(tmp_dir: &Path, final_dest_path: &Path) -> Result<(), String>
 
     let had_existing = final_dest_path.exists() || final_dest_path.is_symlink();
     if had_existing {
-        fs::rename(final_dest_path, &backup_dir).map_err(|e| {
-            format!(
-                "Не удалось переместить старый каталог '{}': {e}",
-                final_dest_path.display()
-            )
-        })?;
+        wup_pack::retry_transient_io(None, || fs::rename(final_dest_path, &backup_dir)).map_err(
+            |e| {
+                format!(
+                    "Не удалось переместить старый каталог '{}': {e}",
+                    final_dest_path.display()
+                )
+            },
+        )?;
     }
 
-    if let Err(err) = fs::rename(tmp_dir, final_dest_path) {
-        if had_existing && backup_dir.exists() {
-            let _ = fs::rename(&backup_dir, final_dest_path);
+    if let Err(err) = wup_pack::retry_transient_io(None, || fs::rename(tmp_dir, final_dest_path)) {
+        if had_existing && (backup_dir.exists() || backup_dir.is_symlink()) {
+            let _ = wup_pack::retry_transient_io(None, || fs::rename(&backup_dir, final_dest_path));
         }
         return Err(format!(
             "Не удалось атомарно установить результат в '{}': {err}",
@@ -1906,7 +2865,7 @@ fn atomic_swap_dir(tmp_dir: &Path, final_dest_path: &Path) -> Result<(), String>
         ));
     }
 
-    if had_existing && backup_dir.exists() {
+    if had_existing && (backup_dir.exists() || backup_dir.is_symlink()) {
         let _ = remove_path_if_exists(&backup_dir);
     }
 
@@ -2453,6 +3412,181 @@ sys.exit(1)
         assert!(
             elapsed < Duration::from_secs(3),
             "cancellation took too long: {elapsed:?}"
+        );
+
+        // 4. Structured pipeline_error_detail is preferred over noisy stderr warnings,
+        // and Python env isolation (PYTHONNOUSERSITE=1, TMP/TEMP/TMPDIR=work/tmp, cwd=work_dir,
+        // stripped PYTHONPATH/VIRTUAL_ENV) is strictly enforced.
+        let iso_script = kit_dir.join("iso_pipeline.py");
+        fs::write(
+            &iso_script,
+            r#"import json, os, pathlib, sys
+assert os.environ.get("PYTHONNOUSERSITE") == "1"
+assert os.environ.get("PYTHONDONTWRITEBYTECODE") == "1"
+assert "PYTHONPATH" not in os.environ
+assert "VIRTUAL_ENV" not in os.environ
+work = pathlib.Path(sys.argv[sys.argv.index("--work-dir") + 1]).resolve()
+assert pathlib.Path.cwd().resolve() == work
+tmp = (work / "tmp").resolve()
+assert pathlib.Path(os.environ["TMPDIR"]).resolve() == tmp
+sys.stderr.write("noisy compiler warning: unused variable x\n" * 5)
+sys.stderr.flush()
+print(json.dumps({"event": "error", "stage": "compile_rpls", "detail": "exact structured root cause"}))
+sys.exit(1)
+"#,
+        )
+        .unwrap();
+        let resolved_iso = ResolvedKit {
+            pipeline_script: iso_script,
+            ..resolved_sleep
+        };
+        let iso_events: Arc<Mutex<Vec<AcnhBuildProgress>>> = Arc::new(Mutex::new(Vec::new()));
+        let iso_events_cap = Arc::clone(&iso_events);
+        let iso_emitter = ProgressEmitter::new(
+            move |ev| iso_events_cap.lock().unwrap().push(ev),
+            Instant::now(),
+            out_title_dir.to_string_lossy().to_string(),
+        );
+        let iso_err = run_python_pipeline(
+            &resolved_iso,
+            &work_dir,
+            &out_title_dir,
+            false,
+            None,
+            None,
+            Arc::new(AtomicBool::new(false)),
+            &iso_emitter,
+        )
+        .await
+        .unwrap_err();
+        assert!(
+            iso_err.contains("exact structured root cause"),
+            "expected structured error over noisy stderr, got: {iso_err}"
+        );
+        assert!(
+            !iso_err.contains("noisy compiler warning"),
+            "noisy stderr should not mask structured pipeline error: {iso_err}"
+        );
+
+        // Calling emit_terminal_once after run_python_pipeline already emitted "error"
+        // must NOT duplicate the error event or reset percent to 0.0%.
+        iso_emitter.emit_terminal_once("error", iso_err);
+        let recorded_iso = iso_events.lock().unwrap();
+        let err_count = recorded_iso.iter().filter(|e| e.stage == "error").count();
+        assert_eq!(err_count, 1, "must not double-emit error event");
+        assert!(
+            recorded_iso.last().unwrap().percent >= 20.0,
+            "error percent must not drop to 0.0%"
+        );
+    }
+
+    #[test]
+    fn output_folder_unification_workspace_lock_stale_siblings_and_switch_dump_manifest() {
+        // 1. Unified decrypt folder default & explicit override + FAT32 / ASCII / leading-dot guards
+        assert_eq!(
+            sanitize_output_folder_name(None, "decrypt").unwrap(),
+            "ACNH_WiiU"
+        );
+        assert_eq!(
+            sanitize_output_folder_name(Some("My_ACNH"), "decrypt").unwrap(),
+            "My_ACNH"
+        );
+        assert_eq!(
+            compute_destination_path("decrypt", Path::new("/out"), "ACNH_WiiU"),
+            PathBuf::from("/out/ACNH_WiiU")
+        );
+        assert_eq!(
+            compute_destination_path("decrypt", Path::new("/out"), "CustomDec"),
+            PathBuf::from("/out/CustomDec")
+        );
+        assert!(sanitize_wup_folder_name(Some(".hidden")).is_err());
+        assert!(sanitize_wup_folder_name(Some("CON")).is_err());
+        assert!(sanitize_wup_folder_name(Some("NUL.txt")).is_err());
+        assert!(sanitize_wup_folder_name(Some("Кириллица")).is_err());
+        assert!(sanitize_wup_folder_name(Some(&"A".repeat(129))).is_err());
+
+        // 2. Windows volume path normalization strips \\?\ and compares case-insensitively
+        assert_eq!(
+            normalize_windows_volume_path(r"\\?\c:\Users\Test"),
+            r"C:\USERS\TEST"
+        );
+        assert!(windows_path_starts_with_mount(r"C:\USERS\TEST", r"C:\"));
+        assert!(!windows_path_starts_with_mount(r"C:\USERS2", r"C:\USERS"));
+
+        // 3. Cross-process workspace lock blocks concurrent acquire & recovers stale dead PID
+        let tmp = TempDir::new().unwrap();
+        let ws = tmp.path().join("ws");
+        fs::create_dir_all(&ws).unwrap();
+        {
+            let _lock1 = WorkspaceLockGuard::acquire(&ws).expect("first lock succeeds");
+            assert!(
+                WorkspaceLockGuard::acquire(&ws).is_err(),
+                "second concurrent lock must fail"
+            );
+        }
+        // After drop, lock file is removed and re-acquire succeeds.
+        assert!(!ws.join(WORKSPACE_LOCK_FILE).exists());
+        // Simulate stale lock from a dead PID (999_999_999).
+        fs::write(ws.join(WORKSPACE_LOCK_FILE), "pid=999999999\ntimestamp=1\n").unwrap();
+        {
+            let _recovered =
+                WorkspaceLockGuard::acquire(&ws).expect("stale lock from dead PID must recover");
+            assert!(ws.join(WORKSPACE_LOCK_FILE).is_file());
+        }
+
+        // 4. prepare_atomic_dest_staging cleans stale .{base}.tmp-* and .{base}.old-* siblings
+        let out_parent = tmp.path().join("dest_parent");
+        let final_dest = out_parent.join("ACNH_WiiU");
+        fs::create_dir_all(out_parent.join(".ACNH_WiiU.tmp-12345")).unwrap();
+        fs::create_dir_all(out_parent.join(".ACNH_WiiU.old-54321")).unwrap();
+        fs::create_dir_all(&final_dest).unwrap();
+        let (_staged, _guard) =
+            prepare_atomic_dest_staging(&out_parent, &final_dest, 1024).unwrap();
+        assert!(!out_parent.join(".ACNH_WiiU.tmp-12345").exists());
+        assert!(!out_parent.join(".ACNH_WiiU.old-54321").exists());
+
+        // 5. Switch dump .source_manifest.json hit/miss verification
+        let src_file = tmp.path().join("acnh_v100.nsp");
+        fs::write(&src_file, b"fake-nsp-payload").unwrap();
+        let dump_dir = tmp.path().join("switch_dump");
+        let exefs_dir = dump_dir.join("exefs");
+        let romfs_dir = dump_dir.join("romfs");
+        let rstb_dir = romfs_dir.join("System").join("Resource");
+        fs::create_dir_all(&exefs_dir).unwrap();
+        fs::create_dir_all(&rstb_dir).unwrap();
+
+        let main_bytes = b"main-binary-bytes";
+        let sdk_bytes = b"sdk-binary-bytes";
+        fs::write(exefs_dir.join("main"), main_bytes).unwrap();
+        fs::write(exefs_dir.join("sdk"), sdk_bytes).unwrap();
+        fs::write(exefs_dir.join("main.npdm"), b"META").unwrap();
+        fs::write(rstb_dir.join("ResourceSizeTable.srsizetable"), b"RSTBdata").unwrap();
+        let icon_path = dump_dir.join("icon.jpg");
+        fs::write(&icon_path, b"\xFF\xD8\xFF\xE0").unwrap();
+
+        let main_sha = hex::encode(Sha256::digest(main_bytes));
+        let sdk_sha = hex::encode(Sha256::digest(sdk_bytes));
+        let extracted = ExtractedSwitchDump {
+            exefs_dir: exefs_dir.clone(),
+            romfs_dir: romfs_dir.clone(),
+            control_icon_path: Some(icon_path.clone()),
+            main_sha256: main_sha.clone(),
+            sdk_sha256: sdk_sha.clone(),
+        };
+        write_switch_dump_manifest_atomic(&src_file, &dump_dir, &extracted).unwrap();
+
+        let cancel = AtomicBool::new(false);
+        let reused = try_reuse_cached_switch_dump(&src_file, &dump_dir, &main_sha, &sdk_sha, &cancel)
+            .unwrap()
+            .expect("matching manifest + files must hit cache");
+        assert_eq!(reused.control_icon_path.as_deref(), Some(icon_path.as_path()));
+
+        // Tampering with romfs file count invalidates cached dump.
+        fs::write(romfs_dir.join("extra.bin"), b"extra").unwrap();
+        assert!(
+            try_reuse_cached_switch_dump(&src_file, &dump_dir, &main_sha, &sdk_sha, &cancel)
+                .unwrap()
+                .is_none()
         );
     }
 }

@@ -164,5 +164,41 @@ mod tests {
             mc.packages[1].wup_folder_name.as_deref(),
             Some("Minecraft_WiiU")
         );
+
+        let acnh = cat
+            .games
+            .iter()
+            .find(|g| g.id == "animal-crossing-nh")
+            .expect("animal-crossing-nh should exist");
+        assert_eq!(acnh.slug, "acnh");
+        assert_eq!(acnh.title_id, "0005000021AC0001");
+        assert!(acnh.packages.is_empty());
+        let builder = acnh
+            .builder
+            .as_ref()
+            .expect("animal-crossing-nh should have builder metadata");
+        assert_eq!(builder.engine, "acnh-wiiu-v1");
+        assert_eq!(builder.title_id, "0005000021AC0001");
+        assert_eq!(builder.wup_folder_name, "ACNH_WiiU_WUP_NoLog");
+        assert_eq!(builder.runtime_version, "W.10.3-safe-nolog");
+        assert_eq!(
+            builder.expected_main_sha256,
+            "f8d248109ff72999b4600ae3749f8c7397fb960f7ad3ab8dee3018ae9e14e900"
+        );
+        assert_eq!(
+            builder.expected_sdk_sha256,
+            "31ce67e8701584ba812dceeae9b590d7a6ad642bcb5aa74d2fe3ea5c5474250d"
+        );
+        assert_eq!(
+            builder.kit_manifest_file_name,
+            "acnh-builder-kit-manifest.json"
+        );
+        assert!(builder.required_free_bytes >= 15 * 1024 * 1024 * 1024);
+        for fmt in ["xci", "nsp", "nsz", "xcz", "nca", "folder", "zip", "7z"] {
+            assert!(
+                builder.accepted_inputs.iter().any(|x| x == fmt),
+                "missing accepted input format {fmt}"
+            );
+        }
     }
 }
