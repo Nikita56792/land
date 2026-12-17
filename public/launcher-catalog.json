@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-17T15:41:00Z",
+  "updatedAt": "2026-12-17T16:10:00Z",
   "mirrors": [
     {
       "id": "ru",
@@ -98,11 +98,11 @@
       "id": "slime-rancher",
       "slug": "slime",
       "title": "Slime Rancher",
-      "subtitle": "v45 NoLog · Full-AOT Unity 5.6.5p4 · Core 2 SIMD",
+      "subtitle": "v45 NoLog · Core 2 SIMD",
       "version": "v45 NoLog",
       "titleId": "0005000021000002",
-      "status": "playable",
-      "statusLabel": "Релиз WUP",
+      "status": "ready",
+      "statusLabel": "Готов к установке",
       "accentHex": "#FB7185",
       "coverUrl": "https://parhelio.ru/media/art/slime-cover.webp",
       "summary": "100% Full-AOT (50 736 методов), 4 184 шейдера GX2, WPVS-окклюзия, аппаратный GCADPCM, OnscreenTV-CAS и живая карта 854×480 на GamePad.",

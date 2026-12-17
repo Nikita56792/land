@@ -620,7 +620,9 @@ export default function ByoaModal({
     draft.commonKeyHex.trim() || draft.keysPath.trim(),
   );
   const showWupKeySection = Boolean(
-    byoaInfo?.buildAvailable && effectiveFormat === "wup",
+    byoaInfo?.buildAvailable &&
+      effectiveFormat === "wup" &&
+      game.id !== "slime-rancher",
   );
   const liveSubMessage =
     buildProgress?.message &&

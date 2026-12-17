@@ -940,9 +940,8 @@ async fn fetch_patch_pack_async(
     on_progress: &(dyn Fn(u64, u64, &str) + Send + Sync),
 ) -> Result<PathBuf> {
     let client = reqwest::Client::builder()
-        .connect_timeout(Duration::from_secs(10))
-        .read_timeout(Duration::from_secs(20))
-        .timeout(Duration::from_secs(300))
+        .connect_timeout(Duration::from_secs(15))
+        .read_timeout(Duration::from_secs(30))
         .user_agent("ParhelioBYOA/1.0")
         .build()?;
 
@@ -993,6 +992,7 @@ async fn fetch_patch_pack_async(
 
             let mut stream = resp.bytes_stream();
             let mut stream_err: Option<anyhow::Error> = None;
+            let mut last_emit = std::time::Instant::now() - Duration::from_millis(200);
             while let Some(chunk_res) = stream.next().await {
                 if cancel.load(Ordering::Relaxed) {
                     drop(out_file);
@@ -1003,13 +1003,21 @@ async fn fetch_patch_pack_async(
                         out_file.write_all(&chunk)?;
                         hasher.update(&chunk);
                         downloaded = downloaded.saturating_add(chunk.len() as u64);
-                        on_progress(downloaded, total, &spec.file_name);
+                        if last_emit.elapsed() >= Duration::from_millis(100)
+                            || (total > 0 && downloaded >= total)
+                        {
+                            last_emit = std::time::Instant::now();
+                            on_progress(downloaded, total, &spec.file_name);
+                        }
                     }
                     Err(e) => {
                         stream_err = Some(anyhow!("Stream error from {}: {e}", mirror.id));
                         break;
                     }
                 }
+            }
+            if stream_err.is_none() {
+                on_progress(downloaded, total.max(downloaded), &spec.file_name);
             }
 
             if let Some(err) = stream_err {

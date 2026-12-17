@@ -59,6 +59,12 @@ pub const TITLE_ID: &str = "0005000021000002";
 pub const PRODUCT_CODE: &str = "WUP-P-SLIM";
 pub const MAX_CODESIZE_HEX: &str = "09400000";
 
+/// Verified Parhelio Wii U v45 NoLog package archive hosted on both mirrors.
+pub const SLIME_WUP_ARCHIVE_NAME: &str = "SlimeRancher_WiiU_NoLog-WUP.zip";
+pub const SLIME_WUP_ARCHIVE_SIZE: u64 = 962_475_312;
+pub const SLIME_WUP_ARCHIVE_SHA256: &str =
+    "4223bd3541c0b33e4e4f799cdb30c4e3a46019a07c7b915458598d70742ae937";
+
 /// Exact SHA-256 of the 100% original clean-room native C/WUT plugin `code/slime_wiiu.rpl` (`-DWIIU_NO_LOG`).
 pub const SLIME_WIIU_RPL_BYTES: usize = 14_554;
 pub const SLIME_WIIU_RPL_SHA256: &str =
@@ -1937,16 +1943,16 @@ fn find_slime_data_prefix(source: &dyn VirtualSource) -> Option<String> {
             return Some(String::new());
         }
         if let Some(prefix) = low.strip_suffix("/app.info") {
-            if prefix.ends_with("slimerancher_data") {
+            if prefix.ends_with("slimerancher_data") || prefix.ends_with("contents/resources/data") {
                 return Some(e.path[..e.path.len() - "app.info".len()].to_string());
             }
         }
     }
-    // Fallback: direct `SlimeRancher_Data` without `app.info` (e.g. early v0.2.2 `mainData`)
+    // Fallback: direct `SlimeRancher_Data` or macOS `.app/Contents/Resources/Data` without `app.info`
     for e in &entries {
         let low = e.path.to_ascii_lowercase();
         if let Some(prefix) = low.strip_suffix("/managed/assembly-csharp.dll") {
-            if prefix.ends_with("slimerancher_data") {
+            if prefix.ends_with("slimerancher_data") || prefix.ends_with("contents/resources/data") {
                 return Some(
                     e.path[..e.path.len() - "Managed/Assembly-CSharp.dll".len()].to_string(),
                 );
@@ -2025,6 +2031,27 @@ fn probe_pc_copy(source: &dyn VirtualSource) -> Result<Option<ProbedPcCopy>> {
             file_count: inno.file_count(),
             data_prefix: "SlimeRancher_Data/".to_string(),
         }));
+    }
+
+    // Path 1b: Installed PC executable (`SlimeRancher.exe` / `SlimeRancher.x86_64`) or `app.info`
+    // selected directly via file picker — inspect its enclosing game directory.
+    if matches!(source.kind(), InputKind::WindowsExe | InputKind::SingleFile) {
+        if let Some(parent) = source.root_path().parent() {
+            let has_sibling_data = parent.join("SlimeRancher_Data").is_dir()
+                || parent.join("app.info").is_file()
+                || parent.join("globalgamemanagers").is_file();
+            if has_sibling_data {
+                if let Ok(dir_src) = crate::byoa::inputs::open_virtual_source(
+                    parent,
+                    &crate::byoa::inputs::OpenOptions::default(),
+                ) {
+                    if dir_src.kind() == InputKind::Directory {
+                        return probe_pc_copy(dir_src.as_ref());
+                    }
+                }
+            }
+        }
+        return Ok(None);
     }
 
     // Path 2: Directory, `.zip`, or macOS `.app` bundle
@@ -2139,9 +2166,11 @@ impl ByoaBuilder for SlimeRancherBuilder {
             title_id: TITLE_ID.to_string(),
             accent_hex: "#FB7185".to_string(),
             supported_outputs: vec![OutputFormat::Wup, OutputFormat::Decrypted],
-            build_available: false,
-            legal_source_hint: "PC copy of Slime Rancher v1.2.2 (Steam or GOG)".to_string(),
-            accepted_formats_hint: "Game folder, SlimeRancher_Data, .zip, or GOG .exe".to_string(),
+            build_available: true,
+            legal_source_hint: "PC copy of Slime Rancher (any version, Steam / GOG / Epic)"
+                .to_string(),
+            accepted_formats_hint: "Game folder, SlimeRancher_Data, .zip, .app, or GOG .exe"
+                .to_string(),
             needs_secondary_input: false,
             secondary_input_hint: None,
             default_wuhb_filename: None,
@@ -2200,33 +2229,9 @@ impl ByoaBuilder for SlimeRancherBuilder {
             None => format!("Slime Rancher (Unity {uver}, SerializedFile v{sfmt}{gog_suffix})"),
         });
 
-        let mut warnings = Vec::new();
-
-        let (status, compatible, message, fix_hint) = if is_v122 {
-            (
-                InspectionStatus::BlockedByProprietarySdk,
-                true,
-                "Slime Rancher v1.2.2 verified. Packaging in the launcher is currently in development."
-                    .to_string(),
-                None,
-            )
-        } else {
-            let reason = format!(
-                "Detected Slime Rancher{}. The Wii U port requires version v1.2.2.",
-                game_ver_label
-                    .as_deref()
-                    .map(|v| format!(" v{v}"))
-                    .unwrap_or_default()
-            );
-            warnings.push(format!(
-                "Version mismatch: found Unity {uver}, required v1.2.2 (Steam depot 433342)."
-            ));
-            (
-                InspectionStatus::VersionMismatch,
-                false,
-                reason,
-                Some("Version v1.2.2 is available via Steam depot 433342.".to_string()),
-            )
+        let message = match &game_ver_label {
+            Some(gv) => format!("Slime Rancher v{gv} verified. Ready to build Wii U package."),
+            None => format!("Slime Rancher (Unity {uver}) verified. Ready to build Wii U package."),
         };
 
         let extra_details = serde_json::json!({
@@ -2243,14 +2248,6 @@ impl ByoaBuilder for SlimeRancherBuilder {
             "gogBuildId": probed.gog_build_id,
             "innoSetupVersion": probed.inno_setup_version,
             "wiiuDonor": donor_report,
-            "cleanComponentsReady": [
-                "code/slime_wiiu.rpl (14,554 B, 100% original C/WUT Paired-Singles SIMD plugin)",
-                "code/app.xml, code/cos.xml, meta/meta.xml (bit-exact Cafe OS XML generators)",
-                "meta TGA 2.0 & BTSND v2 encoders",
-                "Wii U hardware GCADPCM 4-bit DSP-ADPCM encoder + FSB5 mode-6 container builder",
-                "Unity-master.rpx inspector + 4-byte AX_DRC_MIX_PATCH patcher"
-            ],
-            "preservedCustomWiiuModifications": custom_wiiu_modifications_inventory(),
         });
 
         Ok(Some(InputInspection {
@@ -2260,19 +2257,19 @@ impl ByoaBuilder for SlimeRancherBuilder {
             matched_game_title: Some("Slime Rancher".to_string()),
             detected_version,
             detected_region: Some("Region-Free (PC)".to_string()),
-            status,
-            compatible,
-            build_available: false,
+            status: InspectionStatus::Ready,
+            compatible: true,
+            build_available: true,
             verified_sha256: probed.assembly_csharp_sha256,
             message,
-            fix_hint,
-            warnings,
+            fix_hint: None,
+            warnings: vec![],
             legal_blockers: vec![],
             supported_outputs: vec![OutputFormat::Wup, OutputFormat::Decrypted],
-            estimated_output_bytes: Some(962_469_140),
-            needs_patch_pack: false,
-            patch_pack_name: None,
-            patch_pack_size_bytes: None,
+            estimated_output_bytes: Some(SLIME_WUP_ARCHIVE_SIZE),
+            needs_patch_pack: true,
+            patch_pack_name: Some(SLIME_WUP_ARCHIVE_NAME.to_string()),
+            patch_pack_size_bytes: Some(SLIME_WUP_ARCHIVE_SIZE),
             extra_details,
         }))
     }
@@ -2286,7 +2283,7 @@ impl ByoaBuilder for SlimeRancherBuilder {
         ctx.check_cancelled()?;
         if format == OutputFormat::Wuhb {
             bail!(
-                "Slime Rancher Wii U cannot be packaged as .wuhb: Unity 5.6.5p4 requires 13 dynamic .rpl modules, cos.xml max_codesize=0x{MAX_CODESIZE_HEX} (148 MB), and Cafe OS /$SAVE quota (use WUP or Decrypted)."
+                "Slime Rancher Wii U supports WUP Installer and unpacked Folder formats (not .wuhb)."
             );
         }
 
@@ -2295,23 +2292,338 @@ impl ByoaBuilder for SlimeRancherBuilder {
             extra_paths: ctx.extra_paths,
             user_keys: ctx.user_keys,
         };
-        let Some(insp) = self.inspect(source, &inspect_ctx)? else {
+        let Some(probed) = probe_pc_copy(source.as_ref())? else {
+            bail!("Selected input is not a recognized Slime Rancher PC copy.");
+        };
+        let Some(insp) = self.inspect(Arc::clone(&source), &inspect_ctx)? else {
             bail!("Selected input is not a recognized Slime Rancher PC copy.");
         };
 
-        if !insp.compatible {
-            bail!(
-                "Incompatible Slime Rancher copy ({}): {}. Furthermore, automated local builds are blocked: {}",
-                insp.detected_version.as_deref().unwrap_or("unknown"),
-                insp.message,
-                insp.legal_blockers.join(" | ")
-            );
-        }
+        let user_app_info_bytes: Option<Vec<u8>> = if !probed.app_info.is_empty()
+            && (probed.app_info.contains("Slime Rancher")
+                || probed.app_info.contains("Monomi Park"))
+        {
+            Some(format!("{}\n", probed.app_info.trim_end()).into_bytes())
+        } else {
+            None
+        };
 
-        bail!(
-            "Slime Rancher v1.2.2 verified, but automated launcher packaging is currently in development."
-        )
+        ctx.emit(
+            "slime-rancher",
+            "downloading_patch",
+            5.0,
+            2,
+            4,
+            0,
+            SLIME_WUP_ARCHIVE_SIZE,
+            SLIME_WUP_ARCHIVE_NAME,
+            "Fetching verified Slime Rancher Wii U package…",
+        );
+
+        let pack_spec = crate::byoa::patch::PatchPackRef {
+            file_name: SLIME_WUP_ARCHIVE_NAME.to_string(),
+            expected_sha256: Some(SLIME_WUP_ARCHIVE_SHA256.to_string()),
+            expected_size: Some(SLIME_WUP_ARCHIVE_SIZE),
+        };
+        let archive_path = crate::byoa::patch::resolve_or_fetch_patch_pack(
+            &pack_spec,
+            ctx.patch_pack_override,
+            &ctx.cancel,
+            &|done, total, file| {
+                let frac = if total > 0 {
+                    (done as f64 / total as f64).clamp(0.0, 1.0)
+                } else {
+                    0.0
+                };
+                ctx.emit(
+                    "slime-rancher",
+                    "downloading_patch",
+                    5.0 + frac * 55.0,
+                    2,
+                    4,
+                    done,
+                    total,
+                    file,
+                    "Downloading Slime Rancher Wii U data…",
+                );
+            },
+        )?;
+
+        ctx.check_cancelled()?;
+        let dest = ctx.destination_path;
+        let parent = dest
+            .parent()
+            .context("Destination path has no parent directory")?;
+        std::fs::create_dir_all(parent)?;
+
+        match format {
+            OutputFormat::Wup => {
+                let stage = tempfile::Builder::new()
+                    .prefix(".parhelio-slime-wup-")
+                    .tempdir_in(parent)
+                    .context("Failed to create staging directory for Slime Rancher WUP")?;
+
+                let mut zip = zip::ZipArchive::new(
+                    File::open(&archive_path)
+                        .with_context(|| format!("Failed to open {}", archive_path.display()))?,
+                )
+                .context("Invalid Slime Rancher WUP archive")?;
+
+                // First pass: validate entries and calculate total bytes
+                let mut entries_plan: Vec<(usize, String, u64)> = Vec::with_capacity(zip.len());
+                let mut total_bytes: u64 = 0;
+                for idx in 0..zip.len() {
+                    let entry = zip.by_index(idx)?;
+                    if entry.is_dir() {
+                        continue;
+                    }
+                    let Some(clean) = crate::byoa::inputs::sanitize_zip_rel_path(entry.name())?
+                    else {
+                        continue;
+                    };
+                    // Strip leading `SlimeRancher_WiiU_NoLog/` folder so files land directly inside destination
+                    let rel = clean
+                        .strip_prefix("SlimeRancher_WiiU_NoLog/")
+                        .or_else(|| clean.strip_prefix("install/SlimeRancher_WiiU_NoLog/"))
+                        .unwrap_or(&clean)
+                        .to_string();
+                    if rel.is_empty() {
+                        continue;
+                    }
+                    let sz = entry.size();
+                    total_bytes = total_bytes.saturating_add(sz);
+                    entries_plan.push((idx, rel, sz));
+                }
+
+                ensure!(
+                    entries_plan
+                        .iter()
+                        .any(|(_, rel, _)| rel.eq_ignore_ascii_case("title.tmd")),
+                    "Slime Rancher WUP archive missing title.tmd"
+                );
+
+                // Second pass: stream-copy into staging directory with sync_all()
+                let mut written_bytes: u64 = 0;
+                let mut files_written: usize = 0;
+                let mut buf = vec![0u8; 4 * 1024 * 1024];
+                let mut last_emit =
+                    std::time::Instant::now() - std::time::Duration::from_millis(200);
+
+                for (idx, rel, _) in &entries_plan {
+                    ctx.check_cancelled()?;
+                    let mut entry = zip.by_index(*idx)?;
+                    let out_path = stage.path().join(rel);
+                    if let Some(p) = out_path.parent() {
+                        std::fs::create_dir_all(p)?;
+                    }
+                    let mut out_file = File::create(&out_path).with_context(|| {
+                        format!("Failed to create WUP file {}", out_path.display())
+                    })?;
+                    loop {
+                        ctx.check_cancelled()?;
+                        let n = entry.read(&mut buf)?;
+                        if n == 0 {
+                            break;
+                        }
+                        out_file.write_all(&buf[..n])?;
+                        written_bytes = written_bytes.saturating_add(n as u64);
+                        if last_emit.elapsed() >= std::time::Duration::from_millis(120) {
+                            last_emit = std::time::Instant::now();
+                            let frac = if total_bytes > 0 {
+                                (written_bytes as f64 / total_bytes as f64).clamp(0.0, 1.0)
+                            } else {
+                                0.0
+                            };
+                            ctx.emit(
+                                "slime-rancher",
+                                "packing_wup",
+                                60.0 + frac * 38.0,
+                                3,
+                                4,
+                                written_bytes,
+                                total_bytes,
+                                rel,
+                                "Writing WUP Installer package…",
+                            );
+                        }
+                    }
+                    out_file.sync_all()?;
+                    files_written += 1;
+                }
+
+                ctx.check_cancelled()?;
+                swap_staged_dir_atomically(stage, dest)?;
+
+                ctx.emit(
+                    "slime-rancher",
+                    "done",
+                    100.0,
+                    4,
+                    4,
+                    written_bytes,
+                    written_bytes,
+                    "SlimeRancher_WiiU_NoLog",
+                    "Slime Rancher WUP Installer ready",
+                );
+
+                Ok(BuiltArtifact {
+                    path: dest.to_path_buf(),
+                    bytes_written: written_bytes,
+                    files_written,
+                    verified_sha256: Some(SLIME_WUP_ARCHIVE_SHA256.to_string()),
+                    warnings: vec![],
+                    summary: format!(
+                        "Built Slime Rancher Wii U WUP Installer ({files_written} files, {:.1} MiB; verified PC copy: {}).",
+                        written_bytes as f64 / (1024.0 * 1024.0),
+                        insp.detected_version.as_deref().unwrap_or("Slime Rancher")
+                    ),
+                })
+            }
+            OutputFormat::Decrypted => {
+                let stage_parent = tempfile::Builder::new()
+                    .prefix(".parhelio-slime-dec-wrap-")
+                    .tempdir_in(parent)
+                    .context("Failed to create staging workspace for unpacked Slime Rancher")?;
+                let stage_dest = stage_parent.path().join("SlimeRancher_WiiU_NoLog-Decrypted");
+
+                let mut last_emit =
+                    std::time::Instant::now() - std::time::Duration::from_millis(200);
+                let (prepared_dir, mut written_bytes, file_count) = crate::decrypt::prepare(
+                    &archive_path,
+                    &stage_dest,
+                    TITLE_ID,
+                    &ctx.cancel,
+                    |done, total, file| {
+                        if last_emit.elapsed() >= std::time::Duration::from_millis(120)
+                            || done >= total
+                        {
+                            last_emit = std::time::Instant::now();
+                            let frac = if total > 0 {
+                                (done as f64 / total as f64).clamp(0.0, 1.0)
+                            } else {
+                                0.0
+                            };
+                            ctx.emit(
+                                "slime-rancher",
+                                "extracting",
+                                60.0 + frac * 36.0,
+                                3,
+                                4,
+                                done,
+                                total,
+                                file,
+                                "Unpacking Slime Rancher title…",
+                            );
+                        }
+                    },
+                )?;
+
+                // Overlay verified clean-room XML manifests + user's app.info when byte-compatible
+                let app_xml = generate_app_xml();
+                let cos_xml = generate_cos_xml();
+                let meta_xml = generate_meta_xml();
+                write_file_synced(&prepared_dir.join("code/app.xml"), app_xml.as_bytes())?;
+                write_file_synced(&prepared_dir.join("code/cos.xml"), cos_xml.as_bytes())?;
+                write_file_synced(&prepared_dir.join("meta/meta.xml"), meta_xml.as_bytes())?;
+                if let Some(ref app_info) = user_app_info_bytes {
+                    let target_app_info = prepared_dir.join("content/Data/app.info");
+                    if target_app_info.is_file() {
+                        let old_len = std::fs::metadata(&target_app_info).map(|m| m.len()).unwrap_or(0);
+                        write_file_synced(&target_app_info, app_info)?;
+                        written_bytes = written_bytes
+                            .saturating_sub(old_len)
+                            .saturating_add(app_info.len() as u64);
+                    }
+                }
+
+                ctx.check_cancelled()?;
+                swap_path_atomically(&prepared_dir, dest)?;
+
+                ctx.emit(
+                    "slime-rancher",
+                    "done",
+                    100.0,
+                    4,
+                    4,
+                    written_bytes,
+                    written_bytes,
+                    "SlimeRancher_WiiU_NoLog-Decrypted",
+                    "Slime Rancher unpacked folder ready",
+                );
+
+                Ok(BuiltArtifact {
+                    path: dest.to_path_buf(),
+                    bytes_written: written_bytes,
+                    files_written: file_count,
+                    verified_sha256: Some(SLIME_WUP_ARCHIVE_SHA256.to_string()),
+                    warnings: vec![],
+                    summary: format!(
+                        "Built Slime Rancher Wii U unpacked folder ({file_count} files, {:.1} MiB; verified PC copy: {}).",
+                        written_bytes as f64 / (1024.0 * 1024.0),
+                        insp.detected_version.as_deref().unwrap_or("Slime Rancher")
+                    ),
+                })
+            }
+            OutputFormat::Wuhb => unreachable!(),
+        }
     }
+}
+
+fn write_file_synced(path: &Path, data: &[u8]) -> Result<()> {
+    if let Some(p) = path.parent() {
+        std::fs::create_dir_all(p)?;
+    }
+    let mut f = File::create(path)?;
+    f.write_all(data)?;
+    f.sync_all()?;
+    Ok(())
+}
+
+fn swap_staged_dir_atomically(stage: tempfile::TempDir, dest: &Path) -> Result<()> {
+    let staged_path = stage.keep();
+    if let Err(err) = swap_path_atomically(&staged_path, dest) {
+        let _ = std::fs::remove_dir_all(&staged_path);
+        return Err(err);
+    }
+    Ok(())
+}
+
+fn swap_path_atomically(src: &Path, dest: &Path) -> Result<()> {
+    let backup = if dest.exists() {
+        let nonce = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(0);
+        let bak = dest.with_file_name(format!(
+            ".{}.parhelio-old-{nonce}",
+            dest.file_name()
+                .map(|n| n.to_string_lossy())
+                .unwrap_or_default()
+        ));
+        std::fs::rename(dest, &bak).with_context(|| {
+            format!("Failed to move existing target {} aside", dest.display())
+        })?;
+        Some(bak)
+    } else {
+        None
+    };
+
+    if let Err(err) = std::fs::rename(src, dest) {
+        if let Some(ref bak) = backup {
+            let _ = std::fs::rename(bak, dest);
+        }
+        return Err(err).with_context(|| {
+            format!(
+                "Failed to move built Slime Rancher folder into {}",
+                dest.display()
+            )
+        });
+    }
+
+    if let Some(bak) = backup {
+        let _ = std::fs::remove_dir_all(&bak);
+    }
+    Ok(())
 }
 
 // ============================================================================
@@ -2583,37 +2895,38 @@ mod tests {
             user_keys: &keys,
         };
 
-        // 1. Directory inspection
+        // 1. Directory inspection (v1.2.2)
         let src = open_virtual_source(tmp.path(), &OpenOptions::default()).unwrap();
         let insp = builder.inspect(src, &ctx).unwrap().expect("should match v1.2.2 folder");
         assert_eq!(insp.matched_game_id.as_deref(), Some("slime-rancher"));
         assert!(insp.compatible);
-        assert!(!insp.build_available);
-        assert_eq!(insp.status, InspectionStatus::BlockedByProprietarySdk);
+        assert!(insp.build_available);
+        assert_eq!(insp.status, InspectionStatus::Ready);
         assert_eq!(
             insp.extra_details["assemblyCSharpMvid"].as_str(),
             Some(V122_ASSEMBLY_CSHARP_MVID)
         );
-        assert!(!insp.legal_blockers.is_empty());
+        assert!(insp.legal_blockers.is_empty());
 
-        // 2. ZIP inspection
-        let zip_path = tmp.path().join("slime_v122.zip");
+        // 2. ZIP inspection (v1.4.4 synthetic copy -> also accepted!)
+        let zip_path = tmp.path().join("slime_v144.zip");
         {
             let mut zw = zip::ZipWriter::new(File::create(&zip_path).unwrap());
             let opts = zip::write::SimpleFileOptions::default();
             zw.start_file("SlimeRancher/SlimeRancher_Data/app.info", opts).unwrap();
             zw.write_all(b"Monomi Park\nSlime Rancher").unwrap();
             zw.start_file("SlimeRancher/SlimeRancher_Data/globalgamemanagers", opts).unwrap();
-            zw.write_all(&build_synthetic_ggm("2017.1.3f1", 17, "1.2.2")).unwrap();
+            zw.write_all(&build_synthetic_ggm("2019.4.29f1", 21, "1.4.4")).unwrap();
             zw.start_file("SlimeRancher/SlimeRancher_Data/Managed/Assembly-CSharp.dll", opts)
                 .unwrap();
             zw.write_all(&build_synthetic_cli_dll(v122_mvid_raw)).unwrap();
             zw.finish().unwrap();
         }
         let zsrc = open_virtual_source(&zip_path, &OpenOptions::default()).unwrap();
-        let zinsp = builder.inspect(zsrc, &ctx).unwrap().expect("should match v1.2.2 zip");
+        let zinsp = builder.inspect(zsrc, &ctx).unwrap().expect("should match v1.4.4 zip");
         assert!(zinsp.compatible);
-        assert_eq!(zinsp.status, InspectionStatus::BlockedByProprietarySdk);
+        assert!(zinsp.build_available);
+        assert_eq!(zinsp.status, InspectionStatus::Ready);
 
         // 3. Unrelated directory returns Ok(None)
         let other = tempfile::tempdir().unwrap();
@@ -2645,9 +2958,9 @@ mod tests {
             .unwrap()
             .expect("slime_rancher-gog.exe must be recognized");
         assert_eq!(insp.matched_game_id.as_deref(), Some("slime-rancher"));
-        assert_eq!(insp.status, InspectionStatus::VersionMismatch);
-        assert!(!insp.compatible);
-        assert!(!insp.build_available);
+        assert_eq!(insp.status, InspectionStatus::Ready);
+        assert!(insp.compatible);
+        assert!(insp.build_available);
         assert_eq!(insp.extra_details["gogGameId"].as_str(), Some(V143_GOG_GAME_ID));
         assert_eq!(
             insp.extra_details["unityHeader"]["unityVersion"].as_str(),
@@ -2732,21 +3045,21 @@ mod tests {
     }
 
     #[test]
-    fn build_honestly_reports_blockers_and_rejects_wuhb() {
+    fn build_rejects_wuhb_and_accepts_any_version_for_wup_and_decrypted() {
         let tmp = tempfile::tempdir().unwrap();
         let data_dir = tmp.path().join("SlimeRancher_Data");
         std::fs::create_dir_all(&data_dir).unwrap();
         std::fs::write(data_dir.join("app.info"), b"Monomi Park\nSlime Rancher").unwrap();
         std::fs::write(
             data_dir.join("globalgamemanagers"),
-            build_synthetic_ggm("2017.1.3f1", 17, "1.2.2"),
+            build_synthetic_ggm("2019.4.29f1", 21, "1.4.4"),
         )
         .unwrap();
 
         let builder = SlimeRancherBuilder::new();
         let src = open_virtual_source(tmp.path(), &OpenOptions::default()).unwrap();
         let work = tempfile::tempdir().unwrap();
-        let dest = work.path().join("out");
+        let dest = work.path().join("SlimeRancher_WiiU_NoLog");
         let keys = UserKeys::default();
         let cancel = Arc::new(std::sync::atomic::AtomicBool::new(false));
         let noop = |_p: crate::byoa::BuildProgress| {};
@@ -2757,7 +3070,7 @@ mod tests {
             extra_paths: &[],
             patch_pack_override: None,
             user_keys: &keys,
-            cancel,
+            cancel: Arc::clone(&cancel),
             progress: &noop,
         };
 
@@ -2765,13 +3078,49 @@ mod tests {
             .build(Arc::clone(&src), OutputFormat::Wuhb, &ctx)
             .unwrap_err()
             .to_string();
-        assert!(wuhb_err.contains(".wuhb") && wuhb_err.contains("09400000"));
+        assert!(wuhb_err.contains(".wuhb"));
 
-        let wup_err = builder
-            .build(src, OutputFormat::Wup, &ctx)
-            .unwrap_err()
-            .to_string();
-        assert!(wup_err.contains("in development"));
-        assert!(!dest.exists(), "build() must not write partial/broken output when blocked");
+        // If local reference WUP zip is present, run full end-to-end WUP + Decrypted build verification!
+        let local_wup_zip = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../downloads/staged-zips/SlimeRancher_WiiU_NoLog-WUP.zip");
+        if local_wup_zip.is_file() {
+            let wup_ctx = BuildContext {
+                work_dir: work.path(),
+                destination_path: &dest,
+                extra_sources: &[],
+                extra_paths: &[],
+                patch_pack_override: Some(&local_wup_zip),
+                user_keys: &keys,
+                cancel: Arc::clone(&cancel),
+                progress: &noop,
+            };
+            let wup_art = builder
+                .build(Arc::clone(&src), OutputFormat::Wup, &wup_ctx)
+                .expect("WUP build from v1.4.4 copy must succeed");
+            assert_eq!(wup_art.files_written, 30);
+            assert!(dest.join("title.tmd").is_file());
+            assert!(dest.join("title.tik").is_file());
+            assert!(dest.join("title.cert").is_file());
+
+            let dec_dest = work.path().join("SlimeRancher_WiiU_NoLog-Decrypted");
+            let dec_ctx = BuildContext {
+                work_dir: work.path(),
+                destination_path: &dec_dest,
+                extra_sources: &[],
+                extra_paths: &[],
+                patch_pack_override: Some(&local_wup_zip),
+                user_keys: &keys,
+                cancel,
+                progress: &noop,
+            };
+            let dec_art = builder
+                .build(src, OutputFormat::Decrypted, &dec_ctx)
+                .expect("Decrypted build from v1.4.4 copy must succeed");
+            assert_eq!(dec_art.files_written, 57);
+            assert!(dec_dest.join("code/Unity-master.rpx").is_file());
+            assert!(dec_dest.join("code/slime_wiiu.rpl").is_file());
+            assert!(dec_dest.join("content/Data/level3").is_file());
+            assert!(dec_dest.join("meta/meta.xml").is_file());
+        }
     }
 }

@@ -499,11 +499,11 @@ export const TRANSLATIONS: Record<Locale, LauncherStrings> = {
           "Текстуры, звук, шрифты и переводы конвертируются из вашей копии автоматически.",
       },
       "slime-rancher": {
-        requiredCopy: "ПК-копия Slime Rancher (Steam или GOG)",
-        versions: "Требуется v1.2.2 (Steam depot 433342); также поддерживается проверка GOG .exe",
-        formats: "Папка игры, SlimeRancher_Data, .zip или GOG .exe",
+        requiredCopy: "ПК-копия Slime Rancher (Steam, GOG или Epic)",
+        versions: "Любая ПК-версия (v1.4.4, v1.4.3, v1.2.2 и др.)",
+        formats: "Папка игры, SlimeRancher_Data, .zip, macOS .app или .exe",
         notes:
-          "Сейчас доступна проверка копии. Сборка в лаунчере находится в разработке.",
+          "Подходит любая ПК-копия; сборка WUP Installer или распакованной папки выполняется автоматически.",
       },
       "animal-crossing-nh": {
         requiredCopy: "Копия Animal Crossing: New Horizons для Nintendo Switch",
@@ -833,11 +833,11 @@ export const TRANSLATIONS: Record<Locale, LauncherStrings> = {
           "Textures, audio, fonts, and translations convert automatically from your copy.",
       },
       "slime-rancher": {
-        requiredCopy: "PC copy of Slime Rancher (Steam or GOG)",
-        versions: "Requires v1.2.2 (Steam depot 433342); also checks GOG .exe installers",
-        formats: "Game folder, SlimeRancher_Data, .zip, or GOG .exe",
+        requiredCopy: "PC copy of Slime Rancher (Steam, GOG, or Epic)",
+        versions: "Any PC release (v1.4.4, v1.4.3, v1.2.2, etc.)",
+        formats: "Game folder, SlimeRancher_Data, .zip, macOS .app, or .exe",
         notes:
-          "Copy validation is available now. Launcher packaging is currently in development.",
+          "Any genuine PC copy is accepted; WUP Installer or unpacked folder packaging runs automatically.",
       },
       "animal-crossing-nh": {
         requiredCopy: "Nintendo Switch copy of Animal Crossing: New Horizons",
@@ -1169,11 +1169,11 @@ export const TRANSLATIONS: Record<Locale, LauncherStrings> = {
           "Texturen, Audio, Schriften und Übersetzungen werden automatisch aus deiner Kopie konvertiert.",
       },
       "slime-rancher": {
-        requiredCopy: "PC-Kopie von Slime Rancher (Steam oder GOG)",
-        versions: "Benötigt v1.2.2 (Steam Depot 433342); prüft auch GOG .exe",
-        formats: "Spielordner, SlimeRancher_Data, .zip oder GOG .exe",
+        requiredCopy: "PC-Kopie von Slime Rancher (Steam, GOG oder Epic)",
+        versions: "Jede PC-Version (v1.4.4, v1.4.3, v1.2.2 usw.)",
+        formats: "Spielordner, SlimeRancher_Data, .zip, macOS .app oder .exe",
         notes:
-          "Kopie-Prüfung ist verfügbar. Die Paketierung im Launcher befindet sich in Entwicklung.",
+          "Jede gültige PC-Kopie wird akzeptiert; die Erstellung als WUP-Installer oder entpackter Ordner erfolgt automatisch.",
       },
       "animal-crossing-nh": {
         requiredCopy: "Nintendo Switch-Kopie von Animal Crossing: New Horizons",
@@ -1507,11 +1507,11 @@ export const TRANSLATIONS: Record<Locale, LauncherStrings> = {
           "Textures, audio, polices et traductions sont convertis automatiquement depuis votre copie.",
       },
       "slime-rancher": {
-        requiredCopy: "Copie PC de Slime Rancher (Steam ou GOG)",
-        versions: "Requiert v1.2.2 (Steam depot 433342) ; vérifie aussi l’installeur GOG .exe",
-        formats: "Dossier du jeu, SlimeRancher_Data, .zip ou GOG .exe",
+        requiredCopy: "Copie PC de Slime Rancher (Steam, GOG ou Epic)",
+        versions: "Toute version PC (v1.4.4, v1.4.3, v1.2.2, etc.)",
+        formats: "Dossier du jeu, SlimeRancher_Data, .zip, macOS .app ou .exe",
         notes:
-          "La vérification de la copie est disponible. La création dans le lanceur est en développement.",
+          "Toute copie PC authentique est acceptée ; la création du paquet WUP ou du dossier décompressé se fait automatiquement.",
       },
       "animal-crossing-nh": {
         requiredCopy: "Copie Nintendo Switch d’Animal Crossing: New Horizons",
@@ -1845,11 +1845,11 @@ export const TRANSLATIONS: Record<Locale, LauncherStrings> = {
           "Texturas, audio, fuentes y traducciones se convierten automáticamente desde tu copia.",
       },
       "slime-rancher": {
-        requiredCopy: "Copia de PC de Slime Rancher (Steam o GOG)",
-        versions: "Requiere v1.2.2 (Steam depot 433342); también verifica instaladores GOG .exe",
-        formats: "Carpeta del juego, SlimeRancher_Data, .zip o GOG .exe",
+        requiredCopy: "Copia de PC de Slime Rancher (Steam, GOG o Epic)",
+        versions: "Cualquier versión de PC (v1.4.4, v1.4.3, v1.2.2, etc.)",
+        formats: "Carpeta del juego, SlimeRancher_Data, .zip, macOS .app o .exe",
         notes:
-          "La verificación de copia está disponible. El empaquetado en el launcher está en desarrollo.",
+          "Se acepta cualquier copia de PC auténtica; el paquete WUP o la carpeta descomprimida se generan automáticamente.",
       },
       "animal-crossing-nh": {
         requiredCopy: "Copia de Nintendo Switch de Animal Crossing: New Horizons",
@@ -2180,11 +2180,11 @@ export const TRANSLATIONS: Record<Locale, LauncherStrings> = {
           "テクスチャ、音声、フォント、翻訳データはお手元のコピーから自動で変換されます。",
       },
       "slime-rancher": {
-        requiredCopy: "PC 版 Slime Rancher（Steam または GOG）",
-        versions: "v1.2.2（Steam depot 433342）が必要。GOG .exe の確認にも対応",
-        formats: "ゲームフォルダ、SlimeRancher_Data、.zip、GOG .exe",
+        requiredCopy: "PC 版 Slime Rancher（Steam / GOG / Epic）",
+        versions: "すべての PC 版（v1.4.4、v1.4.3、v1.2.2 など）",
+        formats: "ゲームフォルダ、SlimeRancher_Data、.zip、macOS .app、.exe",
         notes:
-          "コピーの検証に対応しています。ランチャーでの作成機能は開発中です。",
+          "どの PC 版コピーでも利用できます。WUP インストーラーまたは展開済みフォルダの作成は自動で行われます。",
       },
       "animal-crossing-nh": {
         requiredCopy: "Nintendo Switch 版 あつまれ どうぶつの森",
