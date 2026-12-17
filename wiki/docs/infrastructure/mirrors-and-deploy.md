@@ -181,24 +181,26 @@ Workflow `.github/workflows/deploy-pages.yml` оставлен как вспом
 | **Epidaurus** | `v0.2.0` | `Epidaurus-0.2.0.dmg` | `26.9 МБ` (`28 236 673 Б`) | Образ `.dmg` (SHA-256 `1056c304...`) |
 | **Kraken** | `v0.4.0` | `Kraken-0.4.0.pkg` | `10.2 МБ` (`10 743 471 Б`) | Установщик `.pkg` (SHA-256 `d2982975...`) |
 
-### Parhelio Launcher и ACNH Wii U Builder (`v1.4.0`)
+### Parhelio Launcher и ACNH Wii U Builder (`v1.4.1`)
 
 | Приложение и платформа | Файл в `/releases/` | Размер | SHA-256 | Формат и архитектура |
 | :--- | :--- | :--- | :--- | :--- |
-| **Parhelio Launcher · macOS** | `Parhelio-Launcher-1.4.0-macos-arm64.dmg` | `7.2 МБ` (`7 554 610 Б`) | `fba8139b980c6737c484bc1fe6170bef246843bdeac2f1ad53615071a79a3ba9` | `arm64` `.dmg` (UDZO, ad-hoc `codesign --deep`) |
-| **Parhelio Launcher · Windows** | `Parhelio-Launcher-1.4.0-windows-x64.exe` | `5.8 МБ` (`6 068 375 Б`) | `1eb52d8f62c02df56cc01c8e29155657823923c5763f6666094e0abad6603ac3` | `x86_64` MSVC NSIS `.exe` |
-| **Parhelio Launcher · Linux** | `Parhelio-Launcher-1.4.0-linux-x64.AppImage` | `82.4 МБ` (`86 415 864 Б`) | `78edd0d85a8810fbcffe57d0c280e07eac8ac6bb269108c883b21d6fe24389ca` | `x86_64` `.AppImage` (`ubuntu-22.04`, `glibc 2.35`) |
-| **ACNH Wii U Builder · macOS** | `ACNH-WiiU-Builder-1.4.0-macos-arm64.dmg` | `7.2 МБ` (`7 572 994 Б`) | `9b4f7a8b2a8745457961cb775fe5be54d432ffe697fa3e6f478a4a400236a7c4` | `arm64` `.dmg` (UDZO, ad-hoc `codesign --deep`) |
-| **ACNH Wii U Builder · Windows** | `ACNH-WiiU-Builder-1.4.0-windows-x64.exe` | `5.8 МБ` (`6 053 220 Б`) | `5e232b03a3684a46710d4a837f6e90cd4828022b13f19ec8df7a92864e23d3ec` | `x86_64` MSVC NSIS `.exe` |
-| **ACNH Wii U Builder · Linux** | `ACNH-WiiU-Builder-1.4.0-linux-x64.AppImage` | `82.4 МБ` (`86 411 768 Б`) | `aea3d990ac22abcb6fc9d1b4092f7575f25bad24e6601bf5fb702d8e775327cb` | `x86_64` `.AppImage` (`ubuntu-22.04`, `glibc 2.35`) |
+| **Parhelio Launcher · macOS** | `Parhelio-Launcher-1.4.1-macos-arm64.dmg` | `7.4 МБ` (`7 752 855 Б`) | `08d6ffc5f8429438d11159c9f206cd340b1172a92cf362fad164c55788b80028` | `arm64` `.dmg` (UDZO, ad-hoc `codesign --deep`) |
+| **Parhelio Launcher · Windows** | `Parhelio-Launcher-1.4.1-windows-x64.exe` | `5.9 МБ` (`6 234 602 Б`) | `19b56f5fe2550d8e08652386e1c3fae10e013dd71ecce44d3ba0d6f38e5759c6` | `x86_64` MSVC NSIS `.exe` |
+| **Parhelio Launcher · Linux** | `Parhelio-Launcher-1.4.1-linux-x64.AppImage` | `82.6 МБ` (`86 637 048 Б`) | `091fc6ea634bab52dfc0e21ed86c47a33c51f0f75d88062cc18b2cc2911d0fb9` | `x86_64` `.AppImage` (`ubuntu-22.04`, `glibc 2.35`) |
+| **ACNH Wii U Builder · macOS** | `ACNH-WiiU-Builder-1.4.1-macos-arm64.dmg` | `7.4 МБ` (`7 774 938 Б`) | `3732614dbe9a0b7d69102180728ab897b9f08e0216c0e0a79c291c68f0ff8ec6` | `arm64` `.dmg` (UDZO, ad-hoc `codesign --deep`) |
+| **ACNH Wii U Builder · Windows** | `ACNH-WiiU-Builder-1.4.1-windows-x64.exe` | `5.9 МБ` (`6 221 712 Б`) | `e98c1957537c7382fea68ba9862e3607b757dbf592235ab5702c533251ab2a8f` | `x86_64` MSVC NSIS `.exe` |
+| **ACNH Wii U Builder · Linux** | `ACNH-WiiU-Builder-1.4.1-linux-x64.AppImage` | `82.6 МБ` (`86 624 760 Б`) | `2fb93ba922336fe7b51f66e6694d4a5dae2a5fc6a0d74522dc2c2dd7797fed17` | `x86_64` `.AppImage` (`ubuntu-22.04`, `glibc 2.35`) |
 
 ### Чистые патч-паки и clean-room комплект ACNH (`/releases/`)
 
-Патч-паки и clean-room комплекты содержат только собственные компоненты сборки Parhelio без оригинальных игровых ресурсов; загружаются в Parhelio Launcher `v1.4.0` с обязательной проверкой SHA-256 (итого на обоих зеркалах синхронизировано `19` объектов / `8.14 GiB` / `8 742 207 424 Б`).
+Патч-паки и clean-room комплекты содержат только собственные компоненты сборки Parhelio без оригинальных игровых ресурсов; загружаются в Parhelio Launcher `v1.4.1` с обязательной проверкой SHA-256 (итого на обоих зеркалах синхронизировано `21` объект / `8.36 GiB` / `8 971 644 237 Б`).
 
 | Проект / сборщик | Файл в `/releases/` | Размер | SHA-256 | Назначение |
 | :--- | :--- | :--- | :--- | :--- |
 | **Minecraft: Wii U Edition** (`minecraft-wiiu`) | `byoa/minecraft-dualscreen-v688.ppack` | `8.95 МБ` (`9 387 174 Б`) | `aa254bb11817bb286d00da179c25f070263e1ae1d7d08a6bcb7c7e992fe9f9a6` | Патч-пак DualScreen `v688` для побитово точной сборки из розничной копии (EUR/USA/JPN) |
 | **Buckshot Roulette** (`buckshot-roulette`) | `byoa/buckshot-wiiu-clean-v55.ppack` | `55.6 КБ` (`56 958 Б`) | `a904c8ebbb2945c41211341f27045b168b2cb8881301b91a0224cba883c21583` | Чистый патч-пак `v55` (включая все 28 шейдеров GX2) для ПК-копии Godot 4 (Steam / itch.io) |
-| **Animal Crossing: New Horizons** (`acnh_builder`) | `ACNH_WiiU_Runtime_W.10.3-safe-nolog.zip` | `4.11 МиБ` (`4 309 331 Б`) | `a7035b4d746777b90339e48271758c2ea84971ea4772336c669539f3ca0e7a61` | Clean-room рантайм Wii U для локальной сборки из копии Switch `v1.0.0` |
-| **ACNH Builder Kit (macOS arm64)** | `acnh-builder-kit-macos-arm64.tar.gz` | `24.38 МиБ` (`25 559 222 Б`) | `b359d5d8b975d8a0cb0fdfd87ec343eb338a4f5f892902fbf1a5d55f4a99dd73` | Инструментарий сборки ACNH + манифест `acnh-builder-kit-manifest.json` (`1 774 Б`) |
+| **Animal Crossing: New Horizons** (`acnh_builder`) | `ACNH_WiiU_Runtime_W.10.3-safe-nolog.zip` | `4.13 МиБ` (`4 332 824 Б`) | `b73687f98582882a2c14b4a8d584a1805bc8eeb6cde3188bab0352210f1cfaa4` | Clean-room рантайм Wii U для локальной сборки и ~10-секундных обновлений |
+| **ACNH Builder Kit (macOS arm64)** | `acnh-builder-kit-macos-arm64.tar.gz` | `64.34 МиБ` (`67 466 035 Б`) | `a4fda3025a3ec28c40d311fec3ef2b823d9ea98fb8973abd1b3b6764a20b6429` | Автономный кит macOS (`devkitpro` + Python 3.12 + CafeGLSL `minos 11.0`) + манифест `acnh-builder-kit-manifest.json` (`1 909 Б`) |
+| **ACNH Builder Kit (Windows x64)** | `acnh-builder-kit-windows-x64.zip` | `84.69 МиБ` (`88 802 959 Б`) | `fd19bcbd668e50445144472aec717a1bf2b59654d8a9dbc47e3aaa7461e725c3` | Автономный кит Windows (`devkitpro` + Python 3.12 + MinGW static CLIs, PE DLL-аудит) |
+| **ACNH Builder Kit (Linux x64)** | `acnh-builder-kit-linux-x64.tar.gz` | `93.02 МиБ` (`97 534 329 Б`) | `f2b4b0e6d58d2a73816b3da4d14f398410b53be2ab90eeb18a7bd110128aab25` | Автономный кит Linux (`devkitpro` + Python 3.12 + `musl` static CLIs, `debian:12-slim`) |

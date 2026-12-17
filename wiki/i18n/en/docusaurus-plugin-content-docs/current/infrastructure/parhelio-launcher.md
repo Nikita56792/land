@@ -3,14 +3,14 @@ id: parhelio-launcher
 title: "Parhelio Launcher: Native Rust + Tauri v2 Core, Local Copy Build Engine, and SD Writing"
 sidebar_label: "Parhelio Launcher"
 sidebar_position: 1
-description: "Architecture of the cross-platform Parhelio Launcher v1.4.0: pure-Rust local copy build engine, clean-room ACNH builder and standalone ACNH Wii U Builder app, clean .ppack mirrors, 8-stream HTTP Range downloader with failover, SD/USB auto-detection, macOS signing, and ubuntu-22.04 CI matrix."
+description: "Architecture of the cross-platform Parhelio Launcher v1.4.1: pure-Rust local copy build engine, clean-room ACNH builder and standalone ACNH Wii U Builder app, self-contained 3-OS kits (macOS/Windows/Linux) with portable Python 3.12, clean .ppack mirrors, 8-stream HTTP Range downloader with failover, SD/USB auto-detection, macOS signing, and ubuntu-22.04 CI matrix."
 ---
 
 # Parhelio Launcher: Native Rust + Tauri v2 Core, Local Copy Build Engine, and SD Writing
 
-**Parhelio Launcher** (`v1.4.0`, bundle identifier `ru.parhelio.launcher`) is a native cross-platform desktop application for building Nintendo Wii U ports locally from a user's own legal game copy and writing them cleanly onto an SD card or output folder.
+**Parhelio Launcher** (`v1.4.1`, bundle identifier `ru.parhelio.launcher`) is a native cross-platform desktop application for building Nintendo Wii U ports locally from a user's own legal game copy and writing them cleanly onto an SD card or output folder.
 
-In `v1.4.0`, the clean-room *Animal Crossing: New Horizons* builder (`acnh_builder/` + standalone `ACNH Wii U Builder 1.4.0`) is integrated alongside full *Buckshot Roulette* parity (`meshes.pack`, `skins.pack`, `scenes/*.blayout`/`.bautoplay`, all 28 GX2 shaders), automatic `otp.bin` discovery with conditional Wii U Key hiding outside WUP mode, 6-language localized game summaries, Cargo `cli-bins` separation cutting macOS/Windows installer sizes by more than 2×, and `ubuntu-22.04` (`glibc 2.35`) Linux AppImages verified on Ubuntu 24.04 LTS.
+In `v1.4.1`, the clean-room *Animal Crossing: New Horizons* builder (`acnh_builder/` + standalone `ACNH Wii U Builder 1.4.1`) ships fully self-contained across all three operating systems (**macOS arm64**, **Windows x64**, **Linux x64**): bundled portable Python 3.12.10 with 6 pinned wheels (`unicorn`, `etcpak`, `lz4`, `numpy`, `Pillow`, `zstandard`), automatic kit preflight/self-repair, scrubbed `PYTHONNOUSERSITE=1` execution, `sevenz-rust2` (`bzip2`/`zstd`) and `deflate64`/`zstd` ZIP support, `titlekek`-decrypted `title.keys`, Windows `\\?\` long paths, active-build close guard, and background ACNH builds inside the main launcher — alongside full *Buckshot Roulette* parity, `otp.bin` auto-discovery, 6-language localization, Cargo `cli-bins` separation, and `ubuntu-22.04` (`glibc 2.35`) Linux AppImages.
 
 ---
 
@@ -25,18 +25,18 @@ The application is split between a thin user interface rendered in the OS WebVie
 | **Window & Bundle** | `launcher/src-tauri/tauri.conf.json` | `productName: "Parhelio Launcher"`, `identifier: "ru.parhelio.launcher"`, `1180×760` (`minWidth: 940`, `minHeight: 620`) |
 | **Build Profile** | `launcher/src-tauri/Cargo.toml` | `[profile.release]`: `opt-level = 3`, `lto = "thin"`, `codegen-units = 1`, `strip = true` |
 
-### Release Artifact Sizes (`v1.4.0`)
+### Release Artifact Sizes (`v1.4.1`)
 
-Published on **December 17, 2026**. Using the system WebView (WKWebView on macOS, WebView2 on Windows) and gating standalone CLI targets behind the `cli-bins` Cargo feature keeps macOS and Windows installers within `5.8–7.2 MB`:
+Published on **December 17, 2026**. Using the system WebView (WKWebView on macOS, WebView2 on Windows) and gating standalone CLI targets behind the `cli-bins` Cargo feature keeps macOS and Windows installers within `5.9–7.4 MB`:
 
 | Application & Platform | Architecture & Format | Filename in `/releases/` | Exact Size | SHA-256 | Notes |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **Parhelio Launcher · macOS** | `arm64` `.dmg` (UDZO) | `Parhelio-Launcher-1.4.0-macos-arm64.dmg` | `7.2 MB` (`7,554,610 B`) | `fba8139b980c6737c484bc1fe6170bef246843bdeac2f1ad53615071a79a3ba9` | System WKWebView, ad-hoc `codesign --deep` |
-| **Parhelio Launcher · Windows** | `x86_64` MSVC NSIS `.exe` | `Parhelio-Launcher-1.4.0-windows-x64.exe` | `5.8 MB` (`6,068,375 B`) | `1eb52d8f62c02df56cc01c8e29155657823923c5763f6666094e0abad6603ac3` | System WebView2 |
-| **Parhelio Launcher · Linux** | `x86_64` `.AppImage` (`ubuntu-22.04`) | `Parhelio-Launcher-1.4.0-linux-x64.AppImage` | `82.4 MB` (`86,415,864 B`) | `78edd0d85a8810fbcffe57d0c280e07eac8ac6bb269108c883b21d6fe24389ca` | `glibc 2.35`, verified on Ubuntu 24.04 LTS |
-| **ACNH Wii U Builder · macOS** | `arm64` `.dmg` (UDZO) | `ACNH-WiiU-Builder-1.4.0-macos-arm64.dmg` | `7.2 MB` (`7,572,994 B`) | `9b4f7a8b2a8745457961cb775fe5be54d432ffe697fa3e6f478a4a400236a7c4` | Standalone app (`ru.parhelio.acnh-builder`) |
-| **ACNH Wii U Builder · Windows** | `x86_64` MSVC NSIS `.exe` | `ACNH-WiiU-Builder-1.4.0-windows-x64.exe` | `5.8 MB` (`6,053,220 B`) | `5e232b03a3684a46710d4a837f6e90cd4828022b13f19ec8df7a92864e23d3ec` | Standalone NSIS installer |
-| **ACNH Wii U Builder · Linux** | `x86_64` `.AppImage` (`ubuntu-22.04`) | `ACNH-WiiU-Builder-1.4.0-linux-x64.AppImage` | `82.4 MB` (`86,411,768 B`) | `aea3d990ac22abcb6fc9d1b4092f7575f25bad24e6601bf5fb702d8e775327cb` | `glibc 2.35`, verified on Ubuntu 24.04 LTS |
+| **Parhelio Launcher · macOS** | `arm64` `.dmg` (UDZO) | `Parhelio-Launcher-1.4.1-macos-arm64.dmg` | `7.4 MB` (`7,752,855 B`) | `08d6ffc5f8429438d11159c9f206cd340b1172a92cf362fad164c55788b80028` | System WKWebView, ad-hoc `codesign --deep` |
+| **Parhelio Launcher · Windows** | `x86_64` MSVC NSIS `.exe` | `Parhelio-Launcher-1.4.1-windows-x64.exe` | `5.9 MB` (`6,234,602 B`) | `19b56f5fe2550d8e08652386e1c3fae10e013dd71ecce44d3ba0d6f38e5759c6` | System WebView2 |
+| **Parhelio Launcher · Linux** | `x86_64` `.AppImage` (`ubuntu-22.04`) | `Parhelio-Launcher-1.4.1-linux-x64.AppImage` | `82.6 MB` (`86,637,048 B`) | `091fc6ea634bab52dfc0e21ed86c47a33c51f0f75d88062cc18b2cc2911d0fb9` | `glibc 2.35`, verified on Ubuntu 24.04 LTS |
+| **ACNH Wii U Builder · macOS** | `arm64` `.dmg` (UDZO) | `ACNH-WiiU-Builder-1.4.1-macos-arm64.dmg` | `7.4 MB` (`7,774,938 B`) | `3732614dbe9a0b7d69102180728ab897b9f08e0216c0e0a79c291c68f0ff8ec6` | Standalone app (`ru.parhelio.acnh-builder`) |
+| **ACNH Wii U Builder · Windows** | `x86_64` MSVC NSIS `.exe` | `ACNH-WiiU-Builder-1.4.1-windows-x64.exe` | `5.9 MB` (`6,221,712 B`) | `e98c1957537c7382fea68ba9862e3607b757dbf592235ab5702c533251ab2a8f` | Standalone NSIS installer |
+| **ACNH Wii U Builder · Linux** | `x86_64` `.AppImage` (`ubuntu-22.04`) | `ACNH-WiiU-Builder-1.4.1-linux-x64.AppImage` | `82.6 MB` (`86,624,760 B`) | `2fb93ba922336fe7b51f66e6694d4a5dae2a5fc6a0d74522dc2c2dd7797fed17` | `glibc 2.35`, verified on Ubuntu 24.04 LTS |
 
 ### Module Layout and IPC Interface
 
@@ -75,7 +75,7 @@ Progress updates are pushed to the frontend via `byoa-progress` (local copy buil
 
 ---
 
-## 2. Local Copy Build Workflow (`v1.4.0`, `byoa/` and `acnh_builder/`)
+## 2. Local Copy Build Workflow (`v1.4.1`, `byoa/` and `acnh_builder/`)
 
 In `v1.3.0`, the frontend presents a unified **Library** backed by a per-game **`ByoaModal.tsx`** instead of direct WUP/WUHB download buttons. Users point the modal at their own legal copy of a game, choose the output target (`.wuhb` for Aroma, WUP Installer package, or unpacked folder) and destination drive/directory, and launch a local build whose progress continues in the background even if the modal is closed.
 
@@ -225,11 +225,11 @@ Because SD cards (especially under FAT32) suffer severe throughput degradation u
 
 The build pipeline is defined in `.github/workflows/build-launcher.yml` (triggered on `push` to `main` matching `launcher/**` and manual `workflow_dispatch`).
 
-| GitHub Actions Runner | Rust Target | Tauri Bundle | Normalized Artifacts (`v1.4.0`) |
+| GitHub Actions Runner | Rust Target | Tauri Bundle | Normalized Artifacts (`v1.4.1`) |
 | :--- | :--- | :--- | :--- |
-| `macos-latest` | `aarch64-apple-darwin` | `app` → `hdiutil create -format UDZO` | `Parhelio-Launcher-1.4.0-macos-arm64.dmg`, `ACNH-WiiU-Builder-1.4.0-macos-arm64.dmg` + `.sha256` |
-| `windows-latest` | `x86_64-pc-windows-msvc` | `nsis` | `Parhelio-Launcher-1.4.0-windows-x64.exe`, `ACNH-WiiU-Builder-1.4.0-windows-x64.exe` + `.sha256` |
-| `ubuntu-22.04` | `x86_64-unknown-linux-gnu` | `appimage` (`APPIMAGE_EXTRACT_AND_RUN=1`, `NO_STRIP=true`, `glibc 2.35`) | `Parhelio-Launcher-1.4.0-linux-x64.AppImage`, `ACNH-WiiU-Builder-1.4.0-linux-x64.AppImage` + `.sha256` |
+| `macos-latest` | `aarch64-apple-darwin` | `app` → `hdiutil create -format UDZO` | `Parhelio-Launcher-1.4.1-macos-arm64.dmg`, `ACNH-WiiU-Builder-1.4.1-macos-arm64.dmg` + `.sha256` |
+| `windows-latest` | `x86_64-pc-windows-msvc` | `nsis` | `Parhelio-Launcher-1.4.1-windows-x64.exe`, `ACNH-WiiU-Builder-1.4.1-windows-x64.exe` + `.sha256` |
+| `ubuntu-22.04` | `x86_64-unknown-linux-gnu` | `appimage` (`APPIMAGE_EXTRACT_AND_RUN=1`, `NO_STRIP=true`, `glibc 2.35`) | `Parhelio-Launcher-1.4.1-linux-x64.AppImage`, `ACNH-WiiU-Builder-1.4.1-linux-x64.AppImage` + `.sha256` |
 
 :::info Role of GitHub Actions
 GitHub Actions is used **solely as a build farm** (artifacts are retained for 30 days for maintainer retrieval). After compilation, installers are uploaded to Cloud.ru and Cloudflare R2 mirrors via `rclone`; all download links on the website point exclusively to Parhelio mirrors.

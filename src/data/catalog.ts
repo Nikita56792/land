@@ -392,7 +392,7 @@ export const WIIU_PORTS: GamePort[] = [
     highlights: [
       "13 модулей Cafe OS (149 716 функций), 2 278 нативных C HLE и 7 459 шейдеров GX2 с FXAA 3.11",
       "66 793 файла RomFS в трёх пакетах WRFX v2 (3.35 ГБ), 14 языков, amiibo/NFC и быстрые асинхронные сохранения (0.33–0.43 с)",
-      "Локальная clean-room сборка из вашей копии Switch v1.0.0 (.nsp/.xci/.nsz/.xcz/.nca/.zip/.7z или папка) в Parhelio Launcher 1.4.0, автономном ACNH Wii U Builder или CLI acnh-wiiu-builder",
+      "Локальная clean-room сборка из вашей копии Switch v1.0.0 (.nsp/.xci/.nsz/.xcz/.nca/.zip/.7z или папка) в Parhelio Launcher 1.4.1, автономном ACNH Wii U Builder или CLI acnh-wiiu-builder",
     ],
     techSolutions: [
       { tag: 'GX2 + FXAA', title: '7 459 шейдеров GX2, FXAA 3.11 и 3-ядерный SMP', detail: 'Однопроходной Luma-FXAA 3.11 с Direct HW Scanout, 8 ступеней DRS 324–576p при нативном 720p HUD, 29.7 МиБ Foreground Bucket и асинхронный рендер/звук на Core 0 и Core 2.' },
@@ -400,11 +400,11 @@ export const WIIU_PORTS: GamePort[] = [
     plan: "Добиться стабильных 24–30 FPS на Wii U и перенести изменения из последнего обновления New Horizons. Сейчас порт основан на версии 1.0.0.",
     telemetry: [
       { label: "Версия / Title ID", value: "Wave W.10.3-safe NoLog · 0005000021AC0001" },
-      { label: "Формат / сборка", value: "WUP .zip (3.54 ГБ) · или локальная сборка (Launcher 1.4.0 / ACNH Wii U Builder)" },
+      { label: "Формат / сборка", value: "WUP .zip (3.54 ГБ) · или локальная сборка (Launcher 1.4.1 / ACNH Wii U Builder)" },
       { label: "На консоли", value: "18.7–21.8 FPS (37 мин, 0 вылетов)" },
       { label: "Cafe OS / GX2", value: "13 модулей · 2 278 HLE · 7 459 шейдеров" },
     ],
-    notice: "Распакуйте в sd:/install/ACNH_WiiU_WUP_NoLog/ и установите через WUP Installer GX2 или NUSspli (нужен CFW с sigpatches). Порт также можно собрать локально из вашей копии Switch v1.0.0 (.nsp/.xci/.nsz/.xcz/.nca/.zip/.7z или папка) в Parhelio Launcher 1.4.0 или автономном ACNH Wii U Builder.",
+    notice: "Распакуйте в sd:/install/ACNH_WiiU_WUP_NoLog/ и установите через WUP Installer GX2 или NUSspli (нужен CFW с sigpatches). Порт также можно собрать локально из вашей копии Switch v1.0.0 (.nsp/.xci/.nsz/.xcz/.nca/.zip/.7z или папка) в Parhelio Launcher 1.4.1 или автономном ACNH Wii U Builder.",
     mirrors: {
       serverPath: './downloads/ACNH_WiiU_NoLog-WUP.zip',
       serverFileName: 'ACNH_WiiU_NoLog-WUP.zip',
