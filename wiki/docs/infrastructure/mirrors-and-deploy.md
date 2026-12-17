@@ -181,19 +181,24 @@ Workflow `.github/workflows/deploy-pages.yml` оставлен как вспом
 | **Epidaurus** | `v0.2.0` | `Epidaurus-0.2.0.dmg` | `26.9 МБ` (`28 236 673 Б`) | Образ `.dmg` (SHA-256 `1056c304...`) |
 | **Kraken** | `v0.4.0` | `Kraken-0.4.0.pkg` | `10.2 МБ` (`10 743 471 Б`) | Установщик `.pkg` (SHA-256 `d2982975...`) |
 
-### Parhelio Launcher (`v1.3.0`)
+### Parhelio Launcher и ACNH Wii U Builder (`v1.4.0`)
 
-| Платформа | Файл в `/releases/` | Размер | SHA-256 | Формат и архитектура |
+| Приложение и платформа | Файл в `/releases/` | Размер | SHA-256 | Формат и архитектура |
 | :--- | :--- | :--- | :--- | :--- |
-| **macOS** | `Parhelio-Launcher-1.3.0-macos-arm64.dmg` | `15.8 МБ` (`16 597 768 Б`) | `0f880c7b16b7d86f0c28060cc725f3805b88795a1997f129b48b3d9bc646cbf8` | `arm64` `.dmg` (UDZO, ad-hoc `codesign --deep`) |
-| **Windows** | `Parhelio-Launcher-1.3.0-windows-x64.exe` | `12.2 МБ` (`12 771 404 Б`) | `6b005961caea5d33c0676d68792590350998461e8f55127481bdae1a5430d8e5` | `x86_64` MSVC NSIS `.exe` |
-| **Linux** | `Parhelio-Launcher-1.3.0-linux-x64.AppImage` | `95.5 МБ` (`100 182 520 Б`) | `e56252d606e5bfb0f31a6a01cc131d0eca96c44cda3a09aec5ec5ddd8adf5fe5` | `x86_64` portable `.AppImage` |
+| **Parhelio Launcher · macOS** | `Parhelio-Launcher-1.4.0-macos-arm64.dmg` | `7.2 МБ` (`7 554 610 Б`) | `fba8139b980c6737c484bc1fe6170bef246843bdeac2f1ad53615071a79a3ba9` | `arm64` `.dmg` (UDZO, ad-hoc `codesign --deep`) |
+| **Parhelio Launcher · Windows** | `Parhelio-Launcher-1.4.0-windows-x64.exe` | `5.8 МБ` (`6 068 375 Б`) | `1eb52d8f62c02df56cc01c8e29155657823923c5763f6666094e0abad6603ac3` | `x86_64` MSVC NSIS `.exe` |
+| **Parhelio Launcher · Linux** | `Parhelio-Launcher-1.4.0-linux-x64.AppImage` | `82.4 МБ` (`86 415 864 Б`) | `78edd0d85a8810fbcffe57d0c280e07eac8ac6bb269108c883b21d6fe24389ca` | `x86_64` `.AppImage` (`ubuntu-22.04`, `glibc 2.35`) |
+| **ACNH Wii U Builder · macOS** | `ACNH-WiiU-Builder-1.4.0-macos-arm64.dmg` | `7.2 МБ` (`7 572 994 Б`) | `9b4f7a8b2a8745457961cb775fe5be54d432ffe697fa3e6f478a4a400236a7c4` | `arm64` `.dmg` (UDZO, ad-hoc `codesign --deep`) |
+| **ACNH Wii U Builder · Windows** | `ACNH-WiiU-Builder-1.4.0-windows-x64.exe` | `5.8 МБ` (`6 053 220 Б`) | `5e232b03a3684a46710d4a837f6e90cd4828022b13f19ec8df7a92864e23d3ec` | `x86_64` MSVC NSIS `.exe` |
+| **ACNH Wii U Builder · Linux** | `ACNH-WiiU-Builder-1.4.0-linux-x64.AppImage` | `82.4 МБ` (`86 411 768 Б`) | `aea3d990ac22abcb6fc9d1b4092f7575f25bad24e6601bf5fb702d8e775327cb` | `x86_64` `.AppImage` (`ubuntu-22.04`, `glibc 2.35`) |
 
-### Чистые патч-паки BYOA (`/releases/byoa/`)
+### Чистые патч-паки и clean-room комплект ACNH (`/releases/`)
 
-Патч-паки содержат только патчи и чистые компоненты сборки Parhelio без оригинальных игровых ресурсов; загружаются движком `src-tauri/src/byoa/` в Parhelio Launcher `v1.3.0` с обязательной проверкой SHA-256.
+Патч-паки и clean-room комплекты содержат только собственные компоненты сборки Parhelio без оригинальных игровых ресурсов; загружаются в Parhelio Launcher `v1.4.0` с обязательной проверкой SHA-256 (итого на обоих зеркалах синхронизировано `19` объектов / `8.14 GiB` / `8 742 207 424 Б`).
 
 | Проект / сборщик | Файл в `/releases/` | Размер | SHA-256 | Назначение |
 | :--- | :--- | :--- | :--- | :--- |
-| **Minecraft: Wii U Edition** (`minecraft-wiiu`) | `byoa/minecraft-dualscreen-v688.ppack` | `8.95 МБ` (`9 387 174 Б`) | `aa254bb11817bb286d00da179c25f070263e1ae1d7d08a6bcb7c7e992fe9f9a6` | Патч-пак DualScreen `v688` для локальной сборки из розничной копии (EUR/USA/JPN) |
-| **Buckshot Roulette** (`buckshot-roulette`) | `byoa/buckshot-wiiu-clean-v55.ppack` | `42.7 КБ` (`43 752 Б`) | `74b610a9b574dd05778d804f7d55a03294cdacb7d845ded12728bbc72838552c` | Чистый патч-пак `v55` для локальной конвертации ПК-копии Godot 4 (Steam / itch.io) |
+| **Minecraft: Wii U Edition** (`minecraft-wiiu`) | `byoa/minecraft-dualscreen-v688.ppack` | `8.95 МБ` (`9 387 174 Б`) | `aa254bb11817bb286d00da179c25f070263e1ae1d7d08a6bcb7c7e992fe9f9a6` | Патч-пак DualScreen `v688` для побитово точной сборки из розничной копии (EUR/USA/JPN) |
+| **Buckshot Roulette** (`buckshot-roulette`) | `byoa/buckshot-wiiu-clean-v55.ppack` | `55.6 КБ` (`56 958 Б`) | `a904c8ebbb2945c41211341f27045b168b2cb8881301b91a0224cba883c21583` | Чистый патч-пак `v55` (включая все 28 шейдеров GX2) для ПК-копии Godot 4 (Steam / itch.io) |
+| **Animal Crossing: New Horizons** (`acnh_builder`) | `ACNH_WiiU_Runtime_W.10.3-safe-nolog.zip` | `4.11 МиБ` (`4 309 331 Б`) | `a7035b4d746777b90339e48271758c2ea84971ea4772336c669539f3ca0e7a61` | Clean-room рантайм Wii U для локальной сборки из копии Switch `v1.0.0` |
+| **ACNH Builder Kit (macOS arm64)** | `acnh-builder-kit-macos-arm64.tar.gz` | `24.38 МиБ` (`25 559 222 Б`) | `b359d5d8b975d8a0cb0fdfd87ec343eb338a4f5f892902fbf1a5d55f4a99dd73` | Инструментарий сборки ACNH + манифест `acnh-builder-kit-manifest.json` (`1 774 Б`) |

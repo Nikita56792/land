@@ -3,14 +3,14 @@ id: parhelio-launcher
 title: "Parhelio Launcher: нативное ядро Rust + Tauri v2, движок BYOA и запись на SD"
 sidebar_label: "Parhelio Launcher"
 sidebar_position: 1
-description: "Архитектура кроссплатформенного лаунчера Parhelio v1.3.0: встроенный чистый Rust-движок локальной сборки из пользовательских копий игр (BYOA), чистые .ppack-зеркала, 8-поточный загрузчик с failover, автодетектор SD/USB, подпись macOS и CI-матрица."
+description: "Архитектура кроссплатформенного лаунчера Parhelio v1.4.0: встроенный чистый Rust-движок локальной сборки из пользовательских копий игр, clean-room сборщик ACNH и отдельное приложение ACNH Wii U Builder, чистые .ppack-зеркала, 8-поточный загрузчик с failover, автодетектор SD/USB, подпись macOS и CI-матрица на ubuntu-22.04."
 ---
 
 # Parhelio Launcher: нативное ядро Rust + Tauri v2, движок BYOA и запись на SD
 
-**Parhelio Launcher** (`v1.3.0`, опубликован 17 декабря 2026 года, идентификатор пакета `ru.parhelio.launcher`) — нативное кроссплатформенное настольное приложение для локальной сборки пакетов Nintendo Wii U (`.wuhb` для Aroma, WUP Installer или распакованный каталог) из легальной копии игры пользователя с использованием чистых патч-паков `.ppack`, раскладки на SD-карту и опциональной расшифровки WUP.
+**Parhelio Launcher** (`v1.4.0`, опубликован 17 декабря 2026 года, идентификатор пакета `ru.parhelio.launcher`) — нативное кроссплатформенное настольное приложение для локальной сборки пакетов Nintendo Wii U (`.wuhb` для Aroma, WUP Installer или распакованный каталог) из легальной копии игры пользователя с использованием чистых патч-паков `.ppack` и clean-room рантайм-комплекта ACNH, раскладки на SD-карту и опциональной расшифровки WUP.
 
-В версии `v1.3.0` прямая загрузка готовых WUP/WUHB-образов в интерфейсе заменена на единую **Библиотеку + модальное окно игры (`ByoaModal.tsx`)** с фоновым выполнением сборки поверх чистого Rust-движка `src-tauri/src/byoa/`. Лаунчер сохраняет автоматизацию записи на носители (устраняет выбор неверного каталога `wiiu/apps` vs `install`, двойную вложенность `install/install/`, недозаписанные кэши SD-карты и метафайлы macOS) и 8-поточный HTTP Range клиент с автоматическим переключением зеркал.
+В версии `v1.4.0` интегрирован clean-room сборщик *Animal Crossing: New Horizons* (`acnh_builder/` + отдельное одноигровое приложение `ACNH Wii U Builder 1.4.0`), реализован полный паритет конвертера *Buckshot Roulette* (`meshes.pack`, `skins.pack`, `scenes/*.blayout`/`.bautoplay`, все 28 шейдеров GX2), добавлено автообнаружение `otp.bin` со скрытием поля ключа Wii U вне режима WUP, локализованы описания всех игр на 6 языков, а CLI-бинарники отделены через Cargo feature `cli-bins`, что уменьшило вес установщиков macOS и Windows более чем в 2 раза. Linux-сборка переведена на `ubuntu-22.04` (`glibc 2.35`) для совместимости с Ubuntu 24.04 LTS, Debian 12 и SteamOS.
 
 ---
 
@@ -25,15 +25,18 @@ description: "Архитектура кроссплатформенного ла
 | **Окно и бандл** | `launcher/src-tauri/tauri.conf.json` | `productName: "Parhelio Launcher"`, `identifier: "ru.parhelio.launcher"`, `1180×760` (`minWidth: 940`, `minHeight: 620`) |
 | **Профиль сборки** | `launcher/src-tauri/Cargo.toml` | `[profile.release]`: `opt-level = 3`, `lto = "thin"`, `codegen-units = 1`, `strip = true` |
 
-### Размеры релизных сборок (`v1.3.0`)
+### Размеры релизных сборок (`v1.4.0`)
 
-Использование системного WebView (WKWebView на macOS, WebView2 на Windows) вместо встроенного Chromium позволяет удерживать размер нативных установщиков со встроенным чистым Rust-движком локальной сборки BYOA в пределах `12–16 МБ`:
+Использование системного WebView (WKWebView на macOS, WebView2 на Windows) и выделение CLI-бинарников за feature-флаг `cli-bins` удерживают размер нативных установщиков `v1.4.0` в пределах `5.8–7.2 МБ` на Windows и macOS:
 
-| Платформа | Архитектура и формат | Имя файла в `/releases/` | Точный размер | SHA-256 | Примечание |
+| Приложение и платформа | Архитектура и формат | Имя файла в `/releases/` | Точный размер | SHA-256 | Примечание |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **macOS** | `arm64` `.dmg` (UDZO) | `Parhelio-Launcher-1.3.0-macos-arm64.dmg` | `15.8 МБ` (`16 597 768 Б`) | `0f880c7b16b7d86f0c28060cc725f3805b88795a1997f129b48b3d9bc646cbf8` | Системный WKWebView, ad-hoc `codesign --deep` |
-| **Windows** | `x86_64` MSVC NSIS `.exe` | `Parhelio-Launcher-1.3.0-windows-x64.exe` | `12.2 МБ` (`12 771 404 Б`) | `6b005961caea5d33c0676d68792590350998461e8f55127481bdae1a5430d8e5` | Системный WebView2 |
-| **Linux** | `x86_64` `.AppImage` | `Parhelio-Launcher-1.3.0-linux-x64.AppImage` | `95.5 МБ` (`100 182 520 Б`) | `e56252d606e5bfb0f31a6a01cc131d0eca96c44cda3a09aec5ec5ddd8adf5fe5` | Автономный контейнер со вложенными библиотеками WebKitGTK / GTK |
+| **Parhelio Launcher · macOS** | `arm64` `.dmg` (UDZO) | `Parhelio-Launcher-1.4.0-macos-arm64.dmg` | `7.2 МБ` (`7 554 610 Б`) | `fba8139b980c6737c484bc1fe6170bef246843bdeac2f1ad53615071a79a3ba9` | Системный WKWebView, ad-hoc `codesign --deep` |
+| **Parhelio Launcher · Windows** | `x86_64` MSVC NSIS `.exe` | `Parhelio-Launcher-1.4.0-windows-x64.exe` | `5.8 МБ` (`6 068 375 Б`) | `1eb52d8f62c02df56cc01c8e29155657823923c5763f6666094e0abad6603ac3` | Системный WebView2 |
+| **Parhelio Launcher · Linux** | `x86_64` `.AppImage` (`ubuntu-22.04`) | `Parhelio-Launcher-1.4.0-linux-x64.AppImage` | `82.4 МБ` (`86 415 864 Б`) | `78edd0d85a8810fbcffe57d0c280e07eac8ac6bb269108c883b21d6fe24389ca` | `glibc 2.35`, проверено в Ubuntu 24.04 LTS |
+| **ACNH Wii U Builder · macOS** | `arm64` `.dmg` (UDZO) | `ACNH-WiiU-Builder-1.4.0-macos-arm64.dmg` | `7.2 МБ` (`7 572 994 Б`) | `9b4f7a8b2a8745457961cb775fe5be54d432ffe697fa3e6f478a4a400236a7c4` | Одноигровой бандл (`ru.parhelio.acnh-builder`) |
+| **ACNH Wii U Builder · Windows** | `x86_64` MSVC NSIS `.exe` | `ACNH-WiiU-Builder-1.4.0-windows-x64.exe` | `5.8 МБ` (`6 053 220 Б`) | `5e232b03a3684a46710d4a837f6e90cd4828022b13f19ec8df7a92864e23d3ec` | Одноигровой NSIS-установщик |
+| **ACNH Wii U Builder · Linux** | `x86_64` `.AppImage` (`ubuntu-22.04`) | `ACNH-WiiU-Builder-1.4.0-linux-x64.AppImage` | `82.4 МБ` (`86 411 768 Б`) | `aea3d990ac22abcb6fc9d1b4092f7575f25bad24e6601bf5fb702d8e775327cb` | `glibc 2.35`, проверено в Ubuntu 24.04 LTS |
 
 ### Структура модулей и IPC-интерфейс
 
@@ -41,7 +44,8 @@ description: "Архитектура кроссплатформенного ла
 
 | Модуль (`launcher/src-tauri/src/`) | Ответственность |
 | :--- | :--- |
-| `lib.rs` | Инициализация плагинов (`dialog`, `opener`), регистрация 12 IPC-команд, `AppState` |
+| `lib.rs` | Инициализация плагинов (`dialog`, `opener`), регистрация 19 IPC-команд (12 базовых + 7 `acnh_*`), `AppState` (включая взаимную блокировку `install_lock` + `byoa_lock`) |
+| `acnh_builder/` | Clean-room сборщик *Animal Crossing: New Horizons* Switch `v1.0.0` → Wii U (`switch_ingest.rs`, `wup_pack.rs`, `kit.rs`, `runner.rs`, автопоиск `otp.bin` и быстрое 10-секундное обновление рантайма) |
 | `byoa/` | Чистый Rust-движок локальной сборки из пользовательских копий игр: `VirtualSource`, патчер BPS1/VCDIFF, двухзеркальный загрузчик `.ppack` с проверкой SHA-256, сборщики `minecraft-wiiu` и `buckshot-roulette`, инспектор `slime-rancher`, хук `byoa::register_external_builder`, упаковщики `wuhb.rs` и `rayon`-параллельный `wup_pack.rs` |
 | `catalog.rs` | Параллельная загрузка `launcher-catalog.json` с двух доменов |
 | `mirrors.rs` | Параллельный пинг `/ping.txt`, 512 КиБ тест скорости и сортировка зеркал |
@@ -73,7 +77,7 @@ description: "Архитектура кроссплатформенного ла
 
 ---
 
-## 2. Локальная сборка из копии пользователя (`v1.3.0`, движок BYOA)
+## 2. Локальная сборка из копии пользователя (`v1.4.0`, `byoa/` и `acnh_builder/`)
 
 Начиная с версии `v1.3.0`, пользовательский интерфейс лаунчера переведён на единую **Библиотеку + модальное окно игры (`ByoaModal.tsx`)**: вместо скачивания готовых WUP/WUHB с зеркал лаунчер локально собирает целевой пакет Wii U (`.wuhb` для Aroma, WUP Installer или распакованный каталог) на компьютере пользователя из его собственной легальной копии игры и чистого патч-пака `.ppack`. Активная сборка выполняется в фоне с сохранением прогресса (`byoa-progress`) при закрытии модального окна.
 
@@ -88,12 +92,12 @@ description: "Архитектура кроссплатформенного ла
 - **Генераторы выходных форматов** — чистый Rust-упаковщик `wuhb.rs` (создание `.wuhb` для Aroma) и `rayon`-параллельный `wup_pack.rs` (генерация шифрованного WUP Installer).
 - **Точка расширения** — подготовлен программный хук `byoa::register_external_builder` для регистрации внешних модулей сборки (включая планируемый сборщик для *Animal Crossing: New Horizons*).
 
-### Встроенные сборщики игр (`v1.3.0`)
+### Встроенные сборщики игр (`v1.4.0`)
 
 | Идентификатор | Исходная копия пользователя | Чистый патч-пак (`/releases/`) | Результат и статус |
 | :--- | :--- | :--- | :--- |
 | `minecraft-wiiu` | Розничная *Minecraft: Wii U Edition* (Base + Update `v688`, регионы `EUR`/`USA`/`JPN`) | `byoa/minecraft-dualscreen-v688.ppack` (`8.95 МБ` / `9 387 174 Б`, SHA-256 `aa254bb11817bb286d00da179c25f070263e1ae1d7d08a6bcb7c7e992fe9f9a6`) | Побитово точная сборка DualScreen `v688` (`.wuhb`, WUP или распакованная папка). Также опубликован автономный CLI [`v688-byoa-1.0.0`](https://github.com/Nikita56792/minecraft-wiiu-dualscreen/releases/tag/v688-byoa-1.0.0). |
-| `buckshot-roulette` | ПК-копия *Buckshot Roulette* (Steam / itch.io, Godot 4) | `byoa/buckshot-wiiu-clean-v55.ppack` (`42.7 КБ` / `43 752 Б`, SHA-256 `74b610a9b574dd05778d804f7d55a03294cdacb7d845ded12728bbc72838552c`) | Чистый Rust-конвертер ассетов Godot 4 (`GXT1`, `IMA-ADPCM`, `OBR8`, `BRLOC1`, `OBPK v2`) → `.wuhb`, WUP или распакованная папка. |
+| `buckshot-roulette` | ПК-копия *Buckshot Roulette* (Steam / itch.io, Godot 4 — MP и SP, `.pck`/`.exe`/`.app`/папка) | `byoa/buckshot-wiiu-clean-v55.ppack` (`55.6 КБ` / `56 958 Б`, SHA-256 `a904c8ebbb2945c41211341f27045b168b2cb8881301b91a0224cba883c21583`) | Полный чистый Rust-конвертер ассетов Godot 4 (`meshes.pack`, `skins.pack`, `scenes/*.blayout`/`.bautoplay`, `GXT1`, `IMA-ADPCM`, `OBR8`, `BRLOC1`, `OBPK v2`, все 28 шейдеров GX2) → `.wuhb`, WUP или распакованная папка. |
 | `slime-rancher` | ПК-копия *Slime Rancher* (Steam `v1.2.2` / GOG `.exe`) | — | Проверка ПК-копии (`byoa_inspect_input`); сборка в лаунчере в разработке. |
 | `animal-crossing-nh` | Копия *Animal Crossing: New Horizons* Switch `v1.0.0` (`.nsp`/`.xci`/`.nsz`/`.xcz`/`.zip`/`.7z`/папка) | `acnh-builder-kit-manifest.json` + `ACNH_WiiU_Runtime_*.zip` (`4.11 МиБ`) + ОС-кит | Встроенный clean-room модуль `acnh_builder/` (WUP или распакованная папка) + отдельное приложение `ACNH Wii U Builder` и headless CLI `acnh-wiiu-builder`. |
 
@@ -235,11 +239,11 @@ let _ = active_mirror_idx.compare_exchange(
 
 Сборочный конвейер описан в `.github/workflows/build-launcher.yml` (триггеры: `push` в `main` по маске `launcher/**` и ручной `workflow_dispatch`).
 
-| Раннер GitHub Actions | Таргет Rust | Бандл Tauri | Нормализованный артефакт |
+| Раннер GitHub Actions | Таргет Rust | Бандл Tauri | Нормализованные артефакты (`v1.4.0`) |
 | :--- | :--- | :--- | :--- |
-| `macos-latest` | `aarch64-apple-darwin` | `app` → `hdiutil create -format UDZO` | `Parhelio-Launcher-1.3.0-macos-arm64.dmg` + `.sha256` |
-| `windows-latest` | `x86_64-pc-windows-msvc` | `nsis` | `Parhelio-Launcher-1.3.0-windows-x64.exe` + `.sha256` |
-| `ubuntu-latest` | `x86_64-unknown-linux-gnu` | `appimage` (`APPIMAGE_EXTRACT_AND_RUN=1`, `NO_STRIP=true`) | `Parhelio-Launcher-1.3.0-linux-x64.AppImage` + `.sha256` |
+| `macos-latest` | `aarch64-apple-darwin` | `app` → `hdiutil create -format UDZO` | `Parhelio-Launcher-1.4.0-macos-arm64.dmg`, `ACNH-WiiU-Builder-1.4.0-macos-arm64.dmg` + `.sha256` |
+| `windows-latest` | `x86_64-pc-windows-msvc` | `nsis` | `Parhelio-Launcher-1.4.0-windows-x64.exe`, `ACNH-WiiU-Builder-1.4.0-windows-x64.exe` + `.sha256` |
+| `ubuntu-22.04` | `x86_64-unknown-linux-gnu` | `appimage` (`APPIMAGE_EXTRACT_AND_RUN=1`, `NO_STRIP=true`, `glibc 2.35`) | `Parhelio-Launcher-1.4.0-linux-x64.AppImage`, `ACNH-WiiU-Builder-1.4.0-linux-x64.AppImage` + `.sha256` |
 
 :::info Роль GitHub Actions
 GitHub Actions используется **только как сборочная ферма** (артефакты хранятся 30 дней для разработчика). После сборки установщики загружаются на облачные зеркала Cloud.ru и Cloudflare R2 через `rclone`; ссылки на скачивание на сайте ведут исключительно на зеркала Parhelio.

@@ -410,10 +410,15 @@ export function Article({ note }: { note: PortUpdate }) {
 
 export function LauncherPage() {
   const { t, docsUrl } = useI18n();
-  const systems = [
-    ["macOS", "arm64", ".dmg", "macos-arm64.dmg"],
-    ["Windows", "x64", ".exe", "windows-x64.exe"],
-    ["Linux", "x64", ".AppImage", "linux-x64.AppImage"],
+  const launcherSystems = [
+    ["macOS", "arm64", "7.2 МБ", "macos-arm64.dmg"],
+    ["Windows", "x64", "5.8 МБ", "windows-x64.exe"],
+    ["Linux", "x64", "82.4 МБ", "linux-x64.AppImage"],
+  ];
+  const acnhSystems = [
+    ["macOS", "arm64", "7.2 МБ", "macos-arm64.dmg"],
+    ["Windows", "x64", "5.8 МБ", "windows-x64.exe"],
+    ["Linux", "x64", "82.4 МБ", "linux-x64.AppImage"],
   ];
   return (
     <article className="reading block">
@@ -424,7 +429,7 @@ export function LauncherPage() {
       <p className="lead">{t.launcherLead}</p>
       <h2>{t.launcherVersionHeading}</h2>
       <Downloads
-        files={systems.map(([name, arch, meta, suffix]) => ({
+        files={launcherSystems.map(([name, arch, meta, suffix]) => ({
           name: name + " · " + arch,
           meta,
           file: "Parhelio-Launcher-1.4.0-" + suffix,
@@ -432,7 +437,7 @@ export function LauncherPage() {
       />
       <h2>{t.acnhBuilderHeading}</h2>
       <Downloads
-        files={systems.map(([name, arch, meta, suffix]) => ({
+        files={acnhSystems.map(([name, arch, meta, suffix]) => ({
           name: name + " · " + arch,
           meta,
           file: "ACNH-WiiU-Builder-1.4.0-" + suffix,

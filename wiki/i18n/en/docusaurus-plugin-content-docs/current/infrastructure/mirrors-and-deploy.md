@@ -181,19 +181,24 @@ All 13 published objects below (11 root release files + 2 clean `.ppack` patch p
 | **Epidaurus** | `v0.2.0` | `Epidaurus-0.2.0.dmg` | `26.9 MB` (`28,236,673 B`) | `.dmg` disk image (SHA-256 `1056c304...`) |
 | **Kraken** | `v0.4.0` | `Kraken-0.4.0.pkg` | `10.2 MB` (`10,743,471 B`) | `.pkg` installer (SHA-256 `d2982975...`) |
 
-### Parhelio Launcher (`v1.3.0`)
+### Parhelio Launcher & ACNH Wii U Builder (`v1.4.0`)
 
-| Platform | File in `/releases/` | Size | Format & Architecture | SHA-256 |
+| Application & Platform | File in `/releases/` | Size | Format & Architecture | SHA-256 |
 | :--- | :--- | :--- | :--- | :--- |
-| **macOS** | `Parhelio-Launcher-1.3.0-macos-arm64.dmg` | `15.8 MB` (`16,597,768 B`) | `arm64` `.dmg` (UDZO, ad-hoc `codesign --deep`) | `0f880c7b16b7d86f0c28060cc725f3805b88795a1997f129b48b3d9bc646cbf8` |
-| **Windows** | `Parhelio-Launcher-1.3.0-windows-x64.exe` | `12.2 MB` (`12,771,404 B`) | `x86_64` MSVC NSIS Installer `.exe` | `6b005961caea5d33c0676d68792590350998461e8f55127481bdae1a5430d8e5` |
-| **Linux** | `Parhelio-Launcher-1.3.0-linux-x64.AppImage` | `95.5 MB` (`100,182,520 B`) | `x86_64` portable `.AppImage` | `e56252d606e5bfb0f31a6a01cc131d0eca96c44cda3a09aec5ec5ddd8adf5fe5` |
+| **Parhelio Launcher · macOS** | `Parhelio-Launcher-1.4.0-macos-arm64.dmg` | `7.2 MB` (`7,554,610 B`) | `arm64` `.dmg` (UDZO, ad-hoc `codesign --deep`) | `fba8139b980c6737c484bc1fe6170bef246843bdeac2f1ad53615071a79a3ba9` |
+| **Parhelio Launcher · Windows** | `Parhelio-Launcher-1.4.0-windows-x64.exe` | `5.8 MB` (`6,068,375 B`) | `x86_64` MSVC NSIS Installer `.exe` | `1eb52d8f62c02df56cc01c8e29155657823923c5763f6666094e0abad6603ac3` |
+| **Parhelio Launcher · Linux** | `Parhelio-Launcher-1.4.0-linux-x64.AppImage` | `82.4 MB` (`86,415,864 B`) | `x86_64` `.AppImage` (`ubuntu-22.04`, `glibc 2.35`) | `78edd0d85a8810fbcffe57d0c280e07eac8ac6bb269108c883b21d6fe24389ca` |
+| **ACNH Wii U Builder · macOS** | `ACNH-WiiU-Builder-1.4.0-macos-arm64.dmg` | `7.2 MB` (`7,572,994 B`) | `arm64` `.dmg` (UDZO, ad-hoc `codesign --deep`) | `9b4f7a8b2a8745457961cb775fe5be54d432ffe697fa3e6f478a4a400236a7c4` |
+| **ACNH Wii U Builder · Windows** | `ACNH-WiiU-Builder-1.4.0-windows-x64.exe` | `5.8 MB` (`6,053,220 B`) | `x86_64` MSVC NSIS Installer `.exe` | `5e232b03a3684a46710d4a837f6e90cd4828022b13f19ec8df7a92864e23d3ec` |
+| **ACNH Wii U Builder · Linux** | `ACNH-WiiU-Builder-1.4.0-linux-x64.AppImage` | `82.4 MB` (`86,411,768 B`) | `x86_64` `.AppImage` (`ubuntu-22.04`, `glibc 2.35`) | `aea3d990ac22abcb6fc9d1b4092f7575f25bad24e6601bf5fb702d8e775327cb` |
 
-### Clean Patch Packs (`/releases/byoa/`)
+### Clean Patch Packs & ACNH Clean-Room Kit (`/releases/`)
 
-Clean `.ppack` patch packs fetched and SHA-256-verified by Parhelio Launcher `v1.3.0` (`byoa/`) when building Wii U packages locally from user-owned copies:
+Clean `.ppack` patch packs and clean-room ACNH runtime kits fetched and SHA-256-verified by Parhelio Launcher `v1.4.0` when building Wii U packages locally from user-owned copies (total synced across both mirrors: `19` objects / `8.14 GiB` / `8,742,207,424 B`):
 
 | Game / Target | File in `/releases/` | Size | SHA-256 |
 | :--- | :--- | :--- | :--- |
 | **Minecraft: Wii U Edition** (`DualScreen v688`) | `byoa/minecraft-dualscreen-v688.ppack` | `8.95 MB` (`9,387,174 B`) | `aa254bb11817bb286d00da179c25f070263e1ae1d7d08a6bcb7c7e992fe9f9a6` |
-| **Buckshot Roulette** (`v55`) | `byoa/buckshot-wiiu-clean-v55.ppack` | `42.7 KB` (`43,752 B`) | `74b610a9b574dd05778d804f7d55a03294cdacb7d845ded12728bbc72838552c` |
+| **Buckshot Roulette** (`v55`, all 28 GX2 shaders) | `byoa/buckshot-wiiu-clean-v55.ppack` | `55.6 KB` (`56,958 B`) | `a904c8ebbb2945c41211341f27045b168b2cb8881301b91a0224cba883c21583` |
+| **Animal Crossing: New Horizons** (runtime pack) | `ACNH_WiiU_Runtime_W.10.3-safe-nolog.zip` | `4.11 MiB` (`4,309,331 B`) | `a7035b4d746777b90339e48271758c2ea84971ea4772336c669539f3ca0e7a61` |
+| **ACNH Builder Kit (macOS arm64)** | `acnh-builder-kit-macos-arm64.tar.gz` | `24.38 MiB` (`25,559,222 B`) | `b359d5d8b975d8a0cb0fdfd87ec343eb338a4f5f892902fbf1a5d55f4a99dd73` |

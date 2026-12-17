@@ -3,14 +3,14 @@ id: parhelio-launcher
 title: "Parhelio Launcher: Native Rust + Tauri v2 Core, Local Copy Build Engine, and SD Writing"
 sidebar_label: "Parhelio Launcher"
 sidebar_position: 1
-description: "Architecture of the cross-platform Parhelio Launcher v1.3.0: pure-Rust BYOA local build engine, clean .ppack mirrors, 8-stream HTTP Range downloader with failover, SD/USB auto-detection, macOS signing, and CI matrix."
+description: "Architecture of the cross-platform Parhelio Launcher v1.4.0: pure-Rust local copy build engine, clean-room ACNH builder and standalone ACNH Wii U Builder app, clean .ppack mirrors, 8-stream HTTP Range downloader with failover, SD/USB auto-detection, macOS signing, and ubuntu-22.04 CI matrix."
 ---
 
 # Parhelio Launcher: Native Rust + Tauri v2 Core, Local Copy Build Engine, and SD Writing
 
-**Parhelio Launcher** (`v1.3.0`, bundle identifier `ru.parhelio.launcher`) is a native cross-platform desktop application for building Nintendo Wii U ports locally from a user's own legal game copy and writing them cleanly onto an SD card or output folder.
+**Parhelio Launcher** (`v1.4.0`, bundle identifier `ru.parhelio.launcher`) is a native cross-platform desktop application for building Nintendo Wii U ports locally from a user's own legal game copy and writing them cleanly onto an SD card or output folder.
 
-In `v1.3.0`, direct WUP/WUHB downloading in the UI was replaced by a unified **Library + per-game modal (`ByoaModal.tsx`)** powered by a pure-Rust local build engine (`src-tauri/src/byoa/`) and clean `.ppack` patch mirrors. The launcher eliminates common manual installation mistakes (picking the wrong directory `wiiu/apps` vs. `install`, nested `install/install/` paths, unflushed SD write caches, macOS junk metadata files) and retains its 8-stream HTTP Range client with automatic dual-mirror failover.
+In `v1.4.0`, the clean-room *Animal Crossing: New Horizons* builder (`acnh_builder/` + standalone `ACNH Wii U Builder 1.4.0`) is integrated alongside full *Buckshot Roulette* parity (`meshes.pack`, `skins.pack`, `scenes/*.blayout`/`.bautoplay`, all 28 GX2 shaders), automatic `otp.bin` discovery with conditional Wii U Key hiding outside WUP mode, 6-language localized game summaries, Cargo `cli-bins` separation cutting macOS/Windows installer sizes by more than 2×, and `ubuntu-22.04` (`glibc 2.35`) Linux AppImages verified on Ubuntu 24.04 LTS.
 
 ---
 
@@ -25,15 +25,18 @@ The application is split between a thin user interface rendered in the OS WebVie
 | **Window & Bundle** | `launcher/src-tauri/tauri.conf.json` | `productName: "Parhelio Launcher"`, `identifier: "ru.parhelio.launcher"`, `1180×760` (`minWidth: 940`, `minHeight: 620`) |
 | **Build Profile** | `launcher/src-tauri/Cargo.toml` | `[profile.release]`: `opt-level = 3`, `lto = "thin"`, `codegen-units = 1`, `strip = true` |
 
-### Release Artifact Sizes (`v1.3.0`)
+### Release Artifact Sizes (`v1.4.0`)
 
-Published on **December 17, 2026**. Using the system WebView (WKWebView on macOS, WebView2 on Windows) instead of bundling Chromium keeps native installers compact even with the embedded pure-Rust BYOA build engine:
+Published on **December 17, 2026**. Using the system WebView (WKWebView on macOS, WebView2 on Windows) and gating standalone CLI targets behind the `cli-bins` Cargo feature keeps macOS and Windows installers within `5.8–7.2 MB`:
 
-| Platform | Architecture & Format | Filename in `/releases/` | Exact Size | SHA-256 | Notes |
+| Application & Platform | Architecture & Format | Filename in `/releases/` | Exact Size | SHA-256 | Notes |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **macOS** | `arm64` `.dmg` (UDZO) | `Parhelio-Launcher-1.3.0-macos-arm64.dmg` | `15.8 MB` (`16,597,768 B`) | `0f880c7b16b7d86f0c28060cc725f3805b88795a1997f129b48b3d9bc646cbf8` | System WKWebView, ad-hoc `codesign --deep` |
-| **Windows** | `x86_64` MSVC NSIS `.exe` | `Parhelio-Launcher-1.3.0-windows-x64.exe` | `12.2 MB` (`12,771,404 B`) | `6b005961caea5d33c0676d68792590350998461e8f55127481bdae1a5430d8e5` | System WebView2 |
-| **Linux** | `x86_64` `.AppImage` | `Parhelio-Launcher-1.3.0-linux-x64.AppImage` | `95.5 MB` (`100,182,520 B`) | `e56252d606e5bfb0f31a6a01cc131d0eca96c44cda3a09aec5ec5ddd8adf5fe5` | Self-contained bundle with embedded WebKitGTK / GTK |
+| **Parhelio Launcher · macOS** | `arm64` `.dmg` (UDZO) | `Parhelio-Launcher-1.4.0-macos-arm64.dmg` | `7.2 MB` (`7,554,610 B`) | `fba8139b980c6737c484bc1fe6170bef246843bdeac2f1ad53615071a79a3ba9` | System WKWebView, ad-hoc `codesign --deep` |
+| **Parhelio Launcher · Windows** | `x86_64` MSVC NSIS `.exe` | `Parhelio-Launcher-1.4.0-windows-x64.exe` | `5.8 MB` (`6,068,375 B`) | `1eb52d8f62c02df56cc01c8e29155657823923c5763f6666094e0abad6603ac3` | System WebView2 |
+| **Parhelio Launcher · Linux** | `x86_64` `.AppImage` (`ubuntu-22.04`) | `Parhelio-Launcher-1.4.0-linux-x64.AppImage` | `82.4 MB` (`86,415,864 B`) | `78edd0d85a8810fbcffe57d0c280e07eac8ac6bb269108c883b21d6fe24389ca` | `glibc 2.35`, verified on Ubuntu 24.04 LTS |
+| **ACNH Wii U Builder · macOS** | `arm64` `.dmg` (UDZO) | `ACNH-WiiU-Builder-1.4.0-macos-arm64.dmg` | `7.2 MB` (`7,572,994 B`) | `9b4f7a8b2a8745457961cb775fe5be54d432ffe697fa3e6f478a4a400236a7c4` | Standalone app (`ru.parhelio.acnh-builder`) |
+| **ACNH Wii U Builder · Windows** | `x86_64` MSVC NSIS `.exe` | `ACNH-WiiU-Builder-1.4.0-windows-x64.exe` | `5.8 MB` (`6,053,220 B`) | `5e232b03a3684a46710d4a837f6e90cd4828022b13f19ec8df7a92864e23d3ec` | Standalone NSIS installer |
+| **ACNH Wii U Builder · Linux** | `x86_64` `.AppImage` (`ubuntu-22.04`) | `ACNH-WiiU-Builder-1.4.0-linux-x64.AppImage` | `82.4 MB` (`86,411,768 B`) | `aea3d990ac22abcb6fc9d1b4092f7575f25bad24e6601bf5fb702d8e775327cb` | `glibc 2.35`, verified on Ubuntu 24.04 LTS |
 
 ### Module Layout and IPC Interface
 
@@ -41,7 +44,8 @@ Backend state (`AppState` in `launcher/src-tauri/src/lib.rs`) holds an atomic ca
 
 | Module (`launcher/src-tauri/src/`) | Responsibility |
 | :--- | :--- |
-| `lib.rs` | Plugin setup (`dialog`, `opener`), registration of 12 IPC commands, `AppState` |
+| `lib.rs` | Plugin setup (`dialog`, `opener`), registration of 19 IPC commands (12 core + 7 `acnh_*`), `AppState` (mutual `install_lock` + `byoa_lock` guards) |
+| `acnh_builder/` | Clean-room *Animal Crossing: New Horizons* Switch `v1.0.0` → Wii U builder (`switch_ingest.rs`, `wup_pack.rs`, `kit.rs`, `runner.rs`, `otp.bin` auto-discovery, and ~10s runtime updates) |
 | `byoa/` | Pure-Rust local copy build engine: `VirtualSource` archive/format reader, BPS1/VCDIFF patcher, dual-mirror SHA-256 `.ppack` downloader, pure-Rust `wuhb.rs` & rayon-parallel `wup_pack.rs`, built-in game builders, and `byoa::register_external_builder` extension hook |
 | `catalog.rs` | Concurrent fetching of `launcher-catalog.json` from both domains |
 | `mirrors.rs` | Parallel `/ping.txt` probe, 512 KiB speed test, and mirror ranking |
@@ -71,7 +75,7 @@ Progress updates are pushed to the frontend via `byoa-progress` (local copy buil
 
 ---
 
-## 2. Local Copy Build Workflow (`v1.3.0`, `src-tauri/src/byoa/`)
+## 2. Local Copy Build Workflow (`v1.4.0`, `byoa/` and `acnh_builder/`)
 
 In `v1.3.0`, the frontend presents a unified **Library** backed by a per-game **`ByoaModal.tsx`** instead of direct WUP/WUHB download buttons. Users point the modal at their own legal copy of a game, choose the output target (`.wuhb` for Aroma, WUP Installer package, or unpacked folder) and destination drive/directory, and launch a local build whose progress continues in the background even if the modal is closed.
 
@@ -86,7 +90,7 @@ In `v1.3.0`, the frontend presents a unified **Library** backed by a per-game **
 | Builder ID | Source Copy & Pipeline | Clean `.ppack` Mirror Artifact | Status / Notes |
 | :--- | :--- | :--- | :--- |
 | `minecraft-wiiu` | Retail Minecraft: Wii U Edition (Base + Update v688, EUR/USA/JPN) → bit-exact DualScreen v688 build | `byoa/minecraft-dualscreen-v688.ppack` (`8.95 MB` / `9,387,174 B`, SHA-256 `aa254bb11817bb286d00da179c25f070263e1ae1d7d08a6bcb7c7e992fe9f9a6`) | Outputs `.wuhb`, WUP, or unpacked folder. Standalone CLI published at [v688-byoa-1.0.0](https://github.com/Nikita56792/minecraft-wiiu-dualscreen/releases/tag/v688-byoa-1.0.0) |
-| `buckshot-roulette` | PC copy (Steam / itch.io) → pure-Rust Godot 4 converter (`GXT1`, `IMA-ADPCM`, `OBR8`, `BRLOC1`, `OBPK v2`) | `byoa/buckshot-wiiu-clean-v55.ppack` (`42.7 KB` / `43,752 B`, SHA-256 `74b610a9b574dd05778d804f7d55a03294cdacb7d845ded12728bbc72838552c`) | Outputs `.wuhb`, WUP, or unpacked folder |
+| `buckshot-roulette` | PC copy (Steam / itch.io, Godot 4 — MP & SP, `.pck`/`.exe`/`.app`/folder) → full pure-Rust converter (`meshes.pack`, `skins.pack`, `scenes/*.blayout`/`.bautoplay`, `GXT1`, `IMA-ADPCM`, `OBR8`, `BRLOC1`, `OBPK v2`, all 28 GX2 shaders) | `byoa/buckshot-wiiu-clean-v55.ppack` (`55.6 KB` / `56,958 B`, SHA-256 `a904c8ebbb2945c41211341f27045b168b2cb8881301b91a0224cba883c21583`) | Outputs `.wuhb`, WUP, or unpacked folder |
 | `slime-rancher` | PC copy (Steam v1.2.2 / GOG `.exe`) | *(inspector only)* | Local copy inspection (`byoa_inspect_input`); launcher packaging is in development |
 | `animal-crossing-nh` | Nintendo Switch `v1.0.0` copy (`.nsp`/`.xci`/`.nsz`/`.xcz`/`.zip`/`.7z`/folder) | `acnh-builder-kit-manifest.json` + `ACNH_WiiU_Runtime_*.zip` (`4.11 MiB`) + OS kit | Built-in `acnh_builder/` module (WUP or unpacked folder) + standalone `ACNH Wii U Builder` app and headless `acnh-wiiu-builder` CLI |
 
@@ -221,11 +225,11 @@ Because SD cards (especially under FAT32) suffer severe throughput degradation u
 
 The build pipeline is defined in `.github/workflows/build-launcher.yml` (triggered on `push` to `main` matching `launcher/**` and manual `workflow_dispatch`).
 
-| GitHub Actions Runner | Rust Target | Tauri Bundle | Normalized Artifact |
+| GitHub Actions Runner | Rust Target | Tauri Bundle | Normalized Artifacts (`v1.4.0`) |
 | :--- | :--- | :--- | :--- |
-| `macos-latest` | `aarch64-apple-darwin` | `app` → `hdiutil create -format UDZO` | `Parhelio-Launcher-1.3.0-macos-arm64.dmg` + `.sha256` |
-| `windows-latest` | `x86_64-pc-windows-msvc` | `nsis` | `Parhelio-Launcher-1.3.0-windows-x64.exe` + `.sha256` |
-| `ubuntu-latest` | `x86_64-unknown-linux-gnu` | `appimage` (`APPIMAGE_EXTRACT_AND_RUN=1`, `NO_STRIP=true`) | `Parhelio-Launcher-1.3.0-linux-x64.AppImage` + `.sha256` |
+| `macos-latest` | `aarch64-apple-darwin` | `app` → `hdiutil create -format UDZO` | `Parhelio-Launcher-1.4.0-macos-arm64.dmg`, `ACNH-WiiU-Builder-1.4.0-macos-arm64.dmg` + `.sha256` |
+| `windows-latest` | `x86_64-pc-windows-msvc` | `nsis` | `Parhelio-Launcher-1.4.0-windows-x64.exe`, `ACNH-WiiU-Builder-1.4.0-windows-x64.exe` + `.sha256` |
+| `ubuntu-22.04` | `x86_64-unknown-linux-gnu` | `appimage` (`APPIMAGE_EXTRACT_AND_RUN=1`, `NO_STRIP=true`, `glibc 2.35`) | `Parhelio-Launcher-1.4.0-linux-x64.AppImage`, `ACNH-WiiU-Builder-1.4.0-linux-x64.AppImage` + `.sha256` |
 
 :::info Role of GitHub Actions
 GitHub Actions is used **solely as a build farm** (artifacts are retained for 30 days for maintainer retrieval). After compilation, installers are uploaded to Cloud.ru and Cloudflare R2 mirrors via `rclone`; all download links on the website point exclusively to Parhelio mirrors.
