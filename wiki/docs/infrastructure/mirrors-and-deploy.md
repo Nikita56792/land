@@ -22,8 +22,8 @@ description: "Топология parhelio.ru (Yandex + Cloud.ru) и global.parhe
 
 | Контур | Веб-статика и вики | Файловое зеркало (`/releases/`) | Бюджет / Free Tier | Текущее занятие |
 | :--- | :--- | :--- | :--- | :--- |
-| **РФ / СНГ** | `https://parhelio.ru` — Yandex Object Storage (бакет `parhelio.ru`, `213.180.193.247`) | `https://parhelio-dl.s3.cloud.ru` — Cloud.ru Evolution (бакет `parhelio-ru-storage`, домен `parhelio-dl`) | Yandex: ~2–5 ₽/мес; Cloud.ru: `15 ГБ` хранения, `10 ТБ/мес` трафика | Статика `~15 МБ`, 11 релизов `8.02 GiB` (`8.61 ГБ` / `8 613 001 939 Б`, `~57%`, свободно `~6.39 ГБ`) |
-| **Мир (Global)** | `https://global.parhelio.ru` — Cloudflare Workers Static Assets (`parhelio`, `wrangler.jsonc`) | `https://dl.parhelio.ru` — Cloudflare R2 (бакет `parhelio-wstorage`, регион EEUR) | Workers: Free Plan (`100k` запросов/сутки); R2: `10 ГБ` хранения, безлимитный трафик (`0` за egress) | Статика `~15 МБ`, 11 релизов `8.02 GiB` (`8.61 ГБ` / `8 613 001 939 Б`, `~86%`, свободно `~1.39 ГБ`) |
+| **РФ / СНГ** | `https://parhelio.ru` — Yandex Object Storage (бакет `parhelio.ru`, `213.180.193.247`) | `https://parhelio-dl.s3.cloud.ru` — Cloud.ru Evolution (бакет `parhelio-ru-storage`, домен `parhelio-dl`) | Yandex: ~2–5 ₽/мес; Cloud.ru: `15 ГБ` хранения, `10 ТБ/мес` трафика | Статика `~15 МБ`, 13 файлов (`11` в корне + `2` `.ppack` в `/releases/byoa/`): `8.05 GiB` (`8.64 ГБ` / `8 641 798 752 Б`, `~58%`, свободно `~6.36 ГБ`) |
+| **Мир (Global)** | `https://global.parhelio.ru` — Cloudflare Workers Static Assets (`parhelio`, `wrangler.jsonc`) | `https://dl.parhelio.ru` — Cloudflare R2 (бакет `parhelio-wstorage`, регион EEUR) | Workers: Free Plan (`100k` запросов/сутки); R2: `10 ГБ` хранения, безлимитный трафик (`0` за egress) | Статика `~15 МБ`, 13 файлов (`11` в корне + `2` `.ppack` в `/releases/byoa/`): `8.05 GiB` (`8.64 ГБ` / `8 641 798 752 Б`, `~86%`, свободно `~1.36 ГБ`) |
 
 ### Карта DNS и TLS зоны `parhelio.ru`
 
@@ -160,7 +160,7 @@ Workflow `.github/workflows/deploy-pages.yml` оставлен как вспом
 
 ## 5. Реестр опубликованных релизов (`/releases/`)
 
-Все перечисленные 11 файлов (итого `8.02 GiB` / `8.61 ГБ` / `8 613 001 939 Б`) реплицированы с идентичными именами на обоих зеркалах (`https://parhelio-dl.s3.cloud.ru/releases/<file>` и `https://dl.parhelio.ru/releases/<file>`).
+Все перечисленные 13 файлов — 11 корневых релизов и 2 чистых патч-пака в `/releases/byoa/` (итого `8.05 GiB` / `8.64 ГБ` / `8 641 798 752 Б`) — реплицированы с идентичными именами на обоих зеркалах (`https://parhelio-dl.s3.cloud.ru/releases/<path>` и `https://dl.parhelio.ru/releases/<path>`).
 
 ### Порты для Nintendo Wii U
 
@@ -181,10 +181,19 @@ Workflow `.github/workflows/deploy-pages.yml` оставлен как вспом
 | **Epidaurus** | `v0.2.0` | `Epidaurus-0.2.0.dmg` | `26.9 МБ` (`28 236 673 Б`) | Образ `.dmg` (SHA-256 `1056c304...`) |
 | **Kraken** | `v0.4.0` | `Kraken-0.4.0.pkg` | `10.2 МБ` (`10 743 471 Б`) | Установщик `.pkg` (SHA-256 `d2982975...`) |
 
-### Parhelio Launcher (`v1.2.4`)
+### Parhelio Launcher (`v1.3.0`)
 
-| Платформа | Файл в `/releases/` | Размер | Формат и архитектура |
-| :--- | :--- | :--- | :--- |
-| **macOS** | `Parhelio-Launcher-1.2.4-macos-arm64.dmg` | `4.65 МБ` (`4 872 662 Б`) | `arm64` `.dmg` (ad-hoc `codesign --deep`) |
-| **Windows** | `Parhelio-Launcher-1.2.4-windows-x64.exe` | `3.56 МБ` (`3 733 887 Б`) | `x86_64` NSIS Installer `.exe` |
-| **Linux** | `Parhelio-Launcher-1.2.4-linux-x64.AppImage` | `96.9 МБ` (`101 579 256 Б`) | `x86_64` portable `.AppImage` |
+| Платформа | Файл в `/releases/` | Размер | SHA-256 | Формат и архитектура |
+| :--- | :--- | :--- | :--- | :--- |
+| **macOS** | `Parhelio-Launcher-1.3.0-macos-arm64.dmg` | `15.8 МБ` (`16 597 768 Б`) | `0f880c7b16b7d86f0c28060cc725f3805b88795a1997f129b48b3d9bc646cbf8` | `arm64` `.dmg` (UDZO, ad-hoc `codesign --deep`) |
+| **Windows** | `Parhelio-Launcher-1.3.0-windows-x64.exe` | `12.2 МБ` (`12 771 404 Б`) | `6b005961caea5d33c0676d68792590350998461e8f55127481bdae1a5430d8e5` | `x86_64` MSVC NSIS `.exe` |
+| **Linux** | `Parhelio-Launcher-1.3.0-linux-x64.AppImage` | `95.5 МБ` (`100 182 520 Б`) | `e56252d606e5bfb0f31a6a01cc131d0eca96c44cda3a09aec5ec5ddd8adf5fe5` | `x86_64` portable `.AppImage` |
+
+### Чистые патч-паки BYOA (`/releases/byoa/`)
+
+Патч-паки содержат только патчи и чистые компоненты сборки Parhelio без оригинальных игровых ресурсов; загружаются движком `src-tauri/src/byoa/` в Parhelio Launcher `v1.3.0` с обязательной проверкой SHA-256.
+
+| Проект / сборщик | Файл в `/releases/` | Размер | SHA-256 | Назначение |
+| :--- | :--- | :--- | :--- | :--- |
+| **Minecraft: Wii U Edition** (`minecraft-wiiu`) | `byoa/minecraft-dualscreen-v688.ppack` | `8.95 МБ` (`9 387 174 Б`) | `aa254bb11817bb286d00da179c25f070263e1ae1d7d08a6bcb7c7e992fe9f9a6` | Патч-пак DualScreen `v688` для локальной сборки из розничной копии (EUR/USA/JPN) |
+| **Buckshot Roulette** (`buckshot-roulette`) | `byoa/buckshot-wiiu-clean-v55.ppack` | `42.7 КБ` (`43 752 Б`) | `74b610a9b574dd05778d804f7d55a03294cdacb7d845ded12728bbc72838552c` | Чистый патч-пак `v55` для локальной конвертации ПК-копии Godot 4 (Steam / itch.io) |

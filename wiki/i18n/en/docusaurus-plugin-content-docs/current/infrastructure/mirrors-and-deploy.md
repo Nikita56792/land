@@ -22,8 +22,8 @@ The web application (including the built Docusaurus documentation under `/docs/`
 
 | Circuit | Web Static & Wiki | File Mirror (`/releases/`) | Budget / Free Tier | Current Usage |
 | :--- | :--- | :--- | :--- | :--- |
-| **RU / CIS** | `https://parhelio.ru` — Yandex Object Storage (bucket `parhelio.ru`, `213.180.193.247`) | `https://parhelio-dl.s3.cloud.ru` — Cloud.ru Evolution (bucket `parhelio-ru-storage`, domain `parhelio-dl`) | Yandex: ~2–5 RUB/month; Cloud.ru: `15 GB` storage, `10 TB/month` traffic | Static `~15 MB`, 11 releases `8.02 GiB` (`8.61 GB` / `8,613,001,939 B`, `~57%`, `~6.39 GB` free) |
-| **Global** | `https://global.parhelio.ru` — Cloudflare Workers Static Assets (`parhelio`, `wrangler.jsonc`) | `https://dl.parhelio.ru` — Cloudflare R2 (bucket `parhelio-wstorage`, region EEUR) | Workers: Free Plan (`100k` requests/day); R2: `10 GB` storage, unlimited egress (`0` egress fees) | Static `~15 MB`, 11 releases `8.02 GiB` (`8.61 GB` / `8,613,001,939 B`, `~86%`, `~1.39 GB` free) |
+| **RU / CIS** | `https://parhelio.ru` — Yandex Object Storage (bucket `parhelio.ru`, `213.180.193.247`) | `https://parhelio-dl.s3.cloud.ru` — Cloud.ru Evolution (bucket `parhelio-ru-storage`, domain `parhelio-dl`) | Yandex: ~2–5 RUB/month; Cloud.ru: `15 GB` storage, `10 TB/month` traffic | Static `~15 MB`, 13 files `8.05 GiB` (`8.64 GB` / `8,641,798,752 B`, `~58%`, `~6.36 GB` free) |
+| **Global** | `https://global.parhelio.ru` — Cloudflare Workers Static Assets (`parhelio`, `wrangler.jsonc`) | `https://dl.parhelio.ru` — Cloudflare R2 (bucket `parhelio-wstorage`, region EEUR) | Workers: Free Plan (`100k` requests/day); R2: `10 GB` storage, unlimited egress (`0` egress fees) | Static `~15 MB`, 13 files `8.05 GiB` (`8.64 GB` / `8,641,798,752 B`, `~86%`, `~1.36 GB` free) |
 
 ### DNS and TLS Map for `parhelio.ru`
 
@@ -160,7 +160,7 @@ The `.github/workflows/deploy-pages.yml` workflow is kept only as a secondary mi
 
 ## 5. Published Release Registry (`/releases/`)
 
-All 11 published release objects below are replicated with identical names across both mirrors (`https://parhelio-dl.s3.cloud.ru/releases/<file>` and `https://dl.parhelio.ru/releases/<file>`), totaling **`8.02 GiB`** (`8.61 GB` / `8,613,001,939 B`).
+All 13 published objects below (11 root release files + 2 clean `.ppack` patch packs under `/releases/byoa/`) are replicated identically across both mirrors (`https://parhelio-dl.s3.cloud.ru/releases/<file>` and `https://dl.parhelio.ru/releases/<file>`), totaling **`8.05 GiB`** (`8.64 GB` / `8,641,798,752 B`).
 
 ### Nintendo Wii U Ports
 
@@ -181,10 +181,19 @@ All 11 published release objects below are replicated with identical names acros
 | **Epidaurus** | `v0.2.0` | `Epidaurus-0.2.0.dmg` | `26.9 MB` (`28,236,673 B`) | `.dmg` disk image (SHA-256 `1056c304...`) |
 | **Kraken** | `v0.4.0` | `Kraken-0.4.0.pkg` | `10.2 MB` (`10,743,471 B`) | `.pkg` installer (SHA-256 `d2982975...`) |
 
-### Parhelio Launcher (`v1.2.4`)
+### Parhelio Launcher (`v1.3.0`)
 
-| Platform | File in `/releases/` | Size | Format & Architecture |
+| Platform | File in `/releases/` | Size | Format & Architecture | SHA-256 |
+| :--- | :--- | :--- | :--- | :--- |
+| **macOS** | `Parhelio-Launcher-1.3.0-macos-arm64.dmg` | `15.8 MB` (`16,597,768 B`) | `arm64` `.dmg` (UDZO, ad-hoc `codesign --deep`) | `0f880c7b16b7d86f0c28060cc725f3805b88795a1997f129b48b3d9bc646cbf8` |
+| **Windows** | `Parhelio-Launcher-1.3.0-windows-x64.exe` | `12.2 MB` (`12,771,404 B`) | `x86_64` MSVC NSIS Installer `.exe` | `6b005961caea5d33c0676d68792590350998461e8f55127481bdae1a5430d8e5` |
+| **Linux** | `Parhelio-Launcher-1.3.0-linux-x64.AppImage` | `95.5 MB` (`100,182,520 B`) | `x86_64` portable `.AppImage` | `e56252d606e5bfb0f31a6a01cc131d0eca96c44cda3a09aec5ec5ddd8adf5fe5` |
+
+### Clean Patch Packs (`/releases/byoa/`)
+
+Clean `.ppack` patch packs fetched and SHA-256-verified by Parhelio Launcher `v1.3.0` (`byoa/`) when building Wii U packages locally from user-owned copies:
+
+| Game / Target | File in `/releases/` | Size | SHA-256 |
 | :--- | :--- | :--- | :--- |
-| **macOS** | `Parhelio-Launcher-1.2.4-macos-arm64.dmg` | `4.65 MB` (`4,872,662 B`) | `arm64` `.dmg` (ad-hoc `codesign --deep`) |
-| **Windows** | `Parhelio-Launcher-1.2.4-windows-x64.exe` | `3.56 MB` (`3,733,887 B`) | `x86_64` NSIS Installer `.exe` |
-| **Linux** | `Parhelio-Launcher-1.2.4-linux-x64.AppImage` | `96.9 MB` (`101,579,256 B`) | `x86_64` portable `.AppImage` |
+| **Minecraft: Wii U Edition** (`DualScreen v688`) | `byoa/minecraft-dualscreen-v688.ppack` | `8.95 MB` (`9,387,174 B`) | `aa254bb11817bb286d00da179c25f070263e1ae1d7d08a6bcb7c7e992fe9f9a6` |
+| **Buckshot Roulette** (`v55`) | `byoa/buckshot-wiiu-clean-v55.ppack` | `42.7 KB` (`43,752 B`) | `74b610a9b574dd05778d804f7d55a03294cdacb7d845ded12728bbc72838552c` |

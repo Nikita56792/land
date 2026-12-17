@@ -1,16 +1,16 @@
 ---
 id: parhelio-launcher
-title: "Parhelio Launcher: Native Rust + Tauri v2 Core, HTTP Range, and SD Writing"
+title: "Parhelio Launcher: Native Rust + Tauri v2 Core, Local Copy Build Engine, and SD Writing"
 sidebar_label: "Parhelio Launcher"
 sidebar_position: 1
-description: "Architecture of the cross-platform Parhelio Launcher v1.2.4: 8-stream downloader with failover, SD/USB auto-detection, streaming WUP extraction and decryption, macOS signing, and CI matrix."
+description: "Architecture of the cross-platform Parhelio Launcher v1.3.0: pure-Rust BYOA local build engine, clean .ppack mirrors, 8-stream HTTP Range downloader with failover, SD/USB auto-detection, macOS signing, and CI matrix."
 ---
 
-# Parhelio Launcher: Native Rust + Tauri v2 Core, HTTP Range, and SD Writing
+# Parhelio Launcher: Native Rust + Tauri v2 Core, Local Copy Build Engine, and SD Writing
 
-**Parhelio Launcher** (`v1.2.4`, bundle identifier `ru.parhelio.launcher`) is a native cross-platform desktop application for downloading Nintendo Wii U ports from Parhelio mirrors, laying them out cleanly onto an SD card, or optionally decrypting WUP packages into a local directory.
+**Parhelio Launcher** (`v1.3.0`, bundle identifier `ru.parhelio.launcher`) is a native cross-platform desktop application for building Nintendo Wii U ports locally from a user's own legal game copy and writing them cleanly onto an SD card or output folder.
 
-The launcher eliminates common manual installation mistakes (picking the wrong directory `wiiu/apps` vs. `install`, nested `install/install/` paths, unflushed SD write caches, macOS junk metadata files) and replaces single-stream browser downloads with an 8-stream HTTP Range client featuring automatic mirror failover.
+In `v1.3.0`, direct WUP/WUHB downloading in the UI was replaced by a unified **Library + per-game modal (`ByoaModal.tsx`)** powered by a pure-Rust local build engine (`src-tauri/src/byoa/`) and clean `.ppack` patch mirrors. The launcher eliminates common manual installation mistakes (picking the wrong directory `wiiu/apps` vs. `install`, nested `install/install/` paths, unflushed SD write caches, macOS junk metadata files) and retains its 8-stream HTTP Range client with automatic dual-mirror failover.
 
 ---
 
@@ -25,15 +25,15 @@ The application is split between a thin user interface rendered in the OS WebVie
 | **Window & Bundle** | `launcher/src-tauri/tauri.conf.json` | `productName: "Parhelio Launcher"`, `identifier: "ru.parhelio.launcher"`, `1180×760` (`minWidth: 940`, `minHeight: 620`) |
 | **Build Profile** | `launcher/src-tauri/Cargo.toml` | `[profile.release]`: `opt-level = 3`, `lto = "thin"`, `codegen-units = 1`, `strip = true` |
 
-### Release Artifact Sizes (`v1.2.4`)
+### Release Artifact Sizes (`v1.3.0`)
 
-Using the system WebView (WKWebView on macOS, WebView2 on Windows) instead of bundling Chromium keeps native installers in the single-digit megabyte range:
+Published on **December 17, 2026**. Using the system WebView (WKWebView on macOS, WebView2 on Windows) instead of bundling Chromium keeps native installers compact even with the embedded pure-Rust BYOA build engine:
 
-| Platform | Architecture & Format | Filename in `/releases/` | Exact Size | Notes |
+| Platform | Architecture & Format | Filename in `/releases/` | Exact Size | SHA-256 |
 | :--- | :--- | :--- | :--- | :--- |
-| **macOS** | `aarch64` `.dmg` (UDZO) | `Parhelio-Launcher-1.2.4-macos-arm64.dmg` | `4.65 MB` (`4,872,662 B`) | System WKWebView, ad-hoc `codesign --deep` |
-| **Windows** | `x86_64` NSIS `.exe` | `Parhelio-Launcher-1.2.4-windows-x64.exe` | `3.56 MB` (`3,733,887 B`) | System WebView2 |
-| **Linux** | `x86_64` `.AppImage` | `Parhelio-Launcher-1.2.4-linux-x64.AppImage` | `96.9 MB` (`101,579,256 B`) | Self-contained bundle with embedded WebKitGTK / GTK libraries |
+| **macOS** | `arm64` `.dmg` (UDZO, ad-hoc `codesign --deep`) | `Parhelio-Launcher-1.3.0-macos-arm64.dmg` | `15.8 MB` (`16,597,768 B`) | `0f880c7b16b7d86f0c28060cc725f3805b88795a1997f129b48b3d9bc646cbf8` |
+| **Windows** | `x86_64` MSVC NSIS `.exe` | `Parhelio-Launcher-1.3.0-windows-x64.exe` | `12.2 MB` (`12,771,404 B`) | `6b005961caea5d33c0676d68792590350998461e8f55127481bdae1a5430d8e5` |
+| **Linux** | `x86_64` `.AppImage` | `Parhelio-Launcher-1.3.0-linux-x64.AppImage` | `95.5 MB` (`100,182,520 B`) | `e56252d606e5bfb0f31a6a01cc131d0eca96c44cda3a09aec5ec5ddd8adf5fe5` |
 
 ### Module Layout and IPC Interface
 
@@ -41,7 +41,8 @@ Backend state (`AppState` in `launcher/src-tauri/src/lib.rs`) holds an atomic ca
 
 | Module (`launcher/src-tauri/src/`) | Responsibility |
 | :--- | :--- |
-| `lib.rs` | Plugin setup (`dialog`, `opener`), registration of 8 IPC commands, `AppState` |
+| `lib.rs` | Plugin setup (`dialog`, `opener`), registration of 12 IPC commands, `AppState` |
+| `byoa/` | Pure-Rust local copy build engine: `VirtualSource` archive/format reader, BPS1/VCDIFF patcher, dual-mirror SHA-256 `.ppack` downloader, pure-Rust `wuhb.rs` & rayon-parallel `wup_pack.rs`, built-in game builders, and `byoa::register_external_builder` extension hook |
 | `catalog.rs` | Concurrent fetching of `launcher-catalog.json` from both domains |
 | `mirrors.rs` | Parallel `/ping.txt` probe, 512 KiB speed test, and mirror ranking |
 | `drives.rs` | Cross-platform drive enumeration (`sysinfo`), Wii U SD heuristic, free-space calculation, and `eject` |
@@ -53,44 +54,65 @@ Registered Tauri IPC commands (`invoke`):
 
 | Command | Signature & Purpose |
 | :--- | :--- |
+| `byoa_list_games` | Lists registered local-copy game builders and their current build/inspection capabilities |
+| `byoa_inspect_input` | Inspects a user-selected file or folder via `VirtualSource` and validates region, version, and copy layout |
+| `byoa_build_and_install` | Downloads and verifies the clean `.ppack` mirror file, builds the requested output (`.wuhb`, WUP, or unpacked folder) locally, and writes it to the selected target |
+| `byoa_cancel` | Aborts an in-flight local copy build and cleans up temporary working files |
 | `fetch_catalog` | Returns an array of fetched JSON payloads for client-side validation |
 | `probe_mirrors` | Runs parallel reachability, RTT, and throughput probes on both mirrors (`Vec<MirrorStatus>`) |
 | `list_drives` | Scans mounted volumes inside `tokio::task::spawn_blocking` (`Vec<DriveInfo>`) |
 | `eject_drive(mount_path)` | Safely unmounts and ejects removable media using OS utilities |
-| `install_package(request)` | Acquires `install_lock`, downloads the package to a temp file, and installs it to the target drive |
+| `install_package(request)` | Acquires `install_lock`, downloads a package to a temp file, and installs it to the target drive |
 | `cancel_install()` | Sets `cancel_flag` (`Ordering::SeqCst`) to abort workers immediately and clean up temp files |
 | `check_installed(target_path, target_mode)` | Scans the selected destination for already-installed catalog packages |
 | `open_folder(path)` | Opens the target directory in the OS file manager (`open`, `explorer`, `xdg-open`) |
 
-Progress updates are pushed to the frontend via the `install-progress` (`InstallProgress`) event every `120 ms` across phases `connecting`, `downloading`, `copying`, `extracting`, `verifying`, `done`, `cancelled`, and `error`.
+Progress updates are pushed to the frontend via `byoa-progress` (local copy build pipeline, persisting in the background even when `ByoaModal.tsx` is closed) and `install-progress` (`InstallProgress`, every `120 ms` across phases `connecting`, `downloading`, `copying`, `extracting`, `verifying`, `done`, `cancelled`, and `error`).
 
 ---
 
-## 2. Installation Architecture and Data Flow
+## 2. Local Copy Build Workflow (`v1.3.0`, `src-tauri/src/byoa/`)
+
+In `v1.3.0`, the frontend presents a unified **Library** backed by a per-game **`ByoaModal.tsx`** instead of direct WUP/WUHB download buttons. Users point the modal at their own legal copy of a game, choose the output target (`.wuhb` for Aroma, WUP Installer package, or unpacked folder) and destination drive/directory, and launch a local build whose progress continues in the background even if the modal is closed.
+
+### Pure-Rust `byoa/` Engine Components
+
+- **`VirtualSource` input layer:** reads user copies in place without external CLI dependencies across folders, `.app`, `.zip`, `.wua` (ZArchive/zstd), `.wuhb`, encrypted WUP (using user-provided `keys.txt` / `otp.bin`), Godot PCK v1–v4 (including PCKs embedded inside Windows `.exe` binaries), GOG Inno Setup `.exe` installers, and `.wud` / `.wux` disc images.
+- **Patch & mirror subsystem:** downloads clean `.ppack` patch files from both Parhelio mirrors (Cloud.ru and Cloudflare R2) with SHA-256 verification and applies binary diffs via built-in **BPS1** and **VCDIFF** patchers.
+- **Native packagers:** builds Aroma `.wuhb` bundles in pure Rust (`wuhb.rs`) and encrypts WUP Installer packages in parallel using rayon (`wup_pack.rs`).
+
+### Built-In Game Builders & Extension Hook
+
+| Builder ID | Source Copy & Pipeline | Clean `.ppack` Mirror Artifact | Status / Notes |
+| :--- | :--- | :--- | :--- |
+| `minecraft-wiiu` | Retail Minecraft: Wii U Edition (Base + Update v688, EUR/USA/JPN) → bit-exact DualScreen v688 build | `byoa/minecraft-dualscreen-v688.ppack` (`8.95 MB` / `9,387,174 B`, SHA-256 `aa254bb11817bb286d00da179c25f070263e1ae1d7d08a6bcb7c7e992fe9f9a6`) | Outputs `.wuhb`, WUP, or unpacked folder. Standalone CLI published at [v688-byoa-1.0.0](https://github.com/Nikita56792/minecraft-wiiu-dualscreen/releases/tag/v688-byoa-1.0.0) |
+| `buckshot-roulette` | PC copy (Steam / itch.io) → pure-Rust Godot 4 converter (`GXT1`, `IMA-ADPCM`, `OBR8`, `BRLOC1`, `OBPK v2`) | `byoa/buckshot-wiiu-clean-v55.ppack` (`42.7 KB` / `43,752 B`, SHA-256 `74b610a9b574dd05778d804f7d55a03294cdacb7d845ded12728bbc72838552c`) | Outputs `.wuhb`, WUP, or unpacked folder |
+| `slime-rancher` | PC copy (Steam v1.2.2 / GOG `.exe`) | *(inspector only)* | Local copy inspection only; automated WUP output is currently blocked by the proprietary Unity 5.6.5p4 Wii U runtime and GX2 shader compiler |
+| *External modules* | Registered via `byoa::register_external_builder` | Per-module `.ppack` | Extension hook prepared for external game modules (e.g., Animal Crossing: New Horizons) |
+
+---
+
+## 3. Build, Mirror, and Installation Data Flow
 
 ```mermaid
 flowchart TD
-    UI["React 19 UI (launcher/src/App.tsx)"] -->|"invoke('fetch_catalog')"| Cat["catalog.rs: parhelio.ru and global.parhelio.ru in parallel"]
-    Cat --> Verify["catalog.ts: validation, selection by updatedAt, local cache"]
-    Verify --> UI
-    DL -->|"Auto mirror selection"| Mir["mirrors.rs: /ping.txt + Range 512 KiB speed probe"]
+    UI["React 19 UI (App.tsx + ByoaModal.tsx)"] -->|"invoke('byoa_inspect_input')"| VSrc["byoa/ VirtualSource (folder, .wua, WUP, PCK, Inno, .wud/.wux)"]
+    UI -->|"invoke('byoa_build_and_install')"| Byoa["byoa/ Engine: BPS1/VCDIFF + Godot 4 converter"]
+    Byoa -->|"SHA-256 dual-mirror fetch"| PPack["Clean .ppack (Cloud.ru / Cloudflare R2)"]
+    Byoa -->|"wuhb.rs / rayon wup_pack.rs"| PkgOut["Local Output (.wuhb, WUP, or unpacked folder)"]
+    Byoa -->|"emit('byoa-progress')"| UI
     UI -->|"invoke('list_drives')"| Drv["drives.rs: sysinfo + OS rules + Wii U SD heuristic"]
-    UI -->|"invoke('install_package')"| Inst["installer.rs: install_lock + free space check (+32 MiB)"]
-    Inst -->|"Step 1"| DL["downloader.rs: 8 workers x 8 MiB HTTP Range + failover"]
-    DL -->|"Cloud.ru / Cloudflare R2"| Tmp["Local temp file ($TMPDIR/parhelio-launcher/*.part)"]
-    Tmp -->|"Format == wuhb"| Copy["4 MiB sequential copy -> .tmp -> sync_all() -> rename"]
-    Tmp -->|"Format == wup"| Unzip["2-pass ZipArchive -> Zip-Slip & junk filter -> 4 MiB extract -> sync_all()"]
-    Copy -->|"emit('install-progress', 120ms)"| UI
-    Unzip -->|"emit('install-progress', 120ms)"| UI
-    Copy --> SD["Target SD / Folder (wiiu/apps/ or install/)"]
-    Unzip --> SD
+    PkgOut --> SD["Target SD / Folder (wiiu/apps/ or install/)"]
+    UI -->|"invoke('fetch_catalog')"| Cat["catalog.rs: parhelio.ru and global.parhelio.ru in parallel"]
+    Cat --> UI
+    PPack -->|"Mirror ranking"| Mir["mirrors.rs: /ping.txt + Range 512 KiB speed probe"]
 ```
 
 ---
 
-## 3. 8-Stream HTTP Range Downloader, Live Benchmark, and Failover
+## 4. 8-Stream HTTP Range Downloader, Live Benchmark, and Failover
 
-The launcher downloads binaries exclusively from two Parhelio cloud mirrors (`https://parhelio-dl.s3.cloud.ru/releases/<fileName>` and `https://dl.parhelio.ru/releases/<fileName>`).
+The launcher downloads clean `.ppack` patch packs and release payloads exclusively from two Parhelio cloud mirrors (`https://parhelio-dl.s3.cloud.ru/releases/<fileName>` and `https://dl.parhelio.ru/releases/<fileName>`).
 
 ### Live Mirror Benchmark (`mirrors.rs`)
 
@@ -137,7 +159,7 @@ The retry for that segment — and every subsequent segment across all 8 workers
 
 ---
 
-## 4. SD/USB Detection, Target Modes, and Streaming Extraction
+## 5. SD/USB Detection, Target Modes, and Streaming Extraction
 
 ### Cross-Platform Drive Detection (`drives.rs`)
 
@@ -179,13 +201,13 @@ Because SD cards (especially under FAT32) suffer severe throughput degradation u
 
 ### Built-In WUP Decryption and `v1.2.2–1.2.4` Updates
 
-- **WUP decryption (`v1.2.4`, `decrypt.rs`):** under **Choose path**, users can enable **Decrypt contents** — the launcher downloads the standard WUP archive from the catalog, verifies Title ID and checksums, and outputs `<Name>-Decrypted/{code,content,meta}` (ready for Cemu). Console `otp.bin` and `seeprom.bin` dumps are not needed; existing output folders are protected against overwrite, and temporary folders are cleaned up on cancellation or error.
+- **WUP decryption (`v1.2.4`, `decrypt.rs`):** introduced built-in decryption of Parhelio WUP packages into `<Name>-Decrypted/{code,content,meta}` (ready for Cemu) with Title ID and checksum verification, requiring no console `otp.bin` or `seeprom.bin` dumps, protecting existing output folders against overwrite, and cleaning up temporary directories on cancellation or error.
 - **Updated brand mark (`v1.2.3`):** the header adopts the 03 Fold brand mark (`mark.svg`), theme-adaptive `favicon.svg`, and updated desktop icons (`app-icon.svg` → `icon.icns` / `icon.ico`).
 - **Queue UX and SD detection (`v1.2.2`):** on macOS, physical SD cards (including built-in card readers) are detected via `diskutil list -plist physical`; completed items include a direct open-folder action, and active downloads collapse settings and auto-scroll to the active item across all 6 UI languages.
 
 ---
 
-## 5. Dynamic Catalog and Fallback Chain
+## 6. Dynamic Catalog and Fallback Chain
 
 `public/launcher-catalog.json` is published alongside the website. It lists available games, installation packages, and support links, with each deployment stamping a new UTC `updatedAt` timestamp.
 
@@ -196,15 +218,15 @@ Because SD cards (especially under FAT32) suffer severe throughput degradation u
 
 ---
 
-## 6. CI Matrix and macOS Code Signing
+## 7. CI Matrix and macOS Code Signing
 
 The build pipeline is defined in `.github/workflows/build-launcher.yml` (triggered on `push` to `main` matching `launcher/**` and manual `workflow_dispatch`).
 
 | GitHub Actions Runner | Rust Target | Tauri Bundle | Normalized Artifact |
 | :--- | :--- | :--- | :--- |
-| `macos-latest` | `aarch64-apple-darwin` | `app` → `hdiutil create -format UDZO` | `Parhelio-Launcher-1.2.4-macos-arm64.dmg` + `.sha256` |
-| `windows-latest` | `x86_64-pc-windows-msvc` | `nsis` | `Parhelio-Launcher-1.2.4-windows-x64.exe` + `.sha256` |
-| `ubuntu-latest` | `x86_64-unknown-linux-gnu` | `appimage` (`APPIMAGE_EXTRACT_AND_RUN=1`, `NO_STRIP=true`) | `Parhelio-Launcher-1.2.4-linux-x64.AppImage` + `.sha256` |
+| `macos-latest` | `aarch64-apple-darwin` | `app` → `hdiutil create -format UDZO` | `Parhelio-Launcher-1.3.0-macos-arm64.dmg` + `.sha256` |
+| `windows-latest` | `x86_64-pc-windows-msvc` | `nsis` | `Parhelio-Launcher-1.3.0-windows-x64.exe` + `.sha256` |
+| `ubuntu-latest` | `x86_64-unknown-linux-gnu` | `appimage` (`APPIMAGE_EXTRACT_AND_RUN=1`, `NO_STRIP=true`) | `Parhelio-Launcher-1.3.0-linux-x64.AppImage` + `.sha256` |
 
 :::info Role of GitHub Actions
 GitHub Actions is used **solely as a build farm** (artifacts are retained for 30 days for maintainer retrieval). After compilation, installers are uploaded to Cloud.ru and Cloudflare R2 mirrors via `rclone`; all download links on the website point exclusively to Parhelio mirrors.

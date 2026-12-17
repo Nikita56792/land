@@ -1,16 +1,16 @@
 ---
 id: parhelio-launcher
-title: "Parhelio Launcher: нативное ядро Rust + Tauri v2, HTTP Range и запись на SD"
+title: "Parhelio Launcher: нативное ядро Rust + Tauri v2, движок BYOA и запись на SD"
 sidebar_label: "Parhelio Launcher"
 sidebar_position: 1
-description: "Архитектура кроссплатформенного лаунчера Parhelio v1.2.4: 8-поточный загрузчик с failover, автодетектор SD/USB, потоковая распаковка и расшифровка WUP, подпись macOS и CI-матрица."
+description: "Архитектура кроссплатформенного лаунчера Parhelio v1.3.0: встроенный чистый Rust-движок локальной сборки из пользовательских копий игр (BYOA), чистые .ppack-зеркала, 8-поточный загрузчик с failover, автодетектор SD/USB, подпись macOS и CI-матрица."
 ---
 
-# Parhelio Launcher: нативное ядро Rust + Tauri v2, HTTP Range и запись на SD
+# Parhelio Launcher: нативное ядро Rust + Tauri v2, движок BYOA и запись на SD
 
-**Parhelio Launcher** (`v1.2.4`, идентификатор пакета `ru.parhelio.launcher`) — нативное кроссплатформенное настольное приложение для автоматизированной загрузки портов Nintendo Wii U с зеркал Parhelio, их раскладки на SD-карту и опциональной расшифровки WUP в локальную папку.
+**Parhelio Launcher** (`v1.3.0`, опубликован 17 декабря 2026 года, идентификатор пакета `ru.parhelio.launcher`) — нативное кроссплатформенное настольное приложение для локальной сборки пакетов Nintendo Wii U (`.wuhb` для Aroma, WUP Installer или распакованный каталог) из легальной копии игры пользователя с использованием чистых патч-паков `.ppack`, раскладки на SD-карту и опциональной расшифровки WUP.
 
-Лаунчер устраняет типовые ошибки ручной установки (выбор неверного каталога `wiiu/apps` vs `install`, двойную вложенность `install/install/`, недозаписанные кэши SD-карты, мусорные метафайлы macOS) и заменяет однопоточную загрузку браузера на 8-поточный HTTP Range клиент с автоматическим переключением зеркал.
+В версии `v1.3.0` прямая загрузка готовых WUP/WUHB-образов в интерфейсе заменена на единую **Библиотеку + модальное окно игры (`ByoaModal.tsx`)** с фоновым выполнением сборки поверх чистого Rust-движка `src-tauri/src/byoa/`. Лаунчер сохраняет автоматизацию записи на носители (устраняет выбор неверного каталога `wiiu/apps` vs `install`, двойную вложенность `install/install/`, недозаписанные кэши SD-карты и метафайлы macOS) и 8-поточный HTTP Range клиент с автоматическим переключением зеркал.
 
 ---
 
@@ -25,15 +25,15 @@ description: "Архитектура кроссплатформенного ла
 | **Окно и бандл** | `launcher/src-tauri/tauri.conf.json` | `productName: "Parhelio Launcher"`, `identifier: "ru.parhelio.launcher"`, `1180×760` (`minWidth: 940`, `minHeight: 620`) |
 | **Профиль сборки** | `launcher/src-tauri/Cargo.toml` | `[profile.release]`: `opt-level = 3`, `lto = "thin"`, `codegen-units = 1`, `strip = true` |
 
-### Размеры релизных сборок (`v1.2.4`)
+### Размеры релизных сборок (`v1.3.0`)
 
-Использование системного WebView (WKWebView на macOS, WebView2 на Windows) вместо встроенного Chromium позволило удержать размер нативных установщиков в единицах мегабайт:
+Использование системного WebView (WKWebView на macOS, WebView2 на Windows) вместо встроенного Chromium позволяет удерживать размер нативных установщиков со встроенным чистым Rust-движком локальной сборки BYOA в пределах `12–16 МБ`:
 
-| Платформа | Архитектура и формат | Имя файла в `/releases/` | Точный размер | Примечание |
-| :--- | :--- | :--- | :--- | :--- |
-| **macOS** | `aarch64` `.dmg` (UDZO) | `Parhelio-Launcher-1.2.4-macos-arm64.dmg` | `4.65 МБ` (`4 872 662 Б`) | Системный WKWebView, ad-hoc `codesign --deep` |
-| **Windows** | `x86_64` NSIS `.exe` | `Parhelio-Launcher-1.2.4-windows-x64.exe` | `3.56 МБ` (`3 733 887 Б`) | Системный WebView2 |
-| **Linux** | `x86_64` `.AppImage` | `Parhelio-Launcher-1.2.4-linux-x64.AppImage` | `96.9 МБ` (`101 579 256 Б`) | Автономный контейнер со вложенными библиотеками WebKitGTK / GTK |
+| Платформа | Архитектура и формат | Имя файла в `/releases/` | Точный размер | SHA-256 | Примечание |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **macOS** | `arm64` `.dmg` (UDZO) | `Parhelio-Launcher-1.3.0-macos-arm64.dmg` | `15.8 МБ` (`16 597 768 Б`) | `0f880c7b16b7d86f0c28060cc725f3805b88795a1997f129b48b3d9bc646cbf8` | Системный WKWebView, ad-hoc `codesign --deep` |
+| **Windows** | `x86_64` MSVC NSIS `.exe` | `Parhelio-Launcher-1.3.0-windows-x64.exe` | `12.2 МБ` (`12 771 404 Б`) | `6b005961caea5d33c0676d68792590350998461e8f55127481bdae1a5430d8e5` | Системный WebView2 |
+| **Linux** | `x86_64` `.AppImage` | `Parhelio-Launcher-1.3.0-linux-x64.AppImage` | `95.5 МБ` (`100 182 520 Б`) | `e56252d606e5bfb0f31a6a01cc131d0eca96c44cda3a09aec5ec5ddd8adf5fe5` | Автономный контейнер со вложенными библиотеками WebKitGTK / GTK |
 
 ### Структура модулей и IPC-интерфейс
 
@@ -41,7 +41,8 @@ description: "Архитектура кроссплатформенного ла
 
 | Модуль (`launcher/src-tauri/src/`) | Ответственность |
 | :--- | :--- |
-| `lib.rs` | Инициализация плагинов (`dialog`, `opener`), регистрация 8 IPC-команд, `AppState` |
+| `lib.rs` | Инициализация плагинов (`dialog`, `opener`), регистрация 12 IPC-команд, `AppState` |
+| `byoa/` | Чистый Rust-движок локальной сборки из пользовательских копий игр: `VirtualSource`, патчер BPS1/VCDIFF, двухзеркальный загрузчик `.ppack` с проверкой SHA-256, сборщики `minecraft-wiiu` и `buckshot-roulette`, инспектор `slime-rancher`, хук `byoa::register_external_builder`, упаковщики `wuhb.rs` и `rayon`-параллельный `wup_pack.rs` |
 | `catalog.rs` | Параллельная загрузка `launcher-catalog.json` с двух доменов |
 | `mirrors.rs` | Параллельный пинг `/ping.txt`, 512 КиБ тест скорости и сортировка зеркал |
 | `drives.rs` | Кроссплатформенный скан дисков (`sysinfo`), эвристика Wii U SD, расчёт свободного места и `eject` |
@@ -53,6 +54,10 @@ description: "Архитектура кроссплатформенного ла
 
 | Команда | Сигнатура и назначение |
 | :--- | :--- |
+| `byoa_list_games` | Возвращает список поддерживаемых игр и метаданные встроенных/внешних сборщиков BYOA |
+| `byoa_inspect_input` | Инспектирует локальную копию игры через `VirtualSource` (формат, версия/регион, состав файлов) без изменения исходников |
+| `byoa_build_and_install` | Запускает локальную сборку пакета (`.wuhb`, WUP Installer или распакованный каталог) с загрузкой `.ppack` по SHA-256 и записью в целевой путь |
+| `byoa_cancel` | Отменяет текущую фоновую сборку BYOA и удаляет временные файлы |
 | `fetch_catalog` | Возвращает массив полученных JSON для проверки на стороне клиента |
 | `probe_mirrors` | Запускает параллельный замер доступности, RTT и скорости обоих зеркал (`Vec<MirrorStatus>`) |
 | `list_drives` | Выполняет сканирование подключённых накопителей в `tokio::task::spawn_blocking` (`Vec<DriveInfo>`) |
@@ -62,35 +67,66 @@ description: "Архитектура кроссплатформенного ла
 | `check_installed(target_path, target_mode)` | Сканирует выбранный каталог на наличие уже установленных пакетов из каталога |
 | `open_folder(path)` | Открывает каталог назначения в системном файловом менеджере (`open`, `explorer`, `xdg-open`) |
 
-Прогресс передаётся во фронтенд через push-событие `install-progress` (`InstallProgress`) с интервалом `120 мс` и фазами `connecting`, `downloading`, `copying`, `extracting`, `verifying`, `done`, `cancelled`, `error`.
+Телеметрия передаётся во фронтенд через два push-события:
+- `byoa-progress` — состояние фоновой локальной сборки и упаковки в `src-tauri/src/byoa/` (прогресс сохраняется и обновляется в фоне даже при закрытии модального окна `ByoaModal.tsx`);
+- `install-progress` (`InstallProgress`) — события загрузчика/распаковщика с интервалом `120 мс` и фазами `connecting`, `downloading`, `copying`, `extracting`, `verifying`, `done`, `cancelled`, `error`.
 
 ---
 
-## 2. Архитектура и поток данных установки
+## 2. Локальная сборка из копии пользователя (`v1.3.0`, движок BYOA)
+
+Начиная с версии `v1.3.0`, пользовательский интерфейс лаунчера переведён на единую **Библиотеку + модальное окно игры (`ByoaModal.tsx`)**: вместо скачивания готовых WUP/WUHB с зеркал лаунчер локально собирает целевой пакет Wii U (`.wuhb` для Aroma, WUP Installer или распакованный каталог) на компьютере пользователя из его собственной легальной копии игры и чистого патч-пака `.ppack`. Активная сборка выполняется в фоне с сохранением прогресса (`byoa-progress`) при закрытии модального окна.
+
+### Подсистемы движка `src-tauri/src/byoa/`
+
+- **`VirtualSource`** — унифицированный чистый Rust-слой чтения исходных копий без предварительной ручной распаковки:
+  - обычные каталоги, `.app`, `.zip`;
+  - `.wua` (ZArchive / zstd), `.wuhb`, шифрованный WUP (с пользовательскими `keys.txt` / `otp.bin`), образы `.wud` / `.wux`;
+  - архивы Godot PCK `v1–v4` (включая встроенные в исполняемый `.exe`);
+  - установщики GOG Inno Setup `.exe`.
+- **Патчер и загрузка `.ppack`** — встроенная реализация патчеров `BPS1` и `VCDIFF` плюс двухзеркальный загрузчик чистых `.ppack` с обоих зеркал (`/releases/byoa/`) с обязательной проверкой контрольной суммы `SHA-256`.
+- **Генераторы выходных форматов** — чистый Rust-упаковщик `wuhb.rs` (создание `.wuhb` для Aroma) и `rayon`-параллельный `wup_pack.rs` (генерация шифрованного WUP Installer).
+- **Точка расширения** — подготовлен программный хук `byoa::register_external_builder` для регистрации внешних модулей сборки (включая планируемый сборщик для *Animal Crossing: New Horizons*).
+
+### Встроенные сборщики игр (`v1.3.0`)
+
+| Идентификатор | Исходная копия пользователя | Чистый патч-пак (`/releases/`) | Результат и статус |
+| :--- | :--- | :--- | :--- |
+| `minecraft-wiiu` | Розничная *Minecraft: Wii U Edition* (Base + Update `v688`, регионы `EUR`/`USA`/`JPN`) | `byoa/minecraft-dualscreen-v688.ppack` (`8.95 МБ` / `9 387 174 Б`, SHA-256 `aa254bb11817bb286d00da179c25f070263e1ae1d7d08a6bcb7c7e992fe9f9a6`) | Побитово точная сборка DualScreen `v688` (`.wuhb`, WUP или распакованная папка). Также опубликован автономный CLI [`v688-byoa-1.0.0`](https://github.com/Nikita56792/minecraft-wiiu-dualscreen/releases/tag/v688-byoa-1.0.0). |
+| `buckshot-roulette` | ПК-копия *Buckshot Roulette* (Steam / itch.io, Godot 4) | `byoa/buckshot-wiiu-clean-v55.ppack` (`42.7 КБ` / `43 752 Б`, SHA-256 `74b610a9b574dd05778d804f7d55a03294cdacb7d845ded12728bbc72838552c`) | Чистый Rust-конвертер ассетов Godot 4 (`GXT1`, `IMA-ADPCM`, `OBR8`, `BRLOC1`, `OBPK v2`) → `.wuhb`, WUP или распакованная папка. |
+| `slime-rancher` | ПК-копия *Slime Rancher* (Steam `v1.2.2` / GOG `.exe`) | — | Локальная инспекция копии (`byoa_inspect_input`); автоматический вывод WUP пока заблокирован зависимостью от проприетарного рантайма Unity `5.6.5p4` Wii U и компилятора шейдеров GX2. |
+| *(внешние модули)* | Регистрация через `byoa::register_external_builder` | — | Подготовлен интерфейс для внешних модулей (например, *Animal Crossing: New Horizons*). |
+
+---
+
+## 3. Архитектура и поток данных установки
 
 ```mermaid
 flowchart TD
-    UI["React 19 UI (launcher/src/App.tsx)"] -->|"invoke('fetch_catalog')"| Cat["catalog.rs: parhelio.ru и global.parhelio.ru параллельно"]
+    UI["React 19 UI (Библиотека + ByoaModal.tsx)"] -->|"invoke('byoa_inspect_input')"| VS["byoa/ VirtualSource (папки, .wua, .wuhb, WUP, PCK, Inno, .wud/.wux)"]
+    UI -->|"invoke('byoa_build_and_install')"| BYOA["byoa/ Engine (BPS1/VCDIFF + Godot 4 конв. + wuhb.rs / rayon wup_pack.rs)"]
+    BYOA -->|"SHA-256 .ppack (Cloud.ru / R2)"| Mir["mirrors.rs: /ping.txt + Range 512 KiB speed probe"]
+    BYOA -->|"emit('byoa-progress')"| UI
+    BYOA --> SD["Target SD / Folder (.wuhb, WUP install/ или распакованная папка)"]
+
+    UI -->|"invoke('fetch_catalog')"| Cat["catalog.rs: parhelio.ru и global.parhelio.ru параллельно"]
     Cat --> Verify["catalog.ts: валидация, выбор по updatedAt, локальный кеш"]
     Verify --> UI
-    DL -->|"Автовыбор зеркала"| Mir["mirrors.rs: /ping.txt + Range 512 KiB speed probe"]
     UI -->|"invoke('list_drives')"| Drv["drives.rs: sysinfo + OS rules + Wii U SD heuristic"]
     UI -->|"invoke('install_package')"| Inst["installer.rs: install_lock + free space check (+32 MiB)"]
     Inst -->|"Step 1"| DL["downloader.rs: 8 workers x 8 MiB HTTP Range + failover"]
+    DL -->|"Автовыбор зеркала"| Mir
     DL -->|"Cloud.ru / Cloudflare R2"| Tmp["Local temp file ($TMPDIR/parhelio-launcher/*.part)"]
-    Tmp -->|"Format == wuhb"| Copy["4 MiB sequential copy -> .tmp -> sync_all() -> rename"]
-    Tmp -->|"Format == wup"| Unzip["2-pass ZipArchive -> Zip-Slip & junk filter -> 4 MiB extract -> sync_all()"]
-    Copy -->|"emit('install-progress', 120ms)"| UI
-    Unzip -->|"emit('install-progress', 120ms)"| UI
-    Copy --> SD["Target SD / Folder (wiiu/apps/ or install/)"]
-    Unzip --> SD
+    Tmp -->|"Format == wuhb / wup"| Write["4 MiB sequential write / 2-pass ZipArchive -> sync_all()"]
+    Write -->|"emit('install-progress', 120ms)"| UI
+    Write --> SD
 ```
 
 ---
 
-## 3. 8-поточный HTTP Range загрузчик, live-бенчмарк и failover
+## 4. 8-поточный HTTP Range загрузчик, live-бенчмарк и failover
 
-Лаунчер загружает бинарники исключительно с двух облачных зеркал Parhelio (`https://parhelio-dl.s3.cloud.ru/releases/<fileName>` и `https://dl.parhelio.ru/releases/<fileName>`).
+Лаунчер загружает чистые патч-паки (`/releases/byoa/<file>`) и бинарные пакеты (`/releases/<fileName>`) исключительно с двух облачных зеркал Parhelio (`https://parhelio-dl.s3.cloud.ru/releases/` и `https://dl.parhelio.ru/releases/`).
 
 ### Live-бенчмарк зеркал (`mirrors.rs`)
 
@@ -137,7 +173,7 @@ let _ = active_mirror_idx.compare_exchange(
 
 ---
 
-## 4. Обнаружение SD/USB, режимы путей и потоковая распаковка
+## 5. Обнаружение SD/USB, режимы путей и потоковая распаковка
 
 ### Кроссплатформенное обнаружение накопителей (`drives.rs`)
 
@@ -185,7 +221,7 @@ let _ = active_mirror_idx.compare_exchange(
 
 ---
 
-## 5. Динамический каталог и цепочка fallback
+## 6. Динамический каталог и цепочка fallback
 
 Файл `public/launcher-catalog.json` публикуется вместе с сайтом. Он содержит список игр, пакеты установки и ссылки на поддержку. Каждая публикация получает новый `updatedAt` в UTC.
 
@@ -196,15 +232,15 @@ let _ = active_mirror_idx.compare_exchange(
 
 ---
 
-## 6. CI-матрица и особенности подписи macOS
+## 7. CI-матрица и особенности подписи macOS
 
 Сборочный конвейер описан в `.github/workflows/build-launcher.yml` (триггеры: `push` в `main` по маске `launcher/**` и ручной `workflow_dispatch`).
 
 | Раннер GitHub Actions | Таргет Rust | Бандл Tauri | Нормализованный артефакт |
 | :--- | :--- | :--- | :--- |
-| `macos-latest` | `aarch64-apple-darwin` | `app` → `hdiutil create -format UDZO` | `Parhelio-Launcher-1.2.4-macos-arm64.dmg` + `.sha256` |
-| `windows-latest` | `x86_64-pc-windows-msvc` | `nsis` | `Parhelio-Launcher-1.2.4-windows-x64.exe` + `.sha256` |
-| `ubuntu-latest` | `x86_64-unknown-linux-gnu` | `appimage` (`APPIMAGE_EXTRACT_AND_RUN=1`, `NO_STRIP=true`) | `Parhelio-Launcher-1.2.4-linux-x64.AppImage` + `.sha256` |
+| `macos-latest` | `aarch64-apple-darwin` | `app` → `hdiutil create -format UDZO` | `Parhelio-Launcher-1.3.0-macos-arm64.dmg` + `.sha256` |
+| `windows-latest` | `x86_64-pc-windows-msvc` | `nsis` | `Parhelio-Launcher-1.3.0-windows-x64.exe` + `.sha256` |
+| `ubuntu-latest` | `x86_64-unknown-linux-gnu` | `appimage` (`APPIMAGE_EXTRACT_AND_RUN=1`, `NO_STRIP=true`) | `Parhelio-Launcher-1.3.0-linux-x64.AppImage` + `.sha256` |
 
 :::info Роль GitHub Actions
 GitHub Actions используется **только как сборочная ферма** (артефакты хранятся 30 дней для разработчика). После сборки установщики загружаются на облачные зеркала Cloud.ru и Cloudflare R2 через `rclone`; ссылки на скачивание на сайте ведут исключительно на зеркала Parhelio.

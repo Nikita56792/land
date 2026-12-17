@@ -405,9 +405,9 @@ export function Article({ note }: { note: PortUpdate }) {
 export function LauncherPage() {
   const { t } = useI18n();
   const systems = [
-    ["macOS", "arm64", ".dmg", "macos-arm64.dmg"],
-    ["Windows", "x64", ".exe", "windows-x64.exe"],
-    ["Linux", "x64", ".AppImage", "linux-x64.AppImage"],
+    ["macOS", "arm64", ".dmg · 15.8 МБ", "macos-arm64.dmg"],
+    ["Windows", "x64", ".exe · 12.2 МБ", "windows-x64.exe"],
+    ["Linux", "x64", ".AppImage · 95.5 МБ", "linux-x64.AppImage"],
   ];
   return (
     <article className="reading block">
@@ -418,10 +418,10 @@ export function LauncherPage() {
       <p className="lead">{t.launcherLead}</p>
       <h2>{t.launcherVersionHeading}</h2>
       <Downloads
-        files={systems.map(([name, arch, ext, suffix]) => ({
+        files={systems.map(([name, arch, meta, suffix]) => ({
           name: name + " · " + arch,
-          meta: ext,
-          file: "Parhelio-Launcher-1.2.4-" + suffix,
+          meta,
+          file: "Parhelio-Launcher-1.3.0-" + suffix,
         }))}
       />
       <a className="text-link" href="./docs/infrastructure/parhelio-launcher/">
