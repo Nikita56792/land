@@ -147,6 +147,62 @@ export interface LauncherStrings {
   speedKbUnit: string;
   hourShort: string;
   minShort: string;
+
+  // BYOA (Bring Your Own Copy)
+  modeCatalog: string;
+  modeByoa: string;
+  byoaEyebrow: string;
+  byoaHeading: string;
+  byoaSubtitle: string;
+  byoaDropTitle: string;
+  byoaDropSub: string;
+  byoaPickFile: string;
+  byoaPickFolder: string;
+  byoaClearInput: string;
+  byoaInspecting: string;
+  byoaStatusReady: string;
+  byoaStatusNeedsExtra: string;
+  byoaStatusNeedsKey: string;
+  byoaStatusVersionMismatch: string;
+  byoaStatusIncomplete: string;
+  byoaStatusBlocked: string;
+  byoaStatusUnsupported: string;
+  byoaOutputFormat: string;
+  byoaFormatWuhb: string;
+  byoaFormatWup: string;
+  byoaFormatDecrypted: string;
+  byoaAdvancedToggle: string;
+  byoaSecondaryLabel: string;
+  byoaAddSecondaryFile: string;
+  byoaAddSecondaryFolder: string;
+  byoaPatchPackLabel: string;
+  byoaPickPatchPack: string;
+  byoaCommonKeyLabel: string;
+  byoaCommonKeyPlaceholder: string;
+  byoaPickKeysFile: string;
+  byoaReinspect: string;
+  byoaBuildToSd: string;
+  byoaBuildToFolder: string;
+  byoaCancelBuild: string;
+  byoaSelectTargetHint: string;
+  byoaDesktopOnly: string;
+  byoaSupportedGames: string;
+  byoaBadgeReady: string;
+  byoaBadgeBlocked: string;
+  byoaBlockersHeading: string;
+  byoaPhaseInspecting: string;
+  byoaPhaseDownloadingPatch: string;
+  byoaPhaseExtracting: string;
+  byoaPhaseConverting: string;
+  byoaPhasePatching: string;
+  byoaPhasePackingWuhb: string;
+  byoaPhasePackingWup: string;
+  byoaPhaseCopying: string;
+  byoaPhaseVerifying: string;
+  byoaBuildSuccessToast: string;
+  byoaBuildCancelledToast: string;
+  byoaBuildErrorToast: string;
+  byoaEstimatedSize: string;
 }
 
 export const TRANSLATIONS: Record<Locale, LauncherStrings> = {
@@ -286,6 +342,62 @@ export const TRANSLATIONS: Record<Locale, LauncherStrings> = {
     speedKbUnit: "КБ/с",
     hourShort: "ч",
     minShort: "м",
+
+    modeCatalog: "Библиотека",
+    modeByoa: "Собрать из своей копии",
+    byoaEyebrow: "Bring Your Own Copy · Локальная сборка",
+    byoaHeading: "Собрать порт из вашей копии",
+    byoaSubtitle:
+      "Перетащите или выберите легальную копию игры — лаунчер проверит её локально и соберёт готовый пакет для Wii U без отправки файлов в сеть.",
+    byoaDropTitle: "Перетащите файл или папку с игрой сюда",
+    byoaDropSub: "Поддерживаются папки, .zip, .wua (Cemu), WUP, .pck, .exe, .app, .wuhb",
+    byoaPickFile: "Выбрать файл…",
+    byoaPickFolder: "Выбрать папку…",
+    byoaClearInput: "Очистить",
+    byoaInspecting: "Проверка и распознавание файлов…",
+    byoaStatusReady: "Проверено · готово к сборке",
+    byoaStatusNeedsExtra: "Нужен дополнительный файл",
+    byoaStatusNeedsKey: "Требуется Wii U Common Key",
+    byoaStatusVersionMismatch: "Неподходящая версия игры",
+    byoaStatusIncomplete: "Неполный дамп игры",
+    byoaStatusBlocked: "Ограничение SDK / лицензии",
+    byoaStatusUnsupported: "Формат не распознан",
+    byoaOutputFormat: "Формат результата",
+    byoaFormatWuhb: ".wuhb (Aroma · без ключей)",
+    byoaFormatWup: "WUP Installer (GX2)",
+    byoaFormatDecrypted: "Расшифрованный (Cemu)",
+    byoaAdvancedToggle: "Дополнительные файлы и ключи",
+    byoaSecondaryLabel: "Дополнительный источник (например, Update v688 / донор)",
+    byoaAddSecondaryFile: "Добавить файл…",
+    byoaAddSecondaryFolder: "Добавить папку…",
+    byoaPatchPackLabel: "Локальный патч-пак (.ppack, необязательно)",
+    byoaPickPatchPack: "Выбрать .ppack…",
+    byoaCommonKeyLabel: "Wii U Common Key (32 hex) или keys.txt / otp.bin (хранится только локально)",
+    byoaCommonKeyPlaceholder: "32 hex-символа (необязательно)",
+    byoaPickKeysFile: "Выбрать keys.txt / otp.bin",
+    byoaReinspect: "Проверить снова",
+    byoaBuildToSd: "Собрать и записать на SD",
+    byoaBuildToFolder: "Собрать в папку",
+    byoaCancelBuild: "Отменить сборку",
+    byoaSelectTargetHint: "Выберите SD-карту или папку назначения справа, чтобы начать сборку.",
+    byoaDesktopOnly: "Локальная сборка BYOA доступна в десктоп-приложении Parhelio Launcher.",
+    byoaSupportedGames: "Поддерживаемые игры BYOA",
+    byoaBadgeReady: "Локальная сборка",
+    byoaBadgeBlocked: "Ограничение SDK",
+    byoaBlockersHeading: "Причины ограничения автоматической сборки:",
+    byoaPhaseInspecting: "Проверка исходников…",
+    byoaPhaseDownloadingPatch: "Загрузка патч-пака…",
+    byoaPhaseExtracting: "Чтение файлов игры…",
+    byoaPhaseConverting: "Конвертация ресурсов…",
+    byoaPhasePatching: "Применение патчей…",
+    byoaPhasePackingWuhb: "Упаковка .wuhb…",
+    byoaPhasePackingWup: "Упаковка WUP…",
+    byoaPhaseCopying: "Запись на накопитель…",
+    byoaPhaseVerifying: "Проверка SHA-256…",
+    byoaBuildSuccessToast: "Сборка успешно завершена!",
+    byoaBuildCancelledToast: "Сборка отменена",
+    byoaBuildErrorToast: "Ошибка сборки BYOA",
+    byoaEstimatedSize: "Итоговый размер",
   },
 
   en: {
@@ -417,6 +529,62 @@ export const TRANSLATIONS: Record<Locale, LauncherStrings> = {
     speedKbUnit: "KB/s",
     hourShort: "h",
     minShort: "m",
+
+    modeCatalog: "Library",
+    modeByoa: "Build from My Copy",
+    byoaEyebrow: "Bring Your Own Copy · Local Builder",
+    byoaHeading: "Build from Your Legal Copy",
+    byoaSubtitle:
+      "Drop or pick your legal game copy — Parhelio verifies it locally and builds a ready-to-play Wii U package right on your machine.",
+    byoaDropTitle: "Drop your game file or folder here",
+    byoaDropSub: "Supports folders, .zip, .wua (Cemu), WUP, .pck, .exe, .app, .wuhb",
+    byoaPickFile: "Pick File…",
+    byoaPickFolder: "Pick Folder…",
+    byoaClearInput: "Clear",
+    byoaInspecting: "Inspecting and verifying files…",
+    byoaStatusReady: "Verified · Ready to build",
+    byoaStatusNeedsExtra: "Additional input needed",
+    byoaStatusNeedsKey: "Wii U Common Key required",
+    byoaStatusVersionMismatch: "Version mismatch",
+    byoaStatusIncomplete: "Incomplete dump",
+    byoaStatusBlocked: "SDK / Legal restriction",
+    byoaStatusUnsupported: "Unrecognized input",
+    byoaOutputFormat: "Output format",
+    byoaFormatWuhb: ".wuhb (Aroma · no keys)",
+    byoaFormatWup: "WUP Installer (GX2)",
+    byoaFormatDecrypted: "Decrypted (Cemu)",
+    byoaAdvancedToggle: "Additional inputs & keys",
+    byoaSecondaryLabel: "Secondary input (e.g. Update v688 / donor dump)",
+    byoaAddSecondaryFile: "Add File…",
+    byoaAddSecondaryFolder: "Add Folder…",
+    byoaPatchPackLabel: "Local patch pack (.ppack) override (optional)",
+    byoaPickPatchPack: "Choose .ppack…",
+    byoaCommonKeyLabel: "Wii U Common Key (32 hex) or keys.txt / otp.bin (optional, local only)",
+    byoaCommonKeyPlaceholder: "32-char hex key (optional)",
+    byoaPickKeysFile: "Pick keys.txt / otp.bin",
+    byoaReinspect: "Re-verify",
+    byoaBuildToSd: "Build & Install to SD",
+    byoaBuildToFolder: "Build to Folder",
+    byoaCancelBuild: "Cancel build",
+    byoaSelectTargetHint: "Select an SD card or destination folder on the right to start building.",
+    byoaDesktopOnly: "Local BYOA building requires the desktop Parhelio Launcher app.",
+    byoaSupportedGames: "Supported BYOA Games",
+    byoaBadgeReady: "Local BYOA ready",
+    byoaBadgeBlocked: "SDK / Legal wall",
+    byoaBlockersHeading: "Why automated building is restricted:",
+    byoaPhaseInspecting: "Inspecting source…",
+    byoaPhaseDownloadingPatch: "Fetching verified patch pack…",
+    byoaPhaseExtracting: "Reading source files…",
+    byoaPhaseConverting: "Converting assets…",
+    byoaPhasePatching: "Applying binary patches…",
+    byoaPhasePackingWuhb: "Packing .wuhb bundle…",
+    byoaPhasePackingWup: "Packing WUP package…",
+    byoaPhaseCopying: "Writing output…",
+    byoaPhaseVerifying: "Verifying SHA-256…",
+    byoaBuildSuccessToast: "Build complete!",
+    byoaBuildCancelledToast: "Build cancelled",
+    byoaBuildErrorToast: "BYOA build failed",
+    byoaEstimatedSize: "Est. output",
   },
 
   de: {
@@ -551,6 +719,62 @@ export const TRANSLATIONS: Record<Locale, LauncherStrings> = {
     speedKbUnit: "KB/s",
     hourShort: "Std",
     minShort: "Min",
+
+    modeCatalog: "Bibliothek",
+    modeByoa: "Aus eigener Kopie bauen",
+    byoaEyebrow: "Bring Your Own Copy · Lokaler Builder",
+    byoaHeading: "Port aus eigener Kopie erstellen",
+    byoaSubtitle:
+      "Ziehe deine legale Spielkopie hierher — Parhelio prüft sie lokal und erstellt direkt ein spielbereites Wii U-Paket.",
+    byoaDropTitle: "Spieldatei oder -ordner hier ablegen",
+    byoaDropSub: "Unterstützt Ordner, .zip, .wua (Cemu), WUP, .pck, .exe, .app, .wuhb",
+    byoaPickFile: "Datei wählen…",
+    byoaPickFolder: "Ordner wählen…",
+    byoaClearInput: "Leeren",
+    byoaInspecting: "Dateien werden geprüft…",
+    byoaStatusReady: "Geprüft · Bereit zum Bauen",
+    byoaStatusNeedsExtra: "Weitere Datei erforderlich",
+    byoaStatusNeedsKey: "Wii U Common Key erforderlich",
+    byoaStatusVersionMismatch: "Falsche Spielversion",
+    byoaStatusIncomplete: "Unvollständiger Dump",
+    byoaStatusBlocked: "SDK- / Lizenzbeschränkung",
+    byoaStatusUnsupported: "Unbekanntes Format",
+    byoaOutputFormat: "Ausgabeformat",
+    byoaFormatWuhb: ".wuhb (Aroma · ohne Keys)",
+    byoaFormatWup: "WUP Installer (GX2)",
+    byoaFormatDecrypted: "Entschlüsselt (Cemu)",
+    byoaAdvancedToggle: "Zusätzliche Eingaben & Keys",
+    byoaSecondaryLabel: "Zweite Eingabe (z. B. Update v688 / Donor)",
+    byoaAddSecondaryFile: "Datei hinzufügen…",
+    byoaAddSecondaryFolder: "Ordner hinzufügen…",
+    byoaPatchPackLabel: "Lokales Patch-Paket (.ppack, optional)",
+    byoaPickPatchPack: ".ppack wählen…",
+    byoaCommonKeyLabel: "Wii U Common Key (32 Hex) oder keys.txt / otp.bin (optional, nur lokal)",
+    byoaCommonKeyPlaceholder: "32 Hex-Zeichen (optional)",
+    byoaPickKeysFile: "keys.txt / otp.bin wählen",
+    byoaReinspect: "Erneut prüfen",
+    byoaBuildToSd: "Auf SD-Karte bauen",
+    byoaBuildToFolder: "In Ordner bauen",
+    byoaCancelBuild: "Build abbrechen",
+    byoaSelectTargetHint: "Wähle rechts eine SD-Karte oder einen Zielordner aus.",
+    byoaDesktopOnly: "Der lokale BYOA-Builder ist in der Desktop-App verfügbar.",
+    byoaSupportedGames: "Unterstützte BYOA-Spiele",
+    byoaBadgeReady: "Lokaler BYOA bereit",
+    byoaBadgeBlocked: "SDK-Sperre",
+    byoaBlockersHeading: "Gründe für die Build-Beschränkung:",
+    byoaPhaseInspecting: "Quelle wird geprüft…",
+    byoaPhaseDownloadingPatch: "Patch-Paket wird geladen…",
+    byoaPhaseExtracting: "Quelldateien werden gelesen…",
+    byoaPhaseConverting: "Assets werden konvertiert…",
+    byoaPhasePatching: "Patches werden angewendet…",
+    byoaPhasePackingWuhb: ".wuhb wird gepackt…",
+    byoaPhasePackingWup: "WUP wird gepackt…",
+    byoaPhaseCopying: "Ausgabe wird geschrieben…",
+    byoaPhaseVerifying: "SHA-256 wird geprüft…",
+    byoaBuildSuccessToast: "Build abgeschlossen!",
+    byoaBuildCancelledToast: "Build abgebrochen",
+    byoaBuildErrorToast: "BYOA-Build fehlgeschlagen",
+    byoaEstimatedSize: "Geschätzte Größe",
   },
 
   fr: {
@@ -685,6 +909,62 @@ export const TRANSLATIONS: Record<Locale, LauncherStrings> = {
     speedKbUnit: "Ko/s",
     hourShort: "h",
     minShort: "min",
+
+    modeCatalog: "Bibliothèque",
+    modeByoa: "Créer depuis ma copie",
+    byoaEyebrow: "Bring Your Own Copy · Création locale",
+    byoaHeading: "Créer un port depuis votre copie",
+    byoaSubtitle:
+      "Déposez ou choisissez votre copie légale du jeu — Parhelio la vérifie localement et génère un paquet Wii U prêt à jouer.",
+    byoaDropTitle: "Déposez le fichier ou dossier du jeu ici",
+    byoaDropSub: "Prend en charge dossiers, .zip, .wua (Cemu), WUP, .pck, .exe, .app, .wuhb",
+    byoaPickFile: "Choisir un fichier…",
+    byoaPickFolder: "Choisir un dossier…",
+    byoaClearInput: "Effacer",
+    byoaInspecting: "Analyse et vérification des fichiers…",
+    byoaStatusReady: "Vérifié · Prêt à générer",
+    byoaStatusNeedsExtra: "Fichier supplémentaire requis",
+    byoaStatusNeedsKey: "Wii U Common Key requise",
+    byoaStatusVersionMismatch: "Version incompatible",
+    byoaStatusIncomplete: "Dump incomplet",
+    byoaStatusBlocked: "Restriction SDK / licence",
+    byoaStatusUnsupported: "Format non reconnu",
+    byoaOutputFormat: "Format de sortie",
+    byoaFormatWuhb: ".wuhb (Aroma · sans clé)",
+    byoaFormatWup: "WUP Installer (GX2)",
+    byoaFormatDecrypted: "Déchiffré (Cemu)",
+    byoaAdvancedToggle: "Sources supplémentaires et clés",
+    byoaSecondaryLabel: "Source secondaire (ex. Update v688 / donneur)",
+    byoaAddSecondaryFile: "Ajouter un fichier…",
+    byoaAddSecondaryFolder: "Ajouter un dossier…",
+    byoaPatchPackLabel: "Patch pack local (.ppack, facultatif)",
+    byoaPickPatchPack: "Choisir .ppack…",
+    byoaCommonKeyLabel: "Wii U Common Key (32 hex) ou keys.txt / otp.bin (local uniquement)",
+    byoaCommonKeyPlaceholder: "Clé hex 32 caractères (facultatif)",
+    byoaPickKeysFile: "Choisir keys.txt / otp.bin",
+    byoaReinspect: "Revérifier",
+    byoaBuildToSd: "Générer sur la carte SD",
+    byoaBuildToFolder: "Générer dans le dossier",
+    byoaCancelBuild: "Annuler la génération",
+    byoaSelectTargetHint: "Sélectionnez une carte SD ou un dossier cible à droite.",
+    byoaDesktopOnly: "La génération locale BYOA nécessite l’application bureau Parhelio Launcher.",
+    byoaSupportedGames: "Jeux BYOA pris en charge",
+    byoaBadgeReady: "BYOA local prêt",
+    byoaBadgeBlocked: "Blocage SDK",
+    byoaBlockersHeading: "Raisons de la restriction :",
+    byoaPhaseInspecting: "Analyse de la source…",
+    byoaPhaseDownloadingPatch: "Téléchargement du patch pack…",
+    byoaPhaseExtracting: "Lecture des fichiers source…",
+    byoaPhaseConverting: "Conversion des ressources…",
+    byoaPhasePatching: "Application des patchs…",
+    byoaPhasePackingWuhb: "Empaquetage .wuhb…",
+    byoaPhasePackingWup: "Empaquetage WUP…",
+    byoaPhaseCopying: "Écriture du résultat…",
+    byoaPhaseVerifying: "Vérification SHA-256…",
+    byoaBuildSuccessToast: "Génération terminée !",
+    byoaBuildCancelledToast: "Génération annulée",
+    byoaBuildErrorToast: "Échec de la génération BYOA",
+    byoaEstimatedSize: "Taille estimée",
   },
 
   es: {
@@ -819,6 +1099,62 @@ export const TRANSLATIONS: Record<Locale, LauncherStrings> = {
     speedKbUnit: "KB/s",
     hourShort: "h",
     minShort: "m",
+
+    modeCatalog: "Biblioteca",
+    modeByoa: "Crear desde mi copia",
+    byoaEyebrow: "Bring Your Own Copy · Constructor local",
+    byoaHeading: "Crear port desde tu copia legal",
+    byoaSubtitle:
+      "Arrastra o elige tu copia legal del juego — Parhelio la verifica localmente y genera un paquete de Wii U listo para jugar.",
+    byoaDropTitle: "Arrastra aquí el archivo o carpeta del juego",
+    byoaDropSub: "Compatible con carpetas, .zip, .wua (Cemu), WUP, .pck, .exe, .app, .wuhb",
+    byoaPickFile: "Elegir archivo…",
+    byoaPickFolder: "Elegir carpeta…",
+    byoaClearInput: "Limpiar",
+    byoaInspecting: "Inspeccionando y verificando archivos…",
+    byoaStatusReady: "Verificado · Listo para crear",
+    byoaStatusNeedsExtra: "Falta archivo adicional",
+    byoaStatusNeedsKey: "Se requiere Wii U Common Key",
+    byoaStatusVersionMismatch: "Versión incompatible",
+    byoaStatusIncomplete: "Volcado incompleto",
+    byoaStatusBlocked: "Restricción de SDK / licencia",
+    byoaStatusUnsupported: "Formato no reconocido",
+    byoaOutputFormat: "Formato de salida",
+    byoaFormatWuhb: ".wuhb (Aroma · sin claves)",
+    byoaFormatWup: "WUP Installer (GX2)",
+    byoaFormatDecrypted: "Descifrado (Cemu)",
+    byoaAdvancedToggle: "Entradas adicionales y claves",
+    byoaSecondaryLabel: "Entrada secundaria (ej. Update v688 / donante)",
+    byoaAddSecondaryFile: "Añadir archivo…",
+    byoaAddSecondaryFolder: "Añadir carpeta…",
+    byoaPatchPackLabel: "Archivo .ppack local (opcional)",
+    byoaPickPatchPack: "Elegir .ppack…",
+    byoaCommonKeyLabel: "Wii U Common Key (32 hex) o keys.txt / otp.bin (solo local)",
+    byoaCommonKeyPlaceholder: "Clave hex de 32 caracteres (opcional)",
+    byoaPickKeysFile: "Elegir keys.txt / otp.bin",
+    byoaReinspect: "Volver a verificar",
+    byoaBuildToSd: "Crear en tarjeta SD",
+    byoaBuildToFolder: "Crear en carpeta",
+    byoaCancelBuild: "Cancelar creación",
+    byoaSelectTargetHint: "Selecciona una tarjeta SD o carpeta de destino a la derecha.",
+    byoaDesktopOnly: "La creación local BYOA requiere la app de escritorio Parhelio Launcher.",
+    byoaSupportedGames: "Juegos BYOA compatibles",
+    byoaBadgeReady: "BYOA local listo",
+    byoaBadgeBlocked: "Bloqueo SDK",
+    byoaBlockersHeading: "Motivos de la restricción:",
+    byoaPhaseInspecting: "Analizando origen…",
+    byoaPhaseDownloadingPatch: "Descargando paquete de parches…",
+    byoaPhaseExtracting: "Leyendo archivos fuente…",
+    byoaPhaseConverting: "Convirtiendo recursos…",
+    byoaPhasePatching: "Aplicando parches…",
+    byoaPhasePackingWuhb: "Empaquetando .wuhb…",
+    byoaPhasePackingWup: "Empaquetando WUP…",
+    byoaPhaseCopying: "Escribiendo salida…",
+    byoaPhaseVerifying: "Verificando SHA-256…",
+    byoaBuildSuccessToast: "¡Paquete creado con éxito!",
+    byoaBuildCancelledToast: "Creación cancelada",
+    byoaBuildErrorToast: "Error al crear paquete BYOA",
+    byoaEstimatedSize: "Tamaño estimado",
   },
 
   ja: {
@@ -951,6 +1287,62 @@ export const TRANSLATIONS: Record<Locale, LauncherStrings> = {
     speedKbUnit: "KB/s",
     hourShort: "時間",
     minShort: "分",
+
+    modeCatalog: "ライブラリ",
+    modeByoa: "手元のソフトから作成",
+    byoaEyebrow: "Bring Your Own Copy · ローカルビルド",
+    byoaHeading: "正規コピーから Wii U 版を作成",
+    byoaSubtitle:
+      "お手持ちの正規ゲームデータをドラッグ＆ドロップまたは選択すると、ローカルで検証して Wii U 用パッケージを作成します。",
+    byoaDropTitle: "ゲームのファイルまたはフォルダをここにドロップ",
+    byoaDropSub: "フォルダ、.zip、.wua (Cemu)、WUP、.pck、.exe、.app、.wuhb に対応",
+    byoaPickFile: "ファイルを選択…",
+    byoaPickFolder: "フォルダを選択…",
+    byoaClearInput: "クリア",
+    byoaInspecting: "ファイルを検証中…",
+    byoaStatusReady: "検証済み · ビルド可能",
+    byoaStatusNeedsExtra: "追加ファイルが必要",
+    byoaStatusNeedsKey: "Wii U Common Key が必要",
+    byoaStatusVersionMismatch: "バージョン不一致",
+    byoaStatusIncomplete: "ファイルが不足しています",
+    byoaStatusBlocked: "SDK / 権利上の制限",
+    byoaStatusUnsupported: "未対応の形式",
+    byoaOutputFormat: "出力形式",
+    byoaFormatWuhb: ".wuhb (Aroma · キー不要)",
+    byoaFormatWup: "WUP Installer (GX2)",
+    byoaFormatDecrypted: "復号済み (Cemu)",
+    byoaAdvancedToggle: "追加ファイル・キー設定",
+    byoaSecondaryLabel: "追加ソース（例: Update v688 / ドナー）",
+    byoaAddSecondaryFile: "ファイルを追加…",
+    byoaAddSecondaryFolder: "フォルダを追加…",
+    byoaPatchPackLabel: "ローカル .ppack を指定（任意）",
+    byoaPickPatchPack: ".ppack を選択…",
+    byoaCommonKeyLabel: "Wii U Common Key（32桁HEX）または keys.txt / otp.bin（ローカル処理のみ）",
+    byoaCommonKeyPlaceholder: "32桁のHEXキー（任意）",
+    byoaPickKeysFile: "keys.txt / otp.bin を選択",
+    byoaReinspect: "再検証",
+    byoaBuildToSd: "ビルドしてSDに保存",
+    byoaBuildToFolder: "フォルダにビルド",
+    byoaCancelBuild: "ビルドを中止",
+    byoaSelectTargetHint: "右側で保存先のSDカードまたはフォルダを選択してください。",
+    byoaDesktopOnly: "ローカル BYOA ビルドはデスクトップ版 Parhelio Launcher で利用できます。",
+    byoaSupportedGames: "対応 BYOA タイトル",
+    byoaBadgeReady: "ローカル作成対応",
+    byoaBadgeBlocked: "SDK制限あり",
+    byoaBlockersHeading: "自動ビルドが制限されている理由:",
+    byoaPhaseInspecting: "ソースを確認中…",
+    byoaPhaseDownloadingPatch: "パッチパックを取得中…",
+    byoaPhaseExtracting: "ソースを読み込み中…",
+    byoaPhaseConverting: "アセットを変換中…",
+    byoaPhasePatching: "パッチを適用中…",
+    byoaPhasePackingWuhb: ".wuhb を作成中…",
+    byoaPhasePackingWup: "WUP を作成中…",
+    byoaPhaseCopying: "出力先へ書き込み中…",
+    byoaPhaseVerifying: "SHA-256 を検証中…",
+    byoaBuildSuccessToast: "ビルドが完了しました！",
+    byoaBuildCancelledToast: "ビルドを中止しました",
+    byoaBuildErrorToast: "BYOA ビルドに失敗しました",
+    byoaEstimatedSize: "予想サイズ",
   },
 };
 

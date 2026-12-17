@@ -1,0 +1,76 @@
+{
+  "schemaVersion": 1,
+  "gameId": "minecraft-wiiu",
+  "portVersion": "v688-dualscreen-1.0",
+  "description": "100% clean BYOA patch pack for Minecraft: Wii U Edition (Update v688). Combines the user's own retail Base + Update v688 copy with our DualScreen Co-op + 1080p AMD CAS + GamePad Touch UI + Core 2 AX Audio template, splicing all 35 retail/Nintendo GX2/FFL shaders and 3 keys/tables directly from the user's retail v688 RPX.",
+  "requiredSources": [
+    {
+      "id": "update-v688-rpx",
+      "path": "code/Minecraft.Client.rpx",
+      "size": 15629504,
+      "allowedSha256": [
+        "1469512f0fd7d03eaf73fef34d953d532b22ac2a186ea3ebef190b0e920156ba"
+      ],
+      "optional": false
+    }
+  ],
+  "operations": [],
+  "expectedOutputs": [
+    {
+      "outputPath": "code/Minecraft.Client.rpx",
+      "sha256": "1866a29c7b534c390347e557e1237a8c6548b86ffd8dc7eba55ad96d2a6a228f",
+      "size": 9380635
+    }
+  ],
+  "extra": {
+    "format": "parhelio-ppack-v1",
+    "slug": "minecraft",
+    "name": "Minecraft: Wii U Edition \u2014 DualScreen Co-op",
+    "supportedRegions": [
+      {
+        "region": "EUR",
+        "productCode": "WUP-P-AUMP",
+        "baseTitleId": "00050000101D7500",
+        "updateTitleId": "0005000E101D7500",
+        "requiredUpdateVersion": 688
+      },
+      {
+        "region": "USA",
+        "productCode": "WUP-P-AUME",
+        "baseTitleId": "00050000101D9D00",
+        "updateTitleId": "0005000E101D9D00",
+        "requiredUpdateVersion": 688
+      },
+      {
+        "region": "JPN",
+        "productCode": "WUP-P-AUMJ",
+        "baseTitleId": "00050000101DBE00",
+        "updateTitleId": "0005000E101DBE00",
+        "requiredUpdateVersion": 688
+      }
+    ],
+    "files": {
+      "template_rpx": {
+        "path": "template.rpx",
+        "size": 9369638,
+        "sha256": "a327fe87d4e420f79c672e801db56341e4d707873db3a1d7e628036e369c4514"
+      },
+      "splice_recipe": {
+        "path": "splice-recipe.json",
+        "size": 94395,
+        "sha256": "cb8d0fd542d3b72f11d0f252ae4f45b64e28b75604b5b50ccea7fa0f4182d10d"
+      }
+    },
+    "provenance": {
+      "retailContentFilesIncluded": 0,
+      "retailMetaFilesIncluded": 0,
+      "retailXmlFilesIncluded": 0,
+      "retailGx2AndFflShadersIncluded": 0,
+      "retailKeysAndTablesIncluded": 0,
+      "nintendoCommonKeyIncluded": false,
+      "splicedBytesZeroedInTemplate": 42632,
+      "splicedShaderCount": 35,
+      "splicedKeyTableCount": 3
+    }
+  }
+}

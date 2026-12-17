@@ -1,5 +1,6 @@
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { SupportLinks } from "../../shared/SupportLinks";
+import ByoaPanel from "./ByoaPanel";
 import { catalogRefreshMs, fetchLatestCatalog, initialCatalog } from "./catalog";
 import React, {
   useCallback,
@@ -26,6 +27,7 @@ import {
   Gamepad2,
   Gauge,
   Globe,
+  Hammer,
   HardDrive,
   Layers,
   Loader2,
@@ -52,6 +54,7 @@ import {
 } from "./i18n";
 import {
   isTauriRuntime,
+  type ByoaBuildResult,
   type DriveInfo,
   type GameEntry,
   type GamePackage,
@@ -78,7 +81,7 @@ interface CompletionModalState {
   canEject: boolean;
 }
 
-const APP_VERSION = "1.2.4";
+const APP_VERSION = "1.3.0";
 const bundledCovers = new Set(["minecraft", "buckshot", "slime", "acnh"]);
 
 function joinDisplayPath(base: string, suffix: string): string {
@@ -176,6 +179,9 @@ export default function App() {
   >({});
 
   const [isInstalling, setIsInstalling] = useState<boolean>(false);
+  const [isByoaBuilding, setIsByoaBuilding] = useState<boolean>(false);
+  const [activeMode, setActiveMode] = useState<"catalog" | "byoa">("catalog");
+  const isBusy = isInstalling || isByoaBuilding;
   const [activeProgress, setActiveProgress] = useState<InstallProgress | null>(
     null,
   );
@@ -878,6 +884,31 @@ export default function App() {
         </div>
 
         <div className="topbar-controls">
+          <div className="mode-switcher" role="tablist" aria-label={t.modeByoa}>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeMode === "catalog"}
+              className={`mode-tab ${activeMode === "catalog" ? "is-active" : ""}`}
+              disabled={isBusy}
+              onClick={() => setActiveMode("catalog")}
+            >
+              <Gamepad2 size={13} />
+              <span>{t.modeCatalog}</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeMode === "byoa"}
+              className={`mode-tab ${activeMode === "byoa" ? "is-active" : ""}`}
+              disabled={isBusy}
+              onClick={() => setActiveMode("byoa")}
+            >
+              <Hammer size={13} />
+              <span>{t.modeByoa}</span>
+            </button>
+          </div>
+
           <div className="lang-select-wrap">
             <Globe size={14} className="lang-icon" aria-hidden="true" />
             <select
@@ -910,8 +941,38 @@ export default function App() {
 
       {/* Main Two-Column Workspace */}
       <main className="workspace">
-        {/* LEFT/PRIMARY COLUMN: Game Catalog */}
+        {/* LEFT/PRIMARY COLUMN: Game Catalog or BYOA Builder */}
         <section className="catalog-pane">
+          {activeMode === "byoa" ? (
+            <>
+              <div className="catalog-heading-row">
+                <div className="library-heading">
+                  <span>{t.byoaEyebrow}</span>
+                  <h1>{t.byoaHeading}</h1>
+                </div>
+              </div>
+              <ByoaPanel
+                inTauri={inTauri}
+                t={t}
+                targetMode={targetMode}
+                resolvedTargetPath={resolvedTargetPath}
+                selectedDrive={selectedDrive}
+                onBusyChange={setIsByoaBuilding}
+                onShowToast={showToast}
+                onOpenFolder={(p) => void handleOpenFolder(p)}
+                onBuildSuccess={(result: ByoaBuildResult) => {
+                  setCompletionModal({
+                    count: 1,
+                    path: result.destinationPath,
+                    canEject:
+                      targetMode === "sd_auto" &&
+                      Boolean(selectedDrive?.isRemovable),
+                  });
+                }}
+              />
+            </>
+          ) : (
+            <>
           <div className="catalog-heading-row">
             <div className="library-heading">
               <span>{t.libraryEyebrow}</span>
@@ -1199,12 +1260,14 @@ export default function App() {
               </div>
             )}
           </div>
+            </>
+          )}
         </section>
 
         {/* RIGHT/SIDEBAR COLUMN: Target + Queue/Transfer */}
         <aside className="sidebar">
           {/* Card 1: Target SD / Folder */}
-          {isInstalling ? (
+          {isBusy ? (
             <section className="panel active-target">
               <HardDrive size={15} />
               <span className="mono truncate" title={resolvedTargetPath}>{resolvedTargetPath}</span>

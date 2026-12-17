@@ -1,0 +1,247 @@
+{
+  "schemaVersion": 1,
+  "packId": "buckshot-roulette-wiiu",
+  "portVersion": "Build 127 v55",
+  "titleId": "000500001337B001",
+  "titleVersion": 55,
+  "productCode": "WUP-P-OBR0",
+  "publisher": "Nikita56792",
+  "scenes": {
+    "singlePlayer": [
+      "scenes/menu.tscn",
+      "scenes/main.tscn",
+      "scenes/death.tscn",
+      "scenes/win.tscn",
+      "scenes/heaven.tscn"
+    ],
+    "multiplayer": [
+      "multiplayer/scenes/mp_lobby.tscn",
+      "multiplayer/scenes/mp_main.tscn"
+    ],
+    "prefabs": [
+      "instances/item_adrenaline.tscn",
+      "instances/item_beer can.tscn",
+      "instances/item_burner phone.tscn",
+      "instances/item_cigarettes.tscn",
+      "instances/item_expired medicine.tscn",
+      "instances/item_handcuffs.tscn",
+      "instances/item_handsaw.tscn",
+      "instances/item_inverter.tscn",
+      "instances/item_magnifying glass.tscn",
+      "instances/shell.tscn",
+      "multiplayer/instances/user_instance_main_1.tscn",
+      "multiplayer/instances/single_shell_instance.tscn",
+      "multiplayer/instances/blood_instance.tscn",
+      "multiplayer/instances/smoke_instance.tscn",
+      "multiplayer/instances/lobby_result.tscn",
+      "multiplayer/instances/custom_item_variable_properties.tscn",
+      "multiplayer/instances/custom_sequence_properties.tscn",
+      "multiplayer/instances/machine_item remover.tscn",
+      "multiplayer/instances/main hand instances/main_hand_instance_scene.tscn",
+      "multiplayer/instances/item instances/mp_item_adrenaline.tscn",
+      "multiplayer/instances/item instances/mp_item_beer.tscn",
+      "multiplayer/instances/item instances/mp_item_burner phone.tscn",
+      "multiplayer/instances/item instances/mp_item_cigarettes.tscn",
+      "multiplayer/instances/item instances/mp_item_expired medicine.tscn",
+      "multiplayer/instances/item instances/mp_item_handcuffs.tscn",
+      "multiplayer/instances/item instances/mp_item_handsaw.tscn",
+      "multiplayer/instances/item instances/mp_item_indicator remote.tscn",
+      "multiplayer/instances/item instances/mp_item_inverter.tscn",
+      "multiplayer/instances/item instances/mp_item_jammer.tscn",
+      "multiplayer/instances/item instances/mp_item_magnifying glass.tscn"
+    ]
+  },
+  "scenePatches": {
+    "scenes/menu.tscn": {
+      "insertNodes": [
+        {
+          "parent": "Camera/dialogue UI/menu ui/options_audio video",
+          "name": "text_env_filter",
+          "nodeType": "Label",
+          "ifMissing": true,
+          "overwriteIfExists": false,
+          "text": "VIBRATION",
+          "rect": [-527.292, -156.0, 650.0, 39.0],
+          "scale": [0.574333, 0.755696],
+          "pivotOffset": [650.0, 0.0],
+          "horizontalAlignment": 2,
+          "fontRef": "fonts/fake receipt.otf",
+          "fontSize": 26
+        },
+        {
+          "parent": "Camera/dialogue UI/menu ui/options_audio video",
+          "name": "Checkbox_EnvFilter",
+          "nodeType": "Control",
+          "ifMissing": true,
+          "overwriteIfExists": false,
+          "rect": [131.0, -155.0, 24.0, 24.0],
+          "children": [
+            {
+              "name": "Button",
+              "nodeType": "Button"
+            },
+            {
+              "name": "TextureRect_Icon",
+              "nodeType": "TextureRect",
+              "textureRef": "misc/checkmark_active2.png"
+            }
+          ]
+        },
+        {
+          "parent": "Camera/dialogue UI/menu ui/credits/credits move parent",
+          "name": "credits_main OpenBR",
+          "nodeType": "Label",
+          "ifMissing": true,
+          "overwriteIfExists": true,
+          "text": "Buckshot Roulette - Wii U Port\nPorted by Nikita56792\nhttps://github.com/Nikita56792/buckshot-roulette-wiiu\n\nBased on Open Buckshot Roulette by 1503Dev\nhttps://github.com/1503Dev/OpenBuckshotRoulette\n\nGPL-3.0 License\nUnofficial port. Not affiliated with\nMike Klubnika or Critical Reflex.",
+          "rect": [-294.0, -474.0, 588.0, 775.0],
+          "horizontalAlignment": 1,
+          "fontRef": "fonts/fake receipt.otf",
+          "fontSize": 26
+        }
+      ],
+      "setProperties": [
+        {
+          "path": "Camera/dialogue UI/menu ui/credits/credits move parent/credits_main credits",
+          "offsetTop": 690.195
+        }
+      ]
+    },
+    "multiplayer/scenes/mp_lobby.tscn": {
+      "deleteNodesIfExists": [
+        "ui/ui parent main/ui parent_lobby home/Label_JoinGame",
+        "ui/ui parent main/ui parent_lobby home/Label_Test"
+      ]
+    }
+  },
+  "uiScaling": [
+    {
+      "scenePrefix": "multiplayer/",
+      "sourceWidth": 960,
+      "sourceHeight": 540,
+      "targetWidth": 1280,
+      "targetHeight": 720,
+      "factor": 1.3333333333333333
+    }
+  ],
+  "meshBakes": [
+    {
+      "id": "sp_backroom_cup_self_shadow",
+      "scene": "scenes/main.tscn",
+      "targetNode": "backroom visual parent/cup",
+      "lightNode": "light parent/lght_backroom main LS",
+      "occluderPrefix": "backroom visual parent/",
+      "occluderExcludeSubstrings": ["/blinker parent_device left/"],
+      "shadowSamples": 25,
+      "lightRadius": 0.65,
+      "originBias": 0.008,
+      "tMin": 0.006,
+      "aoSamples": 24,
+      "aoRadius": 1.6,
+      "aoMinZ": 0.12
+    }
+  ],
+  "skinExportExcludes": [
+    {
+      "scene": "scenes/main.tscn",
+      "pathPrefix": "dealer model parent/dealer head rigged1/"
+    }
+  ],
+  "materialOverrideRules": {
+    "preserveOnUnmaterialedPrimitives": true,
+    "forceOverrideScenes": ["scenes/menu.tscn"],
+    "forceOverridePathSuffixes": ["/shotgun cut segment"]
+  },
+  "localizationPatches": {
+    "appendRows": [
+      {
+        "key": "VIBRATION",
+        "translations": {
+          "BR": "VIBRAÇÃO",
+          "DE": "VIBRATION",
+          "EE": "VIBRATSIOON",
+          "EN": "VIBRATION",
+          "ES LATAM": "VIBRACIÓN",
+          "ES": "VIBRACIÓN",
+          "FR": "VIBRATION",
+          "IT": "VIBRAZIONE",
+          "JA": "バイブレーション",
+          "KO": "진동",
+          "PL": "WIBRACJE",
+          "PT": "VIBRAÇÃO",
+          "RU": "ВИБРАЦИЯ",
+          "TR": "TİTREŞİM",
+          "UA": "ВІБРАЦІЯ",
+          "ZHS": "VIBRATION",
+          "ZHT": "VIBRATION"
+        }
+      }
+    ]
+  },
+  "texturePolicy": {
+    "preferNativeGxt": true,
+    "fallbackMaxDim": 256,
+    "highResMaxDim": 1024,
+    "highResHints": ["logo", "title_buckshot", "klubnika", "gear", "cr white", "critical", "reflex"],
+    "fullscreenMaxDim": 1920,
+    "fullscreenHints": ["splash", "ratchet 1080", "stars"],
+    "hardcodedSmokeKey": "364f98b678c386f0"
+  },
+  "fontPolicy": {
+    "format": "OBR8",
+    "fullTranslatedCharsetMaxSize": 77,
+    "extraLargeFontGlyphs": {
+      "DOTMATRI.TTF": "PLAYERWIN"
+    },
+    "fallbackChains": {
+      "fake receipt.otf": ["fonts/Fake Receipt Cyr Ver2_2.ttf", "fonts/unifont.otf"],
+      "DOTMATRI.TTF": ["fonts/DOTMATRI Ver2_2.ttf", "fonts/unifont.otf"]
+    }
+  },
+  "audioPolicy": {
+    "codec": "adpcm_ima_wav",
+    "formatTag": 17,
+    "blockAlign": 1024,
+    "sfxSampleRate": 44100,
+    "sfxChannels": 2,
+    "musicSampleRate": 22050,
+    "musicChannels": 1,
+    "keepPcm16IfSmaller": true,
+    "bootSoundSampleRate": 48000,
+    "bootSoundChannels": 2,
+    "bootSoundMaxSeconds": 20.0,
+    "bootSoundFadeSeconds": 0.25
+  },
+  "cleanShaders": [
+    "mesh.gsh",
+    "ui.gsh",
+    "native-mesh.gsh",
+    "native-mesh-lit-0.gsh",
+    "native-mesh-lit-att1-1.gsh",
+    "native-mesh-lit-att1-2.gsh",
+    "native-mesh-lit-att1-4.gsh",
+    "native-mesh-lit-att1-5.gsh",
+    "native-mesh-lit-att1-8.gsh",
+    "native-mesh-lit-dir1.gsh",
+    "native-mesh-lit-fast.gsh",
+    "native-mesh-lit-fast2.gsh",
+    "native-mesh-lit-pow2.gsh",
+    "native-mesh-lit-pow4.gsh",
+    "native-mesh-lit-pow8.gsh",
+    "native-mesh-unshaded.gsh",
+    "native-ui.gsh",
+    "native-ui-solid.gsh",
+    "native-sky.gsh",
+    "native-sky-copy.gsh",
+    "native-post-native-envonly.gsh",
+    "native-post-cas-light-envonly.gsh"
+  ],
+  "excludedDerivedShaders": [
+    "native-post-native.gsh",
+    "native-post-cas.gsh",
+    "native-post-cas-light.gsh",
+    "native-procedural-sky.gsh",
+    "native-lobby-bleed.gsh",
+    "native-lobby-grain.gsh"
+  ]
+}

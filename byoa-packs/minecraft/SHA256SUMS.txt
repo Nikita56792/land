@@ -1,0 +1,2 @@
+aa254bb11817bb286d00da179c25f070263e1ae1d7d08a6bcb7c7e992fe9f9a6  minecraft-dualscreen-v688.ppack
+96d7bb647817172d869f920e0ec561ff4fb049c12bab12772aca2e784adebdd5  manifest.json

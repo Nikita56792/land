@@ -131,3 +131,121 @@ export interface QueueItem {
 export function isTauriRuntime(): boolean {
   return typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
 }
+
+// =============================================================================
+// Parhelio BYOA (Bring Your Own Copy) Types
+// =============================================================================
+
+export type ByoaOutputFormat = 'wuhb' | 'wup' | 'decrypted';
+
+export type ByoaInputKind =
+  | 'directory'
+  | 'zip'
+  | 'wua'
+  | 'wud'
+  | 'wux'
+  | 'wuhb'
+  | 'encrypted_wup'
+  | 'godot_pck'
+  | 'inno_setup_exe'
+  | 'windows_exe'
+  | 'mac_app_bundle'
+  | 'rpx'
+  | 'single_file'
+  | 'unknown';
+
+export type ByoaInspectionStatus =
+  | 'ready'
+  | 'needs_extra_input'
+  | 'version_mismatch'
+  | 'incomplete'
+  | 'needs_common_key'
+  | 'blocked_by_proprietary_sdk'
+  | 'unsupported';
+
+export interface ByoaGameInfo {
+  id: string;
+  slug: string;
+  title: string;
+  subtitle: string;
+  portVersion: string;
+  titleId: string;
+  accentHex: string;
+  supportedOutputs: ByoaOutputFormat[];
+  buildAvailable: boolean;
+  legalSourceHint: string;
+  acceptedFormatsHint: string;
+  needsSecondaryInput: boolean;
+  secondaryInputHint?: string | null;
+  defaultWuhbFilename?: string | null;
+  defaultWupFolderName?: string | null;
+  defaultDecryptedFolderName?: string | null;
+  legalBlockers: string[];
+}
+
+export interface ByoaInputInspection {
+  inputPath: string;
+  inputKind: ByoaInputKind;
+  matchedGameId?: string | null;
+  matchedGameTitle?: string | null;
+  detectedVersion?: string | null;
+  detectedRegion?: string | null;
+  status: ByoaInspectionStatus;
+  compatible: boolean;
+  buildAvailable: boolean;
+  verifiedSha256?: string | null;
+  message: string;
+  fixHint?: string | null;
+  warnings: string[];
+  legalBlockers: string[];
+  supportedOutputs: ByoaOutputFormat[];
+  estimatedOutputBytes?: number | null;
+  needsPatchPack: boolean;
+  patchPackName?: string | null;
+  patchPackSizeBytes?: number | null;
+  extraDetails: Record<string, unknown>;
+}
+
+export interface ByoaInspectRequest {
+  inputPath: string;
+  extraInputPaths?: string[];
+  preferredGameId?: string | null;
+  wiiuCommonKeyHex?: string | null;
+  keysPath?: string | null;
+}
+
+export interface ByoaBuildRequest {
+  gameId: string;
+  inputPath: string;
+  extraInputPaths?: string[];
+  outputFormat: ByoaOutputFormat;
+  targetMode: TargetMode;
+  targetPath: string;
+  patchPackPath?: string | null;
+  wiiuCommonKeyHex?: string | null;
+  keysPath?: string | null;
+}
+
+export interface ByoaBuildProgress {
+  gameId: string;
+  phase: string;
+  percent: number;
+  currentStep: number;
+  totalSteps: number;
+  bytesDone: number;
+  bytesTotal: number;
+  currentFile: string;
+  message: string;
+}
+
+export interface ByoaBuildResult {
+  gameId: string;
+  outputFormat: ByoaOutputFormat;
+  destinationPath: string;
+  bytesWritten: number;
+  filesWritten: number;
+  elapsedMs: number;
+  verifiedSha256?: string | null;
+  warnings: string[];
+  summary: string;
+}
