@@ -17,24 +17,30 @@ permissions:
   contents: read
 
 jobs:
+  prepare:
+    runs-on: ubuntu-22.04
+    outputs:
+      games: ${{ steps.select.outputs.games }}
+    steps:
+      - name: Select game matrix
+        id: select
+        shell: bash
+        run: |
+          MC='{"id":"minecraft","app_name":"Minecraft Wii U Builder","config":"src-tauri/tauri.minecraft.conf.json","identifier":"ru.parhelio.minecraft-builder","prefix":"Minecraft-WiiU-Builder-1.4.0","cli_bin":"parhelio-minecraft-builder"}'
+          BR='{"id":"buckshot","app_name":"Buckshot Roulette Wii U Builder","config":"src-tauri/tauri.buckshot.conf.json","identifier":"ru.parhelio.buckshot-builder","prefix":"Buckshot-Roulette-WiiU-Builder-1.4.0","cli_bin":"parhelio-buckshot-builder"}'
+          case "${{ inputs.game }}" in
+            minecraft) echo "games=[$MC]" >> "$GITHUB_OUTPUT" ;;
+            buckshot)  echo "games=[$BR]" >> "$GITHUB_OUTPUT" ;;
+            *)         echo "games=[$MC,$BR]" >> "$GITHUB_OUTPUT" ;;
+          esac
+
   build:
-    name: Build ${{ matrix.app_name }} (${{ matrix.os_label }})
+    needs: prepare
+    name: Build ${{ matrix.game.app_name }} (${{ matrix.platform.os_label }})
     strategy:
       fail-fast: false
       matrix:
-        game:
-          - id: minecraft
-            app_name: Minecraft Wii U Builder
-            config: src-tauri/tauri.minecraft.conf.json
-            identifier: ru.parhelio.minecraft-builder
-            prefix: Minecraft-WiiU-Builder-1.4.0
-            cli_bin: parhelio-minecraft-builder
-          - id: buckshot
-            app_name: Buckshot Roulette Wii U Builder
-            config: src-tauri/tauri.buckshot.conf.json
-            identifier: ru.parhelio.buckshot-builder
-            prefix: Buckshot-Roulette-WiiU-Builder-1.4.0
-            cli_bin: parhelio-buckshot-builder
+        game: ${{ fromJSON(needs.prepare.outputs.games) }}
         platform:
           - os: macos-latest
             os_label: macOS Apple Silicon
@@ -55,7 +61,6 @@ jobs:
             ext: linux-x64.AppImage
             cli_ext: linux-x64
 
-    if: ${{ github.event.inputs.game == 'all' || github.event.inputs.game == matrix.game.id }}
     runs-on: ${{ matrix.platform.os }}
 
     steps:

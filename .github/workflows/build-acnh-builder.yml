@@ -30,21 +30,21 @@ jobs:
             target: aarch64-apple-darwin
             bundle: app
             gui_artifact_name: ACNH-WiiU-Builder-1.4.0-macos-arm64.dmg
-            cli_artifact_name: acnh-wiiu-builder-1.4.0-macos-arm64
+            cli_artifact_name: acnh-wiiu-builder-cli-1.4.0-macos-arm64
             cli_bin_name: acnh-wiiu-builder
           - os: windows-latest
             os_label: Windows x64
             target: x86_64-pc-windows-msvc
             bundle: nsis
             gui_artifact_name: ACNH-WiiU-Builder-1.4.0-windows-x64.exe
-            cli_artifact_name: acnh-wiiu-builder-1.4.0-windows-x64.exe
+            cli_artifact_name: acnh-wiiu-builder-cli-1.4.0-windows-x64.exe
             cli_bin_name: acnh-wiiu-builder.exe
           - os: ubuntu-22.04
             os_label: Linux x64
             target: x86_64-unknown-linux-gnu
             bundle: appimage
             gui_artifact_name: ACNH-WiiU-Builder-1.4.0-linux-x64.AppImage
-            cli_artifact_name: acnh-wiiu-builder-1.4.0-linux-x64
+            cli_artifact_name: acnh-wiiu-builder-cli-1.4.0-linux-x64
             cli_bin_name: acnh-wiiu-builder
 
     runs-on: ${{ matrix.os }}
@@ -176,16 +176,17 @@ jobs:
         working-directory: launcher
         run: |
           $ErrorActionPreference = "Stop"
-          New-Item -ItemType Directory -Force -Path "dist-release" | Out-Null
+          New-Item -ItemType Directory -Force -Path "dist-release/gui" | Out-Null
+          New-Item -ItemType Directory -Force -Path "dist-release/cli" | Out-Null
 
-          # 1. Standalone single-game GUI NSIS installer
+          # 1. Standalone single-game GUI NSIS installer (separate folder avoids Windows case-insensitive collisions)
           $bundleDir = "src-tauri/target/${{ matrix.target }}/release/bundle/nsis"
           $guiSrc = Get-ChildItem -Path $bundleDir -Filter "*.exe" | Select-Object -First 1
           if (-not $guiSrc) {
             Write-Error "Expected NSIS installer .exe not found in $bundleDir"
             exit 1
           }
-          $guiDst = "dist-release/${{ matrix.gui_artifact_name }}"
+          $guiDst = "dist-release/gui/${{ matrix.gui_artifact_name }}"
           Copy-Item -Path $guiSrc.FullName -Destination $guiDst -Force
           $guiHash = (Get-FileHash -Path $guiDst -Algorithm SHA256).Hash.ToLower()
           "$guiHash  ${{ matrix.gui_artifact_name }}" | Out-File -FilePath "$guiDst.sha256" -Encoding ascii
@@ -196,12 +197,12 @@ jobs:
             Write-Error "Expected CLI binary not found at $cliSrc"
             exit 1
           }
-          $cliDst = "dist-release/${{ matrix.cli_artifact_name }}"
+          $cliDst = "dist-release/cli/${{ matrix.cli_artifact_name }}"
           Copy-Item -Path $cliSrc -Destination $cliDst -Force
           $cliHash = (Get-FileHash -Path $cliDst -Algorithm SHA256).Hash.ToLower()
           "$cliHash  ${{ matrix.cli_artifact_name }}" | Out-File -FilePath "$cliDst.sha256" -Encoding ascii
 
-          Get-ChildItem -Path "dist-release"
+          Get-ChildItem -Path "dist-release" -Recurse
 
       - name: Upload GUI artifact
         uses: actions/upload-artifact@v4
@@ -210,6 +211,8 @@ jobs:
           path: |
             launcher/dist-release/${{ matrix.gui_artifact_name }}
             launcher/dist-release/${{ matrix.gui_artifact_name }}.sha256
+            launcher/dist-release/gui/${{ matrix.gui_artifact_name }}
+            launcher/dist-release/gui/${{ matrix.gui_artifact_name }}.sha256
           if-no-files-found: error
           retention-days: 30
 
@@ -220,6 +223,8 @@ jobs:
           path: |
             launcher/dist-release/${{ matrix.cli_artifact_name }}
             launcher/dist-release/${{ matrix.cli_artifact_name }}.sha256
+            launcher/dist-release/cli/${{ matrix.cli_artifact_name }}
+            launcher/dist-release/cli/${{ matrix.cli_artifact_name }}.sha256
           if-no-files-found: error
           retention-days: 30
 
