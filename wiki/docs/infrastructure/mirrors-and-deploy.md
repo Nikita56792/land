@@ -171,7 +171,7 @@ Workflow `.github/workflows/deploy-pages.yml` оставлен как вспом
 | **Buckshot Roulette** | `Build 127 / v55` · `000500001337B001` | `BuckshotRoulette.wuhb` | `303 МБ` (`318 170 452 Б`) | Aroma `.wuhb` → `sd:/wiiu/apps/` |
 | **Buckshot Roulette** | `Build 127 / v55` · `000500001337B001` | `BuckshotRoulette_WiiU-WUP.zip` | `313 МБ` (`328 673 320 Б`) | WUP Store `.zip` → `sd:/install/BuckshotRoulette_WiiU/` |
 | **Slime Rancher** | `v45 NoLog` · `0005000021000002` | `SlimeRancher_WiiU_NoLog-WUP.zip` | `918 МБ` (`962 475 312 Б`) | WUP `.zip` → `sd:/install/SlimeRancher_WiiU_NoLog/` |
-| **Animal Crossing: NH** | `Wave W.10.3-safe` · `0005000021AC0001` | `ACNH_WiiU_NoLog-WUP.zip` | `3.54 ГБ` (`3 802 936 766 Б`) | WUP Store `.zip` → `sd:/install/ACNH_WiiU_WUP_NoLog/` |
+| **Animal Crossing: NH** | `Wave W.10.4-safe` · `0005000021AC0001` | `ACNH_WiiU_NoLog-WUP.zip` | `3.54 ГБ` (`3 802 935 102 Б`) | WUP Store `.zip` → `sd:/install/ACNH_WiiU_WUP_NoLog/` |
 | **Subnautica** | `R&D v18` · `0005000021000003` | *(не опубликован)* | `9.2 ГБ` (внутр. WUP) | R&D, прорабатывается формат адаптера |
 
 ### Приложения для macOS (Apple Silicon)

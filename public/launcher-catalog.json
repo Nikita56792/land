@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-17T16:15:00Z",
+  "updatedAt": "2026-12-18T18:30:00Z",
   "mirrors": [
     {
       "id": "ru",
@@ -98,14 +98,14 @@
       "id": "slime-rancher",
       "slug": "slime",
       "title": "Slime Rancher",
-      "subtitle": "v45 NoLog · Core 2 SIMD",
-      "version": "v45 NoLog",
+      "subtitle": "v45 · HD + GamePad Map",
+      "version": "v45",
       "titleId": "0005000021000002",
       "status": "ready",
       "statusLabel": "Готов к установке",
-      "accentHex": "#FB7185",
+      "accentHex": "#C026D3",
       "coverUrl": "https://parhelio.ru/media/art/slime-cover.webp",
-      "summary": "100% Full-AOT (50 736 методов), 4 184 шейдера GX2, WPVS-окклюзия, аппаратный GCADPCM, OnscreenTV-CAS и живая карта 854×480 на GamePad.",
+      "summary": "Порт Slime Rancher для Wii U в высоком разрешении с живой интерактивной картой на экране GamePad.",
       "packages": [
         {
           "id": "sr-wup",
@@ -115,8 +115,8 @@
           "sizeBytes": 962475312,
           "sizeLabel": "918 МБ",
           "defaultSubdir": "install",
-          "wupFolderName": "SlimeRancher_WiiU_NoLog",
-          "installHint": "Распаковывается в sd:/install/SlimeRancher_WiiU_NoLog/ для WUP Installer GX2 (нужен CFW с sigpatches)"
+          "wupFolderName": "SlimeRancher_WiiU",
+          "installHint": "Распаковывается в sd:/install/SlimeRancher_WiiU/ для WUP Installer GX2"
         }
       ]
     },
@@ -125,7 +125,7 @@
       "slug": "acnh",
       "title": "Animal Crossing: New Horizons",
       "subtitle": "Switch v1.0.0 → Wii U · PowerPC32 / GX2",
-      "version": "Wave W.10.3-safe",
+      "version": "Wave W.10.4-safe",
       "titleId": "0005000021AC0001",
       "status": "ready",
       "statusLabel": "Готов к установке",
@@ -138,7 +138,7 @@
           "format": "wup",
           "label": "WUP Installer (.zip)",
           "fileName": "ACNH_WiiU_NoLog-WUP.zip",
-          "sizeBytes": 3802936766,
+          "sizeBytes": 3802935102,
           "sizeLabel": "3.54 ГБ",
           "defaultSubdir": "install",
           "wupFolderName": "ACNH_WiiU_WUP_NoLog",
@@ -149,7 +149,7 @@
         "engine": "acnh-wiiu-v1",
         "titleId": "0005000021AC0001",
         "wupFolderName": "ACNH_WiiU_WUP_NoLog",
-        "runtimeVersion": "W.10.3-safe-nolog",
+        "runtimeVersion": "W.10.4-safe-nolog",
         "expectedMainSha256": "f8d248109ff72999b4600ae3749f8c7397fb960f7ad3ab8dee3018ae9e14e900",
         "expectedSdkSha256": "31ce67e8701584ba812dceeae9b590d7a6ad642bcb5aa74d2fe3ea5c5474250d",
         "kitManifestFileName": "acnh-builder-kit-manifest.json",

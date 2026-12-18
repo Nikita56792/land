@@ -366,8 +366,8 @@ export const WIIU_PORTS: GamePort[] = [
     id: 'animal-crossing-nh',
     slug: 'acnh',
     title: 'Animal Crossing: New Horizons',
-    subtitle: 'Static Recomp (Switch AArch64 → Wii U PPC32) · Wave W.10.3-safe',
-    badge: 'Релиз Wave W.10.3-safe · WUP (3.54 ГБ)',
+    subtitle: 'Static Recomp (Switch AArch64 → Wii U PPC32) · Wave W.10.4-safe',
+    badge: 'Релиз Wave W.10.4-safe · WUP (3.54 ГБ)',
     statusTone: 'ready',
     engineStack: 'AArch64 → C → PowerPC32 Recomp · 3-Core SMP · NVN → GX2',
     dualScreenMode: 'TV 576p · GamePad Off-TV Play',
@@ -387,7 +387,7 @@ export const WIIU_PORTS: GamePort[] = [
     ],
     plan: "Добиться стабильных 24–30 FPS на Wii U и перенести изменения из последнего обновления New Horizons. Сейчас порт основан на версии 1.0.0.",
     telemetry: [
-      { label: "Версия / Title ID", value: "Wave W.10.3-safe · 0005000021AC0001" },
+      { label: "Версия / Title ID", value: "Wave W.10.4-safe · 0005000021AC0001" },
       { label: "Формат", value: "WUP Installer .zip (3.54 ГБ)" },
       { label: "На консоли", value: "18.7–21.8 FPS" },
       { label: "Cafe OS / GX2", value: "13 модулей · 2 278 HLE · 7 459 шейдеров" },
@@ -397,7 +397,7 @@ export const WIIU_PORTS: GamePort[] = [
       serverFileName: 'ACNH_WiiU_NoLog-WUP.zip',
       cloudFileName: 'ACNH_WiiU_NoLog-WUP.zip',
       sizeLabel: '3.54 ГБ',
-      releaseTag: 'W.10.3-safe',
+      releaseTag: 'W.10.4-safe',
       packages: [
         {
           id: 'acnh-wup',

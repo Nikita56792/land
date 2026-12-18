@@ -243,13 +243,13 @@ export const stories: Record<string, GameStory> = {
     name: 'Animal Crossing: New Horizons',
     shortTitle: 'Animal Crossing',
     genre: 'Симулятор жизни · Остров',
-    status: 'Релиз Wave W.10.3-safe (WUP)',
+    status: 'Релиз Wave W.10.4-safe (WUP)',
     players: '1 игрок · TV + Off-TV GamePad',
     deck: "Код версии 1.0.0 для Switch перекомпилирован под PowerPC в 13 модулей Cafe OS (3-ядерный Espresso SMP, 2 278 C HLE, 7 459 шейдеров GX2, 576p). Проверено на физической Wii U: 18.7–21.8 FPS.",
-    heroTag: 'Static Recomp · Wave W.10.3-safe · WUP (3.54 ГБ)',
+    heroTag: 'Static Recomp · Wave W.10.4-safe · WUP (3.54 ГБ)',
     dualTitle: 'Остров на телевизоре и Off-TV Play с тачскрином на GamePad',
     dualLead:
-      'В релизе Wave W.10.3-safe экран Wii U GamePad работает через аппаратный даунскейлер Latte (854×480 Off-TV Play) с калиброванной проекцией тачскрина в 1280×720 Switch, вибрацией и поддержкой Pro Controller.',
+      'В релизе Wave W.10.4-safe экран Wii U GamePad работает через аппаратный даунскейлер Latte (854×480 Off-TV Play) с калиброванной проекцией тачскрина в 1280×720 Switch, вибрацией и поддержкой Pro Controller.',
     tvBadge: 'TV · 576p',
     gamepadBadge: 'GamePad · Аппаратный Off-TV Play + тачскрин',
     pillars: [
@@ -308,13 +308,13 @@ export const updates: PortUpdate[] = [
   {
     slug: 'acnh-wave-q10-5',
     game: 'acnh',
-    kind: 'Релиз Wave W.10.3-safe',
+    kind: 'Релиз Wave W.10.4-safe',
     tag: 'РЕЛИЗ',
-    date: '2026-12-16',
-    title: 'Animal Crossing — релиз Wave W.10.3-safe (WUP): 18.7–21.8 FPS на реальной Wii U',
-    summary: 'Опубликован WUP-релиз (3.54 ГБ): 13 модулей Cafe OS, 2 278 C HLE, 7 459 шейдеров GX2 (576p) и 18.7–21.8 FPS на реальной Wii U.',
+    date: '2026-12-18',
+    title: 'Animal Crossing — релиз Wave W.10.4-safe (WUP): 18.7–21.8 FPS на реальной Wii U',
+    summary: 'Опубликован WUP-релиз (3.54 ГБ): 13 модулей Cafe OS, 2 278 C HLE, 7 459 шейдеров GX2 (576p), фиксы стабильности пролога/аудио и 18.7–21.8 FPS на реальной Wii U.',
     intro:
-      'Опубликован WUP-релиз Animal Crossing: New Horizons Wave W.10.3-safe (3.54 ГБ / 3 802 936 766 Б): сборка на базе ядра W.9 + W.10.2-safe + W.10.3-safe (фикс интерфейса при выходе из палатки) работает на реальной Wii U в 18.7–21.8 FPS.',
+      'Опубликован WUP-релиз Animal Crossing: New Horizons Wave W.10.4-safe (3.54 ГБ / 3 802 935 102 Б): сборка на базе ядра W.9 + W.10.2-safe + W.10.3-safe дополнена исправлениями SMP-гонок в прологе, SaveMgr и аудио (W.10.4-safe) и работает на реальной Wii U в 18.7–21.8 FPS.',
     heroImage: './media/art/gallery/acnh-q10-camp.webp',
     sections: [
       {
@@ -327,7 +327,7 @@ export const updates: PortUpdate[] = [
       },
     ],
     changelog: [
-      'Опубликован WUP-релиз (3.54 ГБ / 3 802 936 766 Б): ядро W.9 + W.10.2-safe + W.10.3-safe (фикс интерфейса выхода из палатки)',
+      'Опубликован WUP-релиз (3.54 ГБ / 3 802 935 102 Б): ядро W.9 + W.10.2-safe + W.10.3-safe + W.10.4-safe (устранены гонки PostGSys/AcnhAudBgC2 и SaveMgr в прологе, атомарный eui::Calc join, глушение AX и запись crash-лога при сбое)',
       'На реальной Wii U: 18.70 FPS на острове (до 20.55 FPS), 21.75 FPS в палатке, 21.10 FPS на титульном экране, 23 MiB свободной MEM2',
       '13 модулей Cafe OS (149 716 функций), 3-ядерный SMP, 2 278 уникальных C HLE (0-ULP Unicorn, 5 655+ Paired-Singles SIMD); инструментарий вынесен в switch-wiiu-recomp',
       '7 459 шейдеров GX2, Direct 576p HW Scanout; сохранения 0.33–0.43 с, 582/582 .bars IMA-ADPCM (stale=0), 66 793 файла в 3 WRFX v2 (3 352.8 MiB)',

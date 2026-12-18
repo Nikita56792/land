@@ -95,7 +95,7 @@ The core difficulty of Unity ports is fitting thousands of PC shaders (DX11/HLSL
 
 ## Approach 4. Static Binary Recompilation AArch64 → C → PPC32 + HLE + NVN→GX2
 
-**Parhelio implementation:** [Animal Crossing: New Horizons](/games/animal-crossing/) (`Wave W.10.3-safe`, `0005000021AC0001`; reusable toolkit: [switch-wiiu-recomp](https://github.com/Nikita56792/switch-wiiu-recomp)).
+**Parhelio implementation:** [Animal Crossing: New Horizons](/games/animal-crossing/) (`Wave W.10.4-safe`, `0005000021AC0001`; reusable toolkit: [switch-wiiu-recomp](https://github.com/Nikita56792/switch-wiiu-recomp)).
 
 ### Pipeline Architecture
 
@@ -108,11 +108,11 @@ When neither source code nor a matching Wii U engine exists (Nintendo's propriet
 
 1. **Bit-verified native C HLE:** `2,278` unique native C HLEs (`5,655+` Paired-Singles SIMD instructions, `0-ULP` Unicorn-verified) across `149,716` functions and `13` Cafe OS modules cover hot game and SDK loops (`g3d` skeletal animation, occlusion, BCSV, wind/foliage physics, LiSPSM, `nn::vfx`, `fontll`, AES-128, rumble, and NFC/amiibo).
 2. **NVN → Latte GX2 translation:** NVN command buffers are translated into an asynchronous GX2 queue on Core 0 (`-90%` `GX2Invalidate` calls, zero-copy UBOs). All `7,459` GX2 shaders are translated from Maxwell to R600 with `0` R600 errors; the render pipeline runs an 8-step 3D-only DRS (`324–576p`), 1-pass `Luma-FXAA 3.11`, `Direct 576p HW Scanout`, and a native `720p` HUD.
-3. **Audio and RomFS repacking:** Switch `audren:u` / `audout:u` services map onto native 48 kHz `sndcore2` AX DSP output (TV + DRC) with `582/582` `.bars` banks converted to hardware IMA-ADPCM (`stale=0`). `66,793` RomFS files are packed into 3 `WRFX v2` archives (`3,352.8 MiB`, `WLZ4` + linear BC1–5 textures), producing a final WUP package of `3.54 GB` (`3,802,936,766 B`).
+3. **Audio and RomFS repacking:** Switch `audren:u` / `audout:u` services map onto native 48 kHz `sndcore2` AX DSP output (TV + DRC) with `582/582` `.bars` banks converted to hardware IMA-ADPCM (`stale=0`). `66,793` RomFS files are packed into 3 `WRFX v2` archives (`3,352.8 MiB`, `WLZ4` + linear BC1–5 textures), producing a final WUP package of `3.54 GB` (`3,802,935,102 B`).
 
 ### Measured Performance and Limitations
 
-This is the most CPU-intensive approach in single-threaded overhead: emulating a 64-bit address space, byte-swapping endianness, and translating AArch64 semantics onto 32-bit Espresso create heavy load in complex 3D scenes. In a 37-minute continuous run on retail Wii U hardware (**Wave W.10.3-safe**), the published release achieved `18.70 FPS` average outdoors (`MainField`, up to `20.55 FPS`), `21.75 FPS` indoors/tent, and `21.10 FPS` on the title screen, with `0` crashes, `23 MiB` free MEM2, asynchronous saves in `0.33–0.43 s`, and `Hardware-Twin RMSE = 0.611 FPS`.
+This is the most CPU-intensive approach in single-threaded overhead: emulating a 64-bit address space, byte-swapping endianness, and translating AArch64 semantics onto 32-bit Espresso create heavy load in complex 3D scenes. In a 37-minute continuous run on retail Wii U hardware (**Wave W.10.4-safe**), the published release achieved `18.70 FPS` average outdoors (`MainField`, up to `20.55 FPS`), `21.75 FPS` indoors/tent, and `21.10 FPS` on the title screen, with `0` crashes, `23 MiB` free MEM2, asynchronous saves in `0.33–0.43 s`, and `Hardware-Twin RMSE = 0.611 FPS`.
 
 ---
 
@@ -126,7 +126,7 @@ This is the most CPU-intensive approach in single-threaded overhead: emulating a
 | **Shader Complexity** | Low (direct editing of native GX2 / CafeGLSL shaders) | Low–medium (hand-authoring `~28` specialized GFD shaders) | High (automated conversion of `4,184–5,600` DX11 shaders, `GrabPass` removal, Early-Z restoration) | Very high (binary Maxwell → R600 translation of `7,459` GX2 shader programs, NVN state emulation) |
 | **Audio Subsystem** | Native Miles/BinkA → `AXInit` on Core 2 (`128` voices @ 32 kHz, dual output) | Custom `AXAudioEngine` + 4-bit IMA-ADPCM + Core 2 streaming | Hardware `GCADPCM` on AX DSP (`~0%` CPU) or `fmodstudio.rpl` on Core 2 | HLE `audren:u`/`audout:u` → `sndcore2` AX DSP 48 kHz (TV + DRC) + `582/582` `.bars` IMA-ADPCM |
 | **Packaging** | `.wuhb` (Aroma) and WUP Installer | `.wuhb` (Aroma) and WUP Installer | **WUP Installer** (`.rpx` + dozens of `.rpl` files) | **WUP Installer** (`.rpx` + 12 `.rpl` files, `WRFX v2` RomFS) |
-| **Code / Asset Separation** | Clean rebuilt code (`0%` original); game assets bundled in container | Clean C++20 code + rebuilt `.blayout`/`OBPK` assets | Requires `Unity-master.rpx` + repacked assets (adapter model over user's PC copy in development for Subnautica) | Published WUP release (`Wave W.10.3-safe`) + open-source recompilation toolkit (`acnh-wiiu-recomp` + `switch-wiiu-recomp`, no Switch dumps in Git) |
+| **Code / Asset Separation** | Clean rebuilt code (`0%` original); game assets bundled in container | Clean C++20 code + rebuilt `.blayout`/`OBPK` assets | Requires `Unity-master.rpx` + repacked assets (adapter model over user's PC copy in development for Subnautica) | Published WUP release (`Wave W.10.4-safe`) + open-source recompilation toolkit (`acnh-wiiu-recomp` + `switch-wiiu-recomp`, no Switch dumps in Git) |
 
 ---
 
