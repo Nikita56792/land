@@ -160,7 +160,7 @@ The `.github/workflows/deploy-pages.yml` workflow is kept only as a secondary mi
 
 ## 5. Published Desktop Release Registry (`/releases/`)
 
-All desktop application and builder installers below are replicated with identical filenames across both mirrors (`https://parhelio-dl.s3.cloud.ru/releases/<file>` and `https://dl.parhelio.ru/releases/<file>`). SHA-256 checksums for `1.5.0` releases are published in `SHA256SUMS.txt` alongside each GitHub Release.
+All desktop application and builder installers below are replicated with identical filenames across both mirrors (`https://parhelio-dl.s3.cloud.ru/releases/<file>` and `https://dl.parhelio.ru/releases/<file>`). Exact verified sizes and `SHA-256` checksums for all `v1.5.0` installers are listed below (also published in `SHA256SUMS.txt` alongside each GitHub Release).
 
 ### macOS Applications (Apple Silicon)
 
@@ -171,18 +171,18 @@ All desktop application and builder installers below are replicated with identic
 
 ### Parhelio Launcher (`v1.5.0` — All Wii U Ports in One App)
 
-Source code: [Nikita56792/parhelio-launcher](https://github.com/Nikita56792/parhelio-launcher) (MIT).
+Source code & release: [Nikita56792/parhelio-launcher `v1.5.0`](https://github.com/Nikita56792/parhelio-launcher/releases/tag/v1.5.0) (MIT).
 
-| Platform | File in `/releases/` | Format & Architecture |
-| :--- | :--- | :--- |
-| **macOS** | `Parhelio-Launcher-1.5.0-macos-arm64.dmg` | Apple Silicon (`arm64`) `.dmg` (ad-hoc `codesign --deep`) |
-| **Windows** | `Parhelio-Launcher-1.5.0-windows-x64.exe` | `x86_64` NSIS Installer `.exe` |
-| **Linux (AppImage)** | `Parhelio-Launcher-1.5.0-linux-x64.AppImage` | `x86_64` portable `.AppImage` |
-| **Linux (Debian/Ubuntu)** | `Parhelio-Launcher-1.5.0-linux-x64.deb` | `x86_64` `.deb` package |
+| Platform | File in `/releases/` | Size | SHA-256 |
+| :--- | :--- | :--- | :--- |
+| **macOS** (`arm64` `.dmg`, ad-hoc `codesign --deep`) | `Parhelio-Launcher-1.5.0-macos-arm64.dmg` | `6.13 MiB` (`6,426,234 B`) | `f65de364c35cadc4cbdcedff62158efbd5ff2c1a4a370f49abd6d5eac76e73fe` |
+| **Windows** (`x86_64` NSIS `.exe`) | `Parhelio-Launcher-1.5.0-windows-x64.exe` | `4.97 MiB` (`5,210,278 B`) | `d60d19db47a7a65112cd6adc99a32fbbb7434c667b53c16a19ee749e19072393` |
+| **Linux (AppImage)** (`x86_64` `.AppImage`) | `Parhelio-Launcher-1.5.0-linux-x64.AppImage` | `81.39 MiB` (`85,342,712 B`) | `f4eb82f21e8ab7406433a49176d2b6cfa612abe44c8b3741cfc00f6b93aaec81` |
+| **Linux (Debian/Ubuntu)** (`x86_64` `.deb`) | `Parhelio-Launcher-1.5.0-linux-x64.deb` | `6.90 MiB` (`7,237,818 B`) | `f83d6278939acb92bcea2829a90b3e8cc09b6043d8d3d04f04da0b880e83db9d` |
 
 ### Standalone Wii U Builders (`v1.5.0` — One App per Game)
 
-Source code: [Nikita56792/parhelio-builders](https://github.com/Nikita56792/parhelio-builders). Each builder ships in all 4 formats (`-1.5.0-macos-arm64.dmg`, `-1.5.0-windows-x64.exe`, `-1.5.0-linux-x64.AppImage`, `-1.5.0-linux-x64.deb`) and builds the port locally from your own legally owned game copy:
+Source code & release: [Nikita56792/parhelio-builders `v1.5.0`](https://github.com/Nikita56792/parhelio-builders/releases/tag/v1.5.0). Each builder ships in all 4 formats (`-1.5.0-macos-arm64.dmg`, `-1.5.0-windows-x64.exe`, `-1.5.0-linux-x64.AppImage`, `-1.5.0-linux-x64.deb`) and builds the port locally from your own legally owned game copy:
 
 | Game / Port Release | Filename Prefix in `/releases/` | Local Output Formats |
 | :--- | :--- | :--- |
@@ -190,3 +190,24 @@ Source code: [Nikita56792/parhelio-builders](https://github.com/Nikita56792/parh
 | **Minecraft: Wii U Edition** (`Update v688` · `00050000101D7500`) | `Minecraft-WiiU-Builder-1.5.0-*` | Aroma `.wuhb` / WUP Installer / decrypted folder (from `v688` copy) |
 | **Buckshot Roulette** (`Build 127 / v55` · `000500001337B001`) | `Buckshot-Roulette-WiiU-Builder-1.5.0-*` | Aroma `.wuhb` / WUP Installer / decrypted folder (from PC copy) |
 | **Slime Rancher** (`v45 NoLog` · `0005000021000002`) | `Slime-Rancher-WiiU-Builder-1.5.0-*` | WUP Installer / decrypted folder (from PC `v1.2.2` copy) |
+
+#### Verified Standalone Builder Sizes & SHA-256 (`v1.5.0`)
+
+| File in `/releases/` | Size | SHA-256 |
+| :--- | :--- | :--- |
+| `ACNH-WiiU-Builder-1.5.0-macos-arm64.dmg` | `6.12 MiB` (`6,414,807 B`) | `406789cf69e5025e6e0c717e7ba657416ef37c14e7603caf9dc8a77242bdbe5a` |
+| `ACNH-WiiU-Builder-1.5.0-windows-x64.exe` | `4.96 MiB` (`5,196,117 B`) | `3f76038a54c4e280d710d9624f0a293385c3b7f81e6772c8d9203e7328ff8986` |
+| `ACNH-WiiU-Builder-1.5.0-linux-x64.AppImage` | `81.37 MiB` (`85,326,328 B`) | `7a73e6c0b12418c5d1fa999fe32186719a575db282a8bf906ff49367fa22a6b4` |
+| `ACNH-WiiU-Builder-1.5.0-linux-x64.deb` | `6.89 MiB` (`7,227,354 B`) | `5e50eb64738822b4dc2b6593d0424d0e7cd07ae34e43e91e347e042c760d73ec` |
+| `Minecraft-WiiU-Builder-1.5.0-macos-arm64.dmg` | `6.12 MiB` (`6,417,101 B`) | `af94b41a59c19927141ae7ce9125296fa6b10ccfc4b35c0f7169ae44604c05d9` |
+| `Minecraft-WiiU-Builder-1.5.0-windows-x64.exe` | `4.96 MiB` (`5,201,008 B`) | `13642dc2d550cdf4b8c6d642954b478c50510f0fb8d36dd0e9e2968266850697` |
+| `Minecraft-WiiU-Builder-1.5.0-linux-x64.AppImage` | `81.38 MiB` (`85,330,424 B`) | `3e1e15d1941d7c4ab59bed16f8d407037ae1c9a255f2fe6d2e3eac08aff856bc` |
+| `Minecraft-WiiU-Builder-1.5.0-linux-x64.deb` | `6.90 MiB` (`7,230,686 B`) | `47eae5a5b12fad9b39f689ca8feba5bbf23ceccbc8e4366a9ec38e19bf53af9c` |
+| `Buckshot-Roulette-WiiU-Builder-1.5.0-macos-arm64.dmg` | `6.12 MiB` (`6,417,159 B`) | `7e361e24d0178e74d94e28fc99e846814373579d85cc3fc85fc9a79485be8723` |
+| `Buckshot-Roulette-WiiU-Builder-1.5.0-windows-x64.exe` | `4.96 MiB` (`5,196,479 B`) | `90d819ed3bc551adc3b69fb051986c47cf53f0bb41db4c0258e29ac47945abb5` |
+| `Buckshot-Roulette-WiiU-Builder-1.5.0-linux-x64.AppImage` | `81.38 MiB` (`85,330,424 B`) | `d440eff0c4f0fc296e6aa039d329a90ec9c344e9e15636ea4386a5eea976a2ac` |
+| `Buckshot-Roulette-WiiU-Builder-1.5.0-linux-x64.deb` | `6.89 MiB` (`7,230,112 B`) | `ec4748e5d991ccb8e9227cc1de678b62b9822b27ac2246d6e8f1a81ee254e781` |
+| `Slime-Rancher-WiiU-Builder-1.5.0-macos-arm64.dmg` | `6.12 MiB` (`6,417,292 B`) | `45b973f950c2d6c858a976ea07c4c6bee4bf6e9ac185354567980e3d67f524a8` |
+| `Slime-Rancher-WiiU-Builder-1.5.0-windows-x64.exe` | `4.96 MiB` (`5,202,306 B`) | `6b1ac9de79ca3644e6b1438c9e01b2108f538ed32fc1a1da3f7c91e1e8e36344` |
+| `Slime-Rancher-WiiU-Builder-1.5.0-linux-x64.AppImage` | `81.38 MiB` (`85,330,424 B`) | `9a965c67e0719cc157058d2cf9fcde0f3ac771b989f72f44846c45d92a947d32` |
+| `Slime-Rancher-WiiU-Builder-1.5.0-linux-x64.deb` | `6.90 MiB` (`7,230,754 B`) | `d7b92df4f98e7664865365efc359bd9ff9ac9b9bc91f06ec76778e263442c49b` |

@@ -169,16 +169,19 @@ export function PortDetail({ game }: { game: GamePort }) {
         <GameMedia key={game.slug} game={game} />
         <aside className="port-release">
           {builderDownloads.length ? (
-            <Downloads
-              heading={t.builderHeading}
-              description={t.builderHint}
-              files={builderDownloads.map((b) => ({
-                name: b.label,
-                meta: b.meta,
-                file: b.fileName,
-                subtitle: b.fileName,
-              }))}
-            />
+            <>
+              <Downloads
+                heading={t.builderHeading}
+                description={t.builderHint}
+                files={builderDownloads.map((b) => ({
+                  name: b.label,
+                  meta: LAUNCHER_SIZES[b.fileName] ?? b.meta,
+                  file: b.fileName,
+                  subtitle: b.fileName,
+                }))}
+              />
+              <ChecksumList items={builderDownloads} collapsible defaultOpen />
+            </>
           ) : (
             <div className="file-box">
               <h2>{t.portStatusHeading}</h2>
@@ -449,8 +452,111 @@ export function Article({ note }: { note: PortUpdate }) {
   );
 }
 
-// Populated with final SHA-256 digests once v1.5.0 release binaries are published.
-export const LAUNCHER_CHECKSUMS: Record<string, string> = {};
+// Verified v1.5.0 release installer sizes (MiB) and SHA-256 digests.
+export const LAUNCHER_SIZES: Record<string, string> = {
+  "Parhelio-Launcher-1.5.0-macos-arm64.dmg": "6.13 MiB",
+  "Parhelio-Launcher-1.5.0-windows-x64.exe": "4.97 MiB",
+  "Parhelio-Launcher-1.5.0-linux-x64.AppImage": "81.39 MiB",
+  "Parhelio-Launcher-1.5.0-linux-x64.deb": "6.90 MiB",
+  "ACNH-WiiU-Builder-1.5.0-macos-arm64.dmg": "6.12 MiB",
+  "ACNH-WiiU-Builder-1.5.0-windows-x64.exe": "4.96 MiB",
+  "ACNH-WiiU-Builder-1.5.0-linux-x64.AppImage": "81.37 MiB",
+  "ACNH-WiiU-Builder-1.5.0-linux-x64.deb": "6.89 MiB",
+  "Minecraft-WiiU-Builder-1.5.0-macos-arm64.dmg": "6.12 MiB",
+  "Minecraft-WiiU-Builder-1.5.0-windows-x64.exe": "4.96 MiB",
+  "Minecraft-WiiU-Builder-1.5.0-linux-x64.AppImage": "81.38 MiB",
+  "Minecraft-WiiU-Builder-1.5.0-linux-x64.deb": "6.90 MiB",
+  "Buckshot-Roulette-WiiU-Builder-1.5.0-macos-arm64.dmg": "6.12 MiB",
+  "Buckshot-Roulette-WiiU-Builder-1.5.0-windows-x64.exe": "4.96 MiB",
+  "Buckshot-Roulette-WiiU-Builder-1.5.0-linux-x64.AppImage": "81.38 MiB",
+  "Buckshot-Roulette-WiiU-Builder-1.5.0-linux-x64.deb": "6.89 MiB",
+  "Slime-Rancher-WiiU-Builder-1.5.0-macos-arm64.dmg": "6.12 MiB",
+  "Slime-Rancher-WiiU-Builder-1.5.0-windows-x64.exe": "4.96 MiB",
+  "Slime-Rancher-WiiU-Builder-1.5.0-linux-x64.AppImage": "81.38 MiB",
+  "Slime-Rancher-WiiU-Builder-1.5.0-linux-x64.deb": "6.90 MiB",
+};
+
+export const LAUNCHER_CHECKSUMS: Record<string, string> = {
+  "Parhelio-Launcher-1.5.0-macos-arm64.dmg":
+    "f65de364c35cadc4cbdcedff62158efbd5ff2c1a4a370f49abd6d5eac76e73fe",
+  "Parhelio-Launcher-1.5.0-windows-x64.exe":
+    "d60d19db47a7a65112cd6adc99a32fbbb7434c667b53c16a19ee749e19072393",
+  "Parhelio-Launcher-1.5.0-linux-x64.AppImage":
+    "f4eb82f21e8ab7406433a49176d2b6cfa612abe44c8b3741cfc00f6b93aaec81",
+  "Parhelio-Launcher-1.5.0-linux-x64.deb":
+    "f83d6278939acb92bcea2829a90b3e8cc09b6043d8d3d04f04da0b880e83db9d",
+  "ACNH-WiiU-Builder-1.5.0-macos-arm64.dmg":
+    "406789cf69e5025e6e0c717e7ba657416ef37c14e7603caf9dc8a77242bdbe5a",
+  "ACNH-WiiU-Builder-1.5.0-windows-x64.exe":
+    "3f76038a54c4e280d710d9624f0a293385c3b7f81e6772c8d9203e7328ff8986",
+  "ACNH-WiiU-Builder-1.5.0-linux-x64.AppImage":
+    "7a73e6c0b12418c5d1fa999fe32186719a575db282a8bf906ff49367fa22a6b4",
+  "ACNH-WiiU-Builder-1.5.0-linux-x64.deb":
+    "5e50eb64738822b4dc2b6593d0424d0e7cd07ae34e43e91e347e042c760d73ec",
+  "Minecraft-WiiU-Builder-1.5.0-macos-arm64.dmg":
+    "af94b41a59c19927141ae7ce9125296fa6b10ccfc4b35c0f7169ae44604c05d9",
+  "Minecraft-WiiU-Builder-1.5.0-windows-x64.exe":
+    "13642dc2d550cdf4b8c6d642954b478c50510f0fb8d36dd0e9e2968266850697",
+  "Minecraft-WiiU-Builder-1.5.0-linux-x64.AppImage":
+    "3e1e15d1941d7c4ab59bed16f8d407037ae1c9a255f2fe6d2e3eac08aff856bc",
+  "Minecraft-WiiU-Builder-1.5.0-linux-x64.deb":
+    "47eae5a5b12fad9b39f689ca8feba5bbf23ceccbc8e4366a9ec38e19bf53af9c",
+  "Buckshot-Roulette-WiiU-Builder-1.5.0-macos-arm64.dmg":
+    "7e361e24d0178e74d94e28fc99e846814373579d85cc3fc85fc9a79485be8723",
+  "Buckshot-Roulette-WiiU-Builder-1.5.0-windows-x64.exe":
+    "90d819ed3bc551adc3b69fb051986c47cf53f0bb41db4c0258e29ac47945abb5",
+  "Buckshot-Roulette-WiiU-Builder-1.5.0-linux-x64.AppImage":
+    "d440eff0c4f0fc296e6aa039d329a90ec9c344e9e15636ea4386a5eea976a2ac",
+  "Buckshot-Roulette-WiiU-Builder-1.5.0-linux-x64.deb":
+    "ec4748e5d991ccb8e9227cc1de678b62b9822b27ac2246d6e8f1a81ee254e781",
+  "Slime-Rancher-WiiU-Builder-1.5.0-macos-arm64.dmg":
+    "45b973f950c2d6c858a976ea07c4c6bee4bf6e9ac185354567980e3d67f524a8",
+  "Slime-Rancher-WiiU-Builder-1.5.0-windows-x64.exe":
+    "6b1ac9de79ca3644e6b1438c9e01b2108f538ed32fc1a1da3f7c91e1e8e36344",
+  "Slime-Rancher-WiiU-Builder-1.5.0-linux-x64.AppImage":
+    "9a965c67e0719cc157058d2cf9fcde0f3ac771b989f72f44846c45d92a947d32",
+  "Slime-Rancher-WiiU-Builder-1.5.0-linux-x64.deb":
+    "d7b92df4f98e7664865365efc359bd9ff9ac9b9bc91f06ec76778e263442c49b",
+};
+
+function ChecksumList({
+  items,
+  collapsible = false,
+  defaultOpen = false,
+}: {
+  items: { label: string; fileName: string }[];
+  collapsible?: boolean;
+  defaultOpen?: boolean;
+}) {
+  const hashed = items.filter((item) => Boolean(LAUNCHER_CHECKSUMS[item.fileName]));
+  if (hashed.length === 0) return null;
+  const list = (
+    <dl className="specs launcher-sha-list">
+      {hashed.map(({ label, fileName }) => (
+        <div key={fileName}>
+          <dt title={fileName}>{label}</dt>
+          <dd>
+            <code className="mono">{LAUNCHER_CHECKSUMS[fileName]}</code>
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+  if (collapsible) {
+    return (
+      <details className="launcher-sha" open={defaultOpen}>
+        <summary>SHA-256</summary>
+        {list}
+      </details>
+    );
+  }
+  return (
+    <section className="launcher-sha">
+      <h2>SHA-256</h2>
+      {list}
+    </section>
+  );
+}
 
 export function LauncherPage() {
   const { t, docsUrl } = useI18n();
@@ -476,71 +582,63 @@ export function LauncherPage() {
       <Downloads
         files={launcherSystems.map(({ label, meta, fileName }) => ({
           name: label,
-          meta,
+          meta: LAUNCHER_SIZES[fileName] ?? meta,
           file: fileName,
           subtitle: fileName,
         }))}
       />
-      <section className="launcher-sha">
-        <h2>SHA-256</h2>
-        {launcherHashes.length > 0 ? (
-          <dl className="specs launcher-sha-list">
-            {launcherHashes.map(({ label, fileName }) => (
-              <div key={fileName}>
-                <dt title={fileName}>{label}</dt>
-                <dd>
-                  <code className="mono">{LAUNCHER_CHECKSUMS[fileName]}</code>
-                </dd>
-              </div>
-            ))}
-          </dl>
-        ) : (
-          <>
-            <p className="notice">{t.checksumsPendingNote}</p>
-            <div className="detail-links">
-              <a
-                className="text-link"
-                href={`${LAUNCHER_REPO_URL}/releases`}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                <Code2 size={16} />
-                Parhelio Launcher · SHA256SUMS.txt
-              </a>
-              <a
-                className="text-link"
-                href={`${BUILDERS_REPO_URL}/releases`}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                <Code2 size={16} />
-                Parhelio Builders · SHA256SUMS.txt
-              </a>
-            </div>
-          </>
-        )}
-      </section>
+      {launcherHashes.length > 0 ? (
+        <ChecksumList items={launcherHashes} />
+      ) : (
+        <section className="launcher-sha">
+          <h2>SHA-256</h2>
+          <p className="notice">{t.checksumsPendingNote}</p>
+          <div className="detail-links">
+            <a
+              className="text-link"
+              href={`${LAUNCHER_REPO_URL}/releases/tag/v${LAUNCHER_VERSION}`}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <Code2 size={16} />
+              Parhelio Launcher · SHA256SUMS.txt
+            </a>
+            <a
+              className="text-link"
+              href={`${BUILDERS_REPO_URL}/releases/tag/v${LAUNCHER_VERSION}`}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <Code2 size={16} />
+              Parhelio Builders · SHA256SUMS.txt
+            </a>
+          </div>
+        </section>
+      )}
       <h2>{t.standaloneBuildersHeading}</h2>
       <p className="release-note">{t.standaloneBuildersLead}</p>
-      {standaloneBuilders.map((game) => (
-        <Downloads
-          key={game.slug}
-          heading={`${game.title} (${game.mirrors.releaseTag ?? LAUNCHER_VERSION})`}
-          action={
-            <a className="text-link" href={"#games/" + game.slug}>
-              {t.portPageLink}
-            </a>
-          }
-          files={(game.mirrors.builderPackages ?? []).map(
-            ({ label, meta, fileName }) => ({
-              name: label,
-              meta,
-              file: fileName,
-              subtitle: fileName,
-            }),
-          )}
-        />
-      ))}
+      {standaloneBuilders.map((game) => {
+        const packages = game.mirrors.builderPackages ?? [];
+        return (
+          <div key={game.slug}>
+            <Downloads
+              heading={`${game.title} (${game.mirrors.releaseTag ?? LAUNCHER_VERSION})`}
+              action={
+                <a className="text-link" href={"#games/" + game.slug}>
+                  {t.portPageLink}
+                </a>
+              }
+              files={packages.map(({ label, meta, fileName }) => ({
+                name: label,
+                meta: LAUNCHER_SIZES[fileName] ?? meta,
+                file: fileName,
+                subtitle: fileName,
+              }))}
+            />
+            <ChecksumList items={packages} />
+          </div>
+        );
+      })}
       <div className="detail-links">
         <a
           className="text-link"

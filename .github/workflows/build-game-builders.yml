@@ -170,7 +170,7 @@ jobs:
       matrix:
         game: ${{ fromJSON(needs.test.outputs.games) }}
         platform:
-          - os: macos-14
+          - os: macos-latest
             os_label: macOS Apple Silicon
             target: aarch64-apple-darwin
             bundles: app
