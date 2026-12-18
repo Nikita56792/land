@@ -4,7 +4,7 @@ export const portNotes: Record<string, string> = {
   buckshot:
     "Дуэль на одной консоли. У каждого игрока свой экран и свои предметы.",
   slime: "Ранчо на телевизоре, сенсорная карта мира на GamePad.",
-  acnh: "Релиз Wave W.10.3-safe (WUP). На реальной Wii U выдаёт 18.7–21.8 FPS (37 мин без вылетов).",
+  acnh: "Релиз Wave W.10.3-safe (WUP). На реальной Wii U выдаёт 18.7–21.8 FPS.",
   subnautica:
     "Экспериментальный порт. В работе графика океана и интерфейс КПК для GamePad.",
 };
@@ -16,7 +16,7 @@ export const appNotes: Record<string, string> = {
 
 export const noteTitles: Record<string, string> = {
   "acnh-wave-q10-5":
-    "Animal Crossing — релиз Wave W.10.3-safe (WUP): 18.7–21.8 FPS на реальной Wii U и 37 мин без вылетов",
+    "Animal Crossing — релиз Wave W.10.3-safe (WUP): 18.7–21.8 FPS на реальной Wii U",
   "asiwin-m2-m4-bringup":
     "AsiWin (Wave 11–13) — нативная Windows 11 ARM64 на M4 и M2: 3D GPU, NPU, EL2-защита и FEAT_NV2",
   "kraken-epidaurus-m4-benchmarks":

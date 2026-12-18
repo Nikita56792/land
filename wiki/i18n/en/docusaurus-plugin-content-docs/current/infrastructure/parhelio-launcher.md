@@ -12,6 +12,8 @@ description: "Architecture of the cross-platform Parhelio Launcher v1.2.4: 8-str
 
 The launcher eliminates common manual installation mistakes (picking the wrong directory `wiiu/apps` vs. `install`, nested `install/install/` paths, unflushed SD write caches, macOS junk metadata files) and replaces single-stream browser downloads with an 8-stream HTTP Range client featuring automatic mirror failover.
 
+**Source code:** [github.com/Nikita56792/parhelio-launcher](https://github.com/Nikita56792/parhelio-launcher) (MIT License).
+
 ---
 
 ## 1. Rust + Tauri v2 Architecture
@@ -29,11 +31,11 @@ The application is split between a thin user interface rendered in the OS WebVie
 
 Using the system WebView (WKWebView on macOS, WebView2 on Windows) instead of bundling Chromium keeps native installers in the single-digit megabyte range:
 
-| Platform | Architecture & Format | Filename in `/releases/` | Exact Size | Notes |
-| :--- | :--- | :--- | :--- | :--- |
-| **macOS** | `aarch64` `.dmg` (UDZO) | `Parhelio-Launcher-1.2.4-macos-arm64.dmg` | `4.67 MB` (`4,900,505 B`) | System WKWebView, ad-hoc `codesign --deep` |
-| **Windows** | `x86_64` NSIS `.exe` | `Parhelio-Launcher-1.2.4-windows-x64.exe` | `3.71 MB` (`3,894,791 B`) | System WebView2 |
-| **Linux** | `x86_64` `.AppImage` | `Parhelio-Launcher-1.2.4-linux-x64.AppImage` | `84.7 MB` (`88,787,448 B`) | Self-contained bundle with embedded WebKitGTK / GTK libraries |
+| Platform | Architecture & Format | Filename in `/releases/` | Exact Size | SHA-256 | Notes |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **macOS** | `aarch64` `.dmg` (UDZO) | `Parhelio-Launcher-1.2.4-macos-arm64.dmg` | `4.67 MB` (`4,900,505 B`) | `f4812a79e25bd7ea6f4e1b844f94439a231abdb435ffc361d9a2738e27d34c67` | System WKWebView, ad-hoc `codesign --deep` |
+| **Windows** | `x86_64` NSIS `.exe` | `Parhelio-Launcher-1.2.4-windows-x64.exe` | `3.71 MB` (`3,894,791 B`) | `074f0e3d7009d844d47184b8f12eecba364f8c30bdfbb185617cd27ad7980272` | System WebView2 |
+| **Linux** | `x86_64` `.AppImage` | `Parhelio-Launcher-1.2.4-linux-x64.AppImage` | `84.7 MB` (`88,787,448 B`) | `08675fc802101093110ffaf573bdf1c8e0c45b435860580be4f4eda26e8ea043` | Self-contained bundle with embedded WebKitGTK / GTK libraries |
 
 ### Module Layout and IPC Interface
 

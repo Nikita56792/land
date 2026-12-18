@@ -47,11 +47,11 @@ export default function App() {
     content = (
       <>
         <FeaturedProjects />
+        <GameLibrary />
         <MacLibrary />
         <div className="asiwin-entry">
           <AsiWinHomeBanner />
         </div>
-        <GameLibrary />
         <Journal />
       </>
     );

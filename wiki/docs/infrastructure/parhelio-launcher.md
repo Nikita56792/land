@@ -12,6 +12,8 @@ description: "Архитектура кроссплатформенного ла
 
 Лаунчер устраняет типовые ошибки ручной установки (выбор неверного каталога `wiiu/apps` vs `install`, двойную вложенность `install/install/`, недозаписанные кэши SD-карты, мусорные метафайлы macOS) и заменяет однопоточную загрузку браузера на 8-поточный HTTP Range клиент с автоматическим переключением зеркал.
 
+**Исходный код:** [github.com/Nikita56792/parhelio-launcher](https://github.com/Nikita56792/parhelio-launcher) (лицензия MIT).
+
 ---
 
 ## 1. Архитектура Rust + Tauri v2
@@ -29,11 +31,11 @@ description: "Архитектура кроссплатформенного ла
 
 Использование системного WebView (WKWebView на macOS, WebView2 на Windows) вместо встроенного Chromium позволило удержать размер нативных установщиков в единицах мегабайт:
 
-| Платформа | Архитектура и формат | Имя файла в `/releases/` | Точный размер | Примечание |
-| :--- | :--- | :--- | :--- | :--- |
-| **macOS** | `aarch64` `.dmg` (UDZO) | `Parhelio-Launcher-1.2.4-macos-arm64.dmg` | `4.67 МБ` (`4 900 505 Б`) | Системный WKWebView, ad-hoc `codesign --deep` |
-| **Windows** | `x86_64` NSIS `.exe` | `Parhelio-Launcher-1.2.4-windows-x64.exe` | `3.71 МБ` (`3 894 791 Б`) | Системный WebView2 |
-| **Linux** | `x86_64` `.AppImage` | `Parhelio-Launcher-1.2.4-linux-x64.AppImage` | `84.7 МБ` (`88 787 448 Б`) | Автономный контейнер со вложенными библиотеками WebKitGTK / GTK |
+| Платформа | Архитектура и формат | Имя файла в `/releases/` | Точный размер | SHA-256 | Примечание |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **macOS** | `aarch64` `.dmg` (UDZO) | `Parhelio-Launcher-1.2.4-macos-arm64.dmg` | `4.67 МБ` (`4 900 505 Б`) | `f4812a79e25bd7ea6f4e1b844f94439a231abdb435ffc361d9a2738e27d34c67` | Системный WKWebView, ad-hoc `codesign --deep` |
+| **Windows** | `x86_64` NSIS `.exe` | `Parhelio-Launcher-1.2.4-windows-x64.exe` | `3.71 МБ` (`3 894 791 Б`) | `074f0e3d7009d844d47184b8f12eecba364f8c30bdfbb185617cd27ad7980272` | Системный WebView2 |
+| **Linux** | `x86_64` `.AppImage` | `Parhelio-Launcher-1.2.4-linux-x64.AppImage` | `84.7 МБ` (`88 787 448 Б`) | `08675fc802101093110ffaf573bdf1c8e0c45b435860580be4f4eda26e8ea043` | Автономный контейнер со вложенными библиотеками WebKitGTK / GTK |
 
 ### Структура модулей и IPC-интерфейс
 

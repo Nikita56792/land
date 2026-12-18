@@ -411,9 +411,24 @@ export function Article({ note }: { note: PortUpdate }) {
 export function LauncherPage() {
   const { t, docsUrl } = useI18n();
   const launcherSystems = [
-    ["macOS", "arm64", "4.67 МБ", "macos-arm64.dmg"],
-    ["Windows", "x64", "3.71 МБ", "windows-x64.exe"],
-    ["Linux", "x64", "84.7 МБ", "linux-x64.AppImage"],
+    {
+      label: "macOS · arm64",
+      meta: "4.67 МБ",
+      file: "Parhelio-Launcher-1.2.4-macos-arm64.dmg",
+      sha256: "f4812a79e25bd7ea6f4e1b844f94439a231abdb435ffc361d9a2738e27d34c67",
+    },
+    {
+      label: "Windows · x64",
+      meta: "3.71 МБ",
+      file: "Parhelio-Launcher-1.2.4-windows-x64.exe",
+      sha256: "074f0e3d7009d844d47184b8f12eecba364f8c30bdfbb185617cd27ad7980272",
+    },
+    {
+      label: "Linux · x64",
+      meta: "84.7 МБ",
+      file: "Parhelio-Launcher-1.2.4-linux-x64.AppImage",
+      sha256: "08675fc802101093110ffaf573bdf1c8e0c45b435860580be4f4eda26e8ea043",
+    },
   ];
   return (
     <article className="reading block">
@@ -424,19 +439,41 @@ export function LauncherPage() {
       <p className="lead">{t.launcherLead}</p>
       <h2>{t.launcherVersionHeading}</h2>
       <Downloads
-        files={launcherSystems.map(([name, arch, meta, suffix]) => {
-          const file = "Parhelio-Launcher-1.2.4-" + suffix;
-          return {
-            name: name + " · " + arch,
-            meta,
-            file,
-            subtitle: file,
-          };
-        })}
+        files={launcherSystems.map(({ label, meta, file }) => ({
+          name: label,
+          meta,
+          file,
+          subtitle: file,
+        }))}
       />
-      <a className="text-link" href={docsUrl("infrastructure/parhelio-launcher/")}>
-        {t.installGuideLink}
-      </a>
+      <section className="launcher-sha">
+        <h2>SHA-256</h2>
+        <dl className="specs launcher-sha-list">
+          {launcherSystems.map(({ label, file, sha256 }) => (
+            <div key={file}>
+              <dt title={file}>{label}</dt>
+              <dd>
+                <code className="mono">{sha256}</code>
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </section>
+      <div className="detail-links">
+        <a className="text-link" href={docsUrl("infrastructure/parhelio-launcher/")}>
+          <BookOpen size={16} />
+          {t.installGuideLink}
+        </a>
+        <a
+          className="text-link"
+          href="https://github.com/Nikita56792/parhelio-launcher"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          <Code2 size={16} />
+          {t.sourceCodeLink}
+        </a>
+      </div>
     </article>
   );
 }

@@ -1340,3 +1340,37 @@ li {
 @media (max-width: 760px) {
   .app-overview { grid-template-columns: 1fr; gap: 8px; }
 }
+.launcher-sha {
+  margin-bottom: 24px;
+}
+.launcher-sha h2 {
+  font-size: 19px;
+  margin-bottom: 14px;
+}
+.launcher-sha-list {
+  margin: 0;
+}
+.launcher-sha-list > div {
+  grid-template-columns: minmax(130px, 168px) minmax(0, 1fr);
+  align-items: baseline;
+  gap: 16px;
+}
+.launcher-sha-list dd {
+  min-width: 0;
+}
+.launcher-sha-list code {
+  display: block;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--ink);
+  word-break: break-all;
+  overflow-wrap: anywhere;
+  -webkit-user-select: all;
+  user-select: all;
+}
+@media (max-width: 700px) {
+  .launcher-sha-list > div {
+    grid-template-columns: 1fr;
+    gap: 4px;
+  }
+}

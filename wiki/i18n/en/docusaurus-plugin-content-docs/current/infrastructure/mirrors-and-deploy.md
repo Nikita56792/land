@@ -183,8 +183,10 @@ All 11 published release objects below are replicated with identical names acros
 
 ### Parhelio Launcher (`v1.2.4`)
 
-| Platform | File in `/releases/` | Size | Format & Architecture |
-| :--- | :--- | :--- | :--- |
-| **macOS** | `Parhelio-Launcher-1.2.4-macos-arm64.dmg` | `4.67 MB` (`4,900,505 B`) | `arm64` `.dmg` (ad-hoc `codesign --deep`) |
-| **Windows** | `Parhelio-Launcher-1.2.4-windows-x64.exe` | `3.71 MB` (`3,894,791 B`) | `x86_64` NSIS Installer `.exe` |
-| **Linux** | `Parhelio-Launcher-1.2.4-linux-x64.AppImage` | `84.7 MB` (`88,787,448 B`) | `x86_64` portable `.AppImage` |
+Source code: [Nikita56792/parhelio-launcher](https://github.com/Nikita56792/parhelio-launcher) (MIT).
+
+| Platform | File in `/releases/` | Size | SHA-256 | Format & Architecture |
+| :--- | :--- | :--- | :--- | :--- |
+| **macOS** | `Parhelio-Launcher-1.2.4-macos-arm64.dmg` | `4.67 MB` (`4,900,505 B`) | `f4812a79e25bd7ea6f4e1b844f94439a231abdb435ffc361d9a2738e27d34c67` | `arm64` `.dmg` (ad-hoc `codesign --deep`) |
+| **Windows** | `Parhelio-Launcher-1.2.4-windows-x64.exe` | `3.71 MB` (`3,894,791 B`) | `074f0e3d7009d844d47184b8f12eecba364f8c30bdfbb185617cd27ad7980272` | `x86_64` NSIS Installer `.exe` |
+| **Linux** | `Parhelio-Launcher-1.2.4-linux-x64.AppImage` | `84.7 MB` (`88,787,448 B`) | `08675fc802101093110ffaf573bdf1c8e0c45b435860580be4f4eda26e8ea043` | `x86_64` portable `.AppImage` |

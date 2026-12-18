@@ -389,7 +389,7 @@ export const WIIU_PORTS: GamePort[] = [
     telemetry: [
       { label: "Версия / Title ID", value: "Wave W.10.3-safe · 0005000021AC0001" },
       { label: "Формат", value: "WUP Installer .zip (3.54 ГБ)" },
-      { label: "На консоли", value: "18.7–21.8 FPS (37 мин, 0 вылетов)" },
+      { label: "На консоли", value: "18.7–21.8 FPS" },
       { label: "Cafe OS / GX2", value: "13 модулей · 2 278 HLE · 7 459 шейдеров" },
     ],
     mirrors: {

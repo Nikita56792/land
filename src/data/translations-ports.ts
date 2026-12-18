@@ -143,7 +143,7 @@ export const PORT_TRANSLATIONS: Record<
       developerCredit: "Original game: Monomi Park",
     },
     acnh: {
-      note: "Wave W.10.3-safe WUP release. Runs at 18.7–21.8 FPS on retail Wii U (37 min, 0 crashes).",
+      note: "Wave W.10.3-safe WUP release. Runs at 18.7–21.8 FPS on retail Wii U.",
       players: "1 player · TV + Off-TV GamePad",
       genre: "Life simulation · Island",
       tvRole: "576p",
@@ -152,7 +152,7 @@ export const PORT_TRANSLATIONS: Record<
       telemetry: [
         { label: "Version / Title ID", value: "Wave W.10.3-safe · 0005000021AC0001" },
         { label: "Format", value: "WUP Installer .zip (3.54 GB)" },
-        { label: "On console", value: "18.7–21.8 FPS (37 min, 0 crashes)" },
+        { label: "On console", value: "18.7–21.8 FPS" },
         { label: "Cafe OS / GX2", value: "13 modules · 2,278 HLEs · 7,459 shaders" },
       ],
       galleryCaptions: [
@@ -164,7 +164,7 @@ export const PORT_TRANSLATIONS: Record<
         "Talking to an island resident",
       ],
       faq: [
-        { q: "How does the port work?", a: "Switch 1.0.0 code is statically recompiled to PowerPC across 13 Cafe OS modules with 3-core Espresso SMP, 2,278 native C HLEs (0-ULP Unicorn-verified), and 7,459 GX2 shaders. Wave W.10.3-safe ran for 37 min with 0 crashes on retail Wii U. The static recompilation toolkit lives in switch-wiiu-recomp." },
+        { q: "How does the port work?", a: "Switch 1.0.0 code is statically recompiled to PowerPC across 13 Cafe OS modules with 3-core Espresso SMP, 2,278 native C HLEs (0-ULP Unicorn-verified), and 7,459 GX2 shaders. The static recompilation toolkit lives in switch-wiiu-recomp." },
       ],
       developerCredit: "Original game: Nintendo EPD",
     },
@@ -316,7 +316,7 @@ export const PORT_TRANSLATIONS: Record<
       developerCredit: "Originalspiel: Monomi Park",
     },
     acnh: {
-      note: "WUP-Release Wave W.10.3-safe. Läuft auf echter Wii U mit 18,7–21,8 FPS (37 Min., 0 Abstürze).",
+      note: "WUP-Release Wave W.10.3-safe. Läuft auf echter Wii U mit 18,7–21,8 FPS.",
       players: "1 Spieler · TV + Off-TV GamePad",
       genre: "Lebenssimulation · Insel",
       tvRole: "576p",
@@ -325,7 +325,7 @@ export const PORT_TRANSLATIONS: Record<
       telemetry: [
         { label: "Version / Title ID", value: "Wave W.10.3-safe · 0005000021AC0001" },
         { label: "Format", value: "WUP Installer .zip (3.54 GB)" },
-        { label: "Auf der Konsole", value: "18,7–21,8 FPS (37 Min., 0 Abstürze)" },
+        { label: "Auf der Konsole", value: "18,7–21,8 FPS" },
         { label: "Cafe OS / GX2", value: "13 Module · 2.278 HLEs · 7.459 Shader" },
       ],
       galleryCaptions: [
@@ -337,7 +337,7 @@ export const PORT_TRANSLATIONS: Record<
         "Gespräch mit einer Inselbewohnerin",
       ],
       faq: [
-        { q: "Wie ist der Port aufgebaut?", a: "Der Switch-1.0.0-Code wurde statisch für PowerPC in 13 Cafe-OS-Module mit 3-Kern-Espresso-SMP, 2.278 nativen C-HLEs (0-ULP per Unicorn verifiziert) und 7.459 GX2-Shadern rekompiliert. Wave W.10.3-safe lief 37 Min. ohne Absturz auf echter Wii U; das Toolkit liegt im Repository switch-wiiu-recomp." },
+        { q: "Wie ist der Port aufgebaut?", a: "Der Switch-1.0.0-Code wurde statisch für PowerPC in 13 Cafe-OS-Module mit 3-Kern-Espresso-SMP, 2.278 nativen C-HLEs (0-ULP per Unicorn verifiziert) und 7.459 GX2-Shadern rekompiliert. Das Toolkit liegt im Repository switch-wiiu-recomp." },
       ],
       developerCredit: "Originalspiel: Nintendo EPD",
     },
@@ -489,7 +489,7 @@ export const PORT_TRANSLATIONS: Record<
       developerCredit: "Jeu original : Monomi Park",
     },
     acnh: {
-      note: "Version WUP Wave W.10.3-safe. Tourne à 18,7–21,8 FPS sur Wii U réelle (37 min, 0 crash).",
+      note: "Version WUP Wave W.10.3-safe. Tourne à 18,7–21,8 FPS sur Wii U réelle.",
       players: "1 joueur · TV + GamePad Off-TV",
       genre: "Simulation de vie · Île",
       tvRole: "576p",
@@ -498,7 +498,7 @@ export const PORT_TRANSLATIONS: Record<
       telemetry: [
         { label: "Version / Title ID", value: "Wave W.10.3-safe · 0005000021AC0001" },
         { label: "Format", value: "WUP Installer .zip (3.54 GB)" },
-        { label: "Sur console", value: "18,7–21,8 FPS (37 min, 0 crash)" },
+        { label: "Sur console", value: "18,7–21,8 FPS" },
         { label: "Cafe OS / GX2", value: "13 modules · 2 278 HLE · 7 459 shaders" },
       ],
       galleryCaptions: [
@@ -510,7 +510,7 @@ export const PORT_TRANSLATIONS: Record<
         "Conversation avec une habitante de l’île",
       ],
       faq: [
-        { q: "Comment le port est-il conçu ?", a: "Le code Switch 1.0.0 est recompilé statiquement pour PowerPC en 13 modules Cafe OS avec SMP Espresso 3 cœurs, 2 278 HLE C natifs (vérifiés 0-ULP sous Unicorn) et 7 459 shaders GX2. Wave W.10.3-safe a tenu 37 min sans crash sur Wii U réelle ; la boîte à outils est publiée dans switch-wiiu-recomp." },
+        { q: "Comment le port est-il conçu ?", a: "Le code Switch 1.0.0 est recompilé statiquement pour PowerPC en 13 modules Cafe OS avec SMP Espresso 3 cœurs, 2 278 HLE C natifs (vérifiés 0-ULP sous Unicorn) et 7 459 shaders GX2. La boîte à outils est publiée dans switch-wiiu-recomp." },
       ],
       developerCredit: "Jeu original : Nintendo EPD",
     },
@@ -662,7 +662,7 @@ export const PORT_TRANSLATIONS: Record<
       developerCredit: "Juego original: Monomi Park",
     },
     acnh: {
-      note: "Lanzamiento WUP Wave W.10.3-safe. Funciona a 18,7–21,8 FPS en Wii U real (37 min, 0 cierres).",
+      note: "Lanzamiento WUP Wave W.10.3-safe. Funciona a 18,7–21,8 FPS en Wii U real.",
       players: "1 jugador · TV + GamePad Off-TV",
       genre: "Simulación de vida · Isla",
       tvRole: "576p",
@@ -671,7 +671,7 @@ export const PORT_TRANSLATIONS: Record<
       telemetry: [
         { label: "Versión / Title ID", value: "Wave W.10.3-safe · 0005000021AC0001" },
         { label: "Formato", value: "WUP Installer .zip (3.54 GB)" },
-        { label: "En consola", value: "18,7–21,8 FPS (37 min, 0 cierres)" },
+        { label: "En consola", value: "18,7–21,8 FPS" },
         { label: "Cafe OS / GX2", value: "13 módulos · 2 278 HLE · 7 459 shaders" },
       ],
       galleryCaptions: [
@@ -683,7 +683,7 @@ export const PORT_TRANSLATIONS: Record<
         "Conversación con una vecina de la isla",
       ],
       faq: [
-        { q: "¿Cómo está construido el port?", a: "El código de Switch 1.0.0 se recompiló estáticamente para PowerPC en 13 módulos de Cafe OS con SMP Espresso de 3 núcleos, 2 278 HLE nativos en C (verificados a 0-ULP con Unicorn) y 7 459 shaders GX2. Wave W.10.3-safe superó 37 min sin cierres en Wii U real; las herramientas están en switch-wiiu-recomp." },
+        { q: "¿Cómo está construido el port?", a: "El código de Switch 1.0.0 se recompiló estáticamente para PowerPC en 13 módulos de Cafe OS con SMP Espresso de 3 núcleos, 2 278 HLE nativos en C (verificados a 0-ULP con Unicorn) y 7 459 shaders GX2. Las herramientas están en switch-wiiu-recomp." },
       ],
       developerCredit: "Juego original: Nintendo EPD",
     },
@@ -835,7 +835,7 @@ export const PORT_TRANSLATIONS: Record<
       developerCredit: "原作：Monomi Park",
     },
     acnh: {
-      note: "Wave W.10.3-safe WUPリリース。Wii U 実機で18.7–21.8 FPS（37分連続・クラッシュ0）。",
+      note: "Wave W.10.3-safe WUPリリース。Wii U 実機で18.7–21.8 FPS。",
       players: "1人 · TV + Off-TV GamePad",
       genre: "ライフシミュレーション · 島",
       tvRole: "576p",
@@ -844,7 +844,7 @@ export const PORT_TRANSLATIONS: Record<
       telemetry: [
         { label: "バージョン / Title ID", value: "Wave W.10.3-safe · 0005000021AC0001" },
         { label: "配布形式", value: "WUP Installer .zip (3.54 GB)" },
-        { label: "実機での動作", value: "18.7–21.8 FPS（37分連続・クラッシュ0）" },
+        { label: "実機での動作", value: "18.7–21.8 FPS" },
         { label: "Cafe OS / GX2", value: "13モジュール · 2,278 HLE · 7,459シェーダー" },
       ],
       galleryCaptions: [
@@ -856,7 +856,7 @@ export const PORT_TRANSLATIONS: Record<
         "島の住民と会話",
       ],
       faq: [
-        { q: "移植の仕組みは？", a: "Switch版1.0.0のコードをPowerPC向けに静的リコンパイルし、13個のCafe OSモジュール、3コアEspresso SMP、2,278個のネイティブC HLE（Unicornで0-ULP検証済み）、7,459本のGX2シェーダーで構成しています。Wave W.10.3-safeはWii U実機で37分連続クラッシュ0を確認済みで、リコンパイルツール群は switch-wiiu-recomp に分離公開しています。" },
+        { q: "移植の仕組みは？", a: "Switch版1.0.0のコードをPowerPC向けに静的リコンパイルし、13個のCafe OSモジュール、3コアEspresso SMP、2,278個のネイティブC HLE（Unicornで0-ULP検証済み）、7,459本のGX2シェーダーで構成しています。リコンパイルツール群は switch-wiiu-recomp に分離公開しています。" },
       ],
       developerCredit: "原作：Nintendo EPD",
     },

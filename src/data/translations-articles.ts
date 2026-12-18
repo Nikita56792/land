@@ -14,24 +14,24 @@ export const ARTICLE_TRANSLATIONS: Record<
   en: {
     "acnh-wave-q10-5": {
       title:
-        "Animal Crossing — Wave W.10.3-safe WUP release: 18.7–21.8 FPS on retail Wii U and 37 min without crashes",
+        "Animal Crossing — Wave W.10.3-safe WUP release: 18.7–21.8 FPS on retail Wii U",
       intro:
-        "The public WUP release of Animal Crossing: New Horizons Wave W.10.3-safe (3.54 GB / 3,802,936,766 B) is out. Built on the W.9 core plus W.10.2-safe and the W.10.3-safe tent-exit UI fix, it completed a 37-minute continuous play session on retail Wii U hardware with 0 crashes.",
+        "The public WUP release of Animal Crossing: New Horizons Wave W.10.3-safe (3.54 GB / 3,802,936,766 B) is out. Built on the W.9 core plus W.10.2-safe and the W.10.3-safe tent-exit UI fix, it runs at 18.7–21.8 FPS on retail Wii U hardware.",
       sections: [
         {
-          heading: "37 minutes on retail Wii U, 13 Cafe OS modules, and 2,278 C HLEs",
-          body: "On physical Wii U hardware the build averages 18.70 FPS outdoors (up to 20.55 FPS), 21.75 FPS indoors/tent, and 21.10 FPS on the title screen with 0 crashes and 23 MiB free MEM2. Switch v1.0.0 code is statically recompiled into 13 Cafe OS modules (149,716 functions) with 3-core Espresso SMP and 2,278 unique native C HLEs (0-ULP Unicorn-verified, 5,655+ Paired-Singles SIMD instructions). The reusable static recompilation toolkit has been split into the separate switch-wiiu-recomp repository.",
+          heading: "Retail Wii U performance, 13 Cafe OS modules, and 2,278 C HLEs",
+          body: "On physical Wii U hardware the build averages 18.70 FPS outdoors (up to 20.55 FPS), 21.75 FPS indoors/tent, and 21.10 FPS on the title screen with 23 MiB free MEM2. Switch v1.0.0 code is statically recompiled into 13 Cafe OS modules (149,716 functions) with 3-core Espresso SMP and 2,278 unique native C HLEs (0-ULP Unicorn-verified, 5,655+ Paired-Singles SIMD instructions). The reusable static recompilation toolkit has been split into the separate switch-wiiu-recomp repository.",
         },
         {
           heading: "7,459 GX2 shaders, 576p output, audio, and 3 WRFX v2 paks",
-          body: "The Latte GPU pipeline runs 7,459 compiled GX2 shaders (0 R600 errors) with Direct 576p HW Scanout. Async saves complete in 0.33–0.43 s, all 582/582 .bars audio archives run on hardware IMA-ADPCM (stale=0), and all 66,793 RomFS files are packed into 3 WRFX v2 .pak archives (3,352.8 MiB).",
+          body: "The Latte GPU pipeline runs 7,459 compiled GX2 shaders with Direct 576p HW Scanout. Async saves complete in 0.33–0.43 s, all 582/582 .bars audio archives run on hardware IMA-ADPCM (stale=0), and all 66,793 RomFS files are packed into 3 WRFX v2 .pak archives (3,352.8 MiB).",
         },
       ],
       changelog: [
         "Published WUP release (3.54 GB / 3,802,936,766 B): W.9 core + W.10.2-safe + W.10.3-safe tent-exit UI fix",
-        "37-minute continuous retail Wii U run: 18.70 FPS avg outdoors (up to 20.55 FPS), 21.75 FPS indoors/tent, 21.10 FPS title screen, 0 crashes, 23 MiB free MEM2",
+        "Retail Wii U performance: 18.70 FPS avg outdoors (up to 20.55 FPS), 21.75 FPS indoors/tent, 21.10 FPS title screen, 23 MiB free MEM2",
         "13 Cafe OS modules (149,716 functions), 3-core SMP, 2,278 unique C HLEs (0-ULP Unicorn, 5,655+ Paired-Singles SIMD); toolkit split into switch-wiiu-recomp",
-        "7,459 GX2 shaders (0 R600 errors), Direct 576p HW Scanout; async save 0.33–0.43 s, 582/582 .bars IMA-ADPCM (stale=0), 66,793 files in 3 WRFX v2 paks (3,352.8 MiB)",
+        "7,459 GX2 shaders, Direct 576p HW Scanout; async save 0.33–0.43 s, 582/582 .bars IMA-ADPCM (stale=0), 66,793 files in 3 WRFX v2 paks (3,352.8 MiB)",
       ],
     },
     "asiwin-m2-m4-bringup": {
@@ -155,24 +155,24 @@ export const ARTICLE_TRANSLATIONS: Record<
   de: {
     "acnh-wave-q10-5": {
       title:
-        "Animal Crossing — WUP-Release Wave W.10.3-safe: 18,7–21,8 FPS auf echter Wii U und 37 Min. ohne Absturz",
+        "Animal Crossing — WUP-Release Wave W.10.3-safe: 18,7–21,8 FPS auf echter Wii U",
       intro:
-        "Das öffentliche WUP-Release von Animal Crossing: New Horizons Wave W.10.3-safe (3,54 GB / 3.802.936.766 B) ist verfügbar. Der Build auf Basis von W.9-Kern + W.10.2-safe + W.10.3-safe (UI-Fix beim Verlassen des Zelts) absolvierte 37 Minuten Dauerbetrieb auf echter Wii U ohne Absturz.",
+        "Das öffentliche WUP-Release von Animal Crossing: New Horizons Wave W.10.3-safe (3,54 GB / 3.802.936.766 B) ist verfügbar. Der Build auf Basis von W.9-Kern + W.10.2-safe + W.10.3-safe (UI-Fix beim Verlassen des Zelts) läuft auf echter Wii U mit 18,7–21,8 FPS.",
       sections: [
         {
-          heading: "37 Minuten auf echter Wii U, 13 Cafe-OS-Module und 2.278 C-HLEs",
-          body: "Auf physischer Wii-U-Hardware erreicht der Build im Schnitt 18,70 FPS auf der Insel (bis 20,55 FPS), 21,75 FPS im Zelt/Innenraum und 21,10 FPS im Titelbildschirm bei 0 Abstürzen und 23 MiB freiem MEM2. Der Switch-v1.0.0-Code wurde statisch in 13 Cafe-OS-Module (149.716 Funktionen) mit 3-Kern-Espresso-SMP und 2.278 eindeutigen C-HLEs (0-ULP per Unicorn verifiziert, 5.655+ Paired-Singles-SIMD) rekompiliert. Das wiederverwendbare Toolkit liegt separat in switch-wiiu-recomp.",
+          heading: "Leistung auf echter Wii U, 13 Cafe-OS-Module und 2.278 C-HLEs",
+          body: "Auf physischer Wii-U-Hardware erreicht der Build im Schnitt 18,70 FPS auf der Insel (bis 20,55 FPS), 21,75 FPS im Zelt/Innenraum und 21,10 FPS im Titelbildschirm bei 23 MiB freiem MEM2. Der Switch-v1.0.0-Code wurde statisch in 13 Cafe-OS-Module (149.716 Funktionen) mit 3-Kern-Espresso-SMP und 2.278 eindeutigen C-HLEs (0-ULP per Unicorn verifiziert, 5.655+ Paired-Singles-SIMD) rekompiliert. Das wiederverwendbare Toolkit liegt separat in switch-wiiu-recomp.",
         },
         {
           heading: "7.459 GX2-Shader, 576p-Ausgabe, Audio und 3 WRFX-v2-Pakete",
-          body: "Für die Latte-GPU stehen 7.459 kompilierte GX2-Shader (0 R600-Fehler) mit Direct 576p HW Scanout bereit. Asynchrones Speichern dauert 0,33–0,43 s, alle 582/582 .bars-Archive laufen per Hardware-IMA-ADPCM (stale=0), und 66.793 RomFS-Dateien liegen in 3 WRFX-v2-.pak-Archiven (3.352,8 MiB).",
+          body: "Für die Latte-GPU stehen 7.459 kompilierte GX2-Shader mit Direct 576p HW Scanout bereit. Asynchrones Speichern dauert 0,33–0,43 s, alle 582/582 .bars-Archive laufen per Hardware-IMA-ADPCM (stale=0), und 66.793 RomFS-Dateien liegen in 3 WRFX-v2-.pak-Archiven (3.352,8 MiB).",
         },
       ],
       changelog: [
         "Veröffentlichtes WUP-Release (3,54 GB / 3.802.936.766 B): W.9-Kern + W.10.2-safe + W.10.3-safe (Zelt-Exit-UI-Fix)",
-        "37-Minuten-Dauerlauf auf echter Wii U: 18,70 FPS Ø draußen (bis 20,55 FPS), 21,75 FPS im Zelt, 21,10 FPS Titelbildschirm, 0 Abstürze, 23 MiB freies MEM2",
+        "Auf echter Wii U: 18,70 FPS Ø draußen (bis 20,55 FPS), 21,75 FPS im Zelt, 21,10 FPS Titelbildschirm, 23 MiB freies MEM2",
         "13 Cafe-OS-Module (149.716 Funktionen), 3-Kern-SMP, 2.278 eindeutige C-HLEs (0-ULP Unicorn, 5.655+ Paired-Singles-SIMD); Toolkit ausgelagert nach switch-wiiu-recomp",
-        "7.459 GX2-Shader (0 R600-Fehler), Direct 576p HW Scanout; Async-Save 0,33–0,43 s, 582/582 .bars IMA-ADPCM (stale=0), 66.793 Dateien in 3 WRFX-v2-Paketen (3.352,8 MiB)",
+        "7.459 GX2-Shader, Direct 576p HW Scanout; Async-Save 0,33–0,43 s, 582/582 .bars IMA-ADPCM (stale=0), 66.793 Dateien in 3 WRFX-v2-Paketen (3.352,8 MiB)",
       ],
     },
     "asiwin-m2-m4-bringup": {
@@ -296,24 +296,24 @@ export const ARTICLE_TRANSLATIONS: Record<
   fr: {
     "acnh-wave-q10-5": {
       title:
-        "Animal Crossing — version WUP Wave W.10.3-safe : 18,7–21,8 FPS sur Wii U réelle et 37 min sans crash",
+        "Animal Crossing — version WUP Wave W.10.3-safe : 18,7–21,8 FPS sur Wii U réelle",
       intro:
-        "La version WUP publique d'Animal Crossing: New Horizons Wave W.10.3-safe (3,54 Go / 3 802 936 766 o) est publiée. Fondée sur le noyau W.9 + W.10.2-safe + correctif UI de sortie de tente W.10.3-safe, elle a tenu 37 minutes de jeu continu sur Wii U réelle sans aucun crash.",
+        "La version WUP publique d'Animal Crossing: New Horizons Wave W.10.3-safe (3,54 Go / 3 802 936 766 o) est publiée. Fondée sur le noyau W.9 + W.10.2-safe + correctif UI de sortie de tente W.10.3-safe, elle tourne à 18,7–21,8 FPS sur Wii U réelle.",
       sections: [
         {
-          heading: "37 minutes sur Wii U réelle, 13 modules Cafe OS et 2 278 HLE C",
-          body: "Sur Wii U physique, la build atteint en moyenne 18,70 FPS en extérieur (jusqu'à 20,55 FPS), 21,75 FPS sous la tente/en intérieur et 21,10 FPS sur l'écran titre, avec 0 crash et 23 Mio de MEM2 libre. Le code Switch v1.0.0 est recompilé statiquement en 13 modules Cafe OS (149 716 fonctions) avec SMP Espresso 3 cœurs et 2 278 HLE C natifs uniques (vérifiés 0-ULP sous Unicorn, 5 655+ instructions Paired-Singles SIMD). La boîte à outils réutilisable est publiée séparément dans switch-wiiu-recomp.",
+          heading: "Performances sur Wii U réelle, 13 modules Cafe OS et 2 278 HLE C",
+          body: "Sur Wii U physique, la build atteint en moyenne 18,70 FPS en extérieur (jusqu'à 20,55 FPS), 21,75 FPS sous la tente/en intérieur et 21,10 FPS sur l'écran titre, avec 23 Mio de MEM2 libre. Le code Switch v1.0.0 est recompilé statiquement en 13 modules Cafe OS (149 716 fonctions) avec SMP Espresso 3 cœurs et 2 278 HLE C natifs uniques (vérifiés 0-ULP sous Unicorn, 5 655+ instructions Paired-Singles SIMD). La boîte à outils réutilisable est publiée séparément dans switch-wiiu-recomp.",
         },
         {
           heading: "7 459 shaders GX2, sortie 576p, audio et 3 archives WRFX v2",
-          body: "Le GPU Latte exécute 7 459 shaders GX2 compilés (0 erreur R600) avec Direct 576p HW Scanout. Les sauvegardes asynchrones prennent 0,33–0,43 s, les 582/582 archives .bars utilisent l'IMA-ADPCM matériel (stale=0) et les 66 793 fichiers RomFS tiennent dans 3 archives WRFX v2 .pak (3 352,8 Mio).",
+          body: "Le GPU Latte exécute 7 459 shaders GX2 compilés avec Direct 576p HW Scanout. Les sauvegardes asynchrones prennent 0,33–0,43 s, les 582/582 archives .bars utilisent l'IMA-ADPCM matériel (stale=0) et les 66 793 fichiers RomFS tiennent dans 3 archives WRFX v2 .pak (3 352,8 Mio).",
         },
       ],
       changelog: [
         "Sortie WUP (3,54 Go / 3 802 936 766 o) : noyau W.9 + W.10.2-safe + correctif UI de sortie de tente W.10.3-safe",
-        "Session continue de 37 min sur Wii U réelle : 18,70 FPS moy. en extérieur (max 20,55 FPS), 21,75 FPS en intérieur/tente, 21,10 FPS titre, 0 crash, 23 Mio MEM2 libre",
+        "Sur Wii U réelle : 18,70 FPS moy. en extérieur (max 20,55 FPS), 21,75 FPS en intérieur/tente, 21,10 FPS titre, 23 Mio MEM2 libre",
         "13 modules Cafe OS (149 716 fonctions), SMP 3 cœurs, 2 278 HLE C uniques (0-ULP Unicorn, 5 655+ Paired-Singles SIMD) ; boîte à outils dans switch-wiiu-recomp",
-        "7 459 shaders GX2 (0 erreur R600), Direct 576p HW Scanout ; sauvegarde async 0,33–0,43 s, 582/582 .bars IMA-ADPCM (stale=0), 66 793 fichiers dans 3 WRFX v2 (3 352,8 Mio)",
+        "7 459 shaders GX2, Direct 576p HW Scanout ; sauvegarde async 0,33–0,43 s, 582/582 .bars IMA-ADPCM (stale=0), 66 793 fichiers dans 3 WRFX v2 (3 352,8 Mio)",
       ],
     },
     "asiwin-m2-m4-bringup": {
@@ -437,24 +437,24 @@ export const ARTICLE_TRANSLATIONS: Record<
   es: {
     "acnh-wave-q10-5": {
       title:
-        "Animal Crossing — lanzamiento WUP Wave W.10.3-safe: 18.7–21.8 FPS en Wii U real y 37 min sin cierres",
+        "Animal Crossing — lanzamiento WUP Wave W.10.3-safe: 18.7–21.8 FPS en Wii U real",
       intro:
-        "Se publica la versión WUP de Animal Crossing: New Horizons Wave W.10.3-safe (3.54 GB / 3 802 936 766 B). Construida sobre el núcleo W.9 + W.10.2-safe + corrección de interfaz al salir de la tienda W.10.3-safe, completó 37 minutos de juego continuo en una Wii U real con 0 cierres.",
+        "Se publica la versión WUP de Animal Crossing: New Horizons Wave W.10.3-safe (3.54 GB / 3 802 936 766 B). Construida sobre el núcleo W.9 + W.10.2-safe + corrección de interfaz al salir de la tienda W.10.3-safe, funciona a 18.7–21.8 FPS en una Wii U real.",
       sections: [
         {
-          heading: "37 minutos en Wii U real, 13 módulos Cafe OS y 2 278 HLE en C",
-          body: "En consola Wii U física promedia 18.70 FPS en exteriores (hasta 20.55 FPS), 21.75 FPS en interiores/tienda y 21.10 FPS en la pantalla de título con 0 cierres y 23 MiB libres de MEM2. El código de Switch v1.0.0 está recompilado estáticamente en 13 módulos Cafe OS (149 716 funciones) con SMP Espresso de 3 núcleos y 2 278 HLE nativos únicos en C (verificados a 0-ULP en Unicorn, 5 655+ instrucciones Paired-Singles SIMD). El conjunto de herramientas reutilizable se publicó en el repositorio independiente switch-wiiu-recomp.",
+          heading: "Rendimiento en Wii U real, 13 módulos Cafe OS y 2 278 HLE en C",
+          body: "En consola Wii U física promedia 18.70 FPS en exteriores (hasta 20.55 FPS), 21.75 FPS en interiores/tienda y 21.10 FPS en la pantalla de título con 23 MiB libres de MEM2. El código de Switch v1.0.0 está recompilado estáticamente en 13 módulos Cafe OS (149 716 funciones) con SMP Espresso de 3 núcleos y 2 278 HLE nativos únicos en C (verificados a 0-ULP en Unicorn, 5 655+ instrucciones Paired-Singles SIMD). El conjunto de herramientas reutilizable se publicó en el repositorio independiente switch-wiiu-recomp.",
         },
         {
           heading: "7 459 shaders GX2, salida 576p, audio y 3 paquetes WRFX v2",
-          body: "La GPU Latte ejecuta 7 459 shaders GX2 compilados (0 errores R600) con Direct 576p HW Scanout. El guardado asíncrono tarda 0.33–0.43 s, los 582/582 archivos .bars usan IMA-ADPCM por hardware (stale=0) y los 66 793 archivos RomFS están en 3 paquetes WRFX v2 .pak (3 352.8 MiB).",
+          body: "La GPU Latte ejecuta 7 459 shaders GX2 compilados con Direct 576p HW Scanout. El guardado asíncrono tarda 0.33–0.43 s, los 582/582 archivos .bars usan IMA-ADPCM por hardware (stale=0) y los 66 793 archivos RomFS están en 3 paquetes WRFX v2 .pak (3 352.8 MiB).",
         },
       ],
       changelog: [
         "Lanzamiento WUP (3.54 GB / 3 802 936 766 B): núcleo W.9 + W.10.2-safe + fix UI salida de tienda W.10.3-safe",
-        "37 minutos continuos en Wii U real: 18.70 FPS prom. en exteriores (hasta 20.55 FPS), 21.75 FPS en tienda/interiores, 21.10 FPS título, 0 cierres, 23 MiB MEM2 libre",
+        "En Wii U real: 18.70 FPS prom. en exteriores (hasta 20.55 FPS), 21.75 FPS en tienda/interiores, 21.10 FPS título, 23 MiB MEM2 libre",
         "13 módulos Cafe OS (149 716 funciones), SMP 3 núcleos, 2 278 HLE C únicos (0-ULP Unicorn, 5 655+ Paired-Singles SIMD); herramientas en switch-wiiu-recomp",
-        "7 459 shaders GX2 (0 errores R600), Direct 576p HW Scanout; guardado async 0.33–0.43 s, 582/582 .bars IMA-ADPCM (stale=0), 66 793 archivos en 3 WRFX v2 (3 352.8 MiB)",
+        "7 459 shaders GX2, Direct 576p HW Scanout; guardado async 0.33–0.43 s, 582/582 .bars IMA-ADPCM (stale=0), 66 793 archivos en 3 WRFX v2 (3 352.8 MiB)",
       ],
     },
     "asiwin-m2-m4-bringup": {
@@ -578,24 +578,24 @@ export const ARTICLE_TRANSLATIONS: Record<
   ja: {
     "acnh-wave-q10-5": {
       title:
-        "Animal Crossing — Wave W.10.3-safe WUP リリース：Wii U 実機で 18.7–21.8 FPS・37 分連続クラッシュ 0",
+        "Animal Crossing — Wave W.10.3-safe WUP リリース：Wii U 実機で 18.7–21.8 FPS",
       intro:
-        "Animal Crossing: New Horizons の WUP リリース Wave W.10.3-safe（3.54 GB / 3,802,936,766 B）を公開しました。W.9 コア + W.10.2-safe + テント退出 UI 修正の W.10.3-safe 構成で、Wii U 実機による 37 分間の連続プレイをクラッシュ 0 で通過しています。",
+        "Animal Crossing: New Horizons の WUP リリース Wave W.10.3-safe（3.54 GB / 3,802,936,766 B）を公開しました。W.9 コア + W.10.2-safe + テント退出 UI 修正の W.10.3-safe 構成で、Wii U 実機では 18.7–21.8 FPS で動作します。",
       sections: [
         {
-          heading: "Wii U 実機 37 分連続稼働、13 Cafe OS モジュール、2,278 C HLE",
-          body: "Wii U 実機では屋外平均 18.70 FPS（最大 20.55 FPS）、テント・屋内 21.75 FPS、タイトル画面 21.10 FPS を記録し、クラッシュ 0 件・空き MEM2 23 MiB を維持しました。Switch v1.0.0 のコードは 13 個の Cafe OS モジュール（149,716 関数）へ静的リコンパイルされ、3 コア Espresso SMP と 2,278 個の固有 C HLE（Unicorn で 0-ULP 検証済み、Paired-Singles SIMD 5,655+ 命令）を搭載しています。汎用リコンパイルツール群は別リポジトリ switch-wiiu-recomp として公開しています。",
+          heading: "Wii U 実機での動作、13 Cafe OS モジュール、2,278 C HLE",
+          body: "Wii U 実機では屋外平均 18.70 FPS（最大 20.55 FPS）、テント・屋内 21.75 FPS、タイトル画面 21.10 FPS を記録し、空き MEM2 は 23 MiB を維持しています。Switch v1.0.0 のコードは 13 個の Cafe OS モジュール（149,716 関数）へ静的リコンパイルされ、3 コア Espresso SMP と 2,278 個の固有 C HLE（Unicorn で 0-ULP 検証済み、Paired-Singles SIMD 5,655+ 命令）を搭載しています。汎用リコンパイルツール群は別リポジトリ switch-wiiu-recomp として公開しています。",
         },
         {
           heading: "7,459 GX2 シェーダー、576p 出力、音声、3 つの WRFX v2 パック",
-          body: "Latte GPU 向けに 7,459 本の GX2 シェーダー（R600 エラー 0 件）と Direct 576p HW Scanout を実装しています。非同期セーブは 0.33–0.43 秒、582/582 の .bars 音声アーカイブはハードウェア IMA-ADPCM（stale=0）、66,793 個の RomFS ファイルは 3 つの WRFX v2 .pak（3,352.8 MiB）に格納しています。",
+          body: "Latte GPU 向けに 7,459 本の GX2 シェーダーと Direct 576p HW Scanout を実装しています。非同期セーブは 0.33–0.43 秒、582/582 の .bars 音声アーカイブはハードウェア IMA-ADPCM（stale=0）、66,793 個の RomFS ファイルは 3 つの WRFX v2 .pak（3,352.8 MiB）に格納しています。",
         },
       ],
       changelog: [
         "WUP リリース（3.54 GB / 3,802,936,766 B）公開：W.9 コア + W.10.2-safe + テント退出 UI 修正 W.10.3-safe",
-        "Wii U 実機 37 分連続テスト：屋外平均 18.70 FPS（最大 20.55 FPS）、テント・屋内 21.75 FPS、タイトル 21.10 FPS、クラッシュ 0、空き MEM2 23 MiB",
+        "Wii U 実機計測：屋外平均 18.70 FPS（最大 20.55 FPS）、テント・屋内 21.75 FPS、タイトル 21.10 FPS、空き MEM2 23 MiB",
         "13 Cafe OS モジュール（149,716 関数）、3 コア SMP、固有 C HLE 2,278 個（0-ULP Unicorn、Paired-Singles SIMD 5,655+）；ツール群を switch-wiiu-recomp へ分離",
-        "GX2 シェーダー 7,459 本（R600 エラー 0）、Direct 576p HW Scanout；非同期セーブ 0.33–0.43 秒、582/582 .bars IMA-ADPCM（stale=0）、66,793 ファイルを 3 WRFX v2（3,352.8 MiB）に格納",
+        "GX2 シェーダー 7,459 本、Direct 576p HW Scanout；非同期セーブ 0.33–0.43 秒、582/582 .bars IMA-ADPCM（stale=0）、66,793 ファイルを 3 WRFX v2（3,352.8 MiB）に格納",
       ],
     },
     "asiwin-m2-m4-bringup": {
@@ -633,7 +633,7 @@ export const ARTICLE_TRANSLATIONS: Record<
       sections: [
         {
           heading: "Kraken 0.4.0 Open Core：kext build 13（100% BSD）、ゼロ GPL、6.7 GB/s",
-          body: "12 月 17 日再ビルド版の Kraken-0.4.0.pkg（10.2 MB / 10,743,471 B、kraken・kraken-nfs・Kraken.app すべて minos 14.0、SHA-256 d2982975e9ae428b0b2bfce64d21ec7cad8deeaf1903fbaf677b51ef092562e4）より Open Core モデルへ移行しました。kraken-core・CLI kraken・kraken-nfs・ベンチマーク・ドキュメントは Apache-2.0、KrakenFS.kext build 13 + mount_krakenfs は公開 macOS KPI 上で fuse_locking.c と fuse_nodehash.{h,c} をクリーンルーム再実装した 100% BSD（BSD-3-Clause / BSD-2-Clause、APSL-2.0 および libfuse ゼロ）、デスクトップ GUI の Kraken.app（メニューバー・Disk Map・Free Up Space・Finder Service・Preferences・Setup Wizard）およびインストーラーはプロプライエタリ（LICENSE-COMMERCIAL.txt を LICENSE・NOTICE・THIRD_PARTY_NOTICES.txt と同梱、Parhelio 配布の公式バイナリは個人利用無料）です。サードパーティ構成は 100% パーミッシブ（GPL/LGPL/AGPL/APSL ゼロ）となり、可逆 JPEG → JPEG XL は jxl-codec-sys 経由の libjxl 0.13.0（BSD-3-Clause + Google Patents Grant、GPL 版 jpegxl-sys を置換）へ移行し、旧 fuse/（macFUSE/LGPL）プロトタイプを削除しました。自動テスト 303 件（失敗 0）、クラッシュ・ディスク満杯シナリオ 79/79 件、KPI チェック 246/246 件を通過しています。M4 Max のシングルスレッド・コールドリードは kext で 6.4–6.7 GB/s（STATFS 0.08–0.17 ms）、NFS + FastUnpack（2 GiB LRU）で 3.7–4.7 GB/s、APFS Fast Compress（LZBITMAP）はマルチスレッドで最大 14.0 GB/s に到達。85 日間の実運用ログ（12 月 10 日まで build 12 で計測）では 469.17 GB を 180.73 GB（実効 2.60×、2,207,970 ファイル、Office 4.41×、HEVC/ZIP 1.00–1.05×）へ圧縮し、ファイル損失・破損 0 件、3,928,136 チャンクの全量 scrub でエラー 0 件でした。",
+          body: "12 月 17 日再ビルド版の Kraken-0.4.0.pkg（10.2 MB / 10,743,471 B、kraken・kraken-nfs・Kraken.app すべて minos 14.0、SHA-256 d2982975e9ae428b0b2bfce64d21ec7cad8deeaf1903fbaf677b51ef092562e4）より Open Core モデルへ移行しました。kraken-core・CLI kraken・kraken-nfs・ベンチマーク・ドキュメントは Apache-2.0、KrakenFS.kext build 13 + mount_krakenfs は公開 macOS KPI 上で fuse_locking.c と fuse_nodehash.{h,c} をクリーンルーム再実装した 100% BSD（BSD-3-Clause / BSD-2-Clause、APSL-2.0 および libfuse ゼロ）、デスクトップ GUI の Kraken.app（メニューバー・Disk Map・Free Up Space・Finder Service・Preferences・Setup Wizard）およびインストーラーはプロプライエタリ（LICENSE-COMMERCIAL.txt を LICENSE・NOTICE・THIRD_PARTY_NOTICES.txt と同梱、Parhelio 配布の公式バイナリは個人利用無料）です。サードパーティ構成は 100% パーミッシブ（GPL/LGPL/AGPL/APSL ゼロ）となり、可逆 JPEG → JPEG XL は jxl-codec-sys 経由の libjxl 0.13.0（BSD-3-Clause + Google Patents Grant、GPL 版 jpegxl-sys を置換）へ移行し、旧 fuse/（macFUSE/LGPL）プロトタイプを削除しました。自動テスト 303 件（失敗 0）、障害・ディスク満杯シナリオ 79/79 件、KPI チェック 246/246 件を通過しています。M4 Max のシングルスレッド・コールドリードは kext で 6.4–6.7 GB/s（STATFS 0.08–0.17 ms）、NFS + FastUnpack（2 GiB LRU）で 3.7–4.7 GB/s、APFS Fast Compress（LZBITMAP）はマルチスレッドで最大 14.0 GB/s に到達。85 日間の実運用ログ（12 月 10 日まで build 12 で計測）では 469.17 GB を 180.73 GB（実効 2.60×、2,207,970 ファイル、Office 4.41×、HEVC/ZIP 1.00–1.05×）へ圧縮し、ファイル損失・破損 0 件、3,928,136 チャンクの全量 scrub でエラー 0 件でした。",
         },
         {
           heading: "Epidaurus 0.2.0：Metal 版 Dolby Vision Profile 5、ゼロ GPL の FFmpeg 9.0.2、M4 Max 実測",
@@ -643,7 +643,7 @@ export const ARTICLE_TRANSLATIONS: Record<
       changelog: [
         "Kraken-0.4.0.pkg（12 月 17 日、10.2 MB / 10,743,471 B、minos 14.0、SHA-256 d2982975e9ae428b0b2bfce64d21ec7cad8deeaf1903fbaf677b51ef092562e4）：Open Core モデル — コア/CLI/NFS（Apache-2.0）、KrakenFS.kext build 13（100% BSD）、プロプライエタリ GUI Kraken.app（LICENSE-COMMERCIAL.txt、個人利用向け公式バイナリ無料）",
         "100% パーミッシブ構成（GPL/LGPL/AGPL/APSL ゼロ）：公開 macOS KPI での fuse_locking.c・fuse_nodehash.{h,c} クリーンルーム実装（APSL/libfuse ゼロ）、jxl-codec-sys 経由の libjxl 0.13.0（BSD-3-Clause、GPL jpegxl-sys を置換）、旧 fuse/（macFUSE/LGPL）プロトタイプ削除",
-        "検証・M4 Max 実測：自動テスト 303 件（失敗 0）、クラッシュ・満杯シナリオ 79/79、KPI 検証 246/246；kext コールドリード 6.4–6.7 GB/s（STATFS 0.08–0.17 ms）、NFS + FastUnpack 2 GiB LRU 3.7–4.7 GB/s、APFS Fast Compress LZBITMAP 最大 14.0 GB/s",
+        "検証・M4 Max 実測：自動テスト 303 件（失敗 0）、障害・満杯シナリオ 79/79、KPI 検証 246/246；kext コールドリード 6.4–6.7 GB/s（STATFS 0.08–0.17 ms）、NFS + FastUnpack 2 GiB LRU 3.7–4.7 GB/s、APFS Fast Compress LZBITMAP 最大 14.0 GB/s",
         "Kraken 85 日間実運用（12 月 10 日まで build 12）：469.17 → 180.73 GB（2.60×、2,207,970 ファイル、Office 4.41×、HEVC/ZIP 1.00–1.05×）、損失・破損 0、3,928,136 チャンク scrub エラー 0",
         "Epidaurus-0.2.0.dmg（26.9 MB / 28,236,673 B、約 18.2K LOC、103/103 テスト、LGPL FFmpeg 9.0.2・GPL dylib 0）：Dolby Vision Profile 5（Metal IPTPQc2）、4K HEVC 473.8 fps、4K AV1 418.1 fps（dav1d 216.7 fps）、4K60 VVC 167 fps、A/V ドリフト 0.0 ms、CoreAudio 4 ms、コアシーク 1–4 ms、16-obj Atmos + HTDemucs（約 7.3×）",
       ],
