@@ -1,6 +1,8 @@
 use crate::acnh_builder::wup_pack;
 use crate::catalog::MirrorConfig;
-use crate::mirrors::{build_release_url, default_mirrors, resolve_mirror_order};
+use crate::mirrors::{
+    build_release_url, default_mirrors, resolve_mirror_order, LAUNCHER_USER_AGENT,
+};
 use flate2::read::GzDecoder;
 use futures_util::StreamExt;
 use serde::{Deserialize, Serialize};
@@ -22,7 +24,7 @@ const ACTIVE_RUNTIME_POINTER_FILE: &str = "current.json";
 const MAX_MANIFEST_BYTES: usize = 512 * 1024;
 const HTTP_CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
 const HTTP_MANIFEST_TIMEOUT: Duration = Duration::from_secs(15);
-const HTTP_READ_TIMEOUT: Duration = Duration::from_secs(30);
+const HTTP_READ_TIMEOUT: Duration = Duration::from_secs(12);
 const PROGRESS_INTERVAL: Duration = Duration::from_millis(120);
 const SPEED_WINDOW: Duration = Duration::from_millis(2500);
 const DOWNLOAD_RETRIES_PER_MIRROR: usize = 2;
@@ -431,10 +433,12 @@ pub fn default_workspace_root() -> PathBuf {
 
 fn build_http_client(read_timeout: Duration) -> Result<reqwest::Client, String> {
     reqwest::Client::builder()
+        .https_only(true)
+        .no_gzip()
         .connect_timeout(HTTP_CONNECT_TIMEOUT)
         .read_timeout(read_timeout)
-        .https_only(true)
-        .user_agent("ParhelioLauncher/1.0")
+        .tcp_keepalive(Duration::from_secs(30))
+        .user_agent(LAUNCHER_USER_AGENT)
         .build()
         .map_err(|e| format!("Не удалось инициализировать HTTP-клиент: {e}"))
 }
@@ -461,7 +465,7 @@ pub async fn fetch_kit_manifest(manifest_file: &str) -> Result<(KitManifest, Str
         return Err("Список зеркал Parhelio пуст — невозможно загрузить манифест комплекта.".into());
     }
 
-    let client = build_http_client(HTTP_MANIFEST_TIMEOUT)?;
+    let client = build_http_client(HTTP_READ_TIMEOUT)?;
     let mut last_error = String::from("Нет доступных зеркал");
     let cache_bust_ms = SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -475,6 +479,7 @@ pub async fn fetch_kit_manifest(manifest_file: &str) -> Result<(KitManifest, Str
             .get(&url)
             .query(&[("_", &cache_bust_ms)])
             .header(reqwest::header::CACHE_CONTROL, "no-cache")
+            .header(reqwest::header::ACCEPT_ENCODING, "identity")
             .timeout(HTTP_MANIFEST_TIMEOUT)
             .send()
             .await
@@ -985,6 +990,7 @@ where
             let resp = match client
                 .get(&req_url)
                 .header(reqwest::header::CACHE_CONTROL, "no-cache")
+                .header(reqwest::header::ACCEPT_ENCODING, "identity")
                 .send()
                 .await
             {
@@ -1062,7 +1068,13 @@ where
                             } else {
                                 0
                             };
-                            on_progress(downloaded, total_bytes, speed_bps, &detail_connect);
+                            let reported_done = if total_bytes > 0 {
+                                let cap = ((total_bytes as u128 * 99) / 100) as u64;
+                                downloaded.min(cap)
+                            } else {
+                                downloaded
+                            };
+                            on_progress(reported_done, total_bytes, speed_bps, &detail_connect);
                             last_emit = now;
                         }
                     }
@@ -2492,7 +2504,7 @@ fn find_python_on_path(binary_name: &str) -> Option<PathBuf> {
 pub(crate) fn format_runtime_ui_label(version: &str) -> String {
     let trimmed = version.trim();
     if trimmed.is_empty()
-        || trimmed.eq_ignore_ascii_case("W.10.3-safe-nolog")
+        || trimmed.eq_ignore_ascii_case("W.10.4-safe-nolog")
         || trimmed.to_ascii_lowercase().contains("safe-nolog")
     {
         "Wii U Runtime".to_string()
@@ -2852,7 +2864,7 @@ mod tests {
             r#"{
                 "schemaVersion": 1,
                 "kitVersion": "1.3.0",
-                "runtimeVersion": "W.10.3-safe-nolog",
+                "runtimeVersion": "W.10.4-safe-nolog",
                 "pipelineScript": "tools/packaging/acnh_build_pipeline.py",
                 "files": {}
             }"#,
@@ -2901,7 +2913,7 @@ mod tests {
             rt_dir.join(RUNTIME_MANIFEST_FILE),
             r#"{
                 "schemaVersion": 1,
-                "version": "W.10.3-safe-nolog",
+                "version": "W.10.4-safe-nolog",
                 "titleId": "0005000021AC0001",
                 "files": {}
             }"#,
@@ -2910,10 +2922,10 @@ mod tests {
 
         let before_rt =
             read_cached_runtime_info(&rt_dir).expect("reads build_acnh_kit runtime_manifest");
-        assert_eq!(before_rt.runtime_version, "W.10.3-safe-nolog");
+        assert_eq!(before_rt.runtime_version, "W.10.4-safe-nolog");
 
         let rt_art = KitArtifact {
-            file_name: "ACNH_WiiU_Runtime_W.10.3-safe-nolog.zip".into(),
+            file_name: "ACNH_WiiU_Runtime_W.10.4-safe-nolog.zip".into(),
             sha256: "bbf4e234efc83b26990db60ebb5a9b634ec794d13759447a1d59f80d65da1a9d".into(),
             size_bytes: 4_298_178,
             url: None,
@@ -2921,7 +2933,7 @@ mod tests {
             available: true,
             includes: KitIncludes::default(),
         };
-        write_runtime_metadata(&rt_dir, "W.10.3-safe-nolog", &rt_art).unwrap();
+        write_runtime_metadata(&rt_dir, "W.10.4-safe-nolog", &rt_art).unwrap();
 
         let merged_rt_raw = fs::read_to_string(rt_dir.join(RUNTIME_MANIFEST_FILE)).unwrap();
         let merged_rt_val: serde_json::Value = serde_json::from_str(&merged_rt_raw).unwrap();
@@ -2931,7 +2943,7 @@ mod tests {
         assert!(serde_json::from_str::<CachedRuntimeInfo>(&merged_rt_raw).is_ok());
 
         let after_rt = read_cached_runtime_info(&rt_dir).expect("reads merged runtime_manifest");
-        assert_eq!(after_rt.runtime_version, "W.10.3-safe-nolog");
+        assert_eq!(after_rt.runtime_version, "W.10.4-safe-nolog");
         assert_eq!(after_rt.sha256, rt_art.sha256);
 
         // 3. Previously polluted files with colliding aliases recover with canonical precedence
@@ -2982,13 +2994,13 @@ mod tests {
         let manifest_json = r#"{
             "schemaVersion": 1,
             "kitVersion": "1.3.0",
-            "runtimeVersion": "W.10.3-safe-nolog",
+            "runtimeVersion": "W.10.4-safe-nolog",
             "createdAt": "2026-12-17T08:14:37Z",
             "runtimePack": {
-                "fileName": "ACNH_WiiU_Runtime_W.10.3-safe-nolog.zip",
+                "fileName": "ACNH_WiiU_Runtime_W.10.4-safe-nolog.zip",
                 "sizeBytes": 4298178,
                 "sha256": "bbf4e234efc83b26990db60ebb5a9b634ec794d13759447a1d59f80d65da1a9d",
-                "url": "https://dl.parhelio.ru/releases/ACNH_WiiU_Runtime_W.10.3-safe-nolog.zip"
+                "url": "https://dl.parhelio.ru/releases/ACNH_WiiU_Runtime_W.10.4-safe-nolog.zip"
             },
             "kits": {
                 "macos-arm64": {
@@ -3086,6 +3098,7 @@ mod tests {
 
     #[test]
     fn formats_runtime_ui_label_without_internal_nolog_tag() {
+        assert_eq!(format_runtime_ui_label("W.10.4-safe-nolog"), "Wii U Runtime");
         assert_eq!(format_runtime_ui_label("W.10.3-safe-nolog"), "Wii U Runtime");
         assert_eq!(format_runtime_ui_label(""), "Wii U Runtime");
         assert_eq!(format_runtime_ui_label("1.4.0"), "Wii U Runtime v1.4.0");

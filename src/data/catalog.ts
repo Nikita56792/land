@@ -11,12 +11,58 @@ export interface ReleasePackage {
   primary?: boolean;
 }
 
+export interface DesktopArtifact {
+  id: 'macos-arm64' | 'windows-x64' | 'linux-x64-appimage' | 'linux-x64-deb';
+  label: string;
+  meta: string;
+  fileName: string;
+}
+
+export const LAUNCHER_VERSION = '1.5.0';
+export const LAUNCHER_REPO_URL = 'https://github.com/Nikita56792/parhelio-launcher';
+export const BUILDERS_REPO_URL = 'https://github.com/Nikita56792/parhelio-builders';
+
+export function makeDesktopArtifacts(
+  prefix: string,
+  version = LAUNCHER_VERSION,
+): DesktopArtifact[] {
+  return [
+    {
+      id: 'macos-arm64',
+      label: 'macOS · Apple Silicon',
+      meta: '.dmg',
+      fileName: `${prefix}-${version}-macos-arm64.dmg`,
+    },
+    {
+      id: 'windows-x64',
+      label: 'Windows · x64',
+      meta: '.exe',
+      fileName: `${prefix}-${version}-windows-x64.exe`,
+    },
+    {
+      id: 'linux-x64-appimage',
+      label: 'Linux · x64',
+      meta: '.AppImage',
+      fileName: `${prefix}-${version}-linux-x64.AppImage`,
+    },
+    {
+      id: 'linux-x64-deb',
+      label: 'Linux · x64 (Debian / Ubuntu)',
+      meta: '.deb',
+      fileName: `${prefix}-${version}-linux-x64.deb`,
+    },
+  ];
+}
+
 export interface MirrorLinks {
   serverPath: string;
   serverFileName: string;
   cloudFileName?: string;
   sizeLabel: string;
   packages?: ReleasePackage[];
+  builderPrefix?: string;
+  builderPackages?: DesktopArtifact[];
+  builderRepoUrl?: string;
   launcherHref?: string;
   releaseTag?: string;
   githubRepoUrl: string | null;
@@ -110,7 +156,7 @@ export const WIIU_PORTS: GamePort[] = [
     slug: 'minecraft',
     title: 'Minecraft: Wii U Edition',
     subtitle: 'DualScreen Co-op · RedHills C++ · 1080p AMD CAS',
-    badge: 'Релиз v688 · .wuhb + WUP',
+    badge: 'Релиз v688 · Сборщик 1.5.0',
     statusTone: 'ready',
     engineStack: 'C++ Decomp (RedHills Clang 19) · WUT · GX2 + AMD CAS',
     dualScreenMode: 'Игрок 1 (TV 1080p CAS) + Игрок 2 (GamePad DRC 854×480)',
@@ -126,7 +172,7 @@ export const WIIU_PORTS: GamePort[] = [
       'Два независимых полных экрана (SeparateGamePad включён по умолчанию): TV 16:9 для P1 и GamePad 854×480 для P2 с собственными камерами и HUD',
       'Кастомный fused-шейдер AMD FidelityFX CAS (sharpness 0.38) + Gamma для вывода 1080p на TV и прямой сэмплинг 720p на DRC',
       'Аппаратно разделённый звук Miles/BinkA на Core 2 (AXInit, 128 голосов): два 3D-слушателя и два музыкальных потока (HDMI vs GamePad 3.5 мм)',
-      'Два готовых формата на зеркалах Parhelio: автономный .wuhb для Aroma и полный WUP Installer (Title ID 00050000101D7500 v688)',
+      'Локальная сборка из вашей легальной копии игры (BYOA) через автономный сборщик или Parhelio Launcher 1.5.0 в форматы Aroma .wuhb и WUP Installer (Title ID 00050000101D7500 v688)',
     ],
     techSolutions: [
       {
@@ -156,33 +202,20 @@ export const WIIU_PORTS: GamePort[] = [
     ],
     telemetry: [
       { label: 'Версия / Title ID', value: 'Update v688 · 00050000101D7500' },
-      { label: 'Форматы', value: 'Aroma .wuhb (1.41 ГБ) · WUP .zip (1.44 ГБ)' },
+      { label: 'Выходные форматы', value: 'Aroma .wuhb · WUP Installer (сборка из вашей копии)' },
       { label: 'Режим 2P', value: 'TV 1080p CAS + GamePad 480p' },
       { label: 'Сохранения', value: 'nn::save · квота 512 МБ (лимит 480 МБ) · до 99 миров' },
     ],
     mirrors: {
-      serverPath: './downloads/Minecraft.WiiU.wuhb',
-      serverFileName: 'Minecraft.WiiU.wuhb',
-      cloudFileName: 'Minecraft.WiiU.wuhb',
-      sizeLabel: '1.41 ГБ',
+      serverPath: '',
+      serverFileName: '',
+      sizeLabel: 'Локальная сборка (BYOA)',
       releaseTag: 'v688',
-      packages: [
-        {
-          id: 'mc-wuhb',
-          formatLabel: 'Скачать .wuhb (Aroma)',
-          shortTag: 'Aroma .wuhb',
-          fileName: 'Minecraft.WiiU.wuhb',
-          sizeLabel: '1.41 ГБ',
-          primary: true,
-        },
-        {
-          id: 'mc-wup',
-          formatLabel: 'Скачать WUP Installer (.zip)',
-          shortTag: 'WUP GX2',
-          fileName: 'Minecraft_WiiU-WUP.zip',
-          sizeLabel: '1.44 ГБ',
-        },
-      ],
+      packages: [],
+      builderPrefix: 'Minecraft-WiiU-Builder',
+      builderPackages: makeDesktopArtifacts('Minecraft-WiiU-Builder'),
+      builderRepoUrl: BUILDERS_REPO_URL,
+      launcherHref: '#launcher',
       githubRepoUrl: 'https://github.com/Nikita56792/minecraft-wiiu-dualscreen',
     },
   },
@@ -191,7 +224,7 @@ export const WIIU_PORTS: GamePort[] = [
     slug: 'buckshot',
     title: 'Buckshot Roulette',
     subtitle: 'Build 127 (v55) · Нативный C++20/GX2 + локальный 1v1',
-    badge: 'Релиз Build 127 · .wuhb + WUP',
+    badge: 'Релиз Build 127 · Сборщик 1.5.0',
     statusTone: 'ready',
     engineStack: 'GDScript → C++20 Coroutines · WUT GX2 · AX DSP',
     dualScreenMode: 'Локальный 1v1: Игрок 1 (TV 1080p CAS) ↔ Игрок 2 (GamePad DRC)',
@@ -242,34 +275,21 @@ export const WIIU_PORTS: GamePort[] = [
     plan: "Добавить локальную игру вчетвером. Два игрока будут по очереди пользоваться телевизором, ещё два — GamePad.",
     telemetry: [
       { label: 'Сборка / Title ID', value: 'Build 127 v55 · 000500001337B001' },
-      { label: 'Форматы', value: 'Aroma .wuhb (303 МБ) · WUP .zip (313 МБ)' },
+      { label: 'Выходные форматы', value: 'Aroma .wuhb · WUP Installer (сборка из вашей копии)' },
       { label: 'Графика', value: '720p→1080p AMD CAS · 30 FPS · 28 .gsh' },
       { label: 'Языки / Режим', value: '17 языков · SP + локальный мультиплеер (TV + GamePad)' },
     ],
     notice: "Мультиплеер адаптирован для одной Wii U. В дуэли один игрок видит свой стол на телевизоре, второй — на GamePad.",
     mirrors: {
-      serverPath: './downloads/BuckshotRoulette.wuhb',
-      serverFileName: 'BuckshotRoulette.wuhb',
-      cloudFileName: 'BuckshotRoulette.wuhb',
-      sizeLabel: '303 МБ',
+      serverPath: '',
+      serverFileName: '',
+      sizeLabel: 'Локальная сборка (BYOA)',
       releaseTag: 'Build 127',
-      packages: [
-        {
-          id: 'br-wuhb',
-          formatLabel: 'Скачать .wuhb (Aroma)',
-          shortTag: 'Aroma .wuhb',
-          fileName: 'BuckshotRoulette.wuhb',
-          sizeLabel: '303 МБ',
-          primary: true,
-        },
-        {
-          id: 'br-wup',
-          formatLabel: 'Скачать WUP Installer (.zip)',
-          shortTag: 'WUP GX2',
-          fileName: 'BuckshotRoulette_WiiU-WUP.zip',
-          sizeLabel: '313 МБ',
-        },
-      ],
+      packages: [],
+      builderPrefix: 'Buckshot-Roulette-WiiU-Builder',
+      builderPackages: makeDesktopArtifacts('Buckshot-Roulette-WiiU-Builder'),
+      builderRepoUrl: BUILDERS_REPO_URL,
+      launcherHref: '#launcher',
       githubRepoUrl: 'https://github.com/Nikita56792/buckshot-roulette-wiiu',
       extraRepos: [
         {
@@ -288,7 +308,7 @@ export const WIIU_PORTS: GamePort[] = [
     slug: 'slime',
     title: 'Slime Rancher',
     subtitle: 'v45 · Full-AOT Unity 5.6.5p4 · WUP Installer',
-    badge: 'Релиз v45 · WUP (918 МБ)',
+    badge: 'Релиз v45 · Сборщик 1.5.0',
     statusTone: 'playable',
     engineStack: 'Unity 5.6.5p4 RPX · 100% Full-AOT · Core 2 SIMD RPL',
     dualScreenMode: 'TV Далёкое Запределье (DRS + OnscreenTV-CAS) + GamePad живая карта 854×480',
@@ -339,26 +359,20 @@ export const WIIU_PORTS: GamePort[] = [
     plan: "Обновить порт с версии игры 1.2.2 до 1.3.0.",
     telemetry: [
       { label: 'Версия / Title ID', value: 'v45 · 0005000021000002' },
-      { label: 'Формат', value: 'WUP Installer .zip (918 МБ)' },
+      { label: 'Выходной формат', value: 'WUP Installer (сборка из вашей ПК-копии v1.2.2)' },
       { label: 'Графика', value: 'DRS 720p→576p + OnscreenTV-CAS' },
       { label: 'Верификация', value: '22 .app · AES/TMD/H0–H3/FST PASS' },
     ],
     mirrors: {
-      serverPath: './downloads/SlimeRancher_WiiU_NoLog-WUP.zip',
-      serverFileName: 'SlimeRancher_WiiU_NoLog-WUP.zip',
-      cloudFileName: 'SlimeRancher_WiiU_NoLog-WUP.zip',
-      sizeLabel: '918 МБ',
+      serverPath: '',
+      serverFileName: '',
+      sizeLabel: 'Локальная сборка (BYOA)',
       releaseTag: 'v45',
-      packages: [
-        {
-          id: 'sr-wup',
-          formatLabel: 'Скачать WUP Installer (.zip)',
-          shortTag: 'WUP GX2',
-          fileName: 'SlimeRancher_WiiU_NoLog-WUP.zip',
-          sizeLabel: '918 МБ',
-          primary: true,
-        },
-      ],
+      packages: [],
+      builderPrefix: 'Slime-Rancher-WiiU-Builder',
+      builderPackages: makeDesktopArtifacts('Slime-Rancher-WiiU-Builder'),
+      builderRepoUrl: BUILDERS_REPO_URL,
+      launcherHref: '#launcher',
       githubRepoUrl: 'https://github.com/Nikita56792/slime-rancher-wiiu-port',
     },
   },
@@ -367,7 +381,7 @@ export const WIIU_PORTS: GamePort[] = [
     slug: 'acnh',
     title: 'Animal Crossing: New Horizons',
     subtitle: 'Static Recomp (Switch AArch64 → Wii U PPC32) · Wave W.10.4-safe',
-    badge: 'Релиз Wave W.10.4-safe · WUP (3.54 ГБ)',
+    badge: 'Релиз Wave W.10.4-safe · Сборщик 1.5.0',
     statusTone: 'ready',
     engineStack: 'AArch64 → C → PowerPC32 Recomp · 3-Core SMP · NVN → GX2',
     dualScreenMode: 'TV 576p · GamePad Off-TV Play',
@@ -388,26 +402,20 @@ export const WIIU_PORTS: GamePort[] = [
     plan: "Добиться стабильных 24–30 FPS на Wii U и перенести изменения из последнего обновления New Horizons. Сейчас порт основан на версии 1.0.0.",
     telemetry: [
       { label: "Версия / Title ID", value: "Wave W.10.4-safe · 0005000021AC0001" },
-      { label: "Формат", value: "WUP Installer .zip (3.54 ГБ)" },
+      { label: "Выходной формат", value: "WUP Installer (сборка из вашей копии Switch v1.0.0)" },
       { label: "На консоли", value: "18.7–21.8 FPS" },
       { label: "Cafe OS / GX2", value: "13 модулей · 2 278 HLE · 7 459 шейдеров" },
     ],
     mirrors: {
-      serverPath: './downloads/ACNH_WiiU_NoLog-WUP.zip',
-      serverFileName: 'ACNH_WiiU_NoLog-WUP.zip',
-      cloudFileName: 'ACNH_WiiU_NoLog-WUP.zip',
-      sizeLabel: '3.54 ГБ',
+      serverPath: '',
+      serverFileName: '',
+      sizeLabel: 'Локальная сборка (BYOA)',
       releaseTag: 'W.10.4-safe',
-      packages: [
-        {
-          id: 'acnh-wup',
-          formatLabel: 'Скачать WUP Installer (.zip)',
-          shortTag: 'WUP GX2',
-          fileName: 'ACNH_WiiU_NoLog-WUP.zip',
-          sizeLabel: '3.54 ГБ',
-          primary: true,
-        },
-      ],
+      packages: [],
+      builderPrefix: 'ACNH-WiiU-Builder',
+      builderPackages: makeDesktopArtifacts('ACNH-WiiU-Builder'),
+      builderRepoUrl: BUILDERS_REPO_URL,
+      launcherHref: '#launcher',
       githubRepoUrl: 'https://github.com/Nikita56792/acnh-wiiu-recomp',
       extraRepos: [
         {
@@ -438,7 +446,7 @@ export const WIIU_PORTS: GamePort[] = [
       '100% Full-AOT компиляция (45 582 / 45 582 методов Assembly-CSharp) и 5 600 провалидированных GX2-шейдеров',
       '3D-рендер 768×432→1280×720 AMD FidelityFX CAS (sharp=0.80) с нативным 720p UI и бюджетом RT 23–29 МБ внутри 32 МБ MEM1',
       'Стабильное потребление памяти 554–563 МБ + нативный fmodstudio.rpl (486 экспортов) на Core 2 и AX DSP',
-      'Внутренний R&D-образ WUP весит 9.2 ГБ; публичная раздача откроется после оптимизации стриминга чанков на железе',
+      'Внутренний R&D-образ WUP весит 9.2 ГБ; публичный сборщик выйдет после оптимизации стриминга чанков на железе',
     ],
     techSolutions: [
       {
@@ -467,12 +475,13 @@ export const WIIU_PORTS: GamePort[] = [
       { label: 'Размер / Статус', value: '9.2 ГБ WUP · активная оптимизация' },
     ],
     notice:
-      'Промежуточная R&D-сборка v18: публичная раздача ещё не открыта — идёт оптимизация стриминга чанков океана под железо Wii U.',
+      'Промежуточная R&D-сборка v18: публичный сборщик ещё не выпущен — идёт оптимизация стриминга чанков океана под железо Wii U.',
     mirrors: {
       serverPath: '',
       serverFileName: '',
       sizeLabel: 'R&D v18 (в работе)',
       releaseTag: 'v18-rd',
+      packages: [],
       githubRepoUrl: null,
     },
   },

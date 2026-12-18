@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Copy local installers and Wii U builds into ./downloads for Docker nginx serving.
+# Copy local desktop app installers into ./downloads for Docker nginx serving.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -21,6 +21,5 @@ copy_if_exists "/Users/nikitasyzdykov/Kraken Disk/Desktop/what-to-do/realgame/ap
 copy_if_exists "/Users/nikitasyzdykov/Kraken Disk/Desktop/kraken/dist/Kraken-0.4.0.pkg" "Kraken-0.4.0.pkg"
 copy_if_exists "/Users/nikitasyzdykov/Kraken Disk/Desktop/real3d/checkpoints/Real3D-1.2.0.dmg" "Real3D-1.2.0.dmg"
 copy_if_exists "/Users/nikitasyzdykov/Kraken Disk/Desktop/what-to-do/eye_track/build/Fovea-1.0.0.dmg" "Fovea-1.0.0.dmg"
-copy_if_exists "/Users/nikitasyzdykov/Downloads/mcwiiu-reconstructed-main/build/wiiu/Minecraft.WiiU-DualScreenUI.wuhb" "Minecraft.WiiU-DualScreenUI.wuhb"
 
 ls -lh "$DL"

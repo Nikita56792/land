@@ -1,7 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Parhelio Launcher",
-  "version": "1.4.2",
+  "mainBinaryName": "parhelio-launcher",
+  "version": "1.5.0",
   "identifier": "ru.parhelio.launcher",
   "build": {
     "beforeDevCommand": "npm run dev",
@@ -22,16 +23,39 @@
       }
     ],
     "security": {
-      "csp": null
+      "csp": "default-src 'self'; img-src 'self' asset: https://asset.localhost https://parhelio.ru https://global.parhelio.ru data:; style-src 'self' 'unsafe-inline'; connect-src ipc: http://ipc.localhost https://parhelio.ru https://global.parhelio.ru"
     }
   },
   "bundle": {
     "active": true,
     "targets": "all",
+    "category": "Utility",
+    "publisher": "Parhelio",
+    "copyright": "Copyright © 2026 Parhelio",
+    "shortDescription": "Local Wii U port builder from your own game copies",
+    "longDescription": "Parhelio Launcher builds Wii U port packages locally on your computer from your own legally owned game copies and installs them directly to a Wii U SD card or folder.",
+    "macOS": {
+      "minimumSystemVersion": "12.0"
+    },
+    "linux": {
+      "deb": {
+        "section": "utils"
+      }
+    },
     "windows": {
       "nsis": {
         "installerIcon": "icons/icon.ico",
-        "uninstallerIcon": "icons/icon.ico"
+        "uninstallerIcon": "icons/icon.ico",
+        "languages": [
+          "Russian",
+          "English",
+          "German",
+          "French",
+          "Spanish",
+          "Japanese"
+        ],
+        "displayLanguageSelector": true,
+        "installMode": "currentUser"
       }
     },
     "icon": [

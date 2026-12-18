@@ -2,11 +2,7 @@ pub mod acnh_builder;
 pub mod byoa;
 pub mod catalog;
 pub mod decrypt;
-#[cfg(feature = "gui")]
-pub mod downloader;
 pub mod drives;
-#[cfg(feature = "gui")]
-pub mod installer;
 pub mod mirrors;
 
 #[cfg(feature = "gui")]
@@ -17,40 +13,114 @@ mod gui_app {
     };
     use crate::catalog;
     use crate::drives::{self, DriveInfo};
-    use crate::installer::{self, InstallRequest, InstallResult};
-    use crate::mirrors::{self, MirrorStatus};
     use std::path::PathBuf;
     use std::sync::atomic::{AtomicBool, Ordering};
     use std::sync::Arc;
-    use tauri::{AppHandle, Emitter, Manager, State, WindowEvent};
-    use tokio::sync::Mutex;
+    use tauri::{AppHandle, Emitter, Manager, RunEvent, State, WindowEvent};
+    use tokio::sync::{Mutex, OwnedMutexGuard};
+
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    enum OpKind {
+        Byoa,
+        Acnh,
+        Maintenance,
+    }
+
+    struct ActiveOp {
+        kind: OpKind,
+        cancel: Arc<AtomicBool>,
+    }
+
+    struct ActiveOpGuard {
+        active_op: Arc<std::sync::Mutex<Option<ActiveOp>>>,
+        _lock: OwnedMutexGuard<()>,
+    }
+
+    impl Drop for ActiveOpGuard {
+        fn drop(&mut self) {
+            let mut slot = self.active_op.lock().unwrap_or_else(|e| e.into_inner());
+            *slot = None;
+        }
+    }
 
     pub struct AppState {
-        pub cancel_flag: Arc<AtomicBool>,
-        pub install_lock: Arc<Mutex<()>>,
-        pub byoa_cancel_flag: Arc<AtomicBool>,
-        pub byoa_lock: Arc<Mutex<()>>,
+        operation_lock: Arc<Mutex<()>>,
+        active_op: Arc<std::sync::Mutex<Option<ActiveOp>>>,
     }
 
     impl Default for AppState {
         fn default() -> Self {
             Self {
-                cancel_flag: Arc::new(AtomicBool::new(false)),
-                install_lock: Arc::new(Mutex::new(())),
-                byoa_cancel_flag: Arc::new(AtomicBool::new(false)),
-                byoa_lock: Arc::new(Mutex::new(())),
+                operation_lock: Arc::new(Mutex::new(())),
+                active_op: Arc::new(std::sync::Mutex::new(None)),
             }
+        }
+    }
+
+    impl AppState {
+        fn active_op_kind(&self) -> Option<OpKind> {
+            self.active_op
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .as_ref()
+                .map(|op| op.kind)
+        }
+
+        fn is_operation_active(&self) -> bool {
+            self.active_op
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .is_some()
+        }
+
+        fn try_begin_op(
+            &self,
+            kind: OpKind,
+            busy_message: impl FnOnce(Option<OpKind>) -> String,
+        ) -> Result<(ActiveOpGuard, Arc<AtomicBool>), String> {
+            let lock = Arc::clone(&self.operation_lock)
+                .try_lock_owned()
+                .map_err(|_| busy_message(self.active_op_kind()))?;
+            let cancel = Arc::new(AtomicBool::new(false));
+            {
+                let mut slot = self.active_op.lock().unwrap_or_else(|e| e.into_inner());
+                *slot = Some(ActiveOp {
+                    kind,
+                    cancel: Arc::clone(&cancel),
+                });
+            }
+            let guard = ActiveOpGuard {
+                active_op: Arc::clone(&self.active_op),
+                _lock: lock,
+            };
+            Ok((guard, cancel))
+        }
+
+        fn cancel_op(&self, kind: OpKind) {
+            let slot = self.active_op.lock().unwrap_or_else(|e| e.into_inner());
+            if let Some(op) = slot.as_ref() {
+                if op.kind == kind {
+                    op.cancel.store(true, Ordering::SeqCst);
+                }
+            }
+        }
+    }
+
+    #[cfg(any(target_os = "windows", test))]
+    fn normalize_windows_explorer_path(path: &std::path::Path) -> PathBuf {
+        let normalized = path.to_string_lossy().replace('/', "\\");
+        if let Some(rest) = normalized.strip_prefix(r"\\?\UNC\") {
+            PathBuf::from(format!(r"\\{rest}"))
+        } else if let Some(rest) = normalized.strip_prefix(r"\\?\") {
+            PathBuf::from(rest)
+        } else {
+            PathBuf::from(normalized)
         }
     }
 
     #[tauri::command]
     async fn fetch_catalog() -> Vec<serde_json::Value> {
         catalog::fetch_catalog().await
-    }
-
-    #[tauri::command]
-    async fn probe_mirrors() -> Result<Vec<MirrorStatus>, String> {
-        Ok(mirrors::probe_all_mirrors().await)
     }
 
     #[tauri::command]
@@ -62,48 +132,10 @@ mod gui_app {
 
     #[tauri::command]
     async fn eject_drive(state: State<'_, AppState>, mount_path: String) -> Result<String, String> {
-        let _install_guard = state.install_lock.try_lock().map_err(|_| {
-            "Нельзя безопасно извлечь накопитель во время установки или сборки игры.".to_string()
-        })?;
-        let _byoa_guard = state.byoa_lock.try_lock().map_err(|_| {
+        let (_op_guard, _cancel) = state.try_begin_op(OpKind::Maintenance, |_| {
             "Нельзя безопасно извлечь накопитель во время установки или сборки игры.".to_string()
         })?;
         drives::eject_drive(mount_path).await
-    }
-
-    #[tauri::command]
-    async fn install_package(
-        app: AppHandle,
-        state: State<'_, AppState>,
-        request: InstallRequest,
-    ) -> Result<InstallResult, String> {
-        let _guard = state.install_lock.try_lock().map_err(|_| {
-            "Уже выполняется другая установка. Дождитесь завершения или отмените её.".to_string()
-        })?;
-        let _other_guard = state.byoa_lock.try_lock().map_err(|_| {
-            "Уже выполняется сборка игры из локальной копии. Дождитесь завершения или отмените её."
-                .to_string()
-        })?;
-
-        state.cancel_flag.store(false, Ordering::SeqCst);
-        installer::install_package(app, request, Arc::clone(&state.cancel_flag)).await
-    }
-
-    #[tauri::command]
-    fn cancel_install(state: State<'_, AppState>) -> Result<(), String> {
-        state.cancel_flag.store(true, Ordering::SeqCst);
-        Ok(())
-    }
-
-    #[tauri::command]
-    async fn check_installed(
-        target_path: String,
-        target_mode: String,
-    ) -> Result<Vec<String>, String> {
-        let path = PathBuf::from(target_path);
-        tokio::task::spawn_blocking(move || installer::scan_installed_packages(&path, &target_mode))
-            .await
-            .map_err(|e| format!("Ошибка проверки установленных игр: {e}"))
     }
 
     #[tauri::command]
@@ -132,8 +164,9 @@ mod gui_app {
 
         #[cfg(target_os = "windows")]
         {
+            let explorer_dir = normalize_windows_explorer_path(&dir_to_open);
             tokio::process::Command::new("explorer")
-                .arg(&dir_to_open)
+                .arg(&explorer_dir)
                 .spawn()
                 .map_err(|e| format!("Не удалось открыть Проводник: {e}"))?;
         }
@@ -172,16 +205,14 @@ mod gui_app {
         state: State<'_, AppState>,
         request: BuildRequest,
     ) -> Result<BuildResult, String> {
-        let _guard = state.byoa_lock.try_lock().map_err(|_| {
-            "Уже выполняется сборка из локальной копии. Дождитесь завершения или отмените её."
-                .to_string()
-        })?;
-        let _other_guard = state.install_lock.try_lock().map_err(|_| {
-            "Уже выполняется установка игры. Дождитесь завершения или отмените её.".to_string()
+        let (_op_guard, cancel) = state.try_begin_op(OpKind::Byoa, |active| match active {
+            Some(OpKind::Acnh) => {
+                "Уже выполняется сборка игры. Дождитесь завершения или отмените её.".to_string()
+            }
+            _ => "Уже выполняется сборка из локальной копии. Дождитесь завершения или отмените её."
+                .to_string(),
         })?;
 
-        state.byoa_cancel_flag.store(false, Ordering::SeqCst);
-        let cancel = Arc::clone(&state.byoa_cancel_flag);
         tokio::task::spawn_blocking(move || {
             byoa::build_and_install(&request, cancel, &|progress| {
                 let _ = app.emit("byoa-progress", &progress);
@@ -194,7 +225,7 @@ mod gui_app {
 
     #[tauri::command]
     fn byoa_cancel(state: State<'_, AppState>) -> Result<(), String> {
-        state.byoa_cancel_flag.store(true, Ordering::SeqCst);
+        state.cancel_op(OpKind::Byoa);
         Ok(())
     }
 
@@ -251,11 +282,7 @@ mod gui_app {
         state: State<'_, AppState>,
         keep_kit: bool,
     ) -> Result<(), String> {
-        let _install_guard = state.install_lock.try_lock().map_err(|_| {
-            "Невозможно очистить кэш во время активной установки или сборки. Дождитесь завершения или отмените её."
-                .to_string()
-        })?;
-        let _byoa_guard = state.byoa_lock.try_lock().map_err(|_| {
+        let (_op_guard, _cancel) = state.try_begin_op(OpKind::Maintenance, |_| {
             "Невозможно очистить кэш во время активной установки или сборки. Дождитесь завершения или отмените её."
                 .to_string()
         })?;
@@ -271,18 +298,13 @@ mod gui_app {
         state: State<'_, AppState>,
         request: acnh_builder::AcnhBuildRequest,
     ) -> Result<acnh_builder::AcnhBuildResult, String> {
-        let _install_guard = state.install_lock.try_lock().map_err(|_| {
-            "Уже выполняется другая установка или сборка. Дождитесь завершения или отмените её."
-                .to_string()
-        })?;
-        let _byoa_guard = state.byoa_lock.try_lock().map_err(|_| {
+        let (_op_guard, cancel) = state.try_begin_op(OpKind::Acnh, |_| {
             "Уже выполняется другая установка или сборка. Дождитесь завершения или отмените её."
                 .to_string()
         })?;
 
-        state.cancel_flag.store(false, Ordering::SeqCst);
         let app_emit = app.clone();
-        acnh_builder::run_acnh_build(request, Arc::clone(&state.cancel_flag), move |p| {
+        acnh_builder::run_acnh_build(request, cancel, move |p| {
             let _ = app_emit.emit("acnh-build-progress", p);
         })
         .await
@@ -290,21 +312,19 @@ mod gui_app {
 
     #[tauri::command]
     fn acnh_cancel_build(state: State<'_, AppState>) -> Result<(), String> {
-        state.cancel_flag.store(true, Ordering::SeqCst);
+        state.cancel_op(OpKind::Acnh);
         Ok(())
     }
 
     pub fn run() {
-        tauri::Builder::default()
+        let app = tauri::Builder::default()
             .plugin(tauri_plugin_dialog::init())
             .plugin(tauri_plugin_opener::init())
             .manage(AppState::default())
             .on_window_event(|window, event| {
                 if let WindowEvent::CloseRequested { api, .. } = event {
                     let state = window.state::<AppState>();
-                    let install_busy = state.install_lock.try_lock().is_err();
-                    let byoa_busy = state.byoa_lock.try_lock().is_err();
-                    if install_busy || byoa_busy {
+                    if state.is_operation_active() {
                         api.prevent_close();
                         let _ = window.app_handle().emit("parhelio-close-blocked", ());
                     }
@@ -312,12 +332,8 @@ mod gui_app {
             })
             .invoke_handler(tauri::generate_handler![
                 fetch_catalog,
-                probe_mirrors,
                 list_drives,
                 eject_drive,
-                install_package,
-                cancel_install,
-                check_installed,
                 open_folder,
                 byoa_list_games,
                 byoa_inspect_input,
@@ -331,8 +347,105 @@ mod gui_app {
                 acnh_start_build,
                 acnh_cancel_build,
             ])
-            .run(tauri::generate_context!())
-            .expect("error while running Parhelio Launcher");
+            .build(tauri::generate_context!())
+            .expect("error while building Parhelio Launcher");
+
+        app.run(|app_handle, event| {
+            if let RunEvent::ExitRequested { api, .. } = event {
+                let state = app_handle.state::<AppState>();
+                if state.is_operation_active() {
+                    api.prevent_exit();
+                    let _ = app_handle.emit("parhelio-close-blocked", ());
+                }
+            }
+        });
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+
+        #[test]
+        fn operation_lock_enforces_exclusivity_and_raii_cleanup() {
+            let state = AppState::default();
+            assert!(!state.is_operation_active());
+
+            let (guard, cancel_byoa) = state
+                .try_begin_op(OpKind::Byoa, |_| "busy".to_string())
+                .expect("first op must acquire lock");
+            assert!(state.is_operation_active());
+            assert_eq!(state.active_op_kind(), Some(OpKind::Byoa));
+
+            // Concurrent operation must fail immediately and report active kind
+            let err = state
+                .try_begin_op(OpKind::Acnh, |active| format!("busy:{active:?}"))
+                .err()
+                .expect("second op must fail while first holds lock");
+            assert_eq!(err, "busy:Some(Byoa)");
+
+            // Cross-cancelling wrong operation kinds must NOT flip Byoa's token
+            state.cancel_op(OpKind::Acnh);
+            state.cancel_op(OpKind::Maintenance);
+            assert!(!cancel_byoa.load(Ordering::SeqCst));
+
+            // Matching cancel flips Byoa's token
+            state.cancel_op(OpKind::Byoa);
+            assert!(cancel_byoa.load(Ordering::SeqCst));
+
+            // Dropping guard releases lock and clears active_op
+            drop(guard);
+            assert!(!state.is_operation_active());
+            assert_eq!(state.active_op_kind(), None);
+
+            // Stale cancel while idle must not affect the next job's freshly minted token
+            state.cancel_op(OpKind::Acnh);
+            let (acnh_guard, cancel_acnh) = state
+                .try_begin_op(OpKind::Acnh, |_| "busy".to_string())
+                .expect("next op must acquire lock after drop");
+            assert!(!cancel_acnh.load(Ordering::SeqCst));
+            assert!(!Arc::ptr_eq(&cancel_byoa, &cancel_acnh));
+
+            state.cancel_op(OpKind::Byoa);
+            state.cancel_op(OpKind::Maintenance);
+            assert!(!cancel_acnh.load(Ordering::SeqCst));
+            state.cancel_op(OpKind::Acnh);
+            assert!(cancel_acnh.load(Ordering::SeqCst));
+            drop(acnh_guard);
+            assert!(!state.is_operation_active());
+
+            // Maintenance operation acquires and releases lock cleanly
+            let (maint_guard, cancel_maint) = state
+                .try_begin_op(OpKind::Maintenance, |_| "busy".to_string())
+                .expect("maintenance op must acquire lock when idle");
+            assert_eq!(state.active_op_kind(), Some(OpKind::Maintenance));
+            state.cancel_op(OpKind::Byoa);
+            assert!(!cancel_maint.load(Ordering::SeqCst));
+            state.cancel_op(OpKind::Maintenance);
+            assert!(cancel_maint.load(Ordering::SeqCst));
+            drop(maint_guard);
+            assert!(!state.is_operation_active());
+        }
+
+        #[test]
+        fn windows_explorer_path_strips_verbatim_prefix_and_normalizes_slashes() {
+            use std::path::Path;
+            assert_eq!(
+                normalize_windows_explorer_path(Path::new(r"\\?\C:\Users\Player\Games")),
+                PathBuf::from(r"C:\Users\Player\Games")
+            );
+            assert_eq!(
+                normalize_windows_explorer_path(Path::new(r"\\?\UNC\server\share\WiiU")),
+                PathBuf::from(r"\\server\share\WiiU")
+            );
+            assert_eq!(
+                normalize_windows_explorer_path(Path::new("D:/install/Minecraft_WiiU")),
+                PathBuf::from(r"D:\install\Minecraft_WiiU")
+            );
+            assert_eq!(
+                normalize_windows_explorer_path(Path::new(r"\\?\E:/wiiu/apps")),
+                PathBuf::from(r"E:\wiiu\apps")
+            );
+        }
     }
 }
 

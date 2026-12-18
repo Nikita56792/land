@@ -45,6 +45,9 @@ const REQUIRED_META_BINARIES: [&str; 6] = [
 const REQUIRED_EXEFS_FILES: [&str; 3] = ["main", "sdk", "main.npdm"];
 const LIMIT_32BIT_PAK_BYTES: u64 = 2047 * 1024 * 1024;
 const CANCEL_POLL_INTERVAL: Duration = Duration::from_millis(200);
+const COPY_SPEED_WINDOW: Duration = Duration::from_secs(3);
+const COPY_PROGRESS_EMIT_INTERVAL: Duration = Duration::from_millis(120);
+const COPY_PROGRESS_MAX_PCT: f64 = 99.0;
 const STDERR_TAIL_MAX_LINES: usize = 80;
 const STDOUT_TAIL_MAX_LINES: usize = 30;
 const MAX_DIAG_LINE_LEN: usize = 512;
@@ -415,6 +418,88 @@ where
                 destination_path: self.destination_path.clone(),
             };
             (st.callback)(event);
+        }
+    }
+}
+
+/// Computes live moving-window transfer speed (`bytes/sec`) and throttles progress emission
+/// during verified SD/disk copies without underflow panics or noisy micro-burst spikes.
+struct TransferSpeedTracker {
+    started_at: Instant,
+    samples: VecDeque<(Instant, u64)>,
+    last_emit: Option<Instant>,
+    last_speed_bps: u64,
+}
+
+impl TransferSpeedTracker {
+    fn new(now: Instant) -> Self {
+        let mut samples = VecDeque::with_capacity(64);
+        samples.push_back((now, 0));
+        Self {
+            started_at: now,
+            samples,
+            last_emit: None,
+            last_speed_bps: 0,
+        }
+    }
+
+    fn sample_at(&mut self, now: Instant, bytes: u64) -> u64 {
+        if self.samples.back().is_some_and(|&(_, prev)| bytes < prev) {
+            self.samples.clear();
+            self.started_at = now;
+        }
+        let should_push = self.samples.back().is_none_or(|&(ts, prev)| {
+            bytes > prev && now.saturating_duration_since(ts) >= Duration::from_millis(50)
+        });
+        if should_push {
+            self.samples.push_back((now, bytes));
+        }
+        while self.samples.len() > 2 {
+            if let Some(&(ts, _)) = self.samples.front() {
+                if now.saturating_duration_since(ts) > COPY_SPEED_WINDOW {
+                    self.samples.pop_front();
+                } else {
+                    break;
+                }
+            } else {
+                break;
+            }
+        }
+
+        if let Some(&(oldest_ts, oldest_bytes)) = self.samples.front() {
+            let dt = now.saturating_duration_since(oldest_ts).as_secs_f64();
+            if dt >= 0.05 && bytes > oldest_bytes {
+                let bps = ((bytes - oldest_bytes) as f64 / dt).round();
+                if bps.is_finite() && bps >= 1.0 {
+                    self.last_speed_bps = bps as u64;
+                    return self.last_speed_bps;
+                }
+            }
+        }
+
+        let total_dt = now.saturating_duration_since(self.started_at).as_secs_f64();
+        if total_dt >= 0.05 && bytes > 0 {
+            let bps = (bytes as f64 / total_dt).round();
+            if bps.is_finite() && bps >= 1.0 {
+                self.last_speed_bps = bps as u64;
+                return self.last_speed_bps;
+            }
+        }
+
+        self.last_speed_bps
+    }
+
+    fn should_emit_at(&mut self, now: Instant, cur: u64, total: u64) -> bool {
+        let is_done = total > 0 && cur >= total;
+        if is_done
+            || self
+                .last_emit
+                .is_none_or(|t| now.saturating_duration_since(t) >= COPY_PROGRESS_EMIT_INTERVAL)
+        {
+            self.last_emit = Some(now);
+            true
+        } else {
+            false
         }
     }
 }
@@ -1006,20 +1091,39 @@ where
             let cancel_copy = Arc::clone(&cancel);
             let emitter_copy = emitter.clone();
 
-            let (bytes, files) = tokio::task::spawn_blocking(move || {
+            let (bytes, files, final_total) = tokio::task::spawn_blocking(move || {
+                let mut speed_tracker = TransferSpeedTracker::new(Instant::now());
+                let mut last_total: u64 = 0;
                 let mut cb = |cur: u64, total: u64, detail: &str| {
+                    last_total = total;
+                    let now = Instant::now();
+                    let speed_bps = speed_tracker.sample_at(now, cur);
+                    if !speed_tracker.should_emit_at(now, cur, total) {
+                        return;
+                    }
                     let frac = if total > 0 {
                         (cur as f64 / total as f64).clamp(0.0, 1.0)
                     } else {
                         0.0
                     };
-                    let pct = out_start_pct + frac * (100.0 - out_start_pct);
-                    emitter_copy.emit("copying_sd", pct, cur, total, 0, detail);
+                    let pct = out_start_pct + frac * (COPY_PROGRESS_MAX_PCT - out_start_pct);
+                    emitter_copy.emit("copying_sd", pct, cur, total, speed_bps, detail);
                 };
-                wup_pack::copy_dir_verified(&src_dir, &dst_dir, &cancel_copy, &mut cb)
+                let (bytes, files) =
+                    wup_pack::copy_dir_verified(&src_dir, &dst_dir, &cancel_copy, &mut cb)?;
+                Ok::<_, String>((bytes, files, last_total.max(bytes)))
             })
             .await
             .map_err(|e| format!("Ошибка потока копирования расшифрованной игры: {e}"))??;
+
+            emitter.emit(
+                "copying_sd",
+                99.5,
+                final_total,
+                final_total,
+                0,
+                "Завершение записи и проверка файлов…",
+            );
 
             // Validate complete Wii U title tree AFTER verified copy (before atomic swap).
             let title_post_check = tmp_dest.clone();
@@ -1211,20 +1315,39 @@ where
             let cancel_copy = Arc::clone(&cancel);
             let emitter_copy = emitter.clone();
 
-            let (copied_bytes, copied_files) = tokio::task::spawn_blocking(move || {
+            let (copied_bytes, copied_files, final_total) = tokio::task::spawn_blocking(move || {
+                let mut speed_tracker = TransferSpeedTracker::new(Instant::now());
+                let mut last_total: u64 = 0;
                 let mut cb = |cur: u64, total: u64, detail: &str| {
+                    last_total = total;
+                    let now = Instant::now();
+                    let speed_bps = speed_tracker.sample_at(now, cur);
+                    if !speed_tracker.should_emit_at(now, cur, total) {
+                        return;
+                    }
                     let frac = if total > 0 {
                         (cur as f64 / total as f64).clamp(0.0, 1.0)
                     } else {
                         0.0
                     };
-                    let pct = verify_hi + frac * (100.0 - verify_hi);
-                    emitter_copy.emit("copying_sd", pct, cur, total, 0, detail);
+                    let pct = verify_hi + frac * (COPY_PROGRESS_MAX_PCT - verify_hi);
+                    emitter_copy.emit("copying_sd", pct, cur, total, speed_bps, detail);
                 };
-                wup_pack::copy_dir_verified(&stage_dir_copy, &sd_dest_copy, &cancel_copy, &mut cb)
+                let (bytes, files) =
+                    wup_pack::copy_dir_verified(&stage_dir_copy, &sd_dest_copy, &cancel_copy, &mut cb)?;
+                Ok::<_, String>((bytes, files, last_total.max(bytes)))
             })
             .await
             .map_err(|e| format!("Ошибка потока копирования на SD-карту: {e}"))??;
+
+            emitter.emit(
+                "copying_sd",
+                99.5,
+                final_total,
+                final_total,
+                0,
+                "Завершение записи и проверка файлов…",
+            );
 
             atomic_swap_dir(&tmp_sd_dest, &final_dest_path)?;
             tmp_sd_guard.disarm();
@@ -2647,6 +2770,7 @@ fn windows_file_identity(path: &Path) -> Option<(u32, u32, u32)> {
         n_file_index_low: u32,
     }
 
+    #[link(name = "kernel32")]
     extern "system" {
         fn GetFileInformationByHandle(
             h_file: *mut std::ffi::c_void,
@@ -3141,12 +3265,12 @@ mod tests {
         fs::create_dir_all(bundled.join("runtime_pack")).unwrap();
         fs::write(
             bundled.join("runtime_pack/runtime_manifest.json"),
-            r#"{"version":"W.10.3-safe-nolog"}"#,
+            r#"{"version":"W.10.4-safe-nolog"}"#,
         )
         .unwrap();
         assert_eq!(
             read_bundled_runtime_version(&bundled).as_deref(),
-            Some("W.10.3-safe-nolog")
+            Some("W.10.4-safe-nolog")
         );
     }
 
@@ -3588,5 +3712,44 @@ sys.exit(1)
                 .unwrap()
                 .is_none()
         );
+    }
+
+    #[test]
+    fn transfer_speed_tracker_computes_moving_window_and_throttles() {
+        let t0 = Instant::now();
+        let mut tracker = TransferSpeedTracker::new(t0);
+        let total = 200 * 1024 * 1024u64;
+
+        // Micro-burst (< 50ms) avoids noisy fake speed spikes, while first callback still emits.
+        assert_eq!(tracker.sample_at(t0 + Duration::from_millis(10), 2 * 1024 * 1024), 0);
+        assert!(tracker.should_emit_at(t0 + Duration::from_millis(10), 2 * 1024 * 1024, total));
+
+        // Within throttle interval (< 120ms since first emit) -> suppressed.
+        assert!(!tracker.should_emit_at(t0 + Duration::from_millis(80), 4 * 1024 * 1024, total));
+
+        // Steady 20 MiB/s transfer over 1 second -> ~20 MiB/s and allowed after 120ms.
+        let bps_1s = tracker.sample_at(t0 + Duration::from_secs(1), 20 * 1024 * 1024);
+        assert!(
+            (19 * 1024 * 1024..=21 * 1024 * 1024).contains(&bps_1s),
+            "expected ~20 MiB/s, got {bps_1s}"
+        );
+        assert!(tracker.should_emit_at(t0 + Duration::from_secs(1), 20 * 1024 * 1024, total));
+
+        // Simulate throughput drop to 5 MiB/s across subsequent seconds so the 3s moving window adapts.
+        let mut bytes = 20 * 1024 * 1024u64;
+        let mut last_bps = bps_1s;
+        for sec in 2..=6u64 {
+            bytes += 5 * 1024 * 1024;
+            last_bps = tracker.sample_at(t0 + Duration::from_secs(sec), bytes);
+        }
+        assert!(
+            (4 * 1024 * 1024..=6 * 1024 * 1024).contains(&last_bps),
+            "moving window should adapt to ~5 MiB/s, got {last_bps}"
+        );
+
+        // Final completion (cur >= total) always emits even immediately after a previous emit.
+        let t_done = t0 + Duration::from_secs(6) + Duration::from_millis(10);
+        assert!(tracker.should_emit_at(t0 + Duration::from_secs(6), bytes, total));
+        assert!(tracker.should_emit_at(t_done, total, total));
     }
 }

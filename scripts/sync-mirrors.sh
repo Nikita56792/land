@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
-# Package WUP Installer folders into store-mode ZIPs and sync all Parhelio release builds
-# + ping.txt to Cloudflare R2 (dl.parhelio.ru) and Cloud.ru (parhelio-ru-storage),
-# and optionally build & deploy dist/ to Yandex Object Storage (parhelio.ru).
+# Sync Parhelio desktop application installers (macOS apps, Parhelio Launcher 1.5.0,
+# and Standalone Wii U Builders 1.5.0) + ping.txt to Cloudflare R2 (dl.parhelio.ru)
+# and Cloud.ru (parhelio-ru-storage), and optionally build & deploy dist/ to Yandex
+# Object Storage (parhelio.ru).
 #
 # Usage:
-#   ./scripts/sync-mirrors.sh --files           # package WUP ZIPs & upload to configured mirrors (r2 + cloudru)
+#   ./scripts/sync-mirrors.sh --files           # upload desktop installers to configured mirrors (r2 + cloudru)
 #   ./scripts/sync-mirrors.sh --files --r2      # upload only to Cloudflare R2
 #   ./scripts/sync-mirrors.sh --files --cloudru # upload only to Cloud.ru
 #   ./scripts/sync-mirrors.sh --site            # build dist/ and sync to Yandex Object Storage (parhelio.ru)
@@ -14,10 +15,12 @@ set -euo pipefail
 export PATH="/opt/homebrew/bin:$HOME/yandex-cloud/bin:$PATH"
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-STAGE="$ROOT/downloads/staged-zips"
 R2_BUCKET="${R2_BUCKET:-parhelio-wstorage}"
 CLOUDRU_BUCKET="${CLOUDRU_BUCKET:-parhelio-ru-storage}"
 YANDEX_BUCKET="${YANDEX_BUCKET:-parhelio.ru}"
+LAUNCHER_RELEASE_DIR="${LAUNCHER_RELEASE_DIR:-$ROOT/launcher/dist-release}"
+BUILDERS_RELEASE_DIR="${BUILDERS_RELEASE_DIR:-$ROOT/builders/dist-release}"
+LAUNCHER_VERSION="${LAUNCHER_VERSION:-1.5.0}"
 
 DO_FILES=0
 DO_SITE=0
@@ -41,55 +44,32 @@ fi
 
 command -v rclone >/dev/null 2>&1 || { echo "rclone not found. Run: brew install rclone" >&2; exit 1; }
 
-pack_wup_zip() {
-  local src_dir="$1"
-  local zip_name="$2"
-  local out_zip="$STAGE/$zip_name"
-  mkdir -p "$STAGE"
-  if [[ ! -d "$src_dir" ]]; then
-    echo "WARN: WUP folder missing, skipping: $src_dir"
-    return 1
-  fi
-  local parent_dir base_name
-  parent_dir="$(dirname "$src_dir")"
-  base_name="$(basename "$src_dir")"
-  if [[ -f "$out_zip" && "$out_zip" -nt "$src_dir" ]]; then
-    echo "==> Using cached WUP zip: $zip_name ($(du -h "$out_zip" | awk '{print $1}'))"
-    return 0
-  fi
-  rm -f "$out_zip"
-  echo "==> Packing WUP installer (store mode): $base_name -> $zip_name"
-  (cd "$parent_dir" && zip -0 -r -q "$out_zip" "$base_name" -x "*.DS_Store")
-  echo "    packed: $(du -h "$out_zip" | awk '{print $1}')"
-}
-
 sync_files() {
   local tmp_ping
   tmp_ping="$(mktemp -d)"
   trap 'rm -rf "$tmp_ping"' RETURN
   printf 'ok\n' > "$tmp_ping/ping.txt"
 
-  pack_wup_zip \
-    "/Users/nikitasyzdykov/Kraken Disk/Desktop/what-to-do/OpenBuckshotRoulette-main/releases/WiiU/2026-12-07_Build127_v55/Install/BuckshotRoulette_WiiU" \
-    "BuckshotRoulette_WiiU-WUP.zip" || true
-
-  pack_wup_zip \
-    "/Users/nikitasyzdykov/Kraken Disk/Downloads/slime-wiiu-sprint/out/SlimeRancher_WiiU_NoLog" \
-    "SlimeRancher_WiiU_NoLog-WUP.zip" || true
-
-  pack_wup_zip \
-    "/Users/nikitasyzdykov/Downloads/mcwiiu-reconstructed-main/build/wiiu/Minecraft_WiiU" \
-    "Minecraft_WiiU-WUP.zip" || true
-
   local -a entries=(
     "/Users/nikitasyzdykov/Kraken Disk/Desktop/kraken/dist/Kraken-0.4.0.pkg|Kraken-0.4.0.pkg"
     "/Users/nikitasyzdykov/Kraken Disk/Desktop/what-to-do/realgame/app/build/Epidaurus-0.2.0.dmg|Epidaurus-0.2.0.dmg"
-    "/Users/nikitasyzdykov/Kraken Disk/Desktop/what-to-do/OpenBuckshotRoulette-main/releases/WiiU/2026-12-07_Build127_v55/WUHB/BuckshotRoulette.wuhb|BuckshotRoulette.wuhb"
-    "$STAGE/BuckshotRoulette_WiiU-WUP.zip|BuckshotRoulette_WiiU-WUP.zip"
-    "$STAGE/SlimeRancher_WiiU_NoLog-WUP.zip|SlimeRancher_WiiU_NoLog-WUP.zip"
-    "/Users/nikitasyzdykov/Downloads/mcwiiu-reconstructed-main/build/wiiu/Minecraft.WiiU.wuhb|Minecraft.WiiU.wuhb"
-    "$STAGE/Minecraft_WiiU-WUP.zip|Minecraft_WiiU-WUP.zip"
   )
+
+  local suffix
+  for suffix in macos-arm64.dmg windows-x64.exe linux-x64.AppImage linux-x64.deb; do
+    local lf="Parhelio-Launcher-${LAUNCHER_VERSION}-${suffix}"
+    entries+=("${LAUNCHER_RELEASE_DIR}/${lf}|${lf}")
+    local prefix
+    for prefix in \
+      ACNH-WiiU-Builder \
+      Minecraft-WiiU-Builder \
+      Buckshot-Roulette-WiiU-Builder \
+      Slime-Rancher-WiiU-Builder
+    do
+      local bf="${prefix}-${LAUNCHER_VERSION}-${suffix}"
+      entries+=("${BUILDERS_RELEASE_DIR}/${bf}|${bf}")
+    done
+  done
 
   local -a targets=()
   if [[ $ONLY_R2 -eq 1 ]]; then

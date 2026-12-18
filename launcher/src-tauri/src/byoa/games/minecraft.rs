@@ -23,7 +23,9 @@
 //!    constant RAM and zero external tools.
 
 use crate::byoa::inputs::{InputKind, VirtualSource};
-use crate::byoa::patch::{resolve_or_fetch_patch_pack, sha256_file, sha256_hex, PatchPack, PatchPackRef};
+#[cfg(test)]
+use crate::byoa::patch::sha256_file;
+use crate::byoa::patch::{resolve_or_fetch_patch_pack, sha256_hex, PatchPack, PatchPackRef};
 use crate::byoa::wuhb::{pack_wuhb, EntryPayload, WuhbBundleSpec, WuhbEntry, WuhbMeta};
 use crate::byoa::wup_pack::{
     pack_wup_dir, write_decrypted_title, WupEntry, WupPackOptions, WupTitleMetadata,
@@ -38,9 +40,13 @@ use flate2::read::ZlibDecoder;
 use flate2::write::ZlibEncoder;
 use flate2::Compression;
 use serde::Deserialize;
+use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::io::{Read, Write};
+use std::path::Path;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 // ============================================================================
 // Constants & Regional Title Metadata
@@ -61,8 +67,8 @@ const RETAIL_V688_RPX_SHA256: &str =
 const EXPECTED_DUALSCREEN_RPX_SHA256: &str =
     "1866a29c7b534c390347e557e1237a8c6548b86ffd8dc7eba55ad96d2a6a228f";
 
-const ESTIMATED_WUHB_BYTES: u64 = 1_510_064_148;
 const ESTIMATED_WUP_BYTES: u64 = 1_541_516_000;
+const VERIFY_PROGRESS_THROTTLE: Duration = Duration::from_millis(120);
 
 const SHF_RPL_ZLIB: u32 = 0x0800_0000;
 const SHT_NULL: u32 = 0;
@@ -70,13 +76,49 @@ const SHT_NOBITS: u32 = 8;
 const SHT_RPL_CRCS: u32 = 0x8000_0003;
 
 const CONTENT_TOP_DIRS: [&str; 3] = ["Common", "music", "WiiU"];
+const EXPECTED_MERGED_CONTENT_FILES: usize = 1112;
+const MAX_RPX_INFLATE_PREALLOC: usize = 64 * 1024 * 1024;
+const MAX_RPX_SECTION_INFLATED_BYTES: usize = 256 * 1024 * 1024;
+
+/// All 27 canonical retail `meta/*` paths for Minecraft: Wii U Edition (EUR / USA / JPN).
+const CANONICAL_META_FILES: [&str; 27] = [
+    "meta/CERO_ja.jpg",
+    "meta/CGSRR_zh.jpg",
+    "meta/COB_en.jpg",
+    "meta/ESRB_en.jpg",
+    "meta/ESRB_fr.jpg",
+    "meta/GRB_ko.jpg",
+    "meta/Manual.bfma",
+    "meta/OFLC_en.jpg",
+    "meta/PEGI_BBFC_en.jpg",
+    "meta/PEGI_Portugal_pt.jpg",
+    "meta/PEGI_de.jpg",
+    "meta/PEGI_en.jpg",
+    "meta/PEGI_es.jpg",
+    "meta/PEGI_fr.jpg",
+    "meta/PEGI_it.jpg",
+    "meta/PEGI_nl.jpg",
+    "meta/PEGI_pt.jpg",
+    "meta/PEGI_ru.jpg",
+    "meta/RAR_ru.jpg",
+    "meta/USK_de.jpg",
+    "meta/bootDrcTex.tga",
+    "meta/bootLogoTex.tga",
+    "meta/bootMovie.h264",
+    "meta/bootSound.btsnd",
+    "meta/bootTvTex.tga",
+    "meta/iconTex.tga",
+    "meta/meta.xml",
+];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct RegionSpec {
     code: &'static str,
     product_code: &'static str,
+    dlc_product_code: &'static str,
     base_title_id: &'static str,
     update_title_id: &'static str,
+    dlc_title_id: &'static str,
     group_id: &'static str,
 }
 
@@ -84,22 +126,28 @@ const REGIONS: [RegionSpec; 3] = [
     RegionSpec {
         code: "EUR",
         product_code: "WUP-P-AUMP",
+        dlc_product_code: "WUP-M-AUMP",
         base_title_id: "00050000101D7500",
         update_title_id: "0005000E101D7500",
+        dlc_title_id: "0005000C101D7500",
         group_id: "00001D75",
     },
     RegionSpec {
         code: "USA",
         product_code: "WUP-P-AUME",
+        dlc_product_code: "WUP-M-AUME",
         base_title_id: "00050000101D9D00",
         update_title_id: "0005000E101D9D00",
+        dlc_title_id: "0005000C101D9D00",
         group_id: "00001D9D",
     },
     RegionSpec {
         code: "JPN",
         product_code: "WUP-P-AUMJ",
+        dlc_product_code: "WUP-M-AUMJ",
         base_title_id: "00050000101DBE00",
         update_title_id: "0005000E101DBE00",
+        dlc_title_id: "0005000C101DBE00",
         group_id: "00001DBE",
     },
 ];
@@ -108,20 +156,92 @@ fn region_for_title_id(title_id: &str) -> Option<RegionSpec> {
     let up = title_id.trim().to_ascii_uppercase();
     REGIONS
         .into_iter()
-        .find(|r| r.base_title_id == up || r.update_title_id == up)
+        .find(|r| r.base_title_id == up || r.update_title_id == up || r.dlc_title_id == up)
 }
 
 fn region_for_product_code(product_code: &str) -> Option<RegionSpec> {
     let up = product_code.trim().to_ascii_uppercase();
-    REGIONS.into_iter().find(|r| r.product_code == up)
+    REGIONS
+        .into_iter()
+        .find(|r| r.product_code == up || r.dlc_product_code == up)
 }
 
 fn is_ignored_junk_file(rel: &str) -> bool {
+    if rel
+        .split('/')
+        .any(|seg| seg.eq_ignore_ascii_case("__MACOSX"))
+    {
+        return true;
+    }
     let name = rel.rsplit('/').next().unwrap_or(rel);
     name.eq_ignore_ascii_case(".DS_Store")
         || name.eq_ignore_ascii_case("Thumbs.db")
+        || name.eq_ignore_ascii_case("desktop.ini")
         || name.eq_ignore_ascii_case(".prepared.json")
         || name.starts_with("._")
+}
+
+fn canonicalize_meta_path(rel: &str) -> Option<&'static str> {
+    CANONICAL_META_FILES
+        .iter()
+        .copied()
+        .find(|c| c.eq_ignore_ascii_case(rel))
+}
+
+fn is_known_meta_asset_extension(rel: &str) -> bool {
+    let lower = rel.to_ascii_lowercase();
+    lower.ends_with(".jpg")
+        || lower.ends_with(".tga")
+        || lower.ends_with(".h264")
+        || lower.ends_with(".btsnd")
+        || lower.ends_with(".bfma")
+}
+
+fn sha256_file_cancellable_with_progress(
+    path: &Path,
+    cancel: &AtomicBool,
+    mut on_progress: impl FnMut(u64, u64),
+) -> Result<String> {
+    if cancel.load(Ordering::Relaxed) {
+        bail!("Build cancelled by user (cancelled)");
+    }
+    let mut f = std::fs::File::open(path)
+        .with_context(|| format!("Failed to open {}", path.display()))?;
+    let total_bytes = f.metadata().map(|m| m.len()).unwrap_or(0);
+    let mut hasher = Sha256::new();
+    let mut buf = vec![0u8; 256 * 1024];
+    let mut bytes_read: u64 = 0;
+
+    on_progress(0, total_bytes);
+    let mut last_emit = Instant::now();
+    let mut last_reported: u64 = 0;
+
+    loop {
+        if cancel.load(Ordering::Relaxed) {
+            bail!("Build cancelled by user (cancelled)");
+        }
+        let n = match f.read(&mut buf) {
+            Ok(0) => break,
+            Ok(n) => n,
+            Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
+            Err(e) => return Err(e).with_context(|| format!("Failed reading {}", path.display())),
+        };
+        hasher.update(&buf[..n]);
+        bytes_read = bytes_read.saturating_add(n as u64);
+        if last_emit.elapsed() >= VERIFY_PROGRESS_THROTTLE {
+            last_emit = Instant::now();
+            last_reported = bytes_read;
+            on_progress(bytes_read, total_bytes.max(bytes_read));
+        }
+    }
+
+    if cancel.load(Ordering::Relaxed) {
+        bail!("Build cancelled by user (cancelled)");
+    }
+    if bytes_read != last_reported {
+        on_progress(bytes_read, total_bytes.max(bytes_read));
+    }
+    Ok(hex::encode(hasher.finalize()))
 }
 
 // ============================================================================
@@ -308,8 +428,14 @@ impl RpxImage {
                 if (hdr.flags & SHF_RPL_ZLIB) != 0 {
                     ensure!(sz >= 4, "RPX zlib section {i} truncated");
                     let expected_len = read_be_u32(slice, 0)? as usize;
-                    let mut dec = ZlibDecoder::new(&slice[4..]);
-                    let mut out = Vec::with_capacity(expected_len);
+                    ensure!(
+                        expected_len <= MAX_RPX_SECTION_INFLATED_BYTES,
+                        "RPX section {i} declared inflated size {expected_len} exceeds {} MiB safety limit",
+                        MAX_RPX_SECTION_INFLATED_BYTES / (1024 * 1024)
+                    );
+                    let mut dec = ZlibDecoder::new(&slice[4..])
+                        .take((expected_len as u64).saturating_add(1));
+                    let mut out = Vec::with_capacity(expected_len.min(MAX_RPX_INFLATE_PREALLOC));
                     dec.read_to_end(&mut out)
                         .with_context(|| format!("Failed to inflate RPX section {i}"))?;
                     ensure!(
@@ -513,7 +639,7 @@ fn is_ptr_word(kind: &str, rel_word: usize) -> bool {
     }
 }
 
-fn scan_shader_in_retail(ret: &RpxImage, sh: &ShaderSplice) -> Result<u32> {
+fn scan_shader_in_retail(ret: &RpxImage, sh: &ShaderSplice, cancel: &AtomicBool) -> Result<u32> {
     let nreg: usize = if sh.kind == "vertex" { 52 } else { 41 };
     let obj_words = nreg + if sh.kind == "vertex" { 25 } else { 17 };
     let obj_bytes = obj_words * 4;
@@ -524,7 +650,12 @@ fn scan_shader_in_retail(ret: &RpxImage, sh: &ShaderSplice) -> Result<u32> {
     let size_bytes = prog_size_u32.to_be_bytes();
 
     let mut pos = nreg * 4;
+    let mut iters = 0usize;
     while pos + 4 <= data.len() {
+        if (iters & 0xFFFF) == 0 && cancel.load(Ordering::Relaxed) {
+            bail!("Build cancelled by user (cancelled)");
+        }
+        iters += 1;
         if data[pos..pos + 4] == size_bytes {
             let obj_off = pos - nreg * 4;
             if obj_off + obj_bytes <= data.len() {
@@ -562,7 +693,11 @@ fn scan_shader_in_retail(ret: &RpxImage, sh: &ShaderSplice) -> Result<u32> {
     )
 }
 
-fn scan_raw_blob_in_retail(ret: &RpxImage, blob: &RawBlobSplice) -> Result<u32> {
+fn scan_raw_blob_in_retail(
+    ret: &RpxImage,
+    blob: &RawBlobSplice,
+    cancel: &AtomicBool,
+) -> Result<u32> {
     let ro_idx = ret.section_index(".rodata")?;
     let ro = &ret.inflated[ro_idx];
     let base_va = ret.shdrs[ro_idx].addr;
@@ -572,7 +707,12 @@ fn scan_raw_blob_in_retail(ret: &RpxImage, blob: &RawBlobSplice) -> Result<u32> 
     match blob.locator.as_str() {
         "gfx2_magic" => {
             let mut pos = 0usize;
+            let mut iters = 0usize;
             while pos + size <= ro.len() {
+                if (iters & 0xFFFF) == 0 && cancel.load(Ordering::Relaxed) {
+                    bail!("Build cancelled by user (cancelled)");
+                }
+                iters += 1;
                 if &ro[pos..pos + 4] == b"Gfx2"
                     && sha256_hex(&ro[pos..pos + size]).eq_ignore_ascii_case(&blob.sha256)
                 {
@@ -584,7 +724,12 @@ fn scan_raw_blob_in_retail(ret: &RpxImage, blob: &RawBlobSplice) -> Result<u32> 
         "utf16be_ascii_nul" => {
             let nchars = (size / 2).saturating_sub(1);
             let mut off = 0usize;
+            let mut iters = 0usize;
             while off + size <= ro.len() {
+                if (iters & 0xFFFF) == 0 && cancel.load(Ordering::Relaxed) {
+                    bail!("Build cancelled by user (cancelled)");
+                }
+                iters += 1;
                 if ro[off + size - 2] == 0 && ro[off + size - 1] == 0 {
                     let mut printable = true;
                     for k in 0..nchars {
@@ -608,7 +753,12 @@ fn scan_raw_blob_in_retail(ret: &RpxImage, blob: &RawBlobSplice) -> Result<u32> 
             // Try align_hint (32), then 4, then 1
             for step in [blob.align_hint.max(1), 4, 1] {
                 let mut off = 0usize;
+                let mut iters = 0usize;
                 while off + size <= ro.len() {
+                    if (iters & 0xFFFF) == 0 && cancel.load(Ordering::Relaxed) {
+                        bail!("Build cancelled by user (cancelled)");
+                    }
+                    iters += 1;
                     if sha256_hex(&ro[off..off + size]).eq_ignore_ascii_case(&blob.sha256) {
                         return Ok(base_va + off as u32);
                     }
@@ -628,7 +778,8 @@ fn splice_dualscreen_rpx(
     pack: &PatchPack,
     retail_rpx_bytes: &[u8],
     force_scan: bool,
-) -> Result<(Vec<u8>, SpliceRecipe)> {
+    cancel: &AtomicBool,
+) -> Result<(Vec<u8>, SpliceRecipe, Vec<String>)> {
     let manifest = pack.manifest();
     ensure!(
         manifest.game_id == GAME_ID,
@@ -685,13 +836,16 @@ fn splice_dualscreen_rpx(
 
     // 1. Splice all 33 GX2 shaders (31 Renderer + 2 FFLiCopySurface)
     for sh in &recipe.shaders {
+        if cancel.load(Ordering::Relaxed) {
+            bail!("Build cancelled by user (cancelled)");
+        }
         let nreg: usize = if sh.kind == "vertex" { 52 } else { 41 };
         let nwords = nreg + if sh.kind == "vertex" { 25 } else { 17 };
 
         let ret_obj_va = if use_fast_path {
             parse_hex_u32(&sh.retail_v688_obj_va)?
         } else {
-            scan_shader_in_retail(&ret, sh)?
+            scan_shader_in_retail(&ret, sh, cancel)?
         };
         let our_obj_va = parse_hex_u32(&sh.our_obj_va)?;
         let our_prog_va = parse_hex_u32(&sh.our_prog_va)?;
@@ -780,10 +934,13 @@ fn splice_dualscreen_rpx(
 
     // 2. Splice all 5 raw .rodata blobs (2 MiiIcon Gfx2 shaders + 3 keys/tables)
     for blob in &recipe.raw_blobs {
+        if cancel.load(Ordering::Relaxed) {
+            bail!("Build cancelled by user (cancelled)");
+        }
         let ret_va = if use_fast_path {
             parse_hex_u32(&blob.retail_v688_va)?
         } else {
-            scan_raw_blob_in_retail(&ret, blob)?
+            scan_raw_blob_in_retail(&ret, blob, cancel)?
         };
         let our_va = parse_hex_u32(&blob.our_va)?;
         let data = ret.read_va(ret_va, blob.size)?;
@@ -829,30 +986,79 @@ fn splice_dualscreen_rpx(
 
     let rebuilt = tpl.repack(&modified_sections)?;
 
-    // Verify SHT_RPL_CRCS section SHA-256 after repack!
-    if let Some((crc_idx, exp_crc)) = recipe.expected_output.sections.iter().find_map(|(k, v)| {
-        let i: usize = k.parse().ok()?;
-        (tpl.shdrs[i].kind == SHT_RPL_CRCS).then_some((i, v))
-    }) {
-        let got_crc_sha = sha256_hex(&tpl.inflated[crc_idx]);
-        ensure!(
-            got_crc_sha.eq_ignore_ascii_case(&exp_crc.inflated_sha256),
-            "Reconstructed RPX SHT_RPL_CRCS mismatch"
-        );
-    }
-
-    // Verify full compressed RPX byte-for-byte SHA-256 parity with stock zlib 1.3.1!
-    let final_sha = sha256_hex(&rebuilt);
+    // 4. Re-parse & re-inflate the repacked RPX and cryptographically verify ALL expected
+    //    ELF sections (all 37 non-empty sections) + SHT_RPL_CRCS as hard requirements!
+    let verified = RpxImage::parse(&rebuilt)
+        .context("Failed to re-parse repacked DualScreen RPX for section verification")?;
     ensure!(
-        rebuilt.len() == recipe.expected_output.reference_zlib6_rpx_size
-            && final_sha.eq_ignore_ascii_case(&recipe.expected_output.reference_zlib6_rpx_sha256),
+        !recipe.expected_output.sections.is_empty(),
+        "Patch pack splice-recipe.json has no expected output sections"
+    );
+    let mut crc_verified = false;
+    for (idx_str, exp) in &recipe.expected_output.sections {
+        let idx: usize = idx_str.parse().context("Invalid section index in recipe")?;
+        let hdr = verified
+            .shdrs
+            .get(idx)
+            .with_context(|| format!("Repacked RPX missing section {idx} ({})", exp.name))?;
+        let sec = &verified.inflated[idx];
+        ensure!(
+            sec.len() == exp.inflated_size,
+            "Re-inflated RPX section {} ({}) size mismatch ({} != {})",
+            idx,
+            exp.name,
+            sec.len(),
+            exp.inflated_size
+        );
+        let got_sha = sha256_hex(sec);
+        ensure!(
+            got_sha.eq_ignore_ascii_case(&exp.inflated_sha256),
+            "Re-inflated RPX section {} ({}) SHA-256 mismatch (got {got_sha}, expected {})",
+            idx,
+            exp.name,
+            exp.inflated_sha256
+        );
+        if hdr.kind == SHT_RPL_CRCS {
+            crc_verified = true;
+        }
+    }
+    ensure!(
+        crc_verified,
+        "Reconstructed RPX SHT_RPL_CRCS section was not verified against recipe"
+    );
+
+    // 5. Check full compressed RPX byte-for-byte SHA-256 parity with stock zlib 1.3.1:
+    //    strict assertion in tests, non-fatal warning at runtime if zlib version differs slightly.
+    #[allow(unused_mut)]
+    let mut splice_warnings = Vec::new();
+    let final_sha = sha256_hex(&rebuilt);
+    let compressed_parity = rebuilt.len() == recipe.expected_output.reference_zlib6_rpx_size
+        && final_sha.eq_ignore_ascii_case(&recipe.expected_output.reference_zlib6_rpx_sha256);
+
+    #[cfg(test)]
+    ensure!(
+        compressed_parity,
         "Rebuilt Minecraft.Client.rpx SHA-256 parity check failed (size={} expected={}, sha={final_sha} expected={})",
         rebuilt.len(),
         recipe.expected_output.reference_zlib6_rpx_size,
         recipe.expected_output.reference_zlib6_rpx_sha256
     );
 
-    Ok((rebuilt, recipe))
+    #[cfg(not(test))]
+    if !compressed_parity {
+        let exp_prefix = &recipe.expected_output.reference_zlib6_rpx_sha256
+            [..12.min(recipe.expected_output.reference_zlib6_rpx_sha256.len())];
+        splice_warnings.push(format!(
+            "Rebuilt RPX verified 100% identical across all {} re-inflated ELF sections + SHT_RPL_CRCS, but the final zlib-compressed stream differed slightly (size={} vs {}, sha={}… vs {}…) — likely due to zlib version differences.",
+            recipe.expected_output.sections.len(),
+            rebuilt.len(),
+            recipe.expected_output.reference_zlib6_rpx_size,
+            &final_sha[..12],
+            exp_prefix
+        ));
+    }
+
+    Ok((rebuilt, recipe, splice_warnings))
 }
 
 // ============================================================================
@@ -862,17 +1068,45 @@ fn splice_dualscreen_rpx(
 fn extract_xml_tag_value(xml: &str, tag: &str) -> Option<String> {
     let open = format!("<{tag}");
     let close = format!("</{tag}>");
-    let start = xml.find(&open)?;
-    let rest = &xml[start + open.len()..];
-    // Ensure we matched `<tag>` or `<tag ...>`, not `<tag_other>`
-    let next = rest.as_bytes().first().copied()?;
-    if next != b'>' && !next.is_ascii_whitespace() {
-        return None;
+    let mut search_from = 0usize;
+    while let Some(rel) = xml[search_from..].find(&open) {
+        let candidate = search_from + rel;
+        let after_name = candidate + open.len();
+        let next = xml.as_bytes().get(after_name).copied()?;
+        // Ensure we matched `<tag>`, `<tag ...>`, or `<tag/>`, not `<tag_other>`
+        if next != b'>' && !next.is_ascii_whitespace() && next != b'/' {
+            search_from = after_name;
+            continue;
+        }
+        let rest = &xml[after_name..];
+        let gt = rest.find('>')?;
+        // Self-closing `<tag ... />` has empty text content
+        if rest[..gt].trim_end().ends_with('/') {
+            search_from = after_name + gt + 1;
+            continue;
+        }
+        let after_gt = &rest[gt + 1..];
+        let end = after_gt.find(&close)?;
+        let val = after_gt[..end].trim();
+        if !val.is_empty() {
+            return Some(val.to_string());
+        }
+        search_from = after_name + gt + 1 + end + close.len();
     }
-    let gt = rest.find('>')?;
-    let after_gt = &rest[gt + 1..];
-    let end = after_gt.find(&close)?;
-    Some(after_gt[..end].trim().to_string())
+    None
+}
+
+fn extract_wuhb_meta_strings(meta_xml_str: &str) -> (String, String, String) {
+    let long_name = extract_xml_tag_value(meta_xml_str, "longname_en")
+        .or_else(|| extract_xml_tag_value(meta_xml_str, "longname_ja"))
+        .unwrap_or_else(|| "Minecraft: Wii U Edition".to_string());
+    let short_name = extract_xml_tag_value(meta_xml_str, "shortname_en")
+        .or_else(|| extract_xml_tag_value(meta_xml_str, "shortname_ja"))
+        .unwrap_or_else(|| "Minecraft: Wii U Edition".to_string());
+    let author = extract_xml_tag_value(meta_xml_str, "publisher_en")
+        .or_else(|| extract_xml_tag_value(meta_xml_str, "publisher_ja"))
+        .unwrap_or_else(|| "Mojang / 4J Studios".to_string());
+    (long_name, short_name, author)
 }
 
 fn replace_xml_tag_value(xml: &str, tag: &str, new_val: &str) -> Result<String> {
@@ -941,6 +1175,7 @@ fn patch_meta_xml_for_wup(raw: &[u8], region: RegionSpec) -> Result<Vec<u8>> {
     );
     s = replace_xml_tag_value(&s, "title_id", region.base_title_id)?;
     s = replace_xml_tag_value(&s, "title_version", "688")?;
+    s = replace_xml_tag_value(&s, "group_id", region.group_id)?;
     s = replace_xml_tag_value(&s, "region", "FFFFFFFF")?;
     s = s.replace(
         "<mastering_date type=\"string\" length=\"32\"></mastering_date>",
@@ -965,6 +1200,9 @@ struct TitleRoot {
     source: Arc<dyn VirtualSource>,
     region: Option<RegionSpec>,
     app_title_id: Option<String>,
+    meta_title_id: Option<String>,
+    app_type: Option<String>,
+    product_code: Option<String>,
     version: Option<u32>,
     rpx_path: Option<String>,
     app_xml_path: Option<String>,
@@ -976,7 +1214,53 @@ struct TitleRoot {
 }
 
 impl TitleRoot {
+    fn is_dlc(&self) -> bool {
+        let tid_is_dlc = self
+            .app_title_id
+            .as_deref()
+            .is_some_and(|t| t.starts_with("0005000C"))
+            || self
+                .meta_title_id
+                .as_deref()
+                .is_some_and(|t| t.starts_with("0005000C"));
+        let prod_is_dlc = self
+            .product_code
+            .as_deref()
+            .is_some_and(|p| p.trim().to_ascii_uppercase().starts_with("WUP-M-AUM"));
+        let app_type_is_dlc = self
+            .app_type
+            .as_deref()
+            .is_some_and(|at| at.trim().eq_ignore_ascii_case("0800000E"));
+        tid_is_dlc || prod_is_dlc || app_type_is_dlc
+    }
+
+    fn is_base_title_id(&self) -> bool {
+        self.app_title_id
+            .as_deref()
+            .is_some_and(|t| t.starts_with("00050000"))
+    }
+
+    fn is_update_title_id(&self) -> bool {
+        self.app_title_id
+            .as_deref()
+            .is_some_and(|t| t.starts_with("0005000E"))
+            || self
+                .app_type
+                .as_deref()
+                .is_some_and(|at| at.trim().eq_ignore_ascii_case("0800001B"))
+    }
+
+    fn has_required_code_meta(&self) -> bool {
+        self.rpx_path.is_some()
+            && self.app_xml_path.is_some()
+            && self.cos_xml_path.is_some()
+            && self.meta_xml_path.is_some()
+    }
+
     fn is_update_v688(&self) -> bool {
+        if self.is_dlc() {
+            return false;
+        }
         if self.version == Some(REQUIRED_UPDATE_VERSION) {
             return true;
         }
@@ -989,19 +1273,28 @@ impl TitleRoot {
     }
 
     fn is_base_like(&self) -> bool {
+        if self.is_dlc() {
+            return false;
+        }
+        if self.is_update_title_id() {
+            // Reject 0005000E updates unless pre-merged with base-exclusive music AND >= 300 files
+            // (keeps pre-merged AUMEDU Base v48 working while rejecting old Update-only dumps).
+            return self.has_base_music && self.content_files.len() >= 300;
+        }
         if self.has_base_music {
             return true;
         }
-        if let Some(ref tid) = self.app_title_id {
-            if tid.starts_with("00050000") && self.content_files.len() >= 300 {
-                return true;
-            }
+        if self.is_base_title_id() && self.content_files.len() >= 300 {
+            return true;
         }
         false
     }
 
     fn is_merged_complete(&self) -> bool {
-        self.is_update_v688() && self.has_base_music && self.content_files.len() >= 1000
+        !self.is_dlc()
+            && self.is_update_v688()
+            && self.has_base_music
+            && self.content_files.len() >= 1000
     }
 }
 
@@ -1011,7 +1304,9 @@ fn discover_title_roots(sources: &[Arc<dyn VirtualSource>]) -> Result<Vec<TitleR
     for src in sources {
         let entries = src.list_entries()?;
 
-        // Find every candidate title root prefix containing `meta/meta.xml` or `code/Minecraft.Client.rpx`
+        // Find every candidate title root prefix containing exact `meta/meta.xml`,
+        // `code/Minecraft.Client.rpx`, or `code/app.xml` (using `strip_suffix`, never `rfind`,
+        // so backup files like `meta/meta.xml.bak` never match).
         let mut prefixes: BTreeSet<String> = BTreeSet::new();
         for e in &entries {
             let lower = e.path.to_ascii_lowercase();
@@ -1020,12 +1315,12 @@ fn discover_title_roots(sources: &[Arc<dyn VirtualSource>]) -> Result<Vec<TitleR
                 || lower == "code/app.xml"
             {
                 prefixes.insert(String::new());
-            } else if let Some(idx) = lower.rfind("/meta/meta.xml") {
-                prefixes.insert(format!("{}/", &e.path[..idx]));
-            } else if let Some(idx) = lower.rfind("/code/minecraft.client.rpx") {
-                prefixes.insert(format!("{}/", &e.path[..idx]));
-            } else if let Some(idx) = lower.rfind("/code/app.xml") {
-                prefixes.insert(format!("{}/", &e.path[..idx]));
+            } else if let Some(prefix_lower) = lower
+                .strip_suffix("/meta/meta.xml")
+                .or_else(|| lower.strip_suffix("/code/minecraft.client.rpx"))
+                .or_else(|| lower.strip_suffix("/code/app.xml"))
+            {
+                prefixes.insert(format!("{}/", &e.path[..prefix_lower.len()]));
             }
         }
 
@@ -1036,7 +1331,7 @@ fn discover_title_roots(sources: &[Arc<dyn VirtualSource>]) -> Result<Vec<TitleR
             let mut meta_xml_path = None;
             let mut meta_files = BTreeMap::new();
             let mut content_files = BTreeMap::new();
-            let mut music_count = 0usize;
+            let mut has_base_music = false;
 
             for e in &entries {
                 let Some(rel) = e.path.strip_prefix(&prefix) else {
@@ -1053,7 +1348,10 @@ fn discover_title_roots(sources: &[Arc<dyn VirtualSource>]) -> Result<Vec<TitleR
                 } else if lower == "code/cos.xml" {
                     cos_xml_path = Some(e.path.clone());
                 } else if lower.starts_with("meta/") && !rel[5..].contains('/') {
-                    let norm_meta = format!("meta/{}", &rel[5..]);
+                    let raw_meta = format!("meta/{}", &rel[5..]);
+                    let norm_meta = canonicalize_meta_path(&raw_meta)
+                        .map(str::to_string)
+                        .unwrap_or(raw_meta);
                     if lower == "meta/meta.xml" {
                         meta_xml_path = Some(e.path.clone());
                     }
@@ -1062,8 +1360,11 @@ fn discover_title_roots(sources: &[Arc<dyn VirtualSource>]) -> Result<Vec<TitleR
                     let after_content = &rel[8..];
                     if let Some(top) = after_content.split('/').next() {
                         if CONTENT_TOP_DIRS.iter().any(|d| d.eq_ignore_ascii_case(top)) {
-                            if top.eq_ignore_ascii_case("music") {
-                                music_count += 1;
+                            // Base-exclusive music tracks (0 overlap with Update v688's 52 minigame tracks)
+                            if lower == "content/music/music/hal1.binka"
+                                || lower == "content/music/cds/13.binka"
+                            {
+                                has_base_music = true;
                             }
                             content_files
                                 .insert(format!("content/{after_content}"), e.path.clone());
@@ -1075,6 +1376,7 @@ fn discover_title_roots(sources: &[Arc<dyn VirtualSource>]) -> Result<Vec<TitleR
             // Parse XML metadata to determine if this title root is Minecraft: Wii U Edition!
             let mut meta_title_id = None;
             let mut app_title_id = None;
+            let mut app_type = None;
             let mut version = None;
             let mut product_code = None;
             let mut longname = None;
@@ -1087,7 +1389,8 @@ fn discover_title_roots(sources: &[Arc<dyn VirtualSource>]) -> Result<Vec<TitleR
                     version = extract_xml_tag_value(&text, "title_version")
                         .and_then(|s| s.parse::<u32>().ok());
                     product_code = extract_xml_tag_value(&text, "product_code");
-                    longname = extract_xml_tag_value(&text, "longname_en");
+                    longname = extract_xml_tag_value(&text, "longname_en")
+                        .or_else(|| extract_xml_tag_value(&text, "longname_ja"));
                 }
             }
             if let Some(ref ap) = app_xml_path {
@@ -1095,6 +1398,8 @@ fn discover_title_roots(sources: &[Arc<dyn VirtualSource>]) -> Result<Vec<TitleR
                     let text = String::from_utf8_lossy(&bytes);
                     app_title_id =
                         extract_xml_tag_value(&text, "title_id").map(|s| s.to_ascii_uppercase());
+                    app_type =
+                        extract_xml_tag_value(&text, "app_type").map(|s| s.to_ascii_uppercase());
                     if version.is_none() || version == Some(0) {
                         if let Some(app_ver) = extract_xml_tag_value(&text, "title_version")
                             .and_then(|s| {
@@ -1118,9 +1423,13 @@ fn discover_title_roots(sources: &[Arc<dyn VirtualSource>]) -> Result<Vec<TitleR
 
             let looks_like_mc = region.is_some()
                 || rpx_path.is_some()
-                || longname
-                    .as_deref()
-                    .is_some_and(|n| n.to_ascii_lowercase().contains("minecraft"));
+                || product_code.as_deref().is_some_and(|p| {
+                    let up = p.trim().to_ascii_uppercase();
+                    up.starts_with("WUP-M-AUM") || up.starts_with("WUP-P-AUM")
+                })
+                || longname.as_deref().is_some_and(|n| {
+                    n.to_ascii_lowercase().contains("minecraft") || n.contains("マインクラフト")
+                });
 
             if !looks_like_mc {
                 continue;
@@ -1130,6 +1439,9 @@ fn discover_title_roots(sources: &[Arc<dyn VirtualSource>]) -> Result<Vec<TitleR
                 source: Arc::clone(src),
                 region,
                 app_title_id,
+                meta_title_id,
+                app_type,
+                product_code,
                 version,
                 rpx_path,
                 app_xml_path,
@@ -1137,7 +1449,7 @@ fn discover_title_roots(sources: &[Arc<dyn VirtualSource>]) -> Result<Vec<TitleR
                 meta_xml_path,
                 meta_files,
                 content_files,
-                has_base_music: music_count >= 10,
+                has_base_music,
             });
         }
     }
@@ -1149,6 +1461,7 @@ struct ResolvedMinecraftPair {
     base: Option<TitleRoot>,
     update: Option<TitleRoot>,
     merged_single: Option<TitleRoot>,
+    dlc_roots: Vec<TitleRoot>,
     other_update_versions: Vec<u32>,
     incomplete_root_count: usize,
     standalone_rpx: Option<(Arc<dyn VirtualSource>, String)>,
@@ -1156,24 +1469,65 @@ struct ResolvedMinecraftPair {
 
 fn resolve_inputs(sources: &[Arc<dyn VirtualSource>]) -> Result<ResolvedMinecraftPair> {
     let roots = discover_title_roots(sources)?;
-    let incomplete_root_count = roots.len();
 
     let mut merged_single: Option<TitleRoot> = None;
     let mut update: Option<TitleRoot> = None;
     let mut base: Option<TitleRoot> = None;
+    let mut dlc_roots: Vec<TitleRoot> = Vec::new();
     let mut other_update_versions = Vec::new();
+    let mut incomplete_root_count = 0usize;
 
     for root in roots {
+        if root.is_dlc() {
+            dlc_roots.push(root);
+            continue;
+        }
+        incomplete_root_count += 1;
         if root.is_merged_complete() {
-            merged_single = Some(root);
+            let should_replace = match &merged_single {
+                None => true,
+                Some(existing) => {
+                    (!existing.has_required_code_meta() && root.has_required_code_meta())
+                        || (existing.has_required_code_meta() == root.has_required_code_meta()
+                            && root.content_files.len() > existing.content_files.len())
+                }
+            };
+            if should_replace {
+                merged_single = Some(root);
+            }
             continue;
         }
         if root.is_update_v688() {
-            update = Some(root);
+            let should_replace = match &update {
+                None => true,
+                Some(existing) => {
+                    (!existing.has_required_code_meta() && root.has_required_code_meta())
+                        || (existing.has_required_code_meta() == root.has_required_code_meta()
+                            && root.content_files.len() > existing.content_files.len())
+                }
+            };
+            if should_replace {
+                update = Some(root);
+            }
             continue;
         }
         if root.is_base_like() {
-            base = Some(root);
+            let should_replace = match &base {
+                None => true,
+                Some(existing) => {
+                    // Strictly prefer real 00050000 Base over non-00050000 roots (e.g. pre-merged 0005000E)
+                    let new_is_00050000 = root.is_base_title_id();
+                    let old_is_00050000 = existing.is_base_title_id();
+                    if new_is_00050000 != old_is_00050000 {
+                        new_is_00050000
+                    } else {
+                        root.content_files.len() > existing.content_files.len()
+                    }
+                }
+            };
+            if should_replace {
+                base = Some(root);
+            }
             continue;
         }
         if let Some(v) = root.version {
@@ -1182,7 +1536,11 @@ fn resolve_inputs(sources: &[Arc<dyn VirtualSource>]) -> Result<ResolvedMinecraf
     }
 
     let mut standalone_rpx = None;
-    if merged_single.is_none() && update.is_none() && base.is_none() {
+    if merged_single.is_none()
+        && update.is_none()
+        && base.is_none()
+        && dlc_roots.is_empty()
+    {
         for src in sources {
             if matches!(src.kind(), InputKind::Rpx | InputKind::SingleFile) {
                 if let Ok(files) = src.list_files() {
@@ -1206,10 +1564,193 @@ fn resolve_inputs(sources: &[Arc<dyn VirtualSource>]) -> Result<ResolvedMinecraf
         base,
         update,
         merged_single,
+        dlc_roots,
         other_update_versions,
         incomplete_root_count,
         standalone_rpx,
     })
+}
+
+fn format_dlc_note(dlc_roots: &[TitleRoot]) -> Option<String> {
+    if dlc_roots.is_empty() {
+        return None;
+    }
+    let labels: Vec<String> = dlc_roots
+        .iter()
+        .map(|r| {
+            let tid = r
+                .app_title_id
+                .as_deref()
+                .or(r.meta_title_id.as_deref())
+                .or_else(|| r.region.map(|reg| reg.dlc_title_id))
+                .unwrap_or("0005000C");
+            match (r.region, r.version) {
+                (Some(reg), Some(v)) if v > 0 => format!("{} {} v{}", reg.code, tid, v),
+                (Some(reg), _) => format!("{} {}", reg.code, tid),
+                (None, Some(v)) if v > 0 => format!("{} v{}", tid, v),
+                (None, _) => tid.to_string(),
+            }
+        })
+        .collect();
+    Some(format!(
+        "Detected retail DLC package{} ({}) — DLC add-ons are separate from Base + Update v688 and are skipped during DualScreen builds.",
+        if dlc_roots.len() == 1 { "" } else { "s" },
+        labels.join(", ")
+    ))
+}
+
+fn missing_ready_requirements(upd: &TitleRoot, merged_content_count: usize) -> Vec<String> {
+    let mut missing = Vec::new();
+    if upd.rpx_path.is_none() {
+        missing.push("code/Minecraft.Client.rpx".to_string());
+    }
+    if upd.app_xml_path.is_none() {
+        missing.push("code/app.xml".to_string());
+    }
+    if upd.cos_xml_path.is_none() {
+        missing.push("code/cos.xml".to_string());
+    }
+    if upd.meta_xml_path.is_none() {
+        missing.push("meta/meta.xml".to_string());
+    }
+    if merged_content_count < EXPECTED_MERGED_CONTENT_FILES {
+        missing.push(format!(
+            "complete content/ ({merged_content_count}/{EXPECTED_MERGED_CONTENT_FILES} retail files)"
+        ));
+    }
+    missing
+}
+
+struct CanonicalContentMerge {
+    merged: HashMap<String, (Arc<dyn VirtualSource>, String)>,
+    unknown_files: Vec<String>,
+}
+
+/// Merge Base + Update `content/*` entries case-insensitively against the canonical 1,112 retail paths
+/// in `canonical_order` (`recipe.wuhb_content_order`), skipping non-retail junk and failing cleanly
+/// with the first missing paths if any canonical retail file is absent.
+fn merge_and_canonicalize_content(
+    base_opt: Option<&TitleRoot>,
+    upd_root: &TitleRoot,
+    canonical_order: &[String],
+) -> Result<CanonicalContentMerge> {
+    ensure!(
+        !canonical_order.is_empty(),
+        "Patch pack splice-recipe.json is missing canonical content manifest (wuhb_content_order)"
+    );
+    let mut lower_to_canonical: HashMap<String, &str> =
+        HashMap::with_capacity(canonical_order.len());
+    for path in canonical_order {
+        lower_to_canonical.insert(path.to_ascii_lowercase(), path.as_str());
+    }
+
+    let mut merged: HashMap<String, (Arc<dyn VirtualSource>, String)> =
+        HashMap::with_capacity(canonical_order.len());
+    let mut unknown_set: BTreeSet<String> = BTreeSet::new();
+
+    let mut ingest = |root: &TitleRoot| {
+        for (rel, full_path) in &root.content_files {
+            if is_ignored_junk_file(rel) {
+                continue;
+            }
+            let lower = rel.to_ascii_lowercase();
+            if let Some(&canonical) = lower_to_canonical.get(&lower) {
+                merged.insert(
+                    canonical.to_string(),
+                    (Arc::clone(&root.source), full_path.clone()),
+                );
+            } else {
+                unknown_set.insert(rel.clone());
+            }
+        }
+    };
+
+    if let Some(base) = base_opt {
+        ingest(base);
+    }
+    ingest(upd_root);
+
+    let missing: Vec<&str> = canonical_order
+        .iter()
+        .map(String::as_str)
+        .filter(|p| !merged.contains_key(*p))
+        .collect();
+    if !missing.is_empty() {
+        let preview: Vec<&str> = missing.iter().copied().take(8).collect();
+        let extra = missing.len().saturating_sub(preview.len());
+        let suffix = if extra > 0 {
+            format!(" (+{extra} more)")
+        } else {
+            String::new()
+        };
+        bail!(
+            "Merged content/ is incomplete: missing {} of {} required retail files (first missing: {}{}). Ensure both Base and Update v688 dumps are complete.",
+            missing.len(),
+            canonical_order.len(),
+            preview.join(", "),
+            suffix
+        );
+    }
+
+    Ok(CanonicalContentMerge {
+        merged,
+        unknown_files: unknown_set.into_iter().collect(),
+    })
+}
+
+struct CanonicalMetaMerge {
+    merged: BTreeMap<String, (Arc<dyn VirtualSource>, String)>,
+    unknown_files: Vec<String>,
+}
+
+/// Merge Base + Update `meta/*` entries case-insensitively against the 27 canonical retail meta filenames,
+/// guaranteeing Update overrides Base regardless of casing and skipping non-retail junk files.
+fn merge_and_canonicalize_meta(
+    base_opt: Option<&TitleRoot>,
+    upd_root: &TitleRoot,
+) -> CanonicalMetaMerge {
+    let mut by_lower: BTreeMap<String, (String, Arc<dyn VirtualSource>, String)> = BTreeMap::new();
+    let mut unknown_set: BTreeSet<String> = BTreeSet::new();
+
+    let mut ingest = |root: &TitleRoot| {
+        for (rel, full_path) in &root.meta_files {
+            if is_ignored_junk_file(rel) {
+                continue;
+            }
+            if let Some(canonical) = canonicalize_meta_path(rel) {
+                by_lower.insert(
+                    canonical.to_ascii_lowercase(),
+                    (
+                        canonical.to_string(),
+                        Arc::clone(&root.source),
+                        full_path.clone(),
+                    ),
+                );
+            } else if is_known_meta_asset_extension(rel) {
+                by_lower.insert(
+                    rel.to_ascii_lowercase(),
+                    (rel.clone(), Arc::clone(&root.source), full_path.clone()),
+                );
+            } else {
+                unknown_set.insert(rel.clone());
+            }
+        }
+    };
+
+    if let Some(base) = base_opt {
+        ingest(base);
+    }
+    ingest(upd_root);
+
+    let mut merged: BTreeMap<String, (Arc<dyn VirtualSource>, String)> = BTreeMap::new();
+    for (_lower, (canonical, src, full_path)) in by_lower {
+        merged.insert(canonical, (src, full_path));
+    }
+
+    CanonicalMetaMerge {
+        merged,
+        unknown_files: unknown_set.into_iter().collect(),
+    }
 }
 
 // ============================================================================
@@ -1255,7 +1796,7 @@ impl ByoaBuilder for MinecraftBuilder {
             ),
             default_wuhb_filename: Some("Minecraft.WiiU.wuhb".to_string()),
             default_wup_folder_name: Some("Minecraft_WiiU".to_string()),
-            default_decrypted_folder_name: Some("Minecraft_WiiU-Decrypted".to_string()),
+            default_decrypted_folder_name: Some("Minecraft_WiiU".to_string()),
             legal_blockers: vec![],
         }
     }
@@ -1273,8 +1814,9 @@ impl ByoaBuilder for MinecraftBuilder {
         let info = self.info();
         let input_path = source.root_path().to_string_lossy().to_string();
         let input_kind = source.kind();
+        let dlc_note = format_dlc_note(&resolved.dlc_roots);
 
-        // Case 1: Ready — either a merged single input (.wua / merged folder) OR Base + Update v688 pair!
+        // Case 1a: Merged single input (.wua / merged folder)
         if let Some(ref merged) = resolved.merged_single {
             let region = merged.region.unwrap_or(REGIONS[0]);
             let rpx_sha = merged
@@ -1282,6 +1824,55 @@ impl ByoaBuilder for MinecraftBuilder {
                 .as_deref()
                 .and_then(|p| merged.source.sha256_file(p).ok())
                 .map(hex::encode);
+            let merged_count = merged
+                .content_files
+                .keys()
+                .map(|k| k.to_ascii_lowercase())
+                .collect::<HashSet<_>>()
+                .len();
+            let missing = missing_ready_requirements(merged, merged_count);
+            let mut warnings = Vec::new();
+            if let Some(ref note) = dlc_note {
+                warnings.push(note.clone());
+            }
+            if !missing.is_empty() {
+                return Ok(Some(InputInspection {
+                    input_path,
+                    input_kind,
+                    matched_game_id: Some(info.id),
+                    matched_game_title: Some(info.title),
+                    detected_version: Some("Base + Update v688 (Merged — Incomplete)".to_string()),
+                    detected_region: Some(format!("{} ({})", region.code, region.product_code)),
+                    status: InspectionStatus::Incomplete,
+                    compatible: false,
+                    build_available: true,
+                    verified_sha256: rpx_sha,
+                    message: format!(
+                        "Detected Minecraft: Wii U Edition {} merged copy, but required files are missing: {}.",
+                        region.code,
+                        missing.join(", ")
+                    ),
+                    fix_hint: Some(
+                        "Re-dump your complete Base + Update v688 title folders (code, content, meta) or provide a complete merged .wua archive."
+                            .to_string(),
+                    ),
+                    warnings,
+                    legal_blockers: vec![],
+                    supported_outputs: info.supported_outputs,
+                    estimated_output_bytes: Some(ESTIMATED_WUP_BYTES),
+                    needs_patch_pack: true,
+                    patch_pack_name: Some(PPACK_DISPLAY_NAME.to_string()),
+                    patch_pack_size_bytes: Some(PPACK_EXPECTED_SIZE),
+                    extra_details: serde_json::json!({
+                        "mode": "merged",
+                        "region": region.code,
+                        "titleId": region.base_title_id,
+                        "contentFiles": merged_count,
+                        "missing": missing,
+                        "dlcDetected": resolved.dlc_roots.len(),
+                    }),
+                }));
+            }
             return Ok(Some(InputInspection {
                 input_path,
                 input_kind,
@@ -1296,10 +1887,10 @@ impl ByoaBuilder for MinecraftBuilder {
                 message: format!(
                     "Verified Minecraft: Wii U Edition {} (merged Base + Update v688, {} content files). Ready for 1-click DualScreen build!",
                     region.code,
-                    merged.content_files.len()
+                    merged_count
                 ),
                 fix_hint: None,
-                warnings: vec![],
+                warnings,
                 legal_blockers: vec![],
                 supported_outputs: info.supported_outputs,
                 estimated_output_bytes: Some(ESTIMATED_WUP_BYTES),
@@ -1310,11 +1901,13 @@ impl ByoaBuilder for MinecraftBuilder {
                     "mode": "merged",
                     "region": region.code,
                     "titleId": region.base_title_id,
-                    "contentFiles": merged.content_files.len(),
+                    "contentFiles": merged_count,
+                    "dlcDetected": resolved.dlc_roots.len(),
                 }),
             }));
         }
 
+        // Case 1b: Base + Update v688 pair
         if let (Some(ref base), Some(ref upd)) = (&resolved.base, &resolved.update) {
             let upd_region = upd.region.or(base.region).unwrap_or(REGIONS[0]);
             let mut warnings = Vec::new();
@@ -1326,14 +1919,69 @@ impl ByoaBuilder for MinecraftBuilder {
                     ));
                 }
             }
+            if let Some(ref note) = dlc_note {
+                warnings.push(note.clone());
+            }
             let rpx_sha = upd
                 .rpx_path
                 .as_deref()
                 .and_then(|p| upd.source.sha256_file(p).ok())
                 .map(hex::encode);
-            let mut merged_keys: HashSet<&str> =
-                base.content_files.keys().map(String::as_str).collect();
-            merged_keys.extend(upd.content_files.keys().map(String::as_str));
+            let mut merged_keys: HashSet<String> = base
+                .content_files
+                .keys()
+                .map(|k| k.to_ascii_lowercase())
+                .collect();
+            merged_keys.extend(upd.content_files.keys().map(|k| k.to_ascii_lowercase()));
+
+            let missing = missing_ready_requirements(upd, merged_keys.len());
+            if !missing.is_empty() {
+                return Ok(Some(InputInspection {
+                    input_path,
+                    input_kind,
+                    matched_game_id: Some(info.id),
+                    matched_game_title: Some(info.title),
+                    detected_version: Some(format!(
+                        "Base v{} + Update v{} (Incomplete)",
+                        base.version.unwrap_or(0),
+                        upd.version.unwrap_or(REQUIRED_UPDATE_VERSION)
+                    )),
+                    detected_region: Some(format!(
+                        "{} ({})",
+                        upd_region.code, upd_region.product_code
+                    )),
+                    status: InspectionStatus::Incomplete,
+                    compatible: false,
+                    build_available: true,
+                    verified_sha256: rpx_sha,
+                    message: format!(
+                        "Detected Minecraft: Wii U Edition {} Base + Update v688, but required files are missing: {}.",
+                        upd_region.code,
+                        missing.join(", ")
+                    ),
+                    fix_hint: Some(
+                        "Ensure both Base and Update v688 dumps include complete code/ (app.xml, cos.xml, Minecraft.Client.rpx), meta/meta.xml, and all 1,112 content/ files."
+                            .to_string(),
+                    ),
+                    warnings,
+                    legal_blockers: vec![],
+                    supported_outputs: info.supported_outputs,
+                    estimated_output_bytes: Some(ESTIMATED_WUP_BYTES),
+                    needs_patch_pack: true,
+                    patch_pack_name: Some(PPACK_DISPLAY_NAME.to_string()),
+                    patch_pack_size_bytes: Some(PPACK_EXPECTED_SIZE),
+                    extra_details: serde_json::json!({
+                        "mode": "base_plus_update",
+                        "region": upd_region.code,
+                        "titleId": upd_region.base_title_id,
+                        "baseFiles": base.content_files.len(),
+                        "updateFiles": upd.content_files.len(),
+                        "mergedContentFiles": merged_keys.len(),
+                        "missing": missing,
+                        "dlcDetected": resolved.dlc_roots.len(),
+                    }),
+                }));
+            }
 
             return Ok(Some(InputInspection {
                 input_path,
@@ -1370,6 +2018,7 @@ impl ByoaBuilder for MinecraftBuilder {
                     "baseFiles": base.content_files.len(),
                     "updateFiles": upd.content_files.len(),
                     "mergedContentFiles": merged_keys.len(),
+                    "dlcDetected": resolved.dlc_roots.len(),
                 }),
             }));
         }
@@ -1389,6 +2038,10 @@ impl ByoaBuilder for MinecraftBuilder {
             } else {
                 String::new()
             };
+            let mut warnings = Vec::new();
+            if let Some(ref note) = dlc_note {
+                warnings.push(note.clone());
+            }
             return Ok(Some(InputInspection {
                 input_path,
                 input_kind,
@@ -1409,7 +2062,7 @@ impl ByoaBuilder for MinecraftBuilder {
                     "Add your Update v688 dump ({}) as the secondary input, or provide a merged .wua archive containing both Base + Update v688.",
                     region.update_title_id
                 )),
-                warnings: vec![],
+                warnings,
                 legal_blockers: vec![],
                 supported_outputs: info.supported_outputs,
                 estimated_output_bytes: Some(ESTIMATED_WUP_BYTES),
@@ -1420,6 +2073,7 @@ impl ByoaBuilder for MinecraftBuilder {
                     "missing": "update_v688",
                     "region": region.code,
                     "expectedUpdateTitleId": region.update_title_id,
+                    "dlcDetected": resolved.dlc_roots.len(),
                 }),
             }));
         }
@@ -1432,6 +2086,10 @@ impl ByoaBuilder for MinecraftBuilder {
                 .as_deref()
                 .and_then(|p| upd.source.sha256_file(p).ok())
                 .map(hex::encode);
+            let mut warnings = Vec::new();
+            if let Some(ref note) = dlc_note {
+                warnings.push(note.clone());
+            }
             return Ok(Some(InputInspection {
                 input_path,
                 input_kind,
@@ -1452,7 +2110,7 @@ impl ByoaBuilder for MinecraftBuilder {
                     "Add your Base game dump ({}) alongside Update v688, or provide a merged .wua archive.",
                     region.base_title_id
                 )),
-                warnings: vec![],
+                warnings,
                 legal_blockers: vec![],
                 supported_outputs: info.supported_outputs,
                 estimated_output_bytes: Some(ESTIMATED_WUP_BYTES),
@@ -1463,6 +2121,7 @@ impl ByoaBuilder for MinecraftBuilder {
                     "missing": "base_game",
                     "region": region.code,
                     "expectedBaseTitleId": region.base_title_id,
+                    "dlcDetected": resolved.dlc_roots.len(),
                 }),
             }));
         }
@@ -1470,32 +2129,41 @@ impl ByoaBuilder for MinecraftBuilder {
         // Case 4: Standalone Minecraft.Client.rpx dropped directly
         if let Some((ref rpx_src, ref rpx_file)) = resolved.standalone_rpx {
             let sha = rpx_src.sha256_file(rpx_file).ok().map(hex::encode);
-            let is_v688 = sha
+            let is_eur_usa_v688 = sha
                 .as_deref()
                 .is_some_and(|h| h.eq_ignore_ascii_case(RETAIL_V688_RPX_SHA256));
+            let is_valid_wiiu_rpx = rpx_src
+                .open_reader(rpx_file)
+                .ok()
+                .and_then(|mut r| {
+                    let mut hdr = [0u8; 6];
+                    r.read_exact(&mut hdr).ok()?;
+                    Some(&hdr[0..4] == b"\x7fELF" && hdr[4] == 1 && hdr[5] == 2)
+                })
+                .unwrap_or(false);
             return Ok(Some(InputInspection {
                 input_path,
                 input_kind,
                 matched_game_id: Some(info.id),
                 matched_game_title: Some(info.title),
-                detected_version: Some(if is_v688 {
-                    "Standalone Update v688 RPX".to_string()
+                detected_version: Some(if is_eur_usa_v688 {
+                    "Standalone Update v688 RPX (EUR/USA)".to_string()
+                } else if is_valid_wiiu_rpx {
+                    "Standalone Minecraft.Client.rpx (JPN v688 / regional build)".to_string()
                 } else {
-                    "Standalone Minecraft.Client.rpx (non-v688)".to_string()
+                    "Standalone Minecraft.Client.rpx (invalid/unrecognized)".to_string()
                 }),
                 detected_region: None,
-                status: if is_v688 {
-                    InspectionStatus::Incomplete
-                } else {
-                    InspectionStatus::VersionMismatch
-                },
+                status: InspectionStatus::Incomplete,
                 compatible: false,
                 build_available: true,
                 verified_sha256: sha,
-                message: if is_v688 {
-                    "Verified retail Update v688 Minecraft.Client.rpx, but content/ and meta/ folders are required to build a playable .wuhb or WUP.".to_string()
+                message: if is_eur_usa_v688 {
+                    "Verified retail Update v688 Minecraft.Client.rpx (EUR/USA), but content/ and meta/ folders are required to build a playable .wuhb or WUP.".to_string()
+                } else if is_valid_wiiu_rpx {
+                    "Detected standalone Wii U Minecraft.Client.rpx (may be JPN Update v688 or another regional build). Full Base + Update v688 code/, content/, and meta/ folders are required to verify and build.".to_string()
                 } else {
-                    "Detected Minecraft.Client.rpx, but it is not Update v688 and lacks content/ and meta/ folders.".to_string()
+                    "Detected Minecraft.Client.rpx, but it is not a valid Wii U RPX and lacks content/ and meta/ folders.".to_string()
                 },
                 fix_hint: Some(
                     "Select your full Base + Update v688 title folders (code/content/meta) or a merged .wua archive."
@@ -1508,12 +2176,20 @@ impl ByoaBuilder for MinecraftBuilder {
                 needs_patch_pack: true,
                 patch_pack_name: Some(PPACK_DISPLAY_NAME.to_string()),
                 patch_pack_size_bytes: Some(PPACK_EXPECTED_SIZE),
-                extra_details: serde_json::json!({ "standaloneRpx": rpx_file }),
+                extra_details: serde_json::json!({
+                    "standaloneRpx": rpx_file,
+                    "eurUsaV688HashMatch": is_eur_usa_v688,
+                    "validWiiuRpxHeader": is_valid_wiiu_rpx,
+                }),
             }));
         }
 
         // Case 5: Recognized Minecraft Update with wrong version
         if !resolved.other_update_versions.is_empty() {
+            let mut warnings = Vec::new();
+            if let Some(ref note) = dlc_note {
+                warnings.push(note.clone());
+            }
             return Ok(Some(InputInspection {
                 input_path,
                 input_kind,
@@ -1530,18 +2206,81 @@ impl ByoaBuilder for MinecraftBuilder {
                     resolved.other_update_versions[0]
                 ),
                 fix_hint: Some("Dump Update v688 from your Wii U console and try again.".to_string()),
-                warnings: vec![],
+                warnings,
                 legal_blockers: vec![],
                 supported_outputs: info.supported_outputs,
                 estimated_output_bytes: Some(ESTIMATED_WUP_BYTES),
                 needs_patch_pack: true,
                 patch_pack_name: Some(PPACK_DISPLAY_NAME.to_string()),
                 patch_pack_size_bytes: Some(PPACK_EXPECTED_SIZE),
-                extra_details: serde_json::json!({ "versions": resolved.other_update_versions }),
+                extra_details: serde_json::json!({
+                    "versions": resolved.other_update_versions,
+                    "dlcDetected": resolved.dlc_roots.len(),
+                }),
             }));
         }
 
-        // Case 6: Recognized Minecraft folder/archive that is incomplete
+        // Case 6: Retail DLC package(s) only (never mislabeled as incompatible update!)
+        if !resolved.dlc_roots.is_empty() {
+            let first = &resolved.dlc_roots[0];
+            let region = first.region.unwrap_or(REGIONS[0]);
+            let dlc_tid = first
+                .app_title_id
+                .as_deref()
+                .or(first.meta_title_id.as_deref())
+                .unwrap_or(region.dlc_title_id);
+            let ver_label = match first.version {
+                Some(v) if v > 0 => format!("Retail DLC (v{v})"),
+                _ => "Retail DLC (AOC)".to_string(),
+            };
+            let dlc_ids: Vec<String> = resolved
+                .dlc_roots
+                .iter()
+                .map(|r| {
+                    r.app_title_id
+                        .clone()
+                        .or_else(|| r.meta_title_id.clone())
+                        .or_else(|| r.region.map(|reg| reg.dlc_title_id.to_string()))
+                        .unwrap_or_else(|| "0005000C".to_string())
+                })
+                .collect();
+            return Ok(Some(InputInspection {
+                input_path,
+                input_kind,
+                matched_game_id: Some(info.id),
+                matched_game_title: Some(info.title),
+                detected_version: Some(ver_label),
+                detected_region: first
+                    .region
+                    .map(|r| format!("{} ({})", r.code, r.dlc_product_code)),
+                status: InspectionStatus::Incomplete,
+                compatible: false,
+                build_available: true,
+                verified_sha256: None,
+                message: format!(
+                    "Detected Minecraft: Wii U Edition {} retail DLC package ({dlc_tid}), not a Base game or Update v688. Both Base and Update v688 are required for DualScreen.",
+                    region.code
+                ),
+                fix_hint: Some(format!(
+                    "Select your Base game ({}) and Update v688 ({}) dumps, or a merged .wua archive containing Base + Update v688.",
+                    region.base_title_id, region.update_title_id
+                )),
+                warnings: dlc_note.into_iter().collect(),
+                legal_blockers: vec![],
+                supported_outputs: info.supported_outputs,
+                estimated_output_bytes: Some(ESTIMATED_WUP_BYTES),
+                needs_patch_pack: true,
+                patch_pack_name: Some(PPACK_DISPLAY_NAME.to_string()),
+                patch_pack_size_bytes: Some(PPACK_EXPECTED_SIZE),
+                extra_details: serde_json::json!({
+                    "dlcOnly": true,
+                    "dlcDetected": resolved.dlc_roots.len(),
+                    "dlcTitleIds": dlc_ids,
+                }),
+            }));
+        }
+
+        // Case 7: Recognized Minecraft folder/archive that is incomplete
         if resolved.incomplete_root_count > 0 {
             return Ok(Some(InputInspection {
                 input_path,
@@ -1597,6 +2336,9 @@ impl ByoaBuilder for MinecraftBuilder {
 
         let resolved = resolve_inputs(&all_sources)?;
         let mut warnings = Vec::new();
+        if let Some(note) = format_dlc_note(&resolved.dlc_roots) {
+            warnings.push(note);
+        }
 
         let (base_opt, upd_root): (Option<TitleRoot>, TitleRoot) =
             match (resolved.merged_single, resolved.base, resolved.update) {
@@ -1623,6 +2365,17 @@ impl ByoaBuilder for MinecraftBuilder {
                     );
                 }
                 (None, None, None) => {
+                    if !resolved.other_update_versions.is_empty() {
+                        bail!(
+                            "Detected Minecraft: Wii U Edition update v{}, but DualScreen requires Base + Update v688.",
+                            resolved.other_update_versions[0]
+                        );
+                    }
+                    if !resolved.dlc_roots.is_empty() {
+                        bail!(
+                            "Only Minecraft: Wii U Edition retail DLC (0005000C) was found. Provide both Base game and Update v688 (or a merged .wua archive)."
+                        );
+                    }
                     bail!(
                         "Could not find a valid Minecraft: Wii U Edition Base + Update v688 copy in the supplied input(s)."
                     );
@@ -1710,42 +2463,59 @@ impl ByoaBuilder for MinecraftBuilder {
         );
 
         let retail_rpx_bytes = upd_root.source.read_file(retail_rpx_path)?;
-        let (dualscreen_rpx, recipe) = splice_dualscreen_rpx(&pack, &retail_rpx_bytes, false)?;
+        let (dualscreen_rpx, recipe, splice_warnings) =
+            splice_dualscreen_rpx(&pack, &retail_rpx_bytes, false, &ctx.cancel)?;
+        warnings.extend(splice_warnings);
         let rpx_sha256 = sha256_hex(&dualscreen_rpx);
 
-        // Merge content/* entries (base overlaid by update v688) using zero-copy VirtualSource handles!
-        let mut merged_content: HashMap<String, (Arc<dyn VirtualSource>, String)> =
-            HashMap::with_capacity(1200);
-        if let Some(ref base) = base_opt {
-            for (rel, full_path) in &base.content_files {
-                merged_content.insert(rel.clone(), (Arc::clone(&base.source), full_path.clone()));
-            }
+        // Merge & case-insensitively canonicalize all 1,112 retail content/* entries against recipe.wuhb_content_order
+        let content_merge =
+            merge_and_canonicalize_content(base_opt.as_ref(), &upd_root, &recipe.wuhb_content_order)?;
+        if !content_merge.unknown_files.is_empty() {
+            let preview: Vec<&str> = content_merge
+                .unknown_files
+                .iter()
+                .take(5)
+                .map(String::as_str)
+                .collect();
+            let extra = content_merge.unknown_files.len().saturating_sub(preview.len());
+            let suffix = if extra > 0 {
+                format!(" (+{extra} more)")
+            } else {
+                String::new()
+            };
+            warnings.push(format!(
+                "Skipped {} unknown non-retail file(s) under content/: {}{}.",
+                content_merge.unknown_files.len(),
+                preview.join(", "),
+                suffix
+            ));
         }
-        for (rel, full_path) in &upd_root.content_files {
-            merged_content.insert(
-                rel.clone(),
-                (Arc::clone(&upd_root.source), full_path.clone()),
-            );
-        }
-        ensure!(
-            merged_content.len() >= 1000,
-            "Merged content/ has only {} files (expected ~1,112); ensure both Base + Update v688 are complete",
-            merged_content.len()
-        );
+        let merged_content = content_merge.merged;
 
-        // Merge meta/* entries (base fallback + update v688 override)
-        let mut merged_meta: BTreeMap<String, (Arc<dyn VirtualSource>, String)> = BTreeMap::new();
-        if let Some(ref base) = base_opt {
-            for (rel, full_path) in &base.meta_files {
-                merged_meta.insert(rel.clone(), (Arc::clone(&base.source), full_path.clone()));
-            }
+        // Merge & case-insensitively canonicalize meta/* entries against the 27 canonical retail meta filenames
+        let meta_merge = merge_and_canonicalize_meta(base_opt.as_ref(), &upd_root);
+        if !meta_merge.unknown_files.is_empty() {
+            let preview: Vec<&str> = meta_merge
+                .unknown_files
+                .iter()
+                .take(5)
+                .map(String::as_str)
+                .collect();
+            let extra = meta_merge.unknown_files.len().saturating_sub(preview.len());
+            let suffix = if extra > 0 {
+                format!(" (+{extra} more)")
+            } else {
+                String::new()
+            };
+            warnings.push(format!(
+                "Skipped {} unknown non-retail file(s) under meta/: {}{}.",
+                meta_merge.unknown_files.len(),
+                preview.join(", "),
+                suffix
+            ));
         }
-        for (rel, full_path) in &upd_root.meta_files {
-            merged_meta.insert(
-                rel.clone(),
-                (Arc::clone(&upd_root.source), full_path.clone()),
-            );
-        }
+        let merged_meta = meta_merge.merged;
 
         // Read small XML files from Update v688
         let raw_app_xml = upd_root.source.read_file(app_xml_path)?;
@@ -1763,18 +2533,13 @@ impl ByoaBuilder for MinecraftBuilder {
                     4,
                     4,
                     0,
-                    ESTIMATED_WUHB_BYTES,
+                    0,
                     "Minecraft.WiiU.wuhb",
                     "Packing Aroma .wuhb bundle (zero-copy streaming)…",
                 );
 
                 let meta_xml_str = String::from_utf8_lossy(&raw_meta_xml);
-                let long_name = extract_xml_tag_value(&meta_xml_str, "longname_en")
-                    .unwrap_or_else(|| "Minecraft: Wii U Edition".to_string());
-                let short_name = extract_xml_tag_value(&meta_xml_str, "shortname_en")
-                    .unwrap_or_else(|| "Minecraft: Wii U Edition".to_string());
-                let author = extract_xml_tag_value(&meta_xml_str, "publisher_en")
-                    .unwrap_or_else(|| "Mojang AB".to_string());
+                let (long_name, short_name, author) = extract_wuhb_meta_strings(&meta_xml_str);
 
                 let read_meta_opt = |rel: &str| -> Result<Option<Vec<u8>>> {
                     if let Some((s, fp)) = merged_meta.get(rel) {
@@ -1793,24 +2558,13 @@ impl ByoaBuilder for MinecraftBuilder {
                     boot_drc_tga: read_meta_opt("meta/bootDrcTex.tga")?,
                 };
 
-                // Order content/* entries according to canonical `wuhb_content_order` for 100% bit-exact parity,
-                // then append any extra/unknown paths alphabetically!
+                // Order all 1,112 canonical content/* entries according to `wuhb_content_order` for 100% bit-exact parity!
                 let mut entries: Vec<WuhbEntry> = Vec::with_capacity(merged_content.len());
                 let mut remaining = merged_content;
                 for rel in &recipe.wuhb_content_order {
                     if let Some((src_arc, full_path)) = remaining.remove(rel) {
                         entries.push(WuhbEntry {
                             romfs_path: rel.clone(),
-                            payload: EntryPayload::from_virtual_source(src_arc, full_path)?,
-                        });
-                    }
-                }
-                if !remaining.is_empty() {
-                    let mut leftovers: Vec<_> = remaining.into_iter().collect();
-                    leftovers.sort_by(|a, b| a.0.cmp(&b.0));
-                    for (rel, (src_arc, full_path)) in leftovers {
-                        entries.push(WuhbEntry {
-                            romfs_path: rel,
                             payload: EntryPayload::from_virtual_source(src_arc, full_path)?,
                         });
                     }
@@ -1824,9 +2578,9 @@ impl ByoaBuilder for MinecraftBuilder {
 
                 let stats = pack_wuhb(spec, ctx.destination_path, &ctx.cancel, &|done, total, f| {
                     let pct = if total > 0 {
-                        35.0 + (done as f64 / total as f64) * 63.0
+                        35.0 + (done as f64 / total as f64).clamp(0.0, 1.0) * 59.0
                     } else {
-                        70.0
+                        35.0
                     };
                     ctx.emit(
                         GAME_ID,
@@ -1841,18 +2595,30 @@ impl ByoaBuilder for MinecraftBuilder {
                     );
                 })?;
 
-                ctx.emit(
-                    GAME_ID,
-                    "verifying",
-                    99.0,
-                    4,
-                    4,
-                    stats.total_bytes,
-                    stats.total_bytes,
-                    "Minecraft.WiiU.wuhb",
-                    "Computing final SHA-256 checksum…",
-                );
-                let wuhb_sha = sha256_file(&stats.output_path)?;
+                ctx.check_cancelled()?;
+                let wuhb_sha = sha256_file_cancellable_with_progress(
+                    &stats.output_path,
+                    &ctx.cancel,
+                    |done, total| {
+                        let pct = if total > 0 {
+                            94.0 + (done as f64 / total as f64).clamp(0.0, 1.0) * 5.0
+                        } else {
+                            99.0
+                        };
+                        ctx.emit(
+                            GAME_ID,
+                            "verifying",
+                            pct,
+                            4,
+                            4,
+                            done,
+                            total,
+                            "Minecraft.WiiU.wuhb",
+                            "Verifying written file checksum…",
+                        );
+                    },
+                )?;
+                ctx.check_cancelled()?;
 
                 Ok(BuiltArtifact {
                     path: stats.output_path,
@@ -1931,8 +2697,8 @@ impl ByoaBuilder for MinecraftBuilder {
                         4,
                         4,
                         0,
-                        ESTIMATED_WUP_BYTES,
-                        "0000000A.app",
+                        0,
+                        "Minecraft_WiiU",
                         "Encrypting & hashing WUP Installer package…",
                     );
 
@@ -1943,9 +2709,9 @@ impl ByoaBuilder for MinecraftBuilder {
                         &ctx.cancel,
                         &|done, total, f| {
                             let pct = if total > 0 {
-                                35.0 + (done as f64 / total as f64) * 64.0
+                                35.0 + (done as f64 / total as f64).clamp(0.0, 1.0) * 64.0
                             } else {
-                                70.0
+                                35.0
                             };
                             ctx.emit(
                                 GAME_ID,
@@ -1956,7 +2722,7 @@ impl ByoaBuilder for MinecraftBuilder {
                                 done,
                                 total,
                                 f,
-                                "Encrypting WUP package…",
+                                "Encrypting & writing WUP package…",
                             );
                         },
                     )?;
@@ -1983,9 +2749,9 @@ impl ByoaBuilder for MinecraftBuilder {
                         4,
                         4,
                         0,
-                        ESTIMATED_WUHB_BYTES,
+                        0,
                         "content/",
-                        "Writing game folder…",
+                        "Writing decrypted game folder…",
                     );
 
                     let stats = write_decrypted_title(
@@ -1994,9 +2760,9 @@ impl ByoaBuilder for MinecraftBuilder {
                         &ctx.cancel,
                         &|done, total, f| {
                             let pct = if total > 0 {
-                                35.0 + (done as f64 / total as f64) * 64.0
+                                35.0 + (done as f64 / total as f64).clamp(0.0, 1.0) * 64.0
                             } else {
-                                70.0
+                                35.0
                             };
                             ctx.emit(
                                 GAME_ID,
@@ -2007,7 +2773,7 @@ impl ByoaBuilder for MinecraftBuilder {
                                 done,
                                 total,
                                 f,
-                                "Writing game folder…",
+                                "Writing decrypted game files…",
                             );
                         },
                     )?;
@@ -2039,18 +2805,21 @@ impl ByoaBuilder for MinecraftBuilder {
 mod tests {
     use super::*;
     use crate::byoa::inputs::{open_virtual_source, OpenOptions, UserKeys};
-    use std::path::Path;
-    use std::sync::atomic::AtomicBool;
-    use std::time::Instant;
 
     #[test]
     fn region_detection_covers_eur_usa_jpn() {
         assert_eq!(region_for_title_id("00050000101D7500").unwrap().code, "EUR");
         assert_eq!(region_for_title_id("0005000E101D7500").unwrap().code, "EUR");
+        assert_eq!(region_for_title_id("0005000C101D7500").unwrap().code, "EUR");
         assert_eq!(region_for_title_id("00050000101D9D00").unwrap().code, "USA");
         assert_eq!(region_for_title_id("0005000E101D9D00").unwrap().code, "USA");
+        assert_eq!(region_for_title_id("0005000C101D9D00").unwrap().code, "USA");
         assert_eq!(region_for_title_id("00050000101DBE00").unwrap().code, "JPN");
         assert_eq!(region_for_title_id("0005000E101DBE00").unwrap().code, "JPN");
+        assert_eq!(region_for_title_id("0005000C101DBE00").unwrap().code, "JPN");
+        assert_eq!(region_for_product_code("WUP-M-AUMP").unwrap().code, "EUR");
+        assert_eq!(region_for_product_code("WUP-M-AUME").unwrap().code, "USA");
+        assert_eq!(region_for_product_code("WUP-M-AUMJ").unwrap().code, "JPN");
         assert!(region_for_title_id("00050000101E0100").is_none());
     }
 
@@ -2100,9 +2869,11 @@ mod tests {
         let retail_bytes = std::fs::read(retail_rpx)?;
         let live_bytes = std::fs::read(live_rpx)?;
 
+        let cancel = AtomicBool::new(false);
+
         // 1. Fast path (EUR + USA v688)
         let t0 = Instant::now();
-        let (rebuilt_fast, _) = splice_dualscreen_rpx(&pack, &retail_bytes, false)?;
+        let (rebuilt_fast, _, _) = splice_dualscreen_rpx(&pack, &retail_bytes, false, &cancel)?;
         let fast_ms = t0.elapsed().as_millis();
         assert_eq!(rebuilt_fast.len(), live_bytes.len());
         assert_eq!(sha256_hex(&rebuilt_fast), EXPECTED_DUALSCREEN_RPX_SHA256);
@@ -2110,7 +2881,7 @@ mod tests {
 
         // 2. Forced region-agnostic structural + SHA-256 scanner (simulating JPN / shifted v688!)
         let t1 = Instant::now();
-        let (rebuilt_scan, _) = splice_dualscreen_rpx(&pack, &retail_bytes, true)?;
+        let (rebuilt_scan, _, _) = splice_dualscreen_rpx(&pack, &retail_bytes, true, &cancel)?;
         let scan_ms = t1.elapsed().as_millis();
         assert_eq!(rebuilt_scan, live_bytes);
         assert_eq!(sha256_hex(&rebuilt_scan), EXPECTED_DUALSCREEN_RPX_SHA256);
@@ -2390,12 +3161,7 @@ mod tests {
         std::fs::write(root_dir.join("code/app.xml"), app_xml)?;
         std::fs::write(root_dir.join("code/Minecraft.Client.rpx"), vec![0u8; 64])?;
         std::fs::write(root_dir.join("Meta/meta.xml"), meta_xml)?;
-        for i in 0..10 {
-            std::fs::write(
-                root_dir.join(format!("Content/music/music/track_{i}.binka")),
-                b"BINKA",
-            )?;
-        }
+        std::fs::write(root_dir.join("Content/music/music/HAL1.BINKA"), b"BINKA")?;
 
         let src = open_virtual_source(&root_dir, &OpenOptions::default())?;
         let roots = discover_title_roots(&[src])?;
@@ -2404,16 +3170,605 @@ mod tests {
         assert!(roots[0].has_base_music);
         assert!(roots[0]
             .content_files
-            .contains_key("content/music/music/track_0.binka"));
+            .contains_key("content/music/music/HAL1.BINKA"));
         assert!(roots[0].meta_files.contains_key("meta/meta.xml"));
 
-        // replace_xml_tag_value must not corrupt `<title_id_extra>` when targeting `<title_id>`
+        // Both extract_xml_tag_value and replace_xml_tag_value must skip `<title_id_extra>` when targeting `<title_id>`
         let xml = "<menu><title_id_extra>KEEP</title_id_extra><title_id>OLD</title_id></menu>";
+        assert_eq!(extract_xml_tag_value(xml, "title_id").as_deref(), Some("OLD"));
         let updated = replace_xml_tag_value(xml, "title_id", "NEW").unwrap();
         assert_eq!(
             updated,
             "<menu><title_id_extra>KEEP</title_id_extra><title_id>NEW</title_id></menu>"
         );
+        Ok(())
+    }
+
+    #[test]
+    fn dlc_detection_and_never_mislabeled_as_incompatible_update() -> Result<()> {
+        let tmp = tempfile::tempdir()?;
+
+        // 1. Standalone EUR DLC (0005000C101D7500, WUP-M-AUMP, app_type=0800000E, v496)
+        let dlc_dir = tmp.path().join("0005000C101D7500");
+        std::fs::create_dir_all(dlc_dir.join("code"))?;
+        std::fs::create_dir_all(dlc_dir.join("meta"))?;
+        std::fs::write(
+            dlc_dir.join("code/app.xml"),
+            br#"<app>
+  <title_id type="hexBinary" length="8">0005000C101D7500</title_id>
+  <title_version type="hexBinary" length="2">01F0</title_version>
+  <app_type type="hexBinary" length="4">0800000E</app_type>
+  <group_id type="hexBinary" length="4">00001D75</group_id>
+</app>"#,
+        )?;
+        std::fs::write(
+            dlc_dir.join("meta/meta.xml"),
+            br#"<menu>
+  <product_code type="string" length="32">WUP-M-AUMP</product_code>
+  <title_version type="unsignedInt" length="4">496</title_version>
+  <title_id type="hexBinary" length="8">0005000C101D7500</title_id>
+  <longname_en type="string" length="512">Minecraft: Wii U Edition</longname_en>
+</menu>"#,
+        )?;
+
+        let builder = MinecraftBuilder::new();
+        let keys = UserKeys::default();
+        let opts = OpenOptions::default();
+
+        let src_dlc = open_virtual_source(&dlc_dir, &opts)?;
+        let resolved_dlc = resolve_inputs(&[Arc::clone(&src_dlc)])?;
+        assert_eq!(resolved_dlc.dlc_roots.len(), 1);
+        assert!(resolved_dlc.base.is_none());
+        assert!(resolved_dlc.update.is_none());
+        assert!(resolved_dlc.other_update_versions.is_empty());
+
+        let insp_dlc = builder
+            .inspect(
+                Arc::clone(&src_dlc),
+                &InspectContext {
+                    extra_sources: &[],
+                    extra_paths: &[],
+                    user_keys: &keys,
+                },
+            )?
+            .expect("DLC should be recognized as Minecraft");
+        assert_eq!(insp_dlc.status, InspectionStatus::Incomplete);
+        assert!(
+            insp_dlc.message.contains("DLC"),
+            "DLC message should explain it is DLC: {}",
+            insp_dlc.message
+        );
+        assert!(
+            !insp_dlc.message.to_ascii_lowercase().contains("incompatible update"),
+            "DLC must never be mislabeled as incompatible update: {}",
+            insp_dlc.message
+        );
+        assert_eq!(insp_dlc.detected_region.as_deref(), Some("EUR (WUP-M-AUMP)"));
+
+        // 2. Base + DLC (no Update v688) -> NeedsExtraInput with DLC informational note, NOT "incompatible update v496"
+        let base_dir = tmp.path().join("00050000101D7500");
+        std::fs::create_dir_all(base_dir.join("code"))?;
+        std::fs::create_dir_all(base_dir.join("meta"))?;
+        std::fs::create_dir_all(base_dir.join("content/music/cds"))?;
+        std::fs::write(
+            base_dir.join("code/app.xml"),
+            br#"<app>
+  <title_id type="hexBinary" length="8">00050000101D7500</title_id>
+  <title_version type="hexBinary" length="2">0001</title_version>
+  <app_type type="hexBinary" length="4">80000000</app_type>
+</app>"#,
+        )?;
+        std::fs::write(
+            base_dir.join("meta/meta.xml"),
+            br#"<menu>
+  <product_code type="string" length="32">WUP-P-AUMP</product_code>
+  <title_version type="unsignedInt" length="4">1</title_version>
+  <title_id type="hexBinary" length="8">00050000101D7500</title_id>
+</menu>"#,
+        )?;
+        std::fs::write(base_dir.join("content/music/cds/13.binka"), b"BINKA")?;
+
+        let src_base = open_virtual_source(&base_dir, &opts)?;
+        let insp_pair = builder
+            .inspect(
+                Arc::clone(&src_base),
+                &InspectContext {
+                    extra_sources: &[Arc::clone(&src_dlc)],
+                    extra_paths: &[dlc_dir.clone()],
+                    user_keys: &keys,
+                },
+            )?
+            .expect("Base + DLC should be recognized");
+        assert_eq!(insp_pair.status, InspectionStatus::NeedsExtraInput);
+        assert!(
+            !insp_pair.message.contains("v496"),
+            "DLC v496 must not appear as incompatible update in message: {}",
+            insp_pair.message
+        );
+        assert!(
+            insp_pair.warnings.iter().any(|w| w.contains("DLC") && w.contains("0005000C101D7500")),
+            "Expected informational DLC note in warnings: {:?}",
+            insp_pair.warnings
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn old_update_is_rejected_as_base_and_cannot_overwrite_real_base() -> Result<()> {
+        let tmp = tempfile::tempdir()?;
+        let combined = tmp.path().join("CombinedDump");
+
+        // Subfolder 1: Real Base (00050000101D7500) — sorted BEFORE 0005000E in BTreeSet!
+        let real_base = combined.join("00050000101D7500");
+        std::fs::create_dir_all(real_base.join("code"))?;
+        std::fs::create_dir_all(real_base.join("meta"))?;
+        std::fs::create_dir_all(real_base.join("content/music/music"))?;
+        std::fs::write(
+            real_base.join("code/app.xml"),
+            br#"<app>
+  <title_id type="hexBinary" length="8">00050000101D7500</title_id>
+  <title_version type="hexBinary" length="2">0001</title_version>
+  <app_type type="hexBinary" length="4">80000000</app_type>
+</app>"#,
+        )?;
+        std::fs::write(
+            real_base.join("meta/meta.xml"),
+            br#"<menu>
+  <title_id type="hexBinary" length="8">00050000101D7500</title_id>
+  <title_version type="unsignedInt" length="4">1</title_version>
+</menu>"#,
+        )?;
+        std::fs::write(real_base.join("content/music/music/hal1.binka"), b"BASE_HAL1")?;
+
+        // Subfolder 2: Old Update v496 (0005000E101D7500) with 52 update-only music tracks & 320 files, NO hal1/13!
+        let old_upd = combined.join("0005000E101D7500");
+        std::fs::create_dir_all(old_upd.join("code"))?;
+        std::fs::create_dir_all(old_upd.join("meta"))?;
+        std::fs::create_dir_all(old_upd.join("content/music/music"))?;
+        std::fs::create_dir_all(old_upd.join("content/WiiU"))?;
+        std::fs::write(
+            old_upd.join("code/app.xml"),
+            br#"<app>
+  <title_id type="hexBinary" length="8">0005000E101D7500</title_id>
+  <title_version type="hexBinary" length="2">01F0</title_version>
+  <app_type type="hexBinary" length="4">0800001B</app_type>
+</app>"#,
+        )?;
+        std::fs::write(
+            old_upd.join("meta/meta.xml"),
+            br#"<menu>
+  <title_id type="hexBinary" length="8">00050000101D7500</title_id>
+  <title_version type="unsignedInt" length="4">496</title_version>
+</menu>"#,
+        )?;
+        for i in 0..52 {
+            std::fs::write(
+                old_upd.join(format!("content/music/music/MG01_{i:02}.binka")),
+                b"UPD_MUSIC",
+            )?;
+        }
+        for i in 0..270 {
+            std::fs::write(old_upd.join(format!("content/WiiU/file_{i}.dat")), b"DAT")?;
+        }
+
+        let opts = OpenOptions::default();
+        let builder = MinecraftBuilder::new();
+        let keys = UserKeys::default();
+
+        // 1. Old Update v496 alone must NOT be classified as base-like -> VersionMismatch
+        let src_old_upd = open_virtual_source(&old_upd, &opts)?;
+        let old_roots = discover_title_roots(&[Arc::clone(&src_old_upd)])?;
+        assert_eq!(old_roots.len(), 1);
+        assert!(!old_roots[0].has_base_music);
+        assert!(!old_roots[0].is_base_like());
+        let insp_old = builder
+            .inspect(
+                Arc::clone(&src_old_upd),
+                &InspectContext {
+                    extra_sources: &[],
+                    extra_paths: &[],
+                    user_keys: &keys,
+                },
+            )?
+            .expect("Old update should be recognized");
+        assert_eq!(insp_old.status, InspectionStatus::VersionMismatch);
+        assert_eq!(insp_old.detected_version.as_deref(), Some("Update v496"));
+
+        // 2. Combined folder (00050000 + 0005000E v496): real Base MUST win and NOT be overwritten!
+        let src_combined = open_virtual_source(&combined, &opts)?;
+        let resolved = resolve_inputs(&[Arc::clone(&src_combined)])?;
+        assert_eq!(
+            resolved.base.as_ref().and_then(|b| b.app_title_id.as_deref()),
+            Some("00050000101D7500")
+        );
+        assert_eq!(resolved.other_update_versions, vec![496]);
+
+        // 3. Even if a pre-merged 0005000E (like AUMEDU v48: has hal1.binka + >=300 files) is ALSO present
+        //    alongside a real 00050000 Base, real 00050000 Base MUST still be preferred!
+        let premerged_0e = tmp.path().join("AUMEDU_PreMerged");
+        std::fs::create_dir_all(premerged_0e.join("code"))?;
+        std::fs::create_dir_all(premerged_0e.join("meta"))?;
+        std::fs::create_dir_all(premerged_0e.join("content/music/music"))?;
+        std::fs::create_dir_all(premerged_0e.join("content/Common"))?;
+        std::fs::write(
+            premerged_0e.join("code/app.xml"),
+            br#"<app>
+  <title_id type="hexBinary" length="8">0005000E101D9D00</title_id>
+  <title_version type="hexBinary" length="2">0030</title_version>
+  <app_type type="hexBinary" length="4">0800001B</app_type>
+</app>"#,
+        )?;
+        std::fs::write(premerged_0e.join("content/music/music/hal1.binka"), b"HAL1")?;
+        for i in 0..305 {
+            std::fs::write(premerged_0e.join(format!("content/Common/f_{i}.dat")), b"X")?;
+        }
+
+        let src_premerged = open_virtual_source(&premerged_0e, &opts)?;
+        // Alone: pre-merged 0005000E with hal1.binka & >= 300 files works as Base (AUMEDU compat)
+        let res_aumedu = resolve_inputs(&[Arc::clone(&src_premerged)])?;
+        assert_eq!(
+            res_aumedu.base.as_ref().and_then(|b| b.app_title_id.as_deref()),
+            Some("0005000E101D9D00")
+        );
+        // Paired with real 00050000 Base (regardless of order): 00050000 MUST win!
+        let src_real_base = open_virtual_source(&real_base, &opts)?;
+        let res_pref_a = resolve_inputs(&[Arc::clone(&src_real_base), Arc::clone(&src_premerged)])?;
+        assert_eq!(
+            res_pref_a.base.as_ref().and_then(|b| b.app_title_id.as_deref()),
+            Some("00050000101D7500")
+        );
+        let res_pref_b = resolve_inputs(&[Arc::clone(&src_premerged), Arc::clone(&src_real_base)])?;
+        assert_eq!(
+            res_pref_b.base.as_ref().and_then(|b| b.app_title_id.as_deref()),
+            Some("00050000101D7500")
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn jpn_empty_longname_en_fallback_and_meta_xml_group_id_patching() -> Result<()> {
+        // 1. JPN meta.xml with empty *_en tags and populated *_ja tags
+        let jpn_meta_ja = concat!(
+            "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n",
+            "<menu type=\"complex\" access=\"777\">\n",
+            "  <title_version type=\"unsignedInt\" length=\"4\">688</title_version>\n",
+            "  <title_id type=\"hexBinary\" length=\"8\">00050000101D7500</title_id>\n",
+            "  <group_id type=\"hexBinary\" length=\"4\">00001D75</group_id>\n",
+            "  <region type=\"hexBinary\" length=\"4\">00000001</region>\n",
+            "  <longname_ja type=\"string\" length=\"512\">Minecraft: Wii U Edition (JP)</longname_ja>\n",
+            "  <longname_en type=\"string\" length=\"512\"></longname_en>\n",
+            "  <shortname_ja type=\"string\" length=\"256\">Minecraft JP</shortname_ja>\n",
+            "  <shortname_en type=\"string\" length=\"256\" />\n",
+            "  <publisher_ja type=\"string\" length=\"256\">Mojang AB (JP)</publisher_ja>\n",
+            "  <publisher_en type=\"string\" length=\"256\">   </publisher_en>\n",
+            "</menu>\n",
+        );
+
+        assert_eq!(extract_xml_tag_value(jpn_meta_ja, "longname_en"), None);
+        assert_eq!(extract_xml_tag_value(jpn_meta_ja, "shortname_en"), None);
+        assert_eq!(extract_xml_tag_value(jpn_meta_ja, "publisher_en"), None);
+
+        let (long_n, short_n, author) = extract_wuhb_meta_strings(jpn_meta_ja);
+        assert_eq!(long_n, "Minecraft: Wii U Edition (JP)");
+        assert_eq!(short_n, "Minecraft JP");
+        assert_eq!(author, "Mojang AB (JP)");
+
+        // 2. When BOTH *_en and *_ja are empty -> fall back to clean non-empty defaults
+        let empty_meta = "<menu><longname_en></longname_en><longname_ja></longname_ja><shortname_en /><publisher_en></publisher_en></menu>";
+        let (d_long, d_short, d_author) = extract_wuhb_meta_strings(empty_meta);
+        assert_eq!(d_long, "Minecraft: Wii U Edition");
+        assert_eq!(d_short, "Minecraft: Wii U Edition");
+        assert_eq!(d_author, "Mojang / 4J Studios");
+
+        // 3. patch_meta_xml_for_wup patches <group_id> to region.group_id!
+        let patched_jpn_meta = patch_meta_xml_for_wup(jpn_meta_ja.as_bytes(), REGIONS[2])?;
+        let patched_str = std::str::from_utf8(&patched_jpn_meta)?;
+        assert_eq!(
+            extract_xml_tag_value(patched_str, "title_id").as_deref(),
+            Some("00050000101DBE00")
+        );
+        assert_eq!(
+            extract_xml_tag_value(patched_str, "group_id").as_deref(),
+            Some("00001DBE")
+        );
+        assert_eq!(
+            extract_xml_tag_value(patched_str, "region").as_deref(),
+            Some("FFFFFFFF")
+        );
+
+        // 4. Clean default_decrypted_folder_name == "Minecraft_WiiU"
+        let builder = MinecraftBuilder::new();
+        assert_eq!(
+            builder.info().default_decrypted_folder_name.as_deref(),
+            Some("Minecraft_WiiU")
+        );
+
+        // 5. Standalone JPN v688-like Wii U RPX (valid ELF32 MSB, SHA-256 != EUR/USA) must NOT be mislabeled "non-v688"
+        let tmp = tempfile::tempdir()?;
+        let jpn_rpx_path = tmp.path().join("Minecraft.Client.rpx");
+        let mut fake_jpn_rpx = vec![0u8; 128];
+        fake_jpn_rpx[0..6].copy_from_slice(&[0x7F, b'E', b'L', b'F', 1, 2]);
+        std::fs::write(&jpn_rpx_path, &fake_jpn_rpx)?;
+        let src_rpx = open_virtual_source(&jpn_rpx_path, &OpenOptions::default())?;
+        let insp_rpx = builder
+            .inspect(
+                src_rpx,
+                &InspectContext {
+                    extra_sources: &[],
+                    extra_paths: &[],
+                    user_keys: &UserKeys::default(),
+                },
+            )?
+            .expect("Standalone JPN RPX should be recognized");
+        assert_eq!(insp_rpx.status, InspectionStatus::Incomplete);
+        assert!(
+            !insp_rpx
+                .detected_version
+                .as_deref()
+                .unwrap_or("")
+                .contains("non-v688"),
+            "JPN RPX should not be mislabeled as non-v688: {:?}",
+            insp_rpx.detected_version
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn mixed_case_content_and_meta_canonicalization_and_completeness() -> Result<()> {
+        let tmp = tempfile::tempdir()?;
+
+        // Verify `meta/meta.xml.bak` alone does NOT register as a title root prefix
+        let bak_only = tmp.path().join("BakOnly");
+        std::fs::create_dir_all(bak_only.join("sub/meta"))?;
+        std::fs::write(
+            bak_only.join("sub/meta/meta.xml.bak"),
+            br#"<menu><title_id>00050000101D7500</title_id></menu>"#,
+        )?;
+        let src_bak = open_virtual_source(&bak_only, &OpenOptions::default())?;
+        assert!(discover_title_roots(&[src_bak])?.is_empty());
+
+        // Mixed-case Base dump + OS junk
+        let base_dir = tmp.path().join("BaseMixed");
+        std::fs::create_dir_all(base_dir.join("code"))?;
+        std::fs::create_dir_all(base_dir.join("Meta"))?;
+        std::fs::create_dir_all(base_dir.join("Content/COMMON/Media"))?;
+        std::fs::create_dir_all(base_dir.join("Content/MUSIC/Music"))?;
+        std::fs::write(
+            base_dir.join("code/app.xml"),
+            br#"<app><title_id>00050000101D7500</title_id><title_version>0001</title_version></app>"#,
+        )?;
+        std::fs::write(
+            base_dir.join("Meta/meta.xml"),
+            br#"<menu><title_id>00050000101D7500</title_id><title_version>1</title_version></menu>"#,
+        )?;
+        std::fs::write(base_dir.join("Meta/ICONTEX.TGA"), b"STALE_BASE_ICON")?;
+        std::fs::write(base_dir.join("Meta/BootTvTex.TGA"), b"BASE_TV")?;
+        std::fs::write(base_dir.join("Meta/meta.xml.bak"), b"JUNK_BAK")?;
+        std::fs::write(base_dir.join("Meta/Desktop.INI"), b"WIN_JUNK")?;
+        std::fs::write(base_dir.join("Meta/.DS_Store"), b"MAC_JUNK")?;
+        std::fs::write(
+            base_dir.join("Content/COMMON/Media/MediaWiiU.ARC"),
+            b"STALE_BASE_MEDIA",
+        )?;
+        std::fs::write(base_dir.join("Content/MUSIC/Music/HAL1.BINKA"), b"BASE_HAL1")?;
+        std::fs::write(base_dir.join("Content/COMMON/desktop.ini"), b"WIN_JUNK")?;
+        std::fs::write(base_dir.join("Content/COMMON/Thumbs.db"), b"THUMB_JUNK")?;
+        std::fs::write(base_dir.join("Content/COMMON/._ghost"), b"MAC_FORK")?;
+
+        // Mixed-case Update v688 dump + unknown non-retail file
+        let upd_dir = tmp.path().join("UpdMixed");
+        std::fs::create_dir_all(upd_dir.join("code"))?;
+        std::fs::create_dir_all(upd_dir.join("meta"))?;
+        std::fs::create_dir_all(upd_dir.join("content/common/media"))?;
+        std::fs::write(
+            upd_dir.join("code/app.xml"),
+            br#"<app><title_id>0005000E101D7500</title_id><title_version>02B0</title_version></app>"#,
+        )?;
+        std::fs::write(
+            upd_dir.join("meta/meta.xml"),
+            br#"<menu><title_id>00050000101D7500</title_id><title_version>688</title_version></menu>"#,
+        )?;
+        std::fs::write(upd_dir.join("meta/icontex.tga"), b"FRESH_UPD_ICON")?;
+        std::fs::write(upd_dir.join("meta/BOOTDRCTEX.TGA"), b"FRESH_UPD_DRC")?;
+        std::fs::write(
+            upd_dir.join("content/common/media/mediawiiu.arc"),
+            b"FRESH_UPD_MEDIA",
+        )?;
+        std::fs::write(
+            upd_dir.join("content/common/media/non_retail_mod.txt"),
+            b"MOD_JUNK",
+        )?;
+
+        let opts = OpenOptions::default();
+        let base_root = discover_title_roots(&[open_virtual_source(&base_dir, &opts)?])?
+            .pop()
+            .unwrap();
+        let upd_root = discover_title_roots(&[open_virtual_source(&upd_dir, &opts)?])?
+            .pop()
+            .unwrap();
+
+        // OS junk must already be excluded from discovered roots
+        assert!(!base_root.content_files.keys().any(|k| {
+            let l = k.to_ascii_lowercase();
+            l.ends_with("desktop.ini") || l.ends_with("thumbs.db") || l.contains("._ghost")
+        }));
+        assert!(!base_root.meta_files.keys().any(|k| {
+            let l = k.to_ascii_lowercase();
+            l.ends_with("desktop.ini") || l.ends_with(".ds_store")
+        }));
+
+        // 1. Canonical content merge: exact canonical paths, Update overrides Base, unknown file skipped
+        let canonical_order = vec![
+            "content/Common/Media/MediaWiiU.arc".to_string(),
+            "content/music/music/hal1.binka".to_string(),
+        ];
+        let cm = merge_and_canonicalize_content(Some(&base_root), &upd_root, &canonical_order)?;
+        assert_eq!(cm.merged.len(), 2);
+        let (media_src, media_fp) = cm.merged.get("content/Common/Media/MediaWiiU.arc").unwrap();
+        assert_eq!(media_src.read_file(media_fp)?, b"FRESH_UPD_MEDIA");
+        let (hal_src, hal_fp) = cm.merged.get("content/music/music/hal1.binka").unwrap();
+        assert_eq!(hal_src.read_file(hal_fp)?, b"BASE_HAL1");
+        assert_eq!(
+            cm.unknown_files,
+            vec!["content/common/media/non_retail_mod.txt".to_string()]
+        );
+
+        // 2. Completeness check: missing required canonical path fails cleanly listing the missing path
+        let incomplete_order = vec![
+            "content/Common/Media/MediaWiiU.arc".to_string(),
+            "content/music/music/hal1.binka".to_string(),
+            "content/WiiU/MissingRequired.bin".to_string(),
+        ];
+        let err = merge_and_canonicalize_content(Some(&base_root), &upd_root, &incomplete_order)
+            .err()
+            .expect("Missing canonical file must error");
+        assert!(
+            format!("{err:#}").contains("content/WiiU/MissingRequired.bin"),
+            "Error should list first missing path: {err:#}"
+        );
+
+        // 3. Canonical meta merge: Update iconTex.tga overrides Base ICONTEX.TGA without duplication,
+        //    and non-retail meta.xml.bak is skipped
+        let mm = merge_and_canonicalize_meta(Some(&base_root), &upd_root);
+        let (icon_src, icon_fp) = mm.merged.get("meta/iconTex.tga").unwrap();
+        assert_eq!(icon_src.read_file(icon_fp)?, b"FRESH_UPD_ICON");
+        assert!(mm.merged.contains_key("meta/bootTvTex.tga"));
+        assert!(mm.merged.contains_key("meta/bootDrcTex.tga"));
+        assert!(!mm.merged.contains_key("meta/meta.xml.bak"));
+        assert_eq!(mm.unknown_files, vec!["meta/meta.xml.bak".to_string()]);
+
+        // 4. inspect() must NOT return Ready when cos.xml / rpx / full content are missing
+        let builder = MinecraftBuilder::new();
+        let keys = UserKeys::default();
+        let insp = builder
+            .inspect(
+                open_virtual_source(&base_dir, &opts)?,
+                &InspectContext {
+                    extra_sources: &[open_virtual_source(&upd_dir, &opts)?],
+                    extra_paths: &[upd_dir.clone()],
+                    user_keys: &keys,
+                },
+            )?
+            .expect("Incomplete pair should be recognized");
+        assert_eq!(insp.status, InspectionStatus::Incomplete);
+        assert!(insp.message.contains("code/cos.xml"));
+        assert!(insp.message.contains("code/Minecraft.Client.rpx"));
+        Ok(())
+    }
+
+    #[test]
+    fn rpx_corrupt_inflated_size_cap_and_scan_cancellation() -> Result<()> {
+        // 1. Corrupt RPX declaring 4 GiB inflated zlib section must fail cleanly (no OOM panic)
+        let mut fake_rpx = vec![0u8; 64 + 80 + 16];
+        fake_rpx[0..4].copy_from_slice(b"\x7fELF");
+        fake_rpx[4] = 1; // ELFCLASS32
+        fake_rpx[5] = 2; // ELFDATA2MSB
+        fake_rpx[0x20..0x24].copy_from_slice(&64u32.to_be_bytes()); // shoff
+        fake_rpx[0x2E..0x30].copy_from_slice(&40u16.to_be_bytes()); // shentsize
+        fake_rpx[0x30..0x32].copy_from_slice(&2u16.to_be_bytes()); // shnum = 2
+        fake_rpx[0x32..0x34].copy_from_slice(&0u16.to_be_bytes()); // shstrndx
+        // Section 1 header at offset 64 + 40 = 104
+        let sec_off = 64 + 80;
+        let s1 = 104;
+        fake_rpx[s1 + 4..s1 + 8].copy_from_slice(&1u32.to_be_bytes()); // SHT_PROGBITS
+        fake_rpx[s1 + 8..s1 + 12].copy_from_slice(&SHF_RPL_ZLIB.to_be_bytes());
+        fake_rpx[s1 + 16..s1 + 20].copy_from_slice(&(sec_off as u32).to_be_bytes());
+        fake_rpx[s1 + 20..s1 + 24].copy_from_slice(&16u32.to_be_bytes());
+        // Inflated length = 0xFFFF_FFFF (4 GiB!)
+        fake_rpx[sec_off..sec_off + 4].copy_from_slice(&u32::MAX.to_be_bytes());
+        let err = RpxImage::parse(&fake_rpx)
+            .err()
+            .expect("Corrupt 4 GiB inflated length must fail cleanly");
+        assert!(format!("{err:#}").contains("safety limit"));
+
+        // 2. scan_raw_blob_in_retail honors cancel flag immediately
+        let minimal_img = RpxImage {
+            elf_header: [0u8; 52],
+            shdrs: vec![RpxSectionHeader {
+                name_off: 0,
+                kind: 1,
+                flags: 0,
+                addr: 0x1000_0000,
+                offset: 0,
+                size: 128,
+                link: 0,
+                info: 0,
+                addralign: 4,
+                entsize: 0,
+            }],
+            raw_sections: vec![vec![0u8; 128]],
+            inflated: vec![vec![0u8; 128]],
+            names: vec![".rodata".to_string()],
+        };
+        let blob = RawBlobSplice {
+            name: "test_blob".to_string(),
+            retail_v688_va: "0x10000000".to_string(),
+            our_va: "0x10000000".to_string(),
+            size: 16,
+            sha256: "0000000000000000000000000000000000000000000000000000000000000000".to_string(),
+            locator: "raw".to_string(),
+            align_hint: 32,
+        };
+        let cancelled = AtomicBool::new(true);
+        let cancel_err = scan_raw_blob_in_retail(&minimal_img, &blob, &cancelled)
+            .err()
+            .expect("Cancelled scan must abort");
+        assert!(format!("{cancel_err:#}").contains("cancelled"));
+        Ok(())
+    }
+
+    #[test]
+    fn sha256_cancellable_with_progress_reports_and_honors_cancel() -> Result<()> {
+        let tmp = tempfile::tempdir()?;
+        let payload: Vec<u8> = (0..(1024 * 1024 + 137))
+            .map(|i| ((i * 31 + 7) & 0xFF) as u8)
+            .collect();
+        let file_path = tmp.path().join("sample.wuhb");
+        std::fs::write(&file_path, &payload)?;
+
+        let cancel = AtomicBool::new(false);
+        let mut events: Vec<(u64, u64)> = Vec::new();
+        let got = sha256_file_cancellable_with_progress(&file_path, &cancel, |done, total| {
+            events.push((done, total));
+        })?;
+        assert_eq!(got, sha256_hex(&payload));
+        assert!(events.len() >= 2);
+        assert_eq!(events.first().copied(), Some((0, payload.len() as u64)));
+        assert_eq!(
+            events.last().copied(),
+            Some((payload.len() as u64, payload.len() as u64))
+        );
+        for w in events.windows(2) {
+            assert!(w[0].0 <= w[1].0 && w[1].0 <= w[1].1);
+        }
+
+        // Empty file edge case
+        let empty_path = tmp.path().join("empty.wuhb");
+        std::fs::write(&empty_path, b"")?;
+        let mut empty_events: Vec<(u64, u64)> = Vec::new();
+        let empty_sha =
+            sha256_file_cancellable_with_progress(&empty_path, &cancel, |done, total| {
+                empty_events.push((done, total));
+            })?;
+        assert_eq!(empty_sha, sha256_hex(b""));
+        assert_eq!(empty_events, vec![(0, 0)]);
+
+        // Pre-cancelled abort
+        let pre_cancel = AtomicBool::new(true);
+        let err = sha256_file_cancellable_with_progress(&file_path, &pre_cancel, |_, _| {})
+            .err()
+            .expect("Pre-cancelled hash must fail");
+        assert!(format!("{err:#}").contains("cancelled"));
+
+        // Mid-stream cancel triggered on initial callback
+        let mid_cancel = AtomicBool::new(false);
+        let mid_err =
+            sha256_file_cancellable_with_progress(&file_path, &mid_cancel, |_, _| {
+                mid_cancel.store(true, Ordering::Relaxed);
+            })
+            .err()
+            .expect("Mid-stream cancelled hash must fail");
+        assert!(format!("{mid_err:#}").contains("cancelled"));
         Ok(())
     }
 }

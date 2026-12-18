@@ -24,7 +24,7 @@ This project is a **decompilation (C++ source reconstruction)** rather than a st
 | **Original Shaders** | 31 renderer shader objects (`RendererShaders.inc`) + 2 FFL (Mii) shaders |
 | **Custom Shader** | `GammaCASShader.inc` (`gPixelShaderGammaCAS`, 230 words / `0x398` bytes) |
 | **Memory Limit (`cos.xml`)** | `max_size = 0x40000000` (1 GB MEM2), `max_codesize = 0x0E000000` (224 MB) |
-| **Distribution Formats** | `.wuhb` (`1.41 GB` / `1,510,064,148` B for Aroma) and WUP package (`1.44 GB`: `00000000.app`–`0000000A.app` + `.h3`/TMD) |
+| **Output Formats (BYOA)** | `.wuhb` (`~1.41 GB` for Aroma) and WUP directory (`~1.44 GB`: `00000000.app`–`0000000A.app` + `.h3`/TMD) — built locally from your retail copy |
 | **Modifications Repository** | [Nikita56792/minecraft-wiiu-dualscreen](https://github.com/Nikita56792/minecraft-wiiu-dualscreen) (DualScreen + AMD CAS + 2P Miles/AX patch layer) |
 
 ### Source Tree Structure
@@ -249,13 +249,14 @@ The fourth argument (`51000000`) is a legacy parameter of the cross-platform `C4
 - **NAND quota accounting**: `CStorage::GetFileNANDSize()` rounds each file size up to real Wii U filesystem cluster sizes (8 KB for files under 40 KB, 64 KB up to 320 KB, and 512 KB for larger files).
 - **Background DLC preloading**: when mounting packages in `CStorage::MountInstalledDLC_thread()`, a dedicated `m_dlcFsClient` asynchronously reads installed DLC payloads in `64 KB` chunks (`s_dlcReadChunk`, up to a `16 MB` preload buffer). When `CMinecraftApp::HandleDLC()` processes DLC, ready buffers are claimed via `TakePreloadedDLCFile()` without re-reading storage.
 
-### Distribution Formats: `.wuhb` vs. WUP
+### Output Formats and Local Building from a Retail Copy (BYOA)
 
-The build produces two release artifacts (distributed through the `parhelio.ru` SmartMirror infrastructure):
+Prebuilt WUP/WUHB archives are not distributed on the website or mirrors. Bit-exact DualScreen `v688` packages (`.wuhb`, WUP Installer directory, or decrypted folder for Cemu) are assembled locally from your own retail *Minecraft: Wii U Edition* dump (Base + Update `v688`, EUR/USA/JPN):
 
-- **`Minecraft.WiiU.wuhb`** (`1.41 GB` / `1,510,064,148` B): self-contained Aroma CFW bundle for quick launching directly from SD card without installing to system storage.
-- **WUP package (`Minecraft_WiiU/`)**: `1.44 GB` (`1,541,512,020` B directory / `1,541,515,992` B Store `.zip`), containing encrypted content files `00000000.app`–`0000000A.app` (primary content archive `0000000A.app` `1.42 GB`, executable content `00000009.app` `8.97 MB` / `9,404,416` B holding `Minecraft.Client.rpx` `8.95 MB` / `9,380,635` B), `.h3` hash trees, `title.tmd`, `title.tik`, `title.cert`, and SHA-256 checksums. Installing WUP to NAND/USB delivers maximum world-load and `.binka` streaming throughput plus native `nn::save` quota handling under the title's own `Title ID`.
-- **Local build from a retail copy (BYOA)**: **Parhelio Launcher `v1.3.0`** (built-in `minecraft-wiiu` builder) and the standalone CLI **`parhelio-minecraft-builder`** ([`v688-byoa-1.0.0`](https://github.com/Nikita56792/minecraft-wiiu-dualscreen/releases/tag/v688-byoa-1.0.0)) build bit-exact DualScreen v688 `.wuhb`, WUP Installer, or unpacked packages locally from a retail Minecraft: Wii U Edition dump (Base + Update v688, EUR/USA/JPN) and the clean patch pack `byoa/minecraft-dualscreen-v688.ppack` (`8.95 MB` / `9,387,174 B`, SHA-256 `aa254bb11817bb286d00da179c25f070263e1ae1d7d08a6bcb7c7e992fe9f9a6`).
+- **Standalone `Minecraft Wii U Builder 1.5.0`** ([Nikita56792/parhelio-builders](https://github.com/Nikita56792/parhelio-builders)) or **[Parhelio Launcher 1.5.0](/infrastructure/parhelio-launcher/)**: automatically downloads the clean patch pack `byoa/minecraft-dualscreen-v688.ppack` (`8.95 MB` / `9,387,174 B`, SHA-256 `aa254bb11817bb286d00da179c25f070263e1ae1d7d08a6bcb7c7e992fe9f9a6`) from Parhelio mirrors, patches your own copy (directory, `.wua`, `.wuhb`, encrypted WUP with `keys.txt`/`otp.bin`, `.wud`/`.wux`), and writes the output to your SD card or chosen folder.
+- **`.wuhb` output (`~1.41 GB`)**: self-contained Aroma CFW bundle for quick launching directly from SD card (`sd:/wiiu/apps/`) without installing to system storage.
+- **WUP output (`sd:/install/Minecraft_WiiU/`, `~1.44 GB`)**: encrypted content files `00000000.app`–`0000000A.app` (`00000009.app` holds `Minecraft.Client.rpx` `8.95 MB` / `9,380,635` B), `.h3` hash trees, `title.tmd`, `title.tik`, `title.cert`. Installing WUP to NAND/USB delivers maximum world-load and `.binka` streaming throughput plus native `nn::save` quota handling under the title's own `Title ID`.
+- **Standalone CLI `parhelio-minecraft-builder`**: published separately in release [`v688-byoa-1.0.0`](https://github.com/Nikita56792/minecraft-wiiu-dualscreen/releases/tag/v688-byoa-1.0.0) of `minecraft-wiiu-dualscreen` for headless CLI builds.
 
 ## 7. Known Limitations, Tradeoffs, and Verification
 

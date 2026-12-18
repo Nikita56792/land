@@ -9,9 +9,23 @@ import {
   Monitor,
   Gamepad2,
 } from "lucide-react";
-import { type MacApp, type GamePort } from "./data/catalog";
+import {
+  BUILDERS_REPO_URL,
+  LAUNCHER_REPO_URL,
+  LAUNCHER_VERSION,
+  WIIU_PORTS,
+  makeDesktopArtifacts,
+  type MacApp,
+  type GamePort,
+} from "./data/catalog";
 import { type PortUpdate, stories } from "./data/editorial";
-import { useEffect, useRef, useState, type MouseEvent } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type MouseEvent,
+  type ReactNode,
+} from "react";
 import {
   cachedReleaseUrl,
   defaultReleaseUrl,
@@ -67,13 +81,25 @@ function DownloadFile({ item }: { item: FileEntry }) {
   );
 }
 
-function Downloads({ files }: { files: FileEntry[] }) {
+function Downloads({
+  files,
+  heading,
+  description,
+  action,
+}: {
+  files: FileEntry[];
+  heading?: string;
+  description?: string;
+  action?: ReactNode;
+}) {
   const { t } = useI18n();
   return (
     <section className="file-box">
       <div className="section-head">
-        <h2>{t.filesHeading}</h2>
+        <h2>{heading ?? t.filesHeading}</h2>
+        {action}
       </div>
+      {description && <p className="release-note">{description}</p>}
       {files.map((item) => (
         <DownloadFile key={item.file} item={item} />
       ))}
@@ -105,7 +131,8 @@ const wikiGame: Record<string, string> = {
 export function PortDetail({ game }: { game: GamePort }) {
   const { t, docsUrl, portDetail } = useI18n();
   const detail = portDetail(game);
-  const packages = game.mirrors.packages || [];
+  const builderDownloads = game.mirrors.builderPackages || [];
+  const isAvailable = game.statusTone !== "wip";
   return (
     <article className={"detail port-page port-" + game.slug}>
       <a className="back" href="#games">
@@ -121,7 +148,7 @@ export function PortDetail({ game }: { game: GamePort }) {
         <div className="cover-copy">
           <div className="port-platform">
             <Gamepad2 size={18} /> Nintendo Wii U <span> / </span>
-            {packages.length ? t.statusAvailable : t.statusWip}
+            {isAvailable ? t.statusAvailable : t.statusWip}
           </div>
           <h1>
             <img
@@ -141,12 +168,15 @@ export function PortDetail({ game }: { game: GamePort }) {
       <div className="port-spread">
         <GameMedia key={game.slug} game={game} />
         <aside className="port-release">
-          {packages.length ? (
+          {builderDownloads.length ? (
             <Downloads
-              files={packages.map((p) => ({
-                name: p.shortTag,
-                meta: p.sizeLabel,
-                file: p.fileName,
+              heading={t.builderHeading}
+              description={t.builderHint}
+              files={builderDownloads.map((b) => ({
+                name: b.label,
+                meta: b.meta,
+                file: b.fileName,
+                subtitle: b.fileName,
               }))}
             />
           ) : (
@@ -157,6 +187,23 @@ export function PortDetail({ game }: { game: GamePort }) {
           )}
           {detail.notice && <p className="release-note">{detail.notice}</p>}
           <div className="port-links">
+            {game.mirrors.launcherHref && (
+              <a className="text-link" href={game.mirrors.launcherHref}>
+                <MonitorDown size={16} />
+                {t.portLauncherLink}
+              </a>
+            )}
+            {game.mirrors.builderRepoUrl && (
+              <a
+                className="text-link"
+                href={game.mirrors.builderRepoUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <Code2 size={16} />
+                {t.buildersRepoLink}
+              </a>
+            )}
             <a
               className="text-link"
               href={docsUrl("games/" + wikiGame[game.slug] + "/")}
@@ -164,12 +211,6 @@ export function PortDetail({ game }: { game: GamePort }) {
               <BookOpen size={16} />
               {t.portDocsLink}
             </a>
-            {game.mirrors.launcherHref && (
-              <a className="text-link" href={game.mirrors.launcherHref}>
-                <MonitorDown size={16} />
-                {t.portLauncherLink}
-              </a>
-            )}
             {game.mirrors.githubRepoUrl && (
               <a
                 className="text-link"
@@ -408,70 +449,123 @@ export function Article({ note }: { note: PortUpdate }) {
   );
 }
 
+// Populated with final SHA-256 digests once v1.5.0 release binaries are published.
+export const LAUNCHER_CHECKSUMS: Record<string, string> = {};
+
 export function LauncherPage() {
   const { t, docsUrl } = useI18n();
-  const launcherSystems = [
-    {
-      label: "macOS · arm64",
-      meta: "4.65 МБ",
-      file: "Parhelio-Launcher-1.2.5-macos-arm64.dmg",
-      sha256: "f08759e2ef7c208384aaad70e674675c6300bf5e8be83ab7521d8e3735fd545d",
-    },
-    {
-      label: "Windows · x64",
-      meta: "3.72 МБ",
-      file: "Parhelio-Launcher-1.2.5-windows-x64.exe",
-      sha256: "9d6ed355e6fb37003442d1036bf77b90dc691f018bd2a777ed22a8389b97362b",
-    },
-    {
-      label: "Linux · x64",
-      meta: "79.8 МБ",
-      file: "Parhelio-Launcher-1.2.5-linux-x64.AppImage",
-      sha256: "3476a028f31fc63083ab8a24d52c4577018e369764c5726e83cf473e112493ff",
-    },
-  ];
+  const launcherSystems = makeDesktopArtifacts(
+    "Parhelio-Launcher",
+    LAUNCHER_VERSION,
+  );
+  const standaloneBuilders = WIIU_PORTS.filter(
+    (g) => (g.mirrors.builderPackages?.length ?? 0) > 0,
+  );
+  const launcherHashes = launcherSystems.filter(
+    (item) => Boolean(LAUNCHER_CHECKSUMS[item.fileName]),
+  );
+
   return (
     <article className="reading block">
       <div className="overline">
-        <MonitorDown size={18} /> Nintendo Wii U
+        <MonitorDown size={18} /> Nintendo Wii U · BYOA
       </div>
       <h1>Parhelio Launcher</h1>
       <p className="lead">{t.launcherLead}</p>
       <h2>{t.launcherVersionHeading}</h2>
       <Downloads
-        files={launcherSystems.map(({ label, meta, file }) => ({
+        files={launcherSystems.map(({ label, meta, fileName }) => ({
           name: label,
           meta,
-          file,
-          subtitle: file,
+          file: fileName,
+          subtitle: fileName,
         }))}
       />
       <section className="launcher-sha">
         <h2>SHA-256</h2>
-        <dl className="specs launcher-sha-list">
-          {launcherSystems.map(({ label, file, sha256 }) => (
-            <div key={file}>
-              <dt title={file}>{label}</dt>
-              <dd>
-                <code className="mono">{sha256}</code>
-              </dd>
+        {launcherHashes.length > 0 ? (
+          <dl className="specs launcher-sha-list">
+            {launcherHashes.map(({ label, fileName }) => (
+              <div key={fileName}>
+                <dt title={fileName}>{label}</dt>
+                <dd>
+                  <code className="mono">{LAUNCHER_CHECKSUMS[fileName]}</code>
+                </dd>
+              </div>
+            ))}
+          </dl>
+        ) : (
+          <>
+            <p className="notice">{t.checksumsPendingNote}</p>
+            <div className="detail-links">
+              <a
+                className="text-link"
+                href={`${LAUNCHER_REPO_URL}/releases`}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <Code2 size={16} />
+                Parhelio Launcher · SHA256SUMS.txt
+              </a>
+              <a
+                className="text-link"
+                href={`${BUILDERS_REPO_URL}/releases`}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <Code2 size={16} />
+                Parhelio Builders · SHA256SUMS.txt
+              </a>
             </div>
-          ))}
-        </dl>
+          </>
+        )}
       </section>
+      <h2>{t.standaloneBuildersHeading}</h2>
+      <p className="release-note">{t.standaloneBuildersLead}</p>
+      {standaloneBuilders.map((game) => (
+        <Downloads
+          key={game.slug}
+          heading={`${game.title} (${game.mirrors.releaseTag ?? LAUNCHER_VERSION})`}
+          action={
+            <a className="text-link" href={"#games/" + game.slug}>
+              {t.portPageLink}
+            </a>
+          }
+          files={(game.mirrors.builderPackages ?? []).map(
+            ({ label, meta, fileName }) => ({
+              name: label,
+              meta,
+              file: fileName,
+              subtitle: fileName,
+            }),
+          )}
+        />
+      ))}
       <div className="detail-links">
-        <a className="text-link" href={docsUrl("infrastructure/parhelio-launcher/")}>
+        <a
+          className="text-link"
+          href={docsUrl("infrastructure/parhelio-launcher/")}
+        >
           <BookOpen size={16} />
           {t.installGuideLink}
         </a>
         <a
           className="text-link"
-          href="https://github.com/Nikita56792/parhelio-launcher"
+          href={LAUNCHER_REPO_URL}
           target="_blank"
           rel="noopener noreferrer"
         >
           <Code2 size={16} />
-          {t.sourceCodeLink}
+          {t.launcherRepoLink}
+        </a>
+        <a
+          className="text-link"
+          href={BUILDERS_REPO_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          <Code2 size={16} />
+          {t.buildersRepoLink}
         </a>
       </div>
     </article>

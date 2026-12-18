@@ -7,7 +7,16 @@ import AcnhBuilderPanel, {
   sanitizeUserPaths,
   type AcnhExternalBuildMeta,
 } from "./AcnhBuilderPanel";
-import ByoaModal, { byoaPhaseLabel } from "./ByoaModal";
+import ByoaModal, {
+  buildByoaDestinationPreview,
+  byoaPhaseLabel,
+  createEmptyByoaDraft,
+  formatByoaMetric,
+  isDownloadPhase,
+  isKeylessByoaGame,
+  resolveByoaKeyPayload,
+  TERMINAL_BYOA_PHASES,
+} from "./ByoaModal";
 import { catalogRefreshMs, fetchLatestCatalog, initialCatalog } from "./catalog";
 import React, {
   useCallback,
@@ -89,71 +98,77 @@ const PREVIEW_BYOA_GAMES: ByoaGameInfo[] = [
     id: "minecraft-wiiu",
     slug: "minecraft",
     title: "Minecraft: Wii U Edition",
-    subtitle: "DualScreen Co-op · RedHills C++ · 1080p AMD CAS",
+    subtitle: "DualScreen Co-op · 1080p",
     portVersion: "Update v688",
     titleId: "00050000101D7500",
     accentHex: "#34D399",
     supportedOutputs: ["wuhb", "wup", "decrypted"],
     buildAvailable: true,
-    legalSourceHint: "Retail Wii U copy of Minecraft (Base + Update v688)",
-    acceptedFormatsHint: ".wua, folder, .zip, WUP",
+    legalSourceHint: "Retail Wii U copy of Minecraft (Game + Update v688)",
+    acceptedFormatsHint: "Game + Update · folder, .wua, .zip, WUP",
     needsSecondaryInput: true,
-    secondaryInputHint: "Update v688 folder/ZIP (optional for merged .wua)",
+    secondaryInputHint: null,
     defaultWuhbFilename: "Minecraft.WiiU.wuhb",
     defaultWupFolderName: "Minecraft_WiiU",
-    defaultDecryptedFolderName: "Minecraft_WiiU-Decrypted",
+    defaultDecryptedFolderName: "Minecraft_WiiU",
     legalBlockers: [],
   },
   {
     id: "buckshot-roulette",
     slug: "buckshot",
     title: "Buckshot Roulette",
-    subtitle: "Native C++20/GX2 · Local 1v1 · 1080p CAS",
+    subtitle: "Wii U Port · Local 1v1 · 1080p",
     portVersion: "Build 127 v55",
     titleId: "000500001337B001",
     accentHex: "#F87171",
     supportedOutputs: ["wuhb", "wup", "decrypted"],
     buildAvailable: true,
-    legalSourceHint: "Legal PC copy of Buckshot Roulette (Steam / itch.io)",
-    acceptedFormatsHint: "Folder, .pck, .exe, macOS .app, .zip",
+    legalSourceHint: "Legal PC copy of Buckshot Roulette (Steam / itch.io, SP or MP)",
+    acceptedFormatsHint: "Folder, .pck, .exe, .app, .zip, .7z",
     needsSecondaryInput: false,
-    secondaryInputHint: "Optional locally compiled .rpx",
+    secondaryInputHint: null,
     defaultWuhbFilename: "BuckshotRoulette.wuhb",
     defaultWupFolderName: "BuckshotRoulette_WiiU",
-    defaultDecryptedFolderName: "BuckshotRoulette_WiiU-Decrypted",
+    defaultDecryptedFolderName: "BuckshotRoulette_WiiU",
     legalBlockers: [],
   },
   {
     id: "slime-rancher",
     slug: "slime",
     title: "Slime Rancher",
-    subtitle: "v45 NoLog · Core 2 SIMD",
-    portVersion: "v45 NoLog",
+    subtitle: "v45",
+    portVersion: "v45",
     titleId: "0005000021000002",
-    accentHex: "#FB7185",
+    accentHex: "#db2777",
     supportedOutputs: ["wup", "decrypted"],
     buildAvailable: true,
     legalSourceHint: "PC copy of Slime Rancher (any version, Steam / GOG / Epic)",
-    acceptedFormatsHint: "Folder, SlimeRancher_Data, .zip, .app, .exe",
+    acceptedFormatsHint: "Folder, .zip, .7z, macOS .app, or PC/GOG .exe",
     needsSecondaryInput: false,
     secondaryInputHint: null,
     defaultWuhbFilename: null,
-    defaultWupFolderName: "SlimeRancher_WiiU_NoLog",
-    defaultDecryptedFolderName: "SlimeRancher_WiiU_NoLog-Decrypted",
+    defaultWupFolderName: "SlimeRancher_WiiU",
+    defaultDecryptedFolderName: "SlimeRancher_WiiU",
     legalBlockers: [],
   },
 ];
 
-function createEmptyDraft(byoaInfo: ByoaGameInfo | null): ByoaGameDraft {
+function normalizeCatalogGame(game: GameEntry): GameEntry {
+  if (game.id !== "slime-rancher") return game;
+  const cleanVersion = game.version.trim().split(/[\s_-]+/)[0] || "v45";
+  const cleanSubtitle = game.subtitle
+    .split("·")
+    .map((part) => {
+      const trimmed = part.trim();
+      return /^v\d+\s+/i.test(trimmed) ? trimmed.split(/\s+/)[0] : trimmed;
+    })
+    .filter(Boolean)
+    .join(" · ");
   return {
-    inputPath: "",
-    extraInputs: [],
-    patchPackPath: "",
-    commonKeyHex: "",
-    keysPath: "",
-    selectedOutput: byoaInfo?.supportedOutputs[0] ?? "wuhb",
-    inspection: null,
-    inspectError: null,
+    ...game,
+    version: cleanVersion,
+    subtitle: cleanSubtitle || cleanVersion,
+    accentHex: "#db2777",
   };
 }
 
@@ -181,9 +196,7 @@ export default function App() {
   const refreshInProgress = useRef(false);
   const [catalogLoading, setCatalogLoading] = useState(false);
 
-  const [byoaGames, setByoaGames] = useState<ByoaGameInfo[]>(
-    inTauri ? [] : PREVIEW_BYOA_GAMES,
-  );
+  const [byoaGames, setByoaGames] = useState<ByoaGameInfo[]>(PREVIEW_BYOA_GAMES);
 
   const [drives, setDrives] = useState<DriveInfo[]>([]);
   const [loadingDrives, setLoadingDrives] = useState<boolean>(false);
@@ -222,6 +235,10 @@ export default function App() {
   const [acnhBuild, setAcnhBuild] = useState<AcnhBuildState>(() =>
     createInitialAcnhBuildState(),
   );
+  const buildLockRef = useRef<boolean>(false);
+  const activeBuildGameIdRef = useRef<string | null>(null);
+  const byoaLastActivePhaseRef = useRef<string | null>(null);
+  const byoaCancelRequestedRef = useRef<boolean>(false);
   const acnhCancelRequestedRef = useRef<boolean>(false);
   const acnhLastActiveStageRef = useRef<string | null>(null);
   const tRef = useRef(t);
@@ -278,15 +295,18 @@ export default function App() {
     saveLocale(locale);
   }, [locale]);
 
+  // Capture-phase Escape so completionModal always closes first before any underlying game modal
   useEffect(() => {
     if (!completionModal) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
+        event.preventDefault();
+        event.stopImmediatePropagation();
         setCompletionModal(null);
       }
     };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
   }, [completionModal]);
 
   // Load registered BYOA builders from Rust (automatically includes any external builder like ACNH!)
@@ -294,7 +314,7 @@ export default function App() {
     if (!inTauri) return;
     invoke<ByoaGameInfo[]>("byoa_list_games")
       .then((list) => {
-        if (Array.isArray(list)) {
+        if (Array.isArray(list) && list.length > 0) {
           setByoaGames(list);
         }
       })
@@ -309,7 +329,7 @@ export default function App() {
     return map;
   }, [byoaGames]);
 
-  // Permanently mounted global BYOA progress listener so background builds stay live even when modal is closed!
+  // Permanently mounted global BYOA progress listener (filtered by activeBuildGameIdRef!)
   useEffect(() => {
     if (!inTauri) return;
     let unlisten: UnlistenFn | null = null;
@@ -317,6 +337,11 @@ export default function App() {
 
     listen<ByoaBuildProgress>("byoa-progress", (event) => {
       if (!active) return;
+      const expectedId = activeBuildGameIdRef.current;
+      if (!expectedId || event.payload.gameId !== expectedId) return;
+      if (!TERMINAL_BYOA_PHASES.has(event.payload.phase)) {
+        byoaLastActivePhaseRef.current = event.payload.phase;
+      }
       setBuildProgress(event.payload);
     })
       .then((fn) => {
@@ -414,13 +439,18 @@ export default function App() {
     });
   }, [acnhBuildBusy, targetMode, selectedDriveId, folderPath]);
 
+  const normalizedGames = useMemo(
+    () => catalog.games.map(normalizeCatalogGame),
+    [catalog.games],
+  );
+
   const acnhGame = useMemo(
     () =>
-      catalog.games.find(
+      normalizedGames.find(
         (g) =>
           g.builder?.engine === "acnh-wiiu-v1" || g.id === "animal-crossing-nh",
       ) ?? null,
-    [catalog.games],
+    [normalizedGames],
   );
 
   const isBuilding = activeBuild !== null || acnhBuildBusy;
@@ -432,9 +462,9 @@ export default function App() {
   const activeModalGame = useMemo(
     () =>
       openModalGameId
-        ? catalog.games.find((g) => g.id === openModalGameId) ?? null
+        ? normalizedGames.find((g) => g.id === openModalGameId) ?? null
         : null,
-    [catalog.games, openModalGameId],
+    [normalizedGames, openModalGameId],
   );
 
   const loadCatalog = useCallback(async () => {
@@ -494,7 +524,7 @@ export default function App() {
             if (likely) return likely.id;
             const removable = list.find((d) => d.isRemovable);
             if (removable) return removable.id;
-            return "";
+            return list[0]?.id ?? "";
           });
         } else {
           setDrives([]);
@@ -543,7 +573,7 @@ export default function App() {
 
   const filteredGames = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return catalog.games.filter((game) => {
+    return normalizedGames.filter((game) => {
       const info = byoaMap.get(game.id);
       const isReady =
         game.builder?.engine === "acnh-wiiu-v1" ||
@@ -559,7 +589,7 @@ export default function App() {
         game.version.toLowerCase().includes(q)
       );
     });
-  }, [catalog.games, byoaMap, filter, searchQuery, t.gameSummaries]);
+  }, [normalizedGames, byoaMap, filter, searchQuery, t.gameSummaries]);
 
   // Host OS actions
   const handleOpenFolder = useCallback(
@@ -638,7 +668,7 @@ export default function App() {
     (gameId: string, updater: (prev: ByoaGameDraft) => ByoaGameDraft) => {
       setDraftsByGame((prev) => {
         const current =
-          prev[gameId] ?? createEmptyDraft(byoaMap.get(gameId) ?? null);
+          prev[gameId] ?? createEmptyByoaDraft(byoaMap.get(gameId) ?? null);
         return {
           ...prev,
           [gameId]: updater(current),
@@ -656,24 +686,54 @@ export default function App() {
       outputFormat: ByoaOutputFormat,
     ) => {
       if (!inTauri) {
-        showToast(t.byoaDesktopOnly, "info");
+        showToast(tRef.current.byoaDesktopOnly, "info");
         return;
       }
-      if (activeBuild || acnhBuildBusy) {
-        showToast(t.activityOtherBuildBusy, "warning");
+      if (buildLockRef.current || activeBuild || acnhBuildBusy) {
+        showToast(tRef.current.activityOtherBuildBusy, "warning");
         return;
       }
       if (!resolvedTargetPath.trim()) {
-        showToast(t.toastSelectTargetFirst, "warning");
+        showToast(tRef.current.toastSelectTargetFirst, "warning");
         return;
       }
-      const draft = draftsByGame[game.id] ?? createEmptyDraft(byoaInfo);
+      const draft = draftsByGame[game.id] ?? createEmptyByoaDraft(byoaInfo);
       if (!draft.inputPath.trim()) return;
 
+      const keyPayload = resolveByoaKeyPayload(
+        byoaInfo.id,
+        outputFormat,
+        draft,
+      );
+      if (
+        outputFormat === "wup" &&
+        !isKeylessByoaGame(byoaInfo.id) &&
+        !keyPayload.keysPath &&
+        !keyPayload.wiiuCommonKeyHex
+      ) {
+        showToast(tRef.current.byoaWiiuKeyHint, "warning");
+        return;
+      }
+
+      buildLockRef.current = true;
       const buildTargetMode = targetMode;
-      const buildTargetPath = resolvedTargetPath;
+      const buildTargetPath = resolvedTargetPath.trim();
+      const writtenDriveMount =
+        buildTargetMode === "sd_auto" ? buildTargetPath : null;
       const canEjectAfter =
         buildTargetMode === "sd_auto" && Boolean(selectedDrive?.isRemovable);
+      const previewDest =
+        buildByoaDestinationPreview(
+          game.slug,
+          byoaInfo,
+          outputFormat,
+          buildTargetMode,
+          buildTargetPath,
+        ) || buildTargetPath;
+
+      byoaCancelRequestedRef.current = false;
+      activeBuildGameIdRef.current = game.id;
+      byoaLastActivePhaseRef.current = "inspecting";
 
       setModalCompletedByGame((prev) => ({ ...prev, [game.id]: null }));
       setCompletionModal(null);
@@ -683,7 +743,9 @@ export default function App() {
         gameAccent: game.accentHex,
         outputFormat,
         targetMode: buildTargetMode,
-        targetPath: buildTargetPath,
+        targetPath: previewDest,
+        writtenDriveMount,
+        cancelling: false,
         startedAt: Date.now(),
       });
       setBuildProgress({
@@ -693,7 +755,7 @@ export default function App() {
         currentStep: 1,
         totalSteps: 4,
         bytesDone: 0,
-        bytesTotal: draft.inspection?.estimatedOutputBytes ?? 0,
+        bytesTotal: 0,
         currentFile: "",
         message: "",
       });
@@ -706,8 +768,8 @@ export default function App() {
         targetMode: buildTargetMode,
         targetPath: buildTargetPath,
         patchPackPath: draft.patchPackPath.trim() || null,
-        wiiuCommonKeyHex: draft.commonKeyHex.trim() || null,
-        keysPath: draft.keysPath.trim() || null,
+        wiiuCommonKeyHex: keyPayload.wiiuCommonKeyHex,
+        keysPath: keyPayload.keysPath,
       };
 
       try {
@@ -720,17 +782,20 @@ export default function App() {
           gameTitle: game.title,
           gameAccent: game.accentHex,
           outputFormat: result.outputFormat,
+          targetMode: buildTargetMode,
           state: "done",
           destinationPath: result.destinationPath,
+          writtenDriveMount,
           bytesWritten: result.bytesWritten,
           filesWritten: result.filesWritten,
           elapsedMs: result.elapsedMs,
           verifiedSha256: result.verifiedSha256,
+          warnings: result.warnings,
           summary: result.summary,
           finishedAt: Date.now(),
         };
         setBuildHistory((prev) => [historyItem, ...prev.slice(0, 14)]);
-        showToast(t.byoaBuildSuccessToast, "success");
+        showToast(tRef.current.byoaBuildSuccessToast, "success");
 
         if (openModalGameIdRef.current === game.id) {
           setModalCompletedByGame((prev) => ({
@@ -742,6 +807,7 @@ export default function App() {
             title: game.title,
             path: result.destinationPath,
             canEject: canEjectAfter,
+            ejectDriveMount: writtenDriveMount,
           });
         }
 
@@ -750,28 +816,44 @@ export default function App() {
         }
       } catch (err) {
         const msg = String(err);
-        const cancelled = msg.toLowerCase().includes("cancel");
+        const msgLower = msg.toLowerCase();
+        const cancelled =
+          byoaCancelRequestedRef.current ||
+          msgLower.includes("(cancelled)") ||
+          msgLower.includes("operation cancelled");
+        const sanitizedError = cancelled ? undefined : sanitizeUserPaths(msg);
         const historyItem: ByoaHistoryItem = {
           id: `${game.id}-${Date.now()}`,
           gameId: game.id,
           gameTitle: game.title,
           gameAccent: game.accentHex,
           outputFormat,
+          targetMode: buildTargetMode,
           state: cancelled ? "cancelled" : "error",
-          errorMessage: cancelled ? undefined : msg,
+          failedPhase: cancelled ? undefined : byoaLastActivePhaseRef.current,
+          errorMessage: sanitizedError,
           finishedAt: Date.now(),
         };
         setBuildHistory((prev) => [historyItem, ...prev.slice(0, 14)]);
         if (cancelled) {
-          showToast(t.byoaBuildCancelledToast, "warning");
+          if (openModalGameIdRef.current === game.id) {
+            setModalCompletedByGame((prev) => ({
+              ...prev,
+              [game.id]: historyItem,
+            }));
+          }
+          showToast(tRef.current.byoaBuildCancelledToast, "warning");
         } else {
           setModalCompletedByGame((prev) => ({
             ...prev,
             [game.id]: historyItem,
           }));
-          showToast(`${t.byoaBuildErrorToast}: ${msg}`, "error");
+          showToast(tRef.current.byoaBuildErrorToast, "error");
         }
       } finally {
+        buildLockRef.current = false;
+        activeBuildGameIdRef.current = null;
+        byoaCancelRequestedRef.current = false;
         setActiveBuild(null);
         setBuildProgress(null);
       }
@@ -785,17 +867,20 @@ export default function App() {
       targetMode,
       selectedDrive,
       showToast,
-      t,
       refreshDrives,
     ],
   );
 
   const handleCancelBuild = useCallback(async () => {
-    if (!inTauri || !activeBuild) return;
+    if (!inTauri || !activeBuild || activeBuild.cancelling) return;
+    byoaCancelRequestedRef.current = true;
+    setActiveBuild((prev) => (prev ? { ...prev, cancelling: true } : null));
     try {
       await invoke("byoa_cancel");
     } catch (err) {
       console.error("byoa_cancel failed:", err);
+      byoaCancelRequestedRef.current = false;
+      setActiveBuild((prev) => (prev ? { ...prev, cancelling: false } : null));
     }
   }, [inTauri, activeBuild]);
 
@@ -805,11 +890,12 @@ export default function App() {
         showToast(tRef.current.acnhDesktopOnlyNotice, "info");
         return;
       }
-      if (activeBuild || acnhBuild.building) {
+      if (buildLockRef.current || activeBuild || acnhBuild.building) {
         showToast(tRef.current.activityOtherBuildBusy, "warning");
         return;
       }
 
+      buildLockRef.current = true;
       const acnhGameId = acnhGame?.id ?? "animal-crossing-nh";
       const acnhTitle = acnhGame?.title ?? "Animal Crossing: New Horizons";
       const acnhAccent = acnhGame?.accentHex ?? "#1bb59b";
@@ -877,8 +963,10 @@ export default function App() {
           gameTitle: acnhTitle,
           gameAccent: acnhAccent,
           outputFormat: acnhOutputFmt,
+          targetMode: meta.targetMode,
           state: "done",
           destinationPath: result.destinationPath,
+          writtenDriveMount: meta.writtenDriveMount,
           bytesWritten: result.bytesWritten,
           filesWritten: result.filesWritten,
           elapsedMs: Math.round(result.elapsedSeconds * 1000),
@@ -912,7 +1000,9 @@ export default function App() {
           gameTitle: acnhTitle,
           gameAccent: acnhAccent,
           outputFormat: acnhOutputFmt,
+          targetMode: meta.targetMode,
           state: cancelled ? "cancelled" : "error",
+          failedPhase: cancelled ? undefined : acnhLastActiveStageRef.current,
           errorMessage: cancelled ? undefined : sanitizeUserPaths(msg),
           finishedAt: Date.now(),
         };
@@ -938,6 +1028,7 @@ export default function App() {
           showToast(tRef.current.acnhToastBuildFailed, "error");
         }
       } finally {
+        buildLockRef.current = false;
         acnhCancelRequestedRef.current = false;
       }
     },
@@ -969,11 +1060,17 @@ export default function App() {
   }, []);
 
   const activePercent = buildProgress
-    ? Math.min(100, Math.max(0, Math.round(buildProgress.percent)))
+    ? Math.min(
+        isDownloadPhase(buildProgress.phase) ? 99 : 100,
+        Math.max(0, Math.round(buildProgress.percent)),
+      )
     : 0;
 
   const acnhPercent = acnhBuild.progress
-    ? Math.min(100, Math.max(0, Math.round(acnhBuild.progress.percent)))
+    ? Math.min(
+        isDownloadPhase(acnhBuild.progress.stage) ? 99 : 100,
+        Math.max(0, Math.round(acnhBuild.progress.percent)),
+      )
     : 0;
 
   const effectiveByoaActiveBuild: ActiveByoaBuild | null =
@@ -987,14 +1084,20 @@ export default function App() {
             acnhBuild.activeTargetMode === "decrypt" ? "decrypted" : "wup",
           targetMode: acnhBuild.activeTargetMode ?? acnhDraft.targetMode,
           targetPath: acnhBuild.activeTargetPath,
+          writtenDriveMount: acnhBuild.writtenDriveMount,
+          cancelling: acnhBuild.cancelling,
           startedAt: acnhBuild.startedAt ?? Date.now(),
         }
       : null);
 
   const completionEjectDrive = completionModal?.ejectDriveMount
-    ? drives.find((d) => d.mountPath === completionModal.ejectDriveMount) ??
-      selectedDrive
-    : selectedDrive;
+    ? (drives.find((d) => d.mountPath === completionModal.ejectDriveMount) ??
+      null)
+    : null;
+
+  const activeByoaMetric = buildProgress
+    ? formatByoaMetric(buildProgress, t)
+    : null;
 
   return (
     <div className="app-shell">
@@ -1150,15 +1253,26 @@ export default function App() {
                   const isThisBuilding =
                     isThisByoaBuilding || isThisAcnhBuilding;
                   const isThisAcnhDone =
-                    isAcnhBuilder && !acnhBuild.building && acnhBuild.result !== null;
+                    isAcnhBuilder &&
+                    !acnhBuild.building &&
+                    acnhBuild.result !== null;
+                  const isThisByoaDone =
+                    !isAcnhBuilder &&
+                    !isThisByoaBuilding &&
+                    (modalCompletedByGame[game.id]?.state === "done" ||
+                      buildHistory.some(
+                        (h) => h.gameId === game.id && h.state === "done",
+                      ));
+                  const isThisDone = isThisAcnhDone || isThisByoaDone;
 
                   const localCover = bundledCovers.has(game.slug)
-                    ? "./covers/" + game.slug + "-cover.webp"
+                    ? `./covers/${game.slug}-cover.webp`
                     : "";
-                  const coverUrl = failedCovers[game.coverUrl]
-                    ? localCover
-                    : game.coverUrl;
-                  const coverBroken = !coverUrl || failedCovers[coverUrl];
+                  const coverUrl =
+                    localCover && !failedCovers[localCover]
+                      ? localCover
+                      : game.coverUrl;
+                  const coverBroken = !coverUrl || Boolean(failedCovers[coverUrl]);
 
                   return (
                     <article
@@ -1212,7 +1326,11 @@ export default function App() {
                               <div className="card-live-top">
                                 <span className="card-live-phase">
                                   <span>
-                                    {byoaPhaseLabel(buildProgress.phase, t)}
+                                    {byoaPhaseLabel(
+                                      buildProgress.phase,
+                                      t,
+                                      activeBuild?.targetMode,
+                                    )}
                                   </span>
                                 </span>
                                 <span className="mono card-live-pct">
@@ -1271,7 +1389,7 @@ export default function App() {
                           </div>
                         ) : (
                           <div className="game-footer">
-                            {isThisAcnhDone && (
+                            {isThisDone && (
                               <span className="downloaded-label">
                                 <CheckCircle2 size={14} />
                                 <span>{t.phaseDone}</span>
@@ -1595,14 +1713,25 @@ export default function App() {
                   <div className="transfer-file-line">
                     <span
                       className="truncate"
-                      title={buildProgress.currentFile || buildProgress.message}
+                      title={
+                        buildProgress.currentFile
+                          ? sanitizeUserPaths(buildProgress.currentFile)
+                          : byoaPhaseLabel(
+                              buildProgress.phase,
+                              t,
+                              activeBuild.targetMode,
+                            )
+                      }
                     >
-                      {byoaPhaseLabel(buildProgress.phase, t)}
+                      {byoaPhaseLabel(
+                        buildProgress.phase,
+                        t,
+                        activeBuild.targetMode,
+                      )}
                     </span>
-                    {buildProgress.bytesTotal > 0 && (
+                    {activeByoaMetric && (
                       <span className="mono muted nowrap">
-                        {formatBytes(buildProgress.bytesDone, t)} /{" "}
-                        {formatBytes(buildProgress.bytesTotal, t)}
+                        {activeByoaMetric}
                       </span>
                     )}
                   </div>
@@ -1619,8 +1748,13 @@ export default function App() {
                       type="button"
                       className="secondary-btn is-danger-ghost"
                       onClick={() => void handleCancelBuild()}
+                      disabled={activeBuild.cancelling}
                     >
-                      <span>{t.activityCancel}</span>
+                      <span>
+                        {activeBuild.cancelling
+                          ? t.acnhCancellingBtn
+                          : t.activityCancel}
+                      </span>
                     </button>
                   </div>
                 </div>
@@ -1693,45 +1827,85 @@ export default function App() {
               {/* History List */}
               {buildHistory.length > 0 && (
                 <div className="queue-list">
-                  {buildHistory.map((item) => (
-                    <div
-                      key={item.id}
-                      className={`queue-item is-${item.state}`}
-                    >
-                      <div className="queue-item-body">
-                        <div className="queue-item-title" title={item.gameTitle}>
-                          {item.gameTitle}
-                        </div>
-                        {item.errorMessage && (
-                          <div
-                            className="queue-item-err"
-                            title={item.errorMessage}
-                          >
-                            {item.errorMessage}
-                          </div>
-                        )}
-                      </div>
+                  {buildHistory.map((item) => {
+                    const isErrorItem = item.state === "error";
+                    const reopenErrorModal = () => {
+                      if (!isErrorItem) return;
+                      if (
+                        item.gameId !==
+                        (acnhGame?.id ?? "animal-crossing-nh")
+                      ) {
+                        setModalCompletedByGame((prev) => ({
+                          ...prev,
+                          [item.gameId]: prev[item.gameId] ?? item,
+                        }));
+                      }
+                      setOpenModalGameId(item.gameId);
+                    };
 
-                      <div className="queue-item-right">
-                        {item.state === "done" && item.destinationPath && (
-                          <button
-                            type="button"
-                            className="icon-mini-btn"
-                            title={t.openFolder}
-                            aria-label={t.openFolder}
-                            onClick={() =>
-                              void handleOpenFolder(item.destinationPath!)
-                            }
+                    return (
+                      <div
+                        key={item.id}
+                        className={`queue-item is-${item.state}${
+                          isErrorItem ? " is-clickable" : ""
+                        }`}
+                        role={isErrorItem ? "button" : undefined}
+                        tabIndex={isErrorItem ? 0 : undefined}
+                        onClick={isErrorItem ? reopenErrorModal : undefined}
+                        onKeyDown={
+                          isErrorItem
+                            ? (e) => {
+                                if (e.key === "Enter" || e.key === " ") {
+                                  e.preventDefault();
+                                  reopenErrorModal();
+                                }
+                              }
+                            : undefined
+                        }
+                        title={
+                          isErrorItem
+                            ? `${item.gameTitle} — ${t.activityOpenProgress}`
+                            : undefined
+                        }
+                      >
+                        <div className="queue-item-body">
+                          <div
+                            className="queue-item-title"
+                            title={item.gameTitle}
                           >
-                            <FolderOpen size={15} />
-                          </button>
-                        )}
-                        {item.state === "error" && (
-                          <AlertTriangle size={15} className="err-icon" />
-                        )}
+                            {item.gameTitle}
+                          </div>
+                          {item.errorMessage && (
+                            <div
+                              className="queue-item-err"
+                              title={item.errorMessage}
+                            >
+                              {item.errorMessage}
+                            </div>
+                          )}
+                        </div>
+
+                        <div className="queue-item-right">
+                          {item.state === "done" && item.destinationPath && (
+                            <button
+                              type="button"
+                              className="icon-mini-btn"
+                              title={t.openFolder}
+                              aria-label={t.openFolder}
+                              onClick={() =>
+                                void handleOpenFolder(item.destinationPath!)
+                              }
+                            >
+                              <FolderOpen size={15} />
+                            </button>
+                          )}
+                          {isErrorItem && (
+                            <AlertTriangle size={15} className="err-icon" />
+                          )}
+                        </div>
                       </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </section>
@@ -1753,12 +1927,13 @@ export default function App() {
         (activeModalGame.builder?.engine === "acnh-wiiu-v1" ? (
           (() => {
             const localCover = bundledCovers.has(activeModalGame.slug)
-              ? "./covers/" + activeModalGame.slug + "-cover.webp"
+              ? `./covers/${activeModalGame.slug}-cover.webp`
               : "";
-            const coverUrl = failedCovers[activeModalGame.coverUrl]
-              ? localCover
-              : activeModalGame.coverUrl;
-            const coverBroken = !coverUrl || failedCovers[coverUrl];
+            const coverUrl =
+              localCover && !failedCovers[localCover]
+                ? localCover
+                : activeModalGame.coverUrl;
+            const coverBroken = !coverUrl || Boolean(failedCovers[coverUrl]);
 
             return (
               <AcnhBuilderPanel
@@ -1798,14 +1973,15 @@ export default function App() {
           (() => {
             const byoaInfo = byoaMap.get(activeModalGame.id) ?? null;
             const localCover = bundledCovers.has(activeModalGame.slug)
-              ? "./covers/" + activeModalGame.slug + "-cover.webp"
+              ? `./covers/${activeModalGame.slug}-cover.webp`
               : "";
-            const coverUrl = failedCovers[activeModalGame.coverUrl]
-              ? localCover
-              : activeModalGame.coverUrl;
-            const coverBroken = !coverUrl || failedCovers[coverUrl];
+            const coverUrl =
+              localCover && !failedCovers[localCover]
+                ? localCover
+                : activeModalGame.coverUrl;
+            const coverBroken = !coverUrl || Boolean(failedCovers[coverUrl]);
             const draft =
-              draftsByGame[activeModalGame.id] ?? createEmptyDraft(byoaInfo);
+              draftsByGame[activeModalGame.id] ?? createEmptyByoaDraft(byoaInfo);
 
             return (
               <ByoaModal
@@ -1822,7 +1998,14 @@ export default function App() {
                 }
                 inTauri={inTauri}
                 t={t}
+                drives={drives}
+                loadingDrives={loadingDrives}
+                onRefreshDrives={refreshDrives}
                 targetMode={targetMode}
+                onTargetModeChange={setTargetMode}
+                selectedDriveId={selectedDriveId}
+                onSelectDrive={setSelectedDriveId}
+                folderPath={folderPath}
                 resolvedTargetPath={resolvedTargetPath}
                 selectedDrive={selectedDrive}
                 onPickTargetFolder={() => void handlePickFolder(true)}
@@ -1841,6 +2024,7 @@ export default function App() {
                 }
                 donations={catalog.donations}
                 ejectingDrive={ejectingDrive}
+                escapeDisabled={Boolean(completionModal)}
                 onStartBuild={(g, info, fmt) =>
                   void handleStartBuild(g, info, fmt)
                 }

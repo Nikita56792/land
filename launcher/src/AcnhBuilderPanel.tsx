@@ -110,10 +110,22 @@ const BYTE_PROGRESS_STAGES = new Set([
   "downloading_kit",
   "extracting_switch",
   "packing_wup",
+  "verifying_wup",
   "copying_sd",
 ]);
+const SPEED_WINDOW_MS = 5000;
+const SPEED_MIN_WINDOW_MS = 200;
+const SPEED_MIN_SAMPLE_INTERVAL_MS = 100;
 const TERMINAL_STAGES = new Set(["done", "cancelled", "error"]);
 const HEX_COMMON_KEY_RE = /^[0-9a-fA-F]{32}$/;
+
+function isDownloadStage(stage?: string | null): boolean {
+  if (!stage) return false;
+  const normalized = stage.toLowerCase();
+  return (
+    normalized.includes("downloading") || normalized.includes("fetching")
+  );
+}
 
 const FULL_WUP_STAGES = [
   "inspecting",
@@ -292,25 +304,76 @@ function formatOtpChipLabel(path: string, disambiguate: boolean): string {
   return `${parts[parts.length - 2]}/${base}`;
 }
 
-function formatStageMetric(
+function isByteProgressMetrics(
+  stage: string,
+  stageTotal: number,
+  speedBytesPerSec: number,
+): boolean {
+  if (!BYTE_PROGRESS_STAGES.has(stage)) return false;
+  if (!Number.isFinite(stageTotal) || stageTotal <= 0) return false;
+  if (stage === "copying_sd" || stage === "packing_wup") {
+    return stageTotal >= 1024;
+  }
+  return (
+    stageTotal >= 1024 * 1024 ||
+    (Number.isFinite(speedBytesPerSec) &&
+      speedBytesPerSec > 0 &&
+      stageTotal >= 1024)
+  );
+}
+
+export function formatStageMetric(
   progress: AcnhBuildProgress,
   t: LauncherStrings,
+  fallbackSpeedBps = 0,
 ): string | null {
-  const isByteStage =
-    BYTE_PROGRESS_STAGES.has(progress.stage) &&
-    progress.stageTotal >= 1024 * 1024;
-  if (progress.speedBytesPerSec > 0) {
-    if (isByteStage) {
-      return `${formatSpeed(progress.speedBytesPerSec, t)} · ${formatBytes(progress.stageCurrent, t)} / ${formatBytes(progress.stageTotal, t)}`;
+  const safeTotal =
+    Number.isFinite(progress.stageTotal) && progress.stageTotal > 0
+      ? progress.stageTotal
+      : 0;
+  const safeCurrent =
+    Number.isFinite(progress.stageCurrent) && progress.stageCurrent > 0
+      ? progress.stageCurrent
+      : 0;
+  const isByteStage = isByteProgressMetrics(
+    progress.stage,
+    safeTotal,
+    progress.speedBytesPerSec,
+  );
+  const effectiveSpeed =
+    Number.isFinite(progress.speedBytesPerSec) && progress.speedBytesPerSec > 0
+      ? progress.speedBytesPerSec
+      : isByteStage &&
+          Number.isFinite(fallbackSpeedBps) &&
+          fallbackSpeedBps > 0
+        ? fallbackSpeedBps
+        : 0;
+
+  if (isByteStage) {
+    const clampedCurrent = Math.min(safeCurrent, safeTotal);
+    const maxStagePct = isDownloadStage(progress.stage) ? 99 : 100;
+    const stagePct = Math.max(
+      0,
+      Math.min(maxStagePct, Math.round((clampedCurrent / safeTotal) * 100)),
+    );
+    const bytesPart = `${formatBytes(clampedCurrent, t)} / ${formatBytes(safeTotal, t)} (${stagePct}%)`;
+    if (effectiveSpeed > 0) {
+      return `${bytesPart} · ${formatSpeed(effectiveSpeed, t)}`;
     }
-    return formatSpeed(progress.speedBytesPerSec, t);
+    return bytesPart;
   }
-  if (progress.stageTotal > 0) {
-    if (isByteStage) {
-      return `${formatBytes(progress.stageCurrent, t)} / ${formatBytes(progress.stageTotal, t)}`;
+
+  if (effectiveSpeed > 0) {
+    if (BYTE_PROGRESS_STAGES.has(progress.stage) && safeCurrent > 0) {
+      return `${formatBytes(safeCurrent, t)} · ${formatSpeed(effectiveSpeed, t)}`;
     }
-    return `${progress.stageCurrent}/${progress.stageTotal}`;
+    return formatSpeed(effectiveSpeed, t);
   }
+
+  if (safeTotal > 0) {
+    return `${safeCurrent}/${safeTotal}`;
+  }
+
   return null;
 }
 
@@ -370,9 +433,9 @@ export function acnhStageLabel(
     case "verifying_wup":
       return t.acnhStageVerifyingWup;
     case "copying_sd":
-      return targetMode === "decrypt"
-        ? t.acnhStageCopyingFiles
-        : t.acnhStageCopyingSd;
+      return targetMode === "sd_auto"
+        ? t.acnhStageCopyingSd
+        : t.acnhStageCopyingFiles;
     case "done":
       return t.acnhStageDone;
     case "cancelled":
@@ -381,6 +444,25 @@ export function acnhStageLabel(
       return t.acnhStageError;
     default:
       return t.acnhStageUnknown;
+  }
+}
+
+export function acnhStageDescription(
+  stage: string,
+  targetMode: TargetMode,
+  t: LauncherStrings,
+): string | null {
+  switch (stage) {
+    case "copying_sd":
+      return targetMode === "sd_auto"
+        ? t.acnhStageDescCopyingSd
+        : t.acnhStageDescCopyingFiles;
+    case "packing_wup":
+      return t.acnhStageDescPackingWup;
+    case "verifying_wup":
+      return t.acnhStageDescVerifyingWup;
+    default:
+      return null;
   }
 }
 
@@ -522,8 +604,25 @@ export default function AcnhBuilderPanel({
   const activeRuntimeOnly = activeBuildState.activeRuntimeOnly;
 
   const [localElapsedSec, setLocalElapsedSec] = useState<number>(0);
+  const [fallbackSpeed, setFallbackSpeed] = useState<{
+    stage: string | null;
+    stageTotal: number;
+    minBytes: number;
+    bps: number;
+  }>({ stage: null, stageTotal: 0, minBytes: 0, bps: 0 });
 
   const mountedRef = useRef<boolean>(true);
+  const speedTrackerRef = useRef<{
+    stage: string | null;
+    stageTotal: number;
+    lastBytes: number;
+    samples: Array<{ tsMs: number; bytes: number }>;
+  }>({
+    stage: null,
+    stageTotal: 0,
+    lastBytes: 0,
+    samples: [],
+  });
   const inspectSeqRef = useRef<number>(0);
   const otpSeqRef = useRef<number>(0);
   const prevOtpCandidatesRef = useRef<string[]>([]);
@@ -734,6 +833,135 @@ export default function AcnhBuilderPanel({
     const id = window.setInterval(tick, 1000);
     return () => window.clearInterval(id);
   }, [isBuilding, startedAt]);
+
+  const progressStage = buildProgress?.stage ?? null;
+  const progressStageCurrent = buildProgress?.stageCurrent ?? 0;
+  const progressStageTotal = buildProgress?.stageTotal ?? 0;
+  const progressSpeedBps = buildProgress?.speedBytesPerSec ?? 0;
+
+  // Moving-window live transfer speed fallback when backend reports speedBytesPerSec = 0
+  useEffect(() => {
+    const resetTracker = (nextStage: string | null = null) => {
+      speedTrackerRef.current = {
+        stage: nextStage,
+        stageTotal: 0,
+        lastBytes: 0,
+        samples: [],
+      };
+      setFallbackSpeed((prev) =>
+        prev.stage === nextStage &&
+        prev.stageTotal === 0 &&
+        prev.minBytes === 0 &&
+        prev.bps === 0
+          ? prev
+          : { stage: nextStage, stageTotal: 0, minBytes: 0, bps: 0 },
+      );
+    };
+
+    if (!isBuilding || !progressStage) {
+      resetTracker(null);
+      return;
+    }
+
+    if (
+      TERMINAL_STAGES.has(progressStage) ||
+      !isByteProgressMetrics(
+        progressStage,
+        progressStageTotal,
+        progressSpeedBps,
+      ) ||
+      (Number.isFinite(progressSpeedBps) && progressSpeedBps > 0)
+    ) {
+      resetTracker(progressStage);
+      return;
+    }
+
+    const now =
+      typeof performance !== "undefined" ? performance.now() : Date.now();
+    const safeTotal = Math.max(0, progressStageTotal);
+    const safeBytes = Math.min(
+      Math.max(
+        0,
+        Number.isFinite(progressStageCurrent) ? progressStageCurrent : 0,
+      ),
+      safeTotal,
+    );
+    const tracker = speedTrackerRef.current;
+
+    const needsReset =
+      tracker.stage !== progressStage ||
+      tracker.stageTotal !== safeTotal ||
+      safeBytes < tracker.lastBytes ||
+      tracker.samples.length === 0;
+
+    if (needsReset) {
+      speedTrackerRef.current = {
+        stage: progressStage,
+        stageTotal: safeTotal,
+        lastBytes: safeBytes,
+        samples: [{ tsMs: now, bytes: safeBytes }],
+      };
+      setFallbackSpeed((prev) =>
+        prev.stage === progressStage &&
+        prev.stageTotal === safeTotal &&
+        prev.minBytes === safeBytes &&
+        prev.bps === 0
+          ? prev
+          : {
+              stage: progressStage,
+              stageTotal: safeTotal,
+              minBytes: safeBytes,
+              bps: 0,
+            },
+      );
+      return;
+    }
+
+    if (safeBytes === tracker.lastBytes) {
+      return;
+    }
+
+    tracker.lastBytes = safeBytes;
+    const samples = tracker.samples;
+    if (
+      samples.length >= 2 &&
+      now - samples[samples.length - 2].tsMs < SPEED_MIN_SAMPLE_INTERVAL_MS
+    ) {
+      samples[samples.length - 1] = { tsMs: now, bytes: safeBytes };
+    } else {
+      samples.push({ tsMs: now, bytes: safeBytes });
+    }
+
+    while (samples.length > 2 && now - samples[1].tsMs > SPEED_WINDOW_MS) {
+      samples.shift();
+    }
+
+    const oldest = samples[0];
+    const dtMs = now - oldest.tsMs;
+    const dBytes = safeBytes - oldest.bytes;
+    if (dtMs >= SPEED_MIN_WINDOW_MS && dBytes > 0) {
+      const nextBps = Math.round((dBytes * 1000) / dtMs);
+      setFallbackSpeed((prev) =>
+        prev.stage === progressStage &&
+        prev.stageTotal === safeTotal &&
+        prev.minBytes === safeBytes &&
+        prev.bps === nextBps
+          ? prev
+          : {
+              stage: progressStage,
+              stageTotal: safeTotal,
+              minBytes: safeBytes,
+              bps: nextBps,
+            },
+      );
+    }
+  }, [
+    isBuilding,
+    progressStage,
+    progressStageCurrent,
+    progressStageTotal,
+    progressSpeedBps,
+  ]);
 
   // Auto-scroll error card into view when a build error appears
   useEffect(() => {
@@ -1489,17 +1717,38 @@ export default function AcnhBuilderPanel({
   ]);
 
   const displayPercent = buildProgress
-    ? Math.max(0, Math.min(100, Math.round(buildProgress.percent)))
+    ? Math.max(
+        0,
+        Math.min(
+          isDownloadStage(buildProgress.stage) ? 99 : 100,
+          Math.round(buildProgress.percent),
+        ),
+      )
     : 0;
   const displayElapsed = Math.max(
     localElapsedSec,
     Math.floor(buildProgress?.elapsedSeconds ?? 0),
   );
 
-  const stageMetric = buildProgress ? formatStageMetric(buildProgress, t) : null;
+  const activeFallbackSpeedBps =
+    buildProgress &&
+    fallbackSpeed.stage === buildProgress.stage &&
+    fallbackSpeed.stageTotal === buildProgress.stageTotal &&
+    buildProgress.stageCurrent >= fallbackSpeed.minBytes
+      ? fallbackSpeed.bps
+      : 0;
+  const stageMetric = buildProgress
+    ? formatStageMetric(buildProgress, t, activeFallbackSpeedBps)
+    : null;
+  const stageDesc = buildProgress
+    ? acnhStageDescription(buildProgress.stage, activeTargetMode, t)
+    : null;
   const stageStepInfo = buildProgress
     ? getStageStepInfo(buildProgress.stage, activeTargetMode, activeRuntimeOnly)
     : null;
+  const progressDetail = buildProgress?.detail
+    ? sanitizeUserPaths(buildProgress.detail.trim())
+    : "";
   const activeDestPath =
     buildProgress?.destinationPath ||
     activeBuildState.activeTargetPath ||
@@ -1672,6 +1921,7 @@ export default function AcnhBuilderPanel({
           <div className="acnh-focus-stage">
             {acnhStageLabel(buildProgress.stage, activeTargetMode, t)}
           </div>
+          {stageDesc && <p className="acnh-focus-desc">{stageDesc}</p>}
           <div className="acnh-focus-pct mono">{displayPercent}%</div>
 
           <div className="progress-track acnh-focus-track">
@@ -1696,12 +1946,12 @@ export default function AcnhBuilderPanel({
             </div>
           </div>
 
-          {buildProgress.detail && (
+          {progressDetail && (
             <div
               className="acnh-progress-detail mono truncate"
-              title={sanitizeUserPaths(buildProgress.detail)}
+              title={progressDetail}
             >
-              {sanitizeUserPaths(buildProgress.detail)}
+              {progressDetail}
             </div>
           )}
 

@@ -17,7 +17,7 @@ description: "Технический разбор портирования Slime
 | **Title ID / Product Code** | `0005000021000002` / `WUP-P-SLIM` |
 | **Исходная / целевая платформа** | Slime Rancher `v1.2.2` (`Unity 2017.1.3f1`) → `Unity 5.6.5p4` Wii U (`targetPlatform = 36`) |
 | **Релизный профиль** | **v45 NoLog** (`Safe2ndSaveRAM`, `FastAnimAsyncLoad`, `OnscreenTV-CAS`, `DrcMapLive+ZoomFix`, `StdBootSound`, без SD-логов и `seed_save`), Region Free (`FFFFFFFF`), `drc_use = 1` |
-| **Установочный пакет (WUP)** | `962 469 140` Б (~`917,9 МБ`; `.zip` `962 475 312` Б / `918 МБ`), `22` `.app` (макс. чанк `00000015.app` = `875,5 МБ` / `918 028 288` Б), `30` файлов в каталоге WUP (`57` файлов содержимого в FST) |
+| **Выходной пакет WUP (BYOA)** | `~918 МБ` (`962 469 140` Б), `22` `.app` (макс. чанк `00000015.app` = `875,5 МБ` / `918 028 288` Б), `30` файлов в каталоге WUP (`57` файлов содержимого в FST) — собирается локально из вашей ПК-копии `v1.2.2` через **Slime Rancher Wii U Builder 1.5.0** / **Parhelio Launcher 1.5.0** |
 | **Исполняемый код (`title/code/`)** | `Unity-master.rpx` (`21 МБ`) + **12** Mono AOT `.rpl` + **1** нативный `slime_wiiu.rpl` (`14,2 КБ` / `14 554` Б) |
 | **Звук загрузки (`meta/`)** | Стандартный `meta/bootSound.btsnd` (`2,91 МБ`, `StdBootSound` в v45) |
 | **Резерв кода (`cos.xml`)** | `max_codesize = 0x09400000` (`148 МБ`), общий доступный бюджет MEM2 ~`849 МБ` |
@@ -52,7 +52,7 @@ description: "Технический разбор портирования Slime
 | `Logger_dll.rpl` / `Assembly-UnityScript_dll.rpl` | `5,1 КБ` / `4,4 КБ` | Служебные игровые сборки |
 | `slime_wiiu.rpl` (`slime_wiiu_nolog.rpl`) | `14,2 КБ` (`14 554` Б, NoLog) | Нативный C/PPC плагин с Core 2 SIMD и `WiiU_RubberBoneStep4` (39 экспортов) |
 
-Загрузчик `OSDynLoad` разрешает 13 `.rpl` из `/vol/code/` установленного тайтла при резервировании `max_codesize = 0x09400000` (`148 МБ`) в `cos.xml`, а сохранения завязаны на системный квотируемый раздел `/$SAVE` (`SaveCommand.FlushQuota()`). Формат Aroma `.wuhb` не предоставляет ни многомодульной загрузки `/vol/code/` с 148-мегабайтным `max_codesize`, ни нативного `/$SAVE`, поэтому сборка распространяется исключительно как универсальный WUP-пакет (`console_id = 0`, шифрование общим Wii U Common Key из `otp.bin[0xE0:0xF0]`, независимая AES-CBC + TMD + H0–H3 + FST верификация в `pack_slime_wiiu_console.py`).
+Загрузчик `OSDynLoad` разрешает 13 `.rpl` из `/vol/code/` установленного тайтла при резервировании `max_codesize = 0x09400000` (`148 МБ`) в `cos.xml`, а сохранения завязаны на системный квотируемый раздел `/$SAVE` (`SaveCommand.FlushQuota()`). Формат Aroma `.wuhb` не предоставляет ни многомодульной загрузки `/vol/code/` с 148-мегабайтным `max_codesize`, ни нативного `/$SAVE`, поэтому сборщик (**Slime Rancher Wii U Builder 1.5.0** / **[Parhelio Launcher 1.5.0](/infrastructure/parhelio-launcher/)**) формирует из пользовательской ПК-копии `v1.2.2` исключительно универсальный WUP-пакет (`console_id = 0`, шифрование общим Wii U Common Key, независимая AES-CBC + TMD + H0–H3 + FST верификация; готовые игровые архивы на сайте не распространяются).
 
 ```mermaid
 flowchart LR

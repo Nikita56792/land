@@ -1,16 +1,34 @@
 use crate::catalog::{embedded_catalog, MirrorConfig};
 use futures_util::future::join_all;
+use futures_util::StreamExt;
 use serde::{Deserialize, Serialize};
 use std::cmp::Ordering;
-use std::time::{Duration, Instant};
+use std::sync::atomic::{AtomicBool, Ordering as AtomicOrdering};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+
+pub(crate) const LAUNCHER_USER_AGENT: &str =
+    concat!("ParhelioLauncher/", env!("CARGO_PKG_VERSION"));
 
 const PING_TIMEOUT: Duration = Duration::from_millis(2500);
 const SPEED_PROBE_TIMEOUT: Duration = Duration::from_millis(3500);
+const MAX_PING_BYTES: usize = 1024;
+const MAX_SPEED_PROBE_BYTES: usize = 512 * 1024;
 const SPEED_PROBE_RANGE: &str = "bytes=0-524287"; // 512 KiB
 const SPEED_PROBE_PATHS: [&str; 2] = [
-    "/releases/Kraken-0.4.0.pkg",
-    "/releases/BuckshotRoulette.wuhb",
+    "/releases/byoa/buckshot-wiiu-clean-v55.ppack",
+    "/releases/byoa/minecraft-dualscreen-v688.ppack",
 ];
+const CACHE_LIFETIME: Duration = Duration::from_secs(300);
+
+static MIRROR_CACHE: tokio::sync::Mutex<Option<(Instant, Vec<MirrorConfig>)>> =
+    tokio::sync::Mutex::const_new(None);
+
+fn cache_bust_ms() -> u128 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_millis())
+        .unwrap_or(0)
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -69,16 +87,50 @@ async fn probe_single_mirror(client: &reqwest::Client, mirror: MirrorConfig) -> 
     let ping_url = format!("{base}{ping_path}");
 
     let ping_start = Instant::now();
-    let ping_result = client.get(&ping_url).timeout(PING_TIMEOUT).send().await;
+    let ping_result = client
+        .get(&ping_url)
+        .query(&[("_", cache_bust_ms().to_string())])
+        .header(reqwest::header::CACHE_CONTROL, "no-cache")
+        .header(reqwest::header::ACCEPT_ENCODING, "identity")
+        .timeout(PING_TIMEOUT)
+        .send()
+        .await;
 
     let (reachable, latency_ms) = match ping_result {
         Ok(resp) if resp.status().is_success() => {
             let elapsed = ping_start.elapsed().as_millis().max(1) as u64;
-            match resp.text().await {
-                Ok(body) if body.trim().to_ascii_lowercase().starts_with("ok") => {
-                    (true, Some(elapsed))
+            if resp
+                .content_length()
+                .is_some_and(|len| len > MAX_PING_BYTES as u64)
+            {
+                (false, None)
+            } else {
+                let mut stream = resp.bytes_stream();
+                let mut buf = Vec::with_capacity(64);
+                let mut stream_ok = true;
+                while let Some(chunk_res) = stream.next().await {
+                    match chunk_res {
+                        Ok(chunk) => {
+                            if buf.len().saturating_add(chunk.len()) > MAX_PING_BYTES {
+                                stream_ok = false;
+                                break;
+                            }
+                            buf.extend_from_slice(&chunk);
+                        }
+                        Err(_) => {
+                            stream_ok = false;
+                            break;
+                        }
+                    }
                 }
-                _ => (false, None),
+                if stream_ok
+                    && std::str::from_utf8(&buf)
+                        .is_ok_and(|body| body.trim().to_ascii_lowercase().starts_with("ok"))
+                {
+                    (true, Some(elapsed))
+                } else {
+                    (false, None)
+                }
             }
         }
         _ => (false, None),
@@ -102,23 +154,41 @@ async fn probe_single_mirror(client: &reqwest::Client, mirror: MirrorConfig) -> 
         let probe_url = format!("{base}{probe_path}");
         let req_result = client
             .get(&probe_url)
+            .query(&[("_", cache_bust_ms().to_string())])
+            .header(reqwest::header::CACHE_CONTROL, "no-cache")
             .header(reqwest::header::RANGE, SPEED_PROBE_RANGE)
+            .header(reqwest::header::ACCEPT_ENCODING, "identity")
             .timeout(SPEED_PROBE_TIMEOUT)
             .send()
             .await;
 
         if let Ok(resp) = req_result {
-            if resp.status() == reqwest::StatusCode::PARTIAL_CONTENT
-                && resp.content_length().is_some_and(|len| len <= 524288)
-            {
+            if resp.status() == reqwest::StatusCode::PARTIAL_CONTENT {
                 let transfer_start = Instant::now();
-                if let Ok(bytes) = resp.bytes().await {
-                    if bytes.len() >= 16_384 {
-                        let secs = transfer_start.elapsed().as_secs_f64().max(0.001);
-                        let mbps = (bytes.len() as f64 * 8.0) / (secs * 1_000_000.0);
-                        speed_mbps = Some((mbps * 10.0).round() / 10.0);
-                        break;
+                let mut stream = resp.bytes_stream();
+                let mut bytes_read: usize = 0;
+                let mut stream_ok = true;
+                while let Some(chunk_res) = stream.next().await {
+                    match chunk_res {
+                        Ok(chunk) => {
+                            let remaining = MAX_SPEED_PROBE_BYTES.saturating_sub(bytes_read);
+                            let take = chunk.len().min(remaining);
+                            bytes_read += take;
+                            if bytes_read >= MAX_SPEED_PROBE_BYTES {
+                                break;
+                            }
+                        }
+                        Err(_) => {
+                            stream_ok = false;
+                            break;
+                        }
                     }
+                }
+                if stream_ok && bytes_read >= 16_384 {
+                    let secs = transfer_start.elapsed().as_secs_f64().max(0.001);
+                    let mbps = (bytes_read as f64 * 8.0) / (secs * 1_000_000.0);
+                    speed_mbps = Some((mbps * 10.0).round() / 10.0);
+                    break;
                 }
             }
         }
@@ -139,8 +209,11 @@ async fn probe_single_mirror(client: &reqwest::Client, mirror: MirrorConfig) -> 
 pub async fn probe_all_mirrors() -> Vec<MirrorStatus> {
     let mirrors = default_mirrors();
     let client = match reqwest::Client::builder()
+        .https_only(true)
+        .no_gzip()
         .connect_timeout(Duration::from_millis(2000))
-        .user_agent("ParhelioLauncher/1.0")
+        .read_timeout(SPEED_PROBE_TIMEOUT)
+        .user_agent(LAUNCHER_USER_AGENT)
         .build()
     {
         Ok(c) => c,
@@ -210,19 +283,74 @@ fn compare_latency(a: Option<u64>, b: Option<u64>) -> Ordering {
     }
 }
 
-/// Resolves ordered primary + optional fallback mirrors for a download request.
-pub async fn resolve_mirror_order() -> Vec<MirrorConfig> {
-    const CACHE_LIFETIME: Duration = Duration::from_secs(300);
-    static CACHE: tokio::sync::Mutex<Option<(Instant, Vec<MirrorConfig>)>> =
-        tokio::sync::Mutex::const_new(None);
-    let mut cache = CACHE.lock().await;
-    if let Some((tested_at, order)) = cache.as_ref() {
-        if tested_at.elapsed() < CACHE_LIFETIME {
-            return order.clone();
+/// Clears the cached mirror quality ranking so the next download re-probes live mirrors.
+pub async fn invalidate_mirror_cache() {
+    let mut cache = MIRROR_CACHE.lock().await;
+    *cache = None;
+}
+
+/// Moves a failing mirror (e.g. HTTP 404/410, size mismatch, or SHA mismatch) to the back
+/// of the cached mirror order so subsequent attempts prefer healthy fallback mirrors first.
+pub async fn demote_mirror(id: &str) {
+    let target = id.trim();
+    if target.is_empty() {
+        return;
+    }
+    let mut cache = MIRROR_CACHE.lock().await;
+    let order = match cache.as_mut() {
+        Some((_, existing)) if !existing.is_empty() => existing,
+        _ => {
+            *cache = Some((Instant::now(), default_mirrors()));
+            &mut cache.as_mut().unwrap().1
+        }
+    };
+    if order.len() <= 1 {
+        return;
+    }
+    let mut matching = Vec::new();
+    let mut others = Vec::with_capacity(order.len());
+    for mirror in order.drain(..) {
+        if mirror.id.eq_ignore_ascii_case(target) {
+            matching.push(mirror);
+        } else {
+            others.push(mirror);
+        }
+    }
+    others.extend(matching);
+    *order = others;
+}
+
+async fn wait_for_cancel(cancel: &AtomicBool) {
+    while !cancel.load(AtomicOrdering::Relaxed) {
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+}
+
+/// Resolves ordered primary + optional fallback mirrors for a download request,
+/// returning promptly if `cancel` is signalled while probing.
+pub async fn resolve_mirror_order_cancellable(cancel: &AtomicBool) -> Vec<MirrorConfig> {
+    if cancel.load(AtomicOrdering::Relaxed) {
+        return default_mirrors();
+    }
+    {
+        let cache = MIRROR_CACHE.lock().await;
+        if let Some((tested_at, order)) = cache.as_ref() {
+            if tested_at.elapsed() < CACHE_LIFETIME {
+                return order.clone();
+            }
         }
     }
 
-    let mut statuses = probe_all_mirrors().await;
+    let mut statuses = tokio::select! {
+        biased;
+        _ = wait_for_cancel(cancel) => return default_mirrors(),
+        s = probe_all_mirrors() => s,
+    };
+
+    if cancel.load(AtomicOrdering::Relaxed) {
+        return default_mirrors();
+    }
+
     statuses.retain(|status| status.reachable);
     statuses.sort_by(|a, b| compare_mirror_quality(b, a));
     let mut mirrors = default_mirrors();
@@ -233,9 +361,16 @@ pub async fn resolve_mirror_order() -> Vec<MirrorConfig> {
             .unwrap_or(usize::MAX)
     });
     if !statuses.is_empty() {
+        let mut cache = MIRROR_CACHE.lock().await;
         *cache = Some((Instant::now(), mirrors.clone()));
     }
     mirrors
+}
+
+/// Resolves ordered primary + optional fallback mirrors for a download request.
+pub async fn resolve_mirror_order() -> Vec<MirrorConfig> {
+    let never_cancel = AtomicBool::new(false);
+    resolve_mirror_order_cancellable(&never_cancel).await
 }
 
 #[cfg(test)]
@@ -279,14 +414,77 @@ mod tests {
     }
 
     #[test]
+    fn measured_speed_outranks_stalled_probe_even_with_higher_ping() {
+        let mut statuses = vec![
+            MirrorStatus {
+                id: "ru".into(),
+                name: "RU".into(),
+                region: "RU".into(),
+                base_url: "https://parhelio-dl.s3.cloud.ru".into(),
+                reachable: true,
+                latency_ms: Some(40),
+                speed_mbps: Some(120.0),
+                recommended: false,
+            },
+            MirrorStatus {
+                id: "global".into(),
+                name: "Global".into(),
+                region: "Global".into(),
+                base_url: "https://dl.parhelio.ru".into(),
+                reachable: true,
+                latency_ms: Some(15),
+                speed_mbps: None,
+                recommended: false,
+            },
+        ];
+
+        mark_recommended(&mut statuses);
+        assert!(statuses[0].recommended);
+        assert!(!statuses[1].recommended);
+    }
+
+    #[test]
     fn release_url_builds_under_releases_prefix() {
         assert_eq!(
-            build_release_url("https://dl.parhelio.ru/", "Minecraft.WiiU.wuhb"),
-            "https://dl.parhelio.ru/releases/Minecraft.WiiU.wuhb"
+            build_release_url(
+                "https://dl.parhelio.ru/",
+                "byoa/minecraft-dualscreen-v688.ppack"
+            ),
+            "https://dl.parhelio.ru/releases/byoa/minecraft-dualscreen-v688.ppack"
         );
         assert_eq!(
             build_release_url("https://parhelio-dl.s3.cloud.ru", "/releases/test.zip"),
             "https://parhelio-dl.s3.cloud.ru/releases/test.zip"
         );
+    }
+
+    #[test]
+    fn speed_probe_paths_use_live_ppacks() {
+        assert!(SPEED_PROBE_PATHS
+            .iter()
+            .all(|p| p.starts_with("/releases/byoa/") && p.ends_with(".ppack")));
+        assert!(!SPEED_PROBE_PATHS
+            .iter()
+            .any(|p| p.contains("Kraken-0.4.0.pkg")));
+    }
+
+    #[tokio::test]
+    async fn demote_invalidate_and_cancellable_mirror_order() {
+        invalidate_mirror_cache().await;
+        let defaults = default_mirrors();
+        assert!(defaults.len() >= 2);
+        let first_id = defaults[0].id.clone();
+
+        demote_mirror(&first_id).await;
+        let cancel = AtomicBool::new(false);
+        let cached = resolve_mirror_order_cancellable(&cancel).await;
+        assert_eq!(cached.last().map(|m| m.id.as_str()), Some(first_id.as_str()));
+
+        invalidate_mirror_cache().await;
+        let pre_cancelled = AtomicBool::new(true);
+        let started = Instant::now();
+        let fast = resolve_mirror_order_cancellable(&pre_cancelled).await;
+        assert!(!fast.is_empty());
+        assert!(started.elapsed() < Duration::from_millis(200));
     }
 }

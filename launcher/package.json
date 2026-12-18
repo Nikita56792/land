@@ -1,18 +1,25 @@
 {
   "name": "parhelio-launcher",
   "private": true,
-  "version": "1.4.2",
+  "version": "1.5.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "dev:acnh": "vite --config vite.acnh.config.ts",
+    "dev:minecraft": "vite --config vite.game.config.ts --mode minecraft-wiiu",
+    "dev:buckshot": "vite --config vite.game.config.ts --mode buckshot-roulette",
+    "dev:slime": "vite --config vite.game.config.ts --mode slime-rancher",
     "build": "tsc && vite build",
     "build:acnh": "tsc --noEmit && vite build --config vite.acnh.config.ts",
-    "build:minecraft": "VITE_GAME_ID=minecraft-wiiu vite build --config vite.game.config.ts",
-    "build:buckshot": "VITE_GAME_ID=buckshot-roulette vite build --config vite.game.config.ts",
+    "build:minecraft": "tsc --noEmit && vite build --config vite.game.config.ts --mode minecraft-wiiu",
+    "build:buckshot": "tsc --noEmit && vite build --config vite.game.config.ts --mode buckshot-roulette",
+    "build:slime": "tsc --noEmit && vite build --config vite.game.config.ts --mode slime-rancher",
     "icons": "node scripts/icons.mjs",
     "tauri": "tauri",
-    "tauri:acnh": "tauri build --config src-tauri/tauri.acnh.conf.json"
+    "tauri:acnh": "tauri build --config src-tauri/tauri.acnh.conf.json",
+    "tauri:minecraft": "tauri build --config src-tauri/tauri.minecraft.conf.json",
+    "tauri:buckshot": "tauri build --config src-tauri/tauri.buckshot.conf.json",
+    "tauri:slime": "tauri build --config src-tauri/tauri.slime.conf.json"
   },
   "dependencies": {
     "@tauri-apps/api": "^2.5.0",

@@ -94,18 +94,25 @@ pub(crate) fn is_virtual_or_network_fs(fs: &str) -> bool {
 #[cfg(any(not(target_os = "windows"), test))]
 pub(crate) fn is_banned_mount_path(mount_path: &str) -> bool {
     let trimmed = mount_path.trim();
-    if trimmed.is_empty()
-        || trimmed == "/"
+    if trimmed.is_empty() {
+        return true;
+    }
+    let normalized = trimmed.trim_end_matches('/');
+    if normalized.is_empty()
         || trimmed == "[SWAP]"
+        || normalized == "/System"
         || trimmed.starts_with("/System/")
+        || normalized == "/private"
         || trimmed.starts_with("/private/")
         || trimmed.starts_with("/dev")
         || trimmed.starts_with("/proc")
         || trimmed.starts_with("/sys")
-        || trimmed == "/boot"
+        || normalized == "/boot"
         || trimmed.starts_with("/boot/")
+        || normalized == "/efi"
+        || trimmed.starts_with("/efi/")
         || matches!(
-            trimmed,
+            normalized,
             "/home" | "/var" | "/usr" | "/opt" | "/tmp" | "/etc" | "/srv" | "/nix" | "/snap"
         )
         || trimmed.starts_with("/var/")
@@ -122,7 +129,7 @@ pub(crate) fn is_banned_mount_path(mount_path: &str) -> bool {
         || lower.contains("com.apple.timemachine")
 }
 
-#[cfg(any(not(target_os = "windows"), test))]
+#[cfg(any(target_os = "macos", test))]
 pub(crate) fn is_sd_bus_protocol(bus_protocol: &str) -> bool {
     let lower = bus_protocol.trim().to_ascii_lowercase();
     lower.contains("secure digital")
@@ -309,13 +316,17 @@ pub(crate) fn evaluate_macos_diskutil_info(info: &Value) -> Option<ParsedDriveCa
     .find_map(json_as_u64)
     .unwrap_or(0);
 
-    let free_bytes = [
-        info.get("FreeSpace"),
-        info.get("APFSContainerFree"),
-    ]
-    .into_iter()
-    .find_map(json_as_u64)
-    .unwrap_or(0);
+    let free_bytes = json_as_u64(info.get("VolumeFreeSpace"))
+        .or_else(|| {
+            let free = json_as_u64(info.get("FreeSpace"));
+            let apfs_free = json_as_u64(info.get("APFSContainerFree"));
+            match (free, apfs_free) {
+                (Some(0), Some(af)) if af > 0 => Some(af),
+                (Some(f), _) => Some(f),
+                (None, af) => af,
+            }
+        })
+        .unwrap_or(0);
 
     let name = json_as_nonempty_str(info.get("VolumeName"))
         .or_else(|| {
@@ -346,6 +357,17 @@ pub(crate) fn evaluate_macos_diskutil_info(info: &Value) -> Option<ParsedDriveCa
 /// Parses `lsblk -J -b -o NAME,RM,HOTPLUG,TRAN,TYPE,RO,MOUNTPOINT,FSTYPE,LABEL,MODEL,SIZE` JSON.
 #[cfg(any(target_os = "linux", test))]
 pub(crate) fn parse_lsblk_json(json_val: &Value) -> Vec<ParsedDriveCandidate> {
+    parse_lsblk_json_with_mmc_type(json_val, read_linux_mmc_device_type)
+}
+
+#[cfg(any(target_os = "linux", test))]
+pub(crate) fn parse_lsblk_json_with_mmc_type<F>(
+    json_val: &Value,
+    mmc_type_lookup: F,
+) -> Vec<ParsedDriveCandidate>
+where
+    F: Fn(&str) -> Option<String>,
+{
     let mut out = Vec::new();
     let Some(devices) = json_val.get("blockdevices").and_then(Value::as_array) else {
         return out;
@@ -353,10 +375,51 @@ pub(crate) fn parse_lsblk_json(json_val: &Value) -> Vec<ParsedDriveCandidate> {
 
     for dev in devices {
         let top_name = json_as_nonempty_str(dev.get("name")).unwrap_or_default();
-        walk_lsblk_node(dev, &top_name, false, false, None, None, &mut out);
+        walk_lsblk_node(
+            dev,
+            &top_name,
+            false,
+            false,
+            None,
+            None,
+            &mmc_type_lookup,
+            &mut out,
+        );
     }
 
     out
+}
+
+#[cfg(any(target_os = "linux", test))]
+fn read_linux_mmc_device_type(block_dev: &str) -> Option<String> {
+    #[cfg(target_os = "linux")]
+    {
+        if block_dev.is_empty() {
+            return None;
+        }
+        std::fs::read_to_string(format!("/sys/block/{block_dev}/device/type"))
+            .ok()
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty())
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        let _ = block_dev;
+        None
+    }
+}
+
+#[cfg(any(target_os = "linux", test))]
+fn is_linux_mmc_sd_card<F>(top_name: &str, name: &str, mmc_type_lookup: &F) -> bool
+where
+    F: Fn(&str) -> Option<String>,
+{
+    let raw = if !top_name.is_empty() { top_name } else { name };
+    let parent = linux_parent_block_name(raw);
+    if parent.is_empty() {
+        return false;
+    }
+    mmc_type_lookup(&parent).is_some_and(|t| t.trim().eq_ignore_ascii_case("SD"))
 }
 
 #[cfg(any(target_os = "linux", test))]
@@ -372,15 +435,19 @@ fn is_excluded_linux_dev_name(name: &str) -> bool {
 }
 
 #[cfg(any(target_os = "linux", test))]
-fn walk_lsblk_node(
+#[allow(clippy::too_many_arguments)]
+fn walk_lsblk_node<F>(
     node: &Value,
     top_name: &str,
     parent_rm: bool,
     parent_hotplug: bool,
     parent_tran: Option<&str>,
     parent_model: Option<&str>,
+    mmc_type_lookup: &F,
     out: &mut Vec<ParsedDriveCandidate>,
-) {
+) where
+    F: Fn(&str) -> Option<String>,
+{
     let name = json_as_nonempty_str(node.get("name")).unwrap_or_default();
     if is_excluded_linux_dev_name(&name) || is_excluded_linux_dev_name(top_name) {
         return;
@@ -418,10 +485,16 @@ fn walk_lsblk_node(
                 let tran_lower = effective_tran
                     .map(|s| s.trim().to_ascii_lowercase())
                     .unwrap_or_default();
-                let is_external_tran = matches!(tran_lower.as_str(), "mmc" | "usb" | "sd");
-                let is_mmc = top_name.starts_with("mmcblk") || name.starts_with("mmcblk");
+                let is_usb_or_sd_tran = matches!(tran_lower.as_str(), "usb" | "sd");
+                let is_mmc = tran_lower == "mmc"
+                    || top_name.starts_with("mmcblk")
+                    || name.starts_with("mmcblk");
+                // Do not accept internal non-removable eMMC (rm=false && hotplug=false)
+                // unless `/sys/block/<dev>/device/type` explicitly reports "SD".
+                let is_mmc_sd =
+                    is_mmc && is_linux_mmc_sd_card(top_name, &name, mmc_type_lookup);
 
-                if effective_rm || effective_hotplug || is_external_tran || is_mmc {
+                if effective_rm || effective_hotplug || is_usb_or_sd_tran || is_mmc_sd {
                     let display_name = json_as_nonempty_str(node.get("label"))
                         .or_else(|| effective_model.map(ToString::to_string))
                         .or_else(|| {
@@ -458,6 +531,7 @@ fn walk_lsblk_node(
                 effective_hotplug,
                 effective_tran,
                 effective_model,
+                mmc_type_lookup,
                 out,
             );
         }
@@ -618,9 +692,8 @@ fn finalize_candidates(candidates: Vec<ParsedDriveCandidate>) -> Vec<DriveInfo> 
         let mount = Path::new(&cand.mount_path);
         let has_wiiu_apps = mount.join("wiiu").join("apps").is_dir() || mount.join("wiiu").is_dir();
         let has_install_dir = mount.join("install").is_dir();
-        let fs_lower = fs_type.to_ascii_lowercase();
-        let is_fat = fs_lower.contains("fat") || fs_lower.contains("msdos");
-        let is_likely_wiiu_sd = has_wiiu_apps || has_install_dir || is_fat || cand.is_sd_bus;
+        let is_likely_wiiu_sd =
+            is_likely_wiiu_sd_drive(&fs_type, has_wiiu_apps, has_install_dir, cand.is_sd_bus);
 
         result.push(DriveInfo {
             id: cand.mount_path.clone(),
@@ -647,6 +720,18 @@ fn finalize_candidates(candidates: Vec<ParsedDriveCandidate>) -> Vec<DriveInfo> 
     });
 
     result
+}
+
+pub(crate) fn is_likely_wiiu_sd_drive(
+    fs_type: &str,
+    has_wiiu_apps: bool,
+    has_install_dir: bool,
+    is_sd_bus: bool,
+) -> bool {
+    let fs_lower = fs_type.to_ascii_lowercase();
+    let is_exfat = fs_lower.contains("exfat");
+    let is_fat = !is_exfat && (fs_lower.contains("fat") || fs_lower.contains("msdos"));
+    !is_exfat && (has_wiiu_apps || has_install_dir || is_fat || is_sd_bus)
 }
 
 pub fn list_drives() -> Vec<DriveInfo> {
@@ -754,6 +839,9 @@ fn discover_linux_sysfs_fallback() -> Vec<ParsedDriveCandidate> {
     let mut candidates = Vec::new();
 
     for disk in disks.list() {
+        if disk.is_read_only() {
+            continue;
+        }
         let mount_str = disk.mount_point().to_string_lossy().to_string();
         if is_banned_mount_path(&mount_str) {
             continue;
@@ -767,18 +855,38 @@ fn discover_linux_sysfs_fallback() -> Vec<ParsedDriveCandidate> {
             .file_name()
             .map(|s| s.to_string_lossy().to_string())
             .unwrap_or_default();
-        if is_excluded_linux_dev_name(&dev_base) {
+        if dev_base.is_empty() || is_excluded_linux_dev_name(&dev_base) {
             continue;
         }
 
         let parent_block = linux_parent_block_name(&dev_base);
+        if parent_block.is_empty() {
+            continue;
+        }
+
+        // Reject read-only block devices / partitions (e.g. write-protected SD switch).
+        let parent_ro = std::fs::read_to_string(format!("/sys/block/{parent_block}/ro"))
+            .ok()
+            .is_some_and(|s| s.trim() != "0");
+        let part_ro = (dev_base != parent_block)
+            && std::fs::read_to_string(format!("/sys/block/{parent_block}/{dev_base}/ro"))
+                .ok()
+                .is_some_and(|s| s.trim() != "0");
+        if parent_ro || part_ro {
+            continue;
+        }
+
         let is_mmc = parent_block.starts_with("mmcblk");
+        // Do not accept internal non-removable eMMC unless `/sys/block/<dev>/device/type` reads "SD".
+        let is_mmc_sd = is_mmc
+            && read_linux_mmc_device_type(&parent_block)
+                .is_some_and(|t| t.trim().eq_ignore_ascii_case("SD"));
         let sysfs_rm = std::fs::read_to_string(format!("/sys/block/{parent_block}/removable"))
             .ok()
             .map(|s| s.trim() == "1")
             .unwrap_or(false);
 
-        if !(disk.is_removable() || sysfs_rm || is_mmc) {
+        if !(disk.is_removable() || sysfs_rm || is_mmc_sd) {
             continue;
         }
 
@@ -803,7 +911,7 @@ fn discover_linux_sysfs_fallback() -> Vec<ParsedDriveCandidate> {
     candidates
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", test))]
 fn linux_parent_block_name(dev_name: &str) -> String {
     if dev_name.starts_with("mmcblk") || dev_name.starts_with("nvme") {
         if let Some(pos) = dev_name.rfind('p') {
@@ -818,6 +926,151 @@ fn linux_parent_block_name(dev_name: &str) -> String {
         .to_string()
 }
 
+#[cfg(any(target_os = "windows", test))]
+pub(crate) fn parse_windows_system_drive_letter(raw: Option<&str>) -> char {
+    raw.and_then(|s| {
+        let trimmed = s.trim();
+        let stripped = trimmed.strip_prefix(r"\\?\").unwrap_or(trimmed);
+        stripped
+            .chars()
+            .next()
+            .filter(|c| c.is_ascii_alphabetic())
+            .map(|c| c.to_ascii_uppercase())
+    })
+    .unwrap_or('C')
+}
+
+#[cfg(target_os = "windows")]
+fn windows_system_drive_letter() -> char {
+    let val = std::env::var("SystemDrive").ok();
+    parse_windows_system_drive_letter(val.as_deref())
+}
+
+#[cfg(any(target_os = "windows", test))]
+pub(crate) fn windows_powershell_path_from_sysroot(sys_root: Option<&std::ffi::OsStr>) -> PathBuf {
+    if let Some(root) = sys_root.filter(|v| !v.is_empty()) {
+        return PathBuf::from(root)
+            .join("System32")
+            .join("WindowsPowerShell")
+            .join("v1.0")
+            .join("powershell.exe");
+    }
+    PathBuf::from("powershell")
+}
+
+#[cfg(target_os = "windows")]
+fn resolve_windows_powershell_path() -> PathBuf {
+    let sys_root = std::env::var_os("SystemRoot").or_else(|| std::env::var_os("WINDIR"));
+    let candidate = windows_powershell_path_from_sysroot(sys_root.as_deref());
+    if candidate.is_file() {
+        candidate
+    } else {
+        PathBuf::from("powershell")
+    }
+}
+
+#[cfg(any(target_os = "windows", test))]
+pub(crate) fn extract_windows_drive_letter(mount_path: &str) -> Result<char, String> {
+    let trimmed = mount_path.trim();
+    if trimmed.is_empty() {
+        return Err("Drive path is empty".to_string());
+    }
+    if trimmed.len() >= 8 && trimmed[..8].eq_ignore_ascii_case(r"\\?\UNC\") {
+        return Err(format!("Cannot eject network path: {mount_path}"));
+    }
+    let stripped = trimmed
+        .strip_prefix(r"\\?\")
+        .or_else(|| trimmed.strip_prefix(r"\\.\"))
+        .unwrap_or(trimmed);
+
+    if stripped.starts_with('\\') || stripped.starts_with('/') {
+        return Err(format!("Invalid drive letter: {mount_path}"));
+    }
+
+    let bytes = stripped.as_bytes();
+    let Some(&first) = bytes.first() else {
+        return Err(format!("Invalid drive letter: {mount_path}"));
+    };
+    if !first.is_ascii_alphabetic() {
+        return Err(format!("Invalid drive letter: {mount_path}"));
+    }
+    if bytes.len() >= 2 && bytes[1] != b':' {
+        return Err(format!("Invalid drive letter: {mount_path}"));
+    }
+    if bytes.len() > 2 && !stripped[2..].chars().all(|c| c == '\\' || c == '/') {
+        return Err(format!(
+            "Refusing to eject non-root drive path: {mount_path}"
+        ));
+    }
+
+    Ok((first as char).to_ascii_uppercase())
+}
+
+#[cfg(any(target_os = "windows", test))]
+pub(crate) fn format_windows_long_path(raw: &str) -> String {
+    if raw.starts_with(r"\\?\") || raw.starts_with(r"\\.\") {
+        return raw.to_string();
+    }
+    // Win32 MAX_PATH is 260 UTF-16 code units (248 for directory APIs).
+    if raw.encode_utf16().count() < 248 {
+        return raw.to_string();
+    }
+
+    let replaced = raw.replace('/', "\\");
+
+    if let Some(unc_rest) = replaced.strip_prefix(r"\\") {
+        let mut parts = unc_rest.split('\\').filter(|s| !s.is_empty());
+        let Some(server) = parts.next() else {
+            return raw.to_string();
+        };
+        let Some(share) = parts.next() else {
+            return raw.to_string();
+        };
+        let mut norm: Vec<&str> = Vec::new();
+        for seg in parts {
+            match seg {
+                "." => {}
+                ".." => {
+                    norm.pop();
+                }
+                other => norm.push(other),
+            }
+        }
+        let mut out = format!(r"\\?\UNC\{server}\{share}");
+        for seg in norm {
+            out.push('\\');
+            out.push_str(seg);
+        }
+        if replaced.ends_with('\\') && !out.ends_with('\\') {
+            out.push('\\');
+        }
+        return out;
+    }
+
+    let bytes = replaced.as_bytes();
+    if bytes.len() >= 3 && bytes[0].is_ascii_alphabetic() && bytes[1] == b':' && bytes[2] == b'\\' {
+        let drive = (bytes[0] as char).to_ascii_uppercase();
+        let mut norm: Vec<&str> = Vec::new();
+        for seg in replaced[3..].split('\\').filter(|s| !s.is_empty()) {
+            match seg {
+                "." => {}
+                ".." => {
+                    norm.pop();
+                }
+                other => norm.push(other),
+            }
+        }
+        let mut out = format!(r"\\?\{drive}:\");
+        out.push_str(&norm.join("\\"));
+        if replaced.ends_with('\\') && !out.ends_with('\\') {
+            out.push('\\');
+        }
+        return out;
+    }
+
+    raw.to_string()
+}
+
 #[cfg(target_os = "windows")]
 fn discover_platform_drives() -> Vec<ParsedDriveCandidate> {
     use std::os::windows::process::CommandExt;
@@ -826,6 +1079,7 @@ fn discover_platform_drives() -> Vec<ParsedDriveCandidate> {
     const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
     let script = r#"
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8; $OutputEncoding = [System.Text.Encoding]::UTF8;
 $results = @()
 $seen = @{}
 $sysLetter = if ($env:SystemDrive) { ($env:SystemDrive -replace ':.*$', '').ToUpperInvariant() } else { 'C' }
@@ -894,14 +1148,15 @@ try {
 if ($results.Count -eq 0) { '[]' } else { @($results) | ConvertTo-Json -Compress }
 "#;
 
-    if let Ok(out) = Command::new("powershell")
+    let ps_exe = resolve_windows_powershell_path();
+    if let Ok(out) = Command::new(&ps_exe)
         .args(["-NoProfile", "-NonInteractive", "-Command", script])
         .creation_flags(CREATE_NO_WINDOW)
         .output()
     {
         if out.status.success() {
             let stdout_str = String::from_utf8_lossy(&out.stdout);
-            let trimmed = stdout_str.trim();
+            let trimmed = stdout_str.trim().trim_start_matches('\u{feff}').trim();
             if !trimmed.is_empty() {
                 if let Ok(json_val) = serde_json::from_str::<Value>(trimmed) {
                     return parse_windows_drives_json(&json_val);
@@ -910,16 +1165,19 @@ if ($results.Count -eq 0) { '[]' } else { @($results) | ConvertTo-Json -Compress
         }
     }
 
-    // Strict fallback to sysinfo removable non-C drives if PowerShell is unavailable
+    // Strict fallback to sysinfo removable non-system drives if PowerShell is unavailable
+    let sys_letter = windows_system_drive_letter();
     let disks = Disks::new_with_refreshed_list();
     let mut candidates = Vec::new();
     for disk in disks.list() {
-        if !disk.is_removable() {
+        if !disk.is_removable() || disk.is_read_only() {
             continue;
         }
         let mount_str = disk.mount_point().to_string_lossy().to_string();
-        let upper = mount_str.to_ascii_uppercase();
-        if upper == "C:\\" || upper == "C:" || mount_str.is_empty() {
+        if mount_str.is_empty() {
+            continue;
+        }
+        if extract_windows_drive_letter(&mount_str).ok() == Some(sys_letter) {
             continue;
         }
         let fs_type = disk.file_system().to_string_lossy().to_string();
@@ -996,6 +1254,7 @@ fn strip_windows_verbatim_prefix(p: PathBuf) -> PathBuf {
 fn windows_disk_free_space(path: &Path) -> Option<u64> {
     use std::os::windows::ffi::OsStrExt;
 
+    #[link(name = "kernel32")]
     extern "system" {
         fn GetDiskFreeSpaceExW(
             lp_directory_name: *const u16,
@@ -1005,10 +1264,21 @@ fn windows_disk_free_space(path: &Path) -> Option<u64> {
         ) -> i32;
     }
 
-    let dir_path = if path.is_file() {
-        path.parent().unwrap_or(path)
+    let abs_path: PathBuf = if path.is_relative() {
+        std::env::current_dir()
+            .map(|cwd| cwd.join(path))
+            .unwrap_or_else(|_| path.to_path_buf())
     } else {
-        path
+        path.to_path_buf()
+    };
+    let extended_path: PathBuf = match abs_path.to_str() {
+        Some(s) => PathBuf::from(format_windows_long_path(s)),
+        None => abs_path,
+    };
+    let dir_path = if extended_path.is_file() {
+        extended_path.parent().unwrap_or(&extended_path)
+    } else {
+        &extended_path
     };
     let wide: Vec<u16> = dir_path
         .as_os_str()
@@ -1034,9 +1304,15 @@ fn windows_disk_free_space(path: &Path) -> Option<u64> {
     }
 }
 
-/// Finds available free bytes on the filesystem hosting `path` (or its closest existing ancestor).
-pub fn available_space_for_path(path: &Path) -> Option<u64> {
+fn closest_existing_ancestor(path: &Path) -> PathBuf {
     let mut existing: PathBuf = path.to_path_buf();
+    #[cfg(target_os = "windows")]
+    if let Some(s) = existing.to_str() {
+        let formatted = format_windows_long_path(s);
+        if formatted != s {
+            existing = PathBuf::from(formatted);
+        }
+    }
     while !existing.exists() {
         if !existing.pop() {
             break;
@@ -1045,6 +1321,107 @@ pub fn available_space_for_path(path: &Path) -> Option<u64> {
     if existing.as_os_str().is_empty() {
         existing = PathBuf::from(".");
     }
+    existing
+}
+
+fn resolve_existing_path(path: &Path) -> PathBuf {
+    let existing = closest_existing_ancestor(path);
+    strip_windows_verbatim_prefix(std::fs::canonicalize(&existing).unwrap_or(existing))
+}
+
+#[cfg(any(target_os = "windows", test))]
+fn windows_mount_match_depth(resolved: &str, mount: &str) -> Option<usize> {
+    let norm = |s: &str| -> Vec<String> {
+        let stripped = s
+            .trim()
+            .strip_prefix(r"\\?\")
+            .unwrap_or(s.trim());
+        stripped
+            .split(['\\', '/'])
+            .filter(|seg| !seg.is_empty())
+            .map(|seg| seg.to_ascii_lowercase())
+            .collect()
+    };
+    let res_parts = norm(resolved);
+    let mnt_parts = norm(mount);
+    if mnt_parts.is_empty() || res_parts.len() < mnt_parts.len() {
+        return None;
+    }
+    if res_parts[..mnt_parts.len()] == mnt_parts[..] {
+        Some(mnt_parts.len())
+    } else {
+        None
+    }
+}
+
+pub(crate) fn select_best_filesystem<'a, I>(resolved: &Path, mounts: I) -> Option<String>
+where
+    I: IntoIterator<Item = (&'a Path, &'a str)>,
+{
+    let mut best: Option<((usize, bool), String)> = None;
+
+    for (mount, raw_fs) in mounts {
+        let fs = raw_fs.trim();
+        if fs.is_empty() || mount.as_os_str().is_empty() {
+            continue;
+        }
+
+        #[cfg(target_os = "windows")]
+        let matched_depth = windows_mount_match_depth(
+            &resolved.to_string_lossy(),
+            &mount.to_string_lossy(),
+        );
+        #[cfg(not(target_os = "windows"))]
+        let matched_depth = if resolved.starts_with(mount) {
+            Some(mount.components().count())
+        } else {
+            None
+        };
+
+        if let Some(depth) = matched_depth {
+            let rank = (depth, !is_virtual_or_network_fs(fs));
+            if best.as_ref().is_none_or(|(best_rank, _)| rank > *best_rank) {
+                best = Some((rank, fs.to_string()));
+            }
+        }
+    }
+
+    best.map(|(_, fs)| fs)
+}
+
+/// Finds the filesystem name hosting `path` (or its closest existing ancestor)
+/// using `sysinfo::Disks` longest mountpoint match.
+pub fn filesystem_for_path(path: &Path) -> Option<String> {
+    let resolved = resolve_existing_path(path);
+    let disks = Disks::new_with_refreshed_list();
+    let mounts: Vec<(PathBuf, String)> = disks
+        .list()
+        .iter()
+        .filter_map(|disk| {
+            let mount = disk.mount_point();
+            if mount.as_os_str().is_empty() {
+                return None;
+            }
+            let fs = disk.file_system().to_string_lossy().trim().to_string();
+            if fs.is_empty() {
+                return None;
+            }
+            let mount_resolved = strip_windows_verbatim_prefix(
+                std::fs::canonicalize(mount).unwrap_or_else(|_| mount.to_path_buf()),
+            );
+            Some((mount_resolved, fs))
+        })
+        .collect();
+
+    select_best_filesystem(
+        &resolved,
+        mounts.iter().map(|(m, fs)| (m.as_path(), fs.as_str())),
+    )
+}
+
+/// Finds available free bytes on the filesystem hosting `path` (or its closest existing ancestor).
+pub fn available_space_for_path(path: &Path) -> Option<u64> {
+    let existing = closest_existing_ancestor(path);
 
     #[cfg(target_os = "windows")]
     if let Some(free) = windows_disk_free_space(&existing) {
@@ -1063,8 +1440,18 @@ pub fn available_space_for_path(path: &Path) -> Option<u64> {
         let mount_resolved = strip_windows_verbatim_prefix(
             std::fs::canonicalize(mount).unwrap_or_else(|_| mount.to_path_buf()),
         );
-        if resolved.starts_with(&mount_resolved) {
-            let depth = mount_resolved.as_os_str().len();
+        #[cfg(target_os = "windows")]
+        let matched = windows_mount_match_depth(
+            &resolved.to_string_lossy(),
+            &mount_resolved.to_string_lossy(),
+        );
+        #[cfg(not(target_os = "windows"))]
+        let matched = if resolved.starts_with(&mount_resolved) {
+            Some(mount_resolved.components().count())
+        } else {
+            None
+        };
+        if let Some(depth) = matched {
             if best_match.is_none_or(|(best_depth, _)| depth > best_depth) {
                 best_match = Some((depth, disk.available_space()));
             }
@@ -1080,9 +1467,43 @@ pub async fn eject_drive(mount_path: String) -> Result<String, String> {
         return Err("Drive path is empty".to_string());
     }
 
+    #[cfg(not(target_os = "windows"))]
+    if is_banned_mount_path(trimmed) {
+        return Err(format!(
+            "Refusing to eject system or protected mount path: {trimmed}"
+        ));
+    }
+
+    #[cfg(target_os = "windows")]
+    let win_sys_letter = {
+        let letter = extract_windows_drive_letter(trimmed)?;
+        let sys_letter = windows_system_drive_letter();
+        if letter == sys_letter {
+            return Err(format!("Refusing to eject system drive {letter}:"));
+        }
+        sys_letter
+    };
+
     let path = Path::new(trimmed);
     if !path.exists() {
         return Err(format!("Mount point not found: {trimmed}"));
+    }
+
+    if let Ok(canon) = std::fs::canonicalize(path) {
+        let canon_clean = strip_windows_verbatim_prefix(canon);
+        let canon_str = canon_clean.to_string_lossy();
+        #[cfg(not(target_os = "windows"))]
+        if is_banned_mount_path(&canon_str) {
+            return Err(format!(
+                "Refusing to eject system or protected mount path: {trimmed}"
+            ));
+        }
+        #[cfg(target_os = "windows")]
+        if let Ok(canon_letter) = extract_windows_drive_letter(&canon_str) {
+            if canon_letter == win_sys_letter {
+                return Err(format!("Refusing to eject system drive {canon_letter}:"));
+            }
+        }
     }
 
     eject_drive_os(trimmed).await?;
@@ -1112,35 +1533,94 @@ async fn eject_drive_os(mount_path: &str) -> Result<(), String> {
     }
 }
 
+#[cfg(any(target_os = "linux", test))]
+pub(crate) fn parse_findmnt_source(stdout: &str) -> Option<String> {
+    let first_line = stdout.lines().map(str::trim).find(|l| !l.is_empty())?;
+    let stripped = match first_line.find('[') {
+        Some(idx) if first_line.ends_with(']') => first_line[..idx].trim(),
+        _ => first_line,
+    };
+    if stripped.is_empty() {
+        None
+    } else {
+        Some(stripped.to_string())
+    }
+}
+
 #[cfg(target_os = "linux")]
 async fn eject_drive_os(mount_path: &str) -> Result<(), String> {
-    if let Ok(findmnt) = tokio::process::Command::new("findmnt")
-        .args(["-n", "-o", "SOURCE", "--target", mount_path])
+    let trimmed_mount = mount_path.trim_end_matches('/');
+    let target_mount = if trimmed_mount.is_empty() {
+        mount_path
+    } else {
+        trimmed_mount
+    };
+
+    match tokio::process::Command::new("findmnt")
+        .args(["-n", "-f", "-o", "SOURCE", "--mountpoint", target_mount])
         .output()
         .await
     {
-        if findmnt.status.success() {
-            let dev = String::from_utf8_lossy(&findmnt.stdout).trim().to_string();
-            if !dev.is_empty() {
-                if let Ok(unmount) = tokio::process::Command::new("udisksctl")
-                    .args(["unmount", "-b", &dev])
-                    .output()
-                    .await
-                {
+        Ok(findmnt) => {
+            if !findmnt.status.success() {
+                let stderr = String::from_utf8_lossy(&findmnt.stderr).trim().to_string();
+                let detail = if stderr.is_empty() {
+                    format!("Mount point is not currently mounted: {target_mount}")
+                } else {
+                    format!("Failed to locate device for {target_mount}: {stderr}")
+                };
+                return Err(detail);
+            }
+
+            let stdout = String::from_utf8_lossy(&findmnt.stdout);
+            let Some(dev) = parse_findmnt_source(&stdout) else {
+                return Err(format!(
+                    "Could not determine block device for mount point: {target_mount}"
+                ));
+            };
+
+            match tokio::process::Command::new("udisksctl")
+                .args(["unmount", "--no-user-interaction", "-b", &dev])
+                .output()
+                .await
+            {
+                Ok(unmount) => {
                     if unmount.status.success() {
                         let _ = tokio::process::Command::new("udisksctl")
-                            .args(["power-off", "-b", &dev])
+                            .args(["power-off", "--no-user-interaction", "-b", &dev])
                             .output()
                             .await;
                         return Ok(());
                     }
+                    let stderr = String::from_utf8_lossy(&unmount.stderr).trim().to_string();
+                    let stdout = String::from_utf8_lossy(&unmount.stdout).trim().to_string();
+                    let detail = if !stderr.is_empty() {
+                        stderr
+                    } else if !stdout.is_empty() {
+                        stdout
+                    } else {
+                        format!("udisksctl exited with status {}", unmount.status)
+                    };
+                    return Err(format!("Failed to eject drive: {detail}"));
+                }
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                    // Fall through to `umount` only when `udisksctl` is not installed.
+                }
+                Err(e) => {
+                    return Err(format!("Failed to run udisksctl: {e}"));
                 }
             }
+        }
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+            // Fall through to `umount` if `findmnt` is not installed.
+        }
+        Err(e) => {
+            return Err(format!("Failed to run findmnt: {e}"));
         }
     }
 
     let output = tokio::process::Command::new("umount")
-        .arg(mount_path)
+        .arg(target_mount)
         .output()
         .await
         .map_err(|e| format!("Failed to run umount: {e}"))?;
@@ -1149,41 +1629,237 @@ async fn eject_drive_os(mount_path: &str) -> Result<(), String> {
         Ok(())
     } else {
         let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
-        Err(format!("Failed to eject drive: {stderr}"))
+        let stdout = String::from_utf8_lossy(&output.stdout).trim().to_string();
+        let detail = if !stderr.is_empty() {
+            stderr
+        } else if !stdout.is_empty() {
+            stdout
+        } else {
+            format!("umount exited with status {}", output.status)
+        };
+        Err(format!("Failed to eject drive: {detail}"))
     }
 }
 
 #[cfg(target_os = "windows")]
-async fn eject_drive_os(mount_path: &str) -> Result<(), String> {
-    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+fn windows_eject_volume(letter: char) -> Result<(), String> {
+    use std::ffi::c_void;
+    use std::os::windows::ffi::OsStrExt;
+    use std::ptr;
+    use std::time::Duration;
 
-    let first_char = mount_path
-        .chars()
-        .next()
-        .filter(|c| c.is_ascii_alphabetic())
-        .ok_or_else(|| format!("Invalid drive letter: {mount_path}"))?
-        .to_ascii_uppercase();
+    type Handle = *mut c_void;
+    const INVALID_HANDLE_VALUE: Handle = (-1isize) as Handle;
 
-    let script = format!(
-        "$shell = New-Object -ComObject Shell.Application; \
-         $item = $shell.Namespace(17).ParseName('{first_char}:'); \
-         if ($null -eq $item) {{ exit 1 }}; \
-         $item.InvokeVerb('Eject')"
-    );
+    const GENERIC_READ: u32 = 0x8000_0000;
+    const GENERIC_WRITE: u32 = 0x4000_0000;
+    const FILE_SHARE_READ: u32 = 0x0000_0001;
+    const FILE_SHARE_WRITE: u32 = 0x0000_0002;
+    const OPEN_EXISTING: u32 = 3;
 
-    let output = tokio::process::Command::new("powershell")
-        .args(["-NoProfile", "-NonInteractive", "-Command", &script])
-        .creation_flags(CREATE_NO_WINDOW)
-        .output()
-        .await
-        .map_err(|e| format!("Failed to run PowerShell eject: {e}"))?;
+    const FSCTL_LOCK_VOLUME: u32 = 0x0009_0018;
+    const FSCTL_UNLOCK_VOLUME: u32 = 0x0009_001C;
+    const FSCTL_DISMOUNT_VOLUME: u32 = 0x0009_0020;
+    const IOCTL_STORAGE_MEDIA_REMOVAL: u32 = 0x002D_4804;
+    const IOCTL_STORAGE_EJECT_MEDIA: u32 = 0x002D_4808;
 
-    if output.status.success() {
-        Ok(())
-    } else {
-        let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
-        Err(format!("Failed to eject drive {first_char}: {stderr}"))
+    const ERROR_INVALID_FUNCTION: i32 = 1;
+    const ERROR_ACCESS_DENIED: i32 = 5;
+    const ERROR_NOT_SUPPORTED: i32 = 50;
+
+    #[repr(C)]
+    struct PreventMediaRemoval {
+        prevent_media_removal: u8,
     }
+
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn CreateFileW(
+            lp_file_name: *const u16,
+            dw_desired_access: u32,
+            dw_share_mode: u32,
+            lp_security_attributes: *mut c_void,
+            dw_creation_disposition: u32,
+            dw_flags_and_attributes: u32,
+            h_template_file: Handle,
+        ) -> Handle;
+
+        fn DeviceIoControl(
+            h_device: Handle,
+            dw_io_control_code: u32,
+            lp_in_buffer: *const c_void,
+            n_in_buffer_size: u32,
+            lp_out_buffer: *mut c_void,
+            n_out_buffer_size: u32,
+            lp_bytes_returned: *mut u32,
+            lp_overlapped: *mut c_void,
+        ) -> i32;
+
+        fn CloseHandle(h_object: Handle) -> i32;
+    }
+
+    struct WinHandle(Handle);
+    impl Drop for WinHandle {
+        fn drop(&mut self) {
+            if !self.0.is_null() && self.0 != INVALID_HANDLE_VALUE {
+                // SAFETY: `self.0` is a valid Win32 handle owned exclusively by this guard.
+                unsafe {
+                    let _ = CloseHandle(self.0);
+                }
+            }
+        }
+    }
+
+    let volume_path = format!(r"\\.\{letter}:");
+    let wide: Vec<u16> = std::ffi::OsStr::new(&volume_path)
+        .encode_wide()
+        .chain(std::iter::once(0))
+        .collect();
+
+    let open_volume = |access: u32| -> Result<WinHandle, std::io::Error> {
+        // SAFETY: `wide` is NUL-terminated UTF-16 and optional pointers are null.
+        let h = unsafe {
+            CreateFileW(
+                wide.as_ptr(),
+                access,
+                FILE_SHARE_READ | FILE_SHARE_WRITE,
+                ptr::null_mut(),
+                OPEN_EXISTING,
+                0,
+                ptr::null_mut(),
+            )
+        };
+        if h == INVALID_HANDLE_VALUE || h.is_null() {
+            Err(std::io::Error::last_os_error())
+        } else {
+            Ok(WinHandle(h))
+        }
+    };
+
+    let handle = match open_volume(GENERIC_READ | GENERIC_WRITE) {
+        Ok(h) => h,
+        Err(err) if err.raw_os_error() == Some(ERROR_ACCESS_DENIED) => open_volume(GENERIC_READ)
+            .map_err(|e| format!("Failed to open drive {letter}: for eject: {e}"))?,
+        Err(err) => {
+            return Err(format!("Failed to open drive {letter}: for eject: {err}"));
+        }
+    };
+
+    // 1. Lock the volume (brief retries for transient Explorer/antivirus handles).
+    let mut bytes_returned: u32 = 0;
+    let mut locked = false;
+    let mut last_lock_err: Option<std::io::Error> = None;
+    for attempt in 0..5 {
+        // SAFETY: `handle.0` is valid and `bytes_returned` is a valid writable `u32`.
+        let ok = unsafe {
+            DeviceIoControl(
+                handle.0,
+                FSCTL_LOCK_VOLUME,
+                ptr::null(),
+                0,
+                ptr::null_mut(),
+                0,
+                &mut bytes_returned,
+                ptr::null_mut(),
+            )
+        };
+        if ok != 0 {
+            locked = true;
+            break;
+        }
+        last_lock_err = Some(std::io::Error::last_os_error());
+        if attempt < 4 {
+            std::thread::sleep(Duration::from_millis(200));
+        }
+    }
+    if !locked {
+        let err = last_lock_err.unwrap_or_else(std::io::Error::last_os_error);
+        return Err(format!(
+            "Failed to lock drive {letter}: (files may still be open on the drive): {err}"
+        ));
+    }
+
+    // 2. Dismount the volume to flush buffers and invalidate open metadata handles.
+    // SAFETY: `handle.0` is valid and `bytes_returned` is a valid writable `u32`.
+    let dismounted = unsafe {
+        DeviceIoControl(
+            handle.0,
+            FSCTL_DISMOUNT_VOLUME,
+            ptr::null(),
+            0,
+            ptr::null_mut(),
+            0,
+            &mut bytes_returned,
+            ptr::null_mut(),
+        )
+    };
+    if dismounted == 0 {
+        let err = std::io::Error::last_os_error();
+        // Best-effort unlock before closing the handle.
+        unsafe {
+            let _ = DeviceIoControl(
+                handle.0,
+                FSCTL_UNLOCK_VOLUME,
+                ptr::null(),
+                0,
+                ptr::null_mut(),
+                0,
+                &mut bytes_returned,
+                ptr::null_mut(),
+            );
+        }
+        return Err(format!("Failed to dismount drive {letter}: ({err})"));
+    }
+
+    // 3. Best-effort allow media removal (ignored if device does not support SCSI prevent/allow).
+    let allow_removal = PreventMediaRemoval {
+        prevent_media_removal: 0,
+    };
+    // SAFETY: `allow_removal` is a 1-byte `#[repr(C)]` struct matching `PREVENT_MEDIA_REMOVAL`.
+    unsafe {
+        let _ = DeviceIoControl(
+            handle.0,
+            IOCTL_STORAGE_MEDIA_REMOVAL,
+            (&allow_removal as *const PreventMediaRemoval).cast::<c_void>(),
+            std::mem::size_of::<PreventMediaRemoval>() as u32,
+            ptr::null_mut(),
+            0,
+            &mut bytes_returned,
+            ptr::null_mut(),
+        );
+    }
+
+    // 4. Eject removable media.
+    // SAFETY: `handle.0` is valid and `bytes_returned` is a valid writable `u32`.
+    let ejected = unsafe {
+        DeviceIoControl(
+            handle.0,
+            IOCTL_STORAGE_EJECT_MEDIA,
+            ptr::null(),
+            0,
+            ptr::null_mut(),
+            0,
+            &mut bytes_returned,
+            ptr::null_mut(),
+        )
+    };
+    if ejected == 0 {
+        let err = std::io::Error::last_os_error();
+        let code = err.raw_os_error();
+        if code != Some(ERROR_INVALID_FUNCTION) && code != Some(ERROR_NOT_SUPPORTED) {
+            return Err(format!("Failed to eject drive {letter}: ({err})"));
+        }
+    }
+
+    Ok(())
+}
+
+#[cfg(target_os = "windows")]
+async fn eject_drive_os(mount_path: &str) -> Result<(), String> {
+    let letter = extract_windows_drive_letter(mount_path)?;
+    tokio::task::spawn_blocking(move || windows_eject_volume(letter))
+        .await
+        .map_err(|e| format!("Eject task failed: {e}"))?
 }
 
 #[cfg(not(any(target_os = "macos", target_os = "linux", target_os = "windows")))]
@@ -1562,18 +2238,333 @@ mod tests {
     #[test]
     fn linux_mount_and_emmc_boot_filters_work() {
         assert!(is_banned_mount_path("/home"));
+        assert!(is_banned_mount_path("/home/"));
+        assert!(is_banned_mount_path("/boot"));
+        assert!(is_banned_mount_path("/boot/"));
+        assert!(is_banned_mount_path("/efi"));
+        assert!(is_banned_mount_path("/efi/"));
+        assert!(is_banned_mount_path("/efi/EFI/Boot"));
+        assert!(is_banned_mount_path("/"));
+        assert!(is_banned_mount_path("///"));
         assert!(is_banned_mount_path("/var/log"));
         assert!(is_banned_mount_path("/usr/local"));
         assert!(is_banned_mount_path("/nix/store"));
         assert!(!is_banned_mount_path("/home/deck/sd"));
         assert!(!is_banned_mount_path("/media/user/WIIU"));
         assert!(!is_banned_mount_path("/run/media/deck/SDCARD"));
+        assert!(!is_banned_mount_path("/Volumes/EFI_SD"));
 
         assert!(is_excluded_linux_dev_name("mmcblk0boot0"));
         assert!(is_excluded_linux_dev_name("mmcblk1rpmb"));
         assert!(is_excluded_linux_dev_name("zram0"));
         assert!(!is_excluded_linux_dev_name("mmcblk0p1"));
         assert!(!is_excluded_linux_dev_name("sda1"));
+
+        assert_eq!(linux_parent_block_name("mmcblk0p1"), "mmcblk0");
+        assert_eq!(linux_parent_block_name("mmcblk0"), "mmcblk0");
+        assert_eq!(linux_parent_block_name("nvme0n1p2"), "nvme0n1");
+        assert_eq!(linux_parent_block_name("sdb1"), "sdb");
+    }
+
+    #[test]
+    fn linux_rejects_internal_non_removable_emmc_unless_sd_type() {
+        let emmc_json = json!({
+            "blockdevices": [
+                {
+                    "name": "mmcblk0",
+                    "rm": false,
+                    "hotplug": false,
+                    "tran": "mmc",
+                    "type": "disk",
+                    "ro": false,
+                    "mountpoint": null,
+                    "fstype": null,
+                    "label": null,
+                    "model": "DA4064",
+                    "size": 62537072640u64,
+                    "children": [
+                        {
+                            "name": "mmcblk0p1",
+                            "rm": false,
+                            "hotplug": false,
+                            "tran": null,
+                            "type": "part",
+                            "ro": false,
+                            "mountpoint": "/mnt/internal_emmc",
+                            "fstype": "ext4",
+                            "label": "EMMC_DATA",
+                            "size": 60000000000u64
+                        }
+                    ]
+                },
+                {
+                    "name": "mmcblk1",
+                    "rm": false,
+                    "hotplug": false,
+                    "tran": null,
+                    "type": "disk",
+                    "ro": false,
+                    "mountpoint": null,
+                    "fstype": null,
+                    "label": null,
+                    "model": "SDXC",
+                    "size": 63864569856u64,
+                    "children": [
+                        {
+                            "name": "mmcblk1p1",
+                            "rm": false,
+                            "hotplug": false,
+                            "tran": null,
+                            "type": "part",
+                            "ro": false,
+                            "mountpoint": "/run/media/deck/WIIU",
+                            "fstype": "vfat",
+                            "label": "WIIU",
+                            "size": 63860000000u64
+                        }
+                    ]
+                }
+            ]
+        });
+
+        // Without sysfs SD type, neither non-removable mmcblk device is accepted.
+        let none_parsed = parse_lsblk_json_with_mmc_type(&emmc_json, |_| None);
+        assert!(none_parsed.is_empty());
+
+        // Internal eMMC reports "MMC" (rejected); SDHCI SD card reports "SD" (accepted).
+        let mixed_parsed = parse_lsblk_json_with_mmc_type(&emmc_json, |dev| match dev {
+            "mmcblk0" => Some("MMC".to_string()),
+            "mmcblk1" => Some("SD".to_string()),
+            _ => None,
+        });
+        assert_eq!(mixed_parsed.len(), 1);
+        assert_eq!(mixed_parsed[0].mount_path, "/run/media/deck/WIIU");
+        assert!(mixed_parsed[0].is_sd_bus);
+    }
+
+    #[test]
+    fn linux_parse_findmnt_source_strips_btrfs_subvol() {
+        assert_eq!(
+            parse_findmnt_source("/dev/sdb1\n"),
+            Some("/dev/sdb1".to_string())
+        );
+        assert_eq!(
+            parse_findmnt_source("/dev/sdX1[/@subvol]\n"),
+            Some("/dev/sdX1".to_string())
+        );
+        assert_eq!(
+            parse_findmnt_source("  /dev/mmcblk0p1[/home/wiiu]\n/dev/other\n"),
+            Some("/dev/mmcblk0p1".to_string())
+        );
+        assert_eq!(parse_findmnt_source(""), None);
+        assert_eq!(parse_findmnt_source("[/@subvol]"), None);
+    }
+
+    #[test]
+    fn macos_diskutil_prefers_volume_free_space_before_free_space() {
+        let fat_sd = json!({
+            "DeviceIdentifier": "disk4s1",
+            "VolumeName": "WIIU_SD",
+            "MountPoint": "/Volumes/WIIU_SD",
+            "Internal": false,
+            "VirtualOrPhysical": "Physical",
+            "BusProtocol": "Secure Digital",
+            "WritableMedia": true,
+            "WritableVolume": true,
+            "FilesystemType": "msdos",
+            "TotalSize": 63_864_569_856u64,
+            "VolumeFreeSpace": 12_345_678_900u64,
+            "FreeSpace": 99_999_999_999u64
+        });
+        let parsed = evaluate_macos_diskutil_info(&fat_sd).unwrap();
+        assert_eq!(parsed.free_bytes, 12_345_678_900u64);
+
+        let full_sd = json!({
+            "DeviceIdentifier": "disk4s1",
+            "VolumeName": "FULL_SD",
+            "MountPoint": "/Volumes/FULL_SD",
+            "Internal": false,
+            "VirtualOrPhysical": "Physical",
+            "BusProtocol": "Secure Digital",
+            "WritableMedia": true,
+            "WritableVolume": true,
+            "FilesystemType": "msdos",
+            "TotalSize": 32_000_000_000u64,
+            "VolumeFreeSpace": 0u64,
+            "FreeSpace": 4096u64
+        });
+        assert_eq!(evaluate_macos_diskutil_info(&full_sd).unwrap().free_bytes, 0);
+
+        let ext_apfs = json!({
+            "DeviceIdentifier": "disk5s1",
+            "VolumeName": "EXT_SSD",
+            "MountPoint": "/Volumes/EXT_SSD",
+            "Internal": false,
+            "VirtualOrPhysical": "Physical",
+            "BusProtocol": "USB",
+            "WritableMedia": true,
+            "WritableVolume": true,
+            "FilesystemType": "apfs",
+            "TotalSize": 500_000_000_000u64,
+            "FreeSpace": 0u64,
+            "APFSContainerFree": 250_000_000_000u64
+        });
+        assert_eq!(
+            evaluate_macos_diskutil_info(&ext_apfs).unwrap().free_bytes,
+            250_000_000_000u64
+        );
+    }
+
+    #[test]
+    fn fat32_vs_exfat_wiiu_sd_detection() {
+        assert!(is_likely_wiiu_sd_drive("FAT32", false, false, false));
+        assert!(is_likely_wiiu_sd_drive("vfat", false, false, false));
+        assert!(is_likely_wiiu_sd_drive("msdos", false, false, false));
+        assert!(is_likely_wiiu_sd_drive("MS-DOS FAT32", false, false, false));
+
+        // Wii U cannot read exFAT under any circumstance.
+        assert!(!is_likely_wiiu_sd_drive("exfat", false, false, false));
+        assert!(!is_likely_wiiu_sd_drive("exFAT", false, false, true));
+        assert!(!is_likely_wiiu_sd_drive("ExFat", true, true, true));
+
+        assert!(!is_likely_wiiu_sd_drive("ntfs", false, false, false));
+        assert!(!is_likely_wiiu_sd_drive("apfs", false, false, false));
+        assert!(is_likely_wiiu_sd_drive("apfs", true, false, false));
+    }
+
+    #[test]
+    fn filesystem_for_path_longest_mountpoint_match() {
+        let mounts = [
+            (Path::new("/"), "apfs"),
+            (Path::new("/Volumes/WIIU_SD"), "msdos"),
+            (Path::new("/tmp"), "tmpfs"),
+            (Path::new("/run/media/user/SD"), "autofs"),
+            (Path::new("/run/media/user/SD"), "vfat"),
+        ];
+
+        assert_eq!(
+            select_best_filesystem(Path::new("/Volumes/WIIU_SD/install/game"), mounts),
+            Some("msdos".to_string())
+        );
+        // Component boundary check: /Volumes/WIIU_SD2 must not match /Volumes/WIIU_SD.
+        assert_eq!(
+            select_best_filesystem(Path::new("/Volumes/WIIU_SD2/file"), mounts),
+            Some("apfs".to_string())
+        );
+        // Real filesystem beats autofs at the same mountpoint.
+        assert_eq!(
+            select_best_filesystem(Path::new("/run/media/user/SD/wiiu"), mounts),
+            Some("vfat".to_string())
+        );
+        // Deeper tmpfs still beats root ext4/apfs.
+        assert_eq!(
+            select_best_filesystem(Path::new("/tmp/staging"), mounts),
+            Some("tmpfs".to_string())
+        );
+
+        // Windows mount matcher checks case-insensitivity, verbatim prefix, and component boundaries.
+        assert_eq!(windows_mount_match_depth(r"e:\install\game", r"E:\"), Some(1));
+        assert_eq!(
+            windows_mount_match_depth(r"\\?\E:\install\game", r"E:\"),
+            Some(1)
+        );
+        assert_eq!(
+            windows_mount_match_depth(r"C:\mnt\sd\file", r"C:\mnt\sd"),
+            Some(3)
+        );
+        assert_eq!(
+            windows_mount_match_depth(r"C:\mnt\sd2\file", r"C:\mnt\sd"),
+            None
+        );
+
+        // Live call on current directory should succeed on any desktop OS.
+        let fs = filesystem_for_path(Path::new("."));
+        assert!(fs.as_deref().is_some_and(|s| !s.is_empty()), "got {fs:?}");
+    }
+
+    #[test]
+    fn windows_helpers_handle_system_drive_verbatim_long_paths_and_unicode() {
+        assert_eq!(parse_windows_system_drive_letter(Some("D:")), 'D');
+        assert_eq!(parse_windows_system_drive_letter(Some("e:\\")), 'E');
+        assert_eq!(parse_windows_system_drive_letter(None), 'C');
+        assert_eq!(parse_windows_system_drive_letter(Some("")), 'C');
+
+        let ps = windows_powershell_path_from_sysroot(Some(std::ffi::OsStr::new(r"C:\Windows")));
+        assert!(ps
+            .to_string_lossy()
+            .ends_with("WindowsPowerShell/v1.0/powershell.exe")
+            || ps
+                .to_string_lossy()
+                .ends_with(r"WindowsPowerShell\v1.0\powershell.exe"));
+        assert_eq!(
+            windows_powershell_path_from_sysroot(None),
+            PathBuf::from("powershell")
+        );
+
+        assert_eq!(extract_windows_drive_letter(r"E:\"), Ok('E'));
+        assert_eq!(extract_windows_drive_letter(r"\\?\e:\"), Ok('E'));
+        assert_eq!(extract_windows_drive_letter(r"\\?\F:"), Ok('F'));
+        assert_eq!(extract_windows_drive_letter(r"\\.\G:"), Ok('G'));
+        assert!(extract_windows_drive_letter(r"\\?\UNC\server\share").is_err());
+        assert!(extract_windows_drive_letter(r"\\server\share").is_err());
+        assert!(extract_windows_drive_letter(r"E:\subdir").is_err());
+        assert!(extract_windows_drive_letter("not_a_drive").is_err());
+
+        // Long path prefixing (>260 chars).
+        assert_eq!(format_windows_long_path(r"E:\short"), r"E:\short");
+        let long_drive = format!("e:/dir1/dir2/../{}", "a".repeat(260));
+        let formatted_drive = format_windows_long_path(&long_drive);
+        assert!(formatted_drive.starts_with(r"\\?\E:\dir1\"));
+        assert!(!formatted_drive.contains('/'));
+        assert!(!formatted_drive.contains(".."));
+        assert_eq!(format_windows_long_path(&formatted_drive), formatted_drive);
+
+        let long_unc = format!(r"\\fileserver\wiiu\{}", "b".repeat(260));
+        let formatted_unc = format_windows_long_path(&long_unc);
+        assert!(formatted_unc.starts_with(r"\\?\UNC\fileserver\wiiu\"));
+
+        // Cyrillic/Unicode label preservation in parsed JSON.
+        let unicode_sd = json!({
+            "DriveLetter": "E",
+            "Label": "ИГРЫ_WIIU",
+            "FileSystem": "FAT32",
+            "BusType": "SD",
+            "Size": 63864569856u64,
+            "SizeRemaining": 32000000000u64,
+            "IsReadOnly": false,
+            "DriveType": 2
+        });
+        let parsed = parse_windows_drives_json(&unicode_sd);
+        assert_eq!(parsed.len(), 1);
+        assert_eq!(parsed[0].name, "ИГРЫ_WIIU (E:)");
+    }
+
+    #[tokio::test]
+    async fn eject_drive_rejects_banned_system_paths() {
+        #[cfg(not(target_os = "windows"))]
+        for banned in ["/", "/boot", "/efi", "/efi/", "/home", "/System"] {
+            let err = eject_drive(banned.to_string())
+                .await
+                .expect_err(&format!("expected {banned} to be rejected"));
+            assert!(
+                err.contains("Refusing to eject"),
+                "unexpected error for {banned}: {err}"
+            );
+        }
+
+        #[cfg(target_os = "windows")]
+        {
+            let sys = windows_system_drive_letter();
+            for banned in [format!("{sys}:\\"), format!(r"\\?\{sys}:\")] {
+                let err = eject_drive(banned.clone())
+                    .await
+                    .expect_err(&format!("expected {banned} to be rejected"));
+                assert!(
+                    err.contains("Refusing to eject"),
+                    "unexpected error for {banned}: {err}"
+                );
+            }
+        }
     }
 
     #[cfg(target_os = "macos")]

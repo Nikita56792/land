@@ -59,7 +59,7 @@ Rather than porting the full original engine (Godot Engine 4), whose memory foot
 ### Graphics and Audio
 
 - **Offline GX2 shaders:** instead of runtime GLSL compilation, all `28` shaders (lighting, vignette/posterize post-processing, procedural sky, VHS effects, `720p → 1080p` AMD CAS) are precompiled with `CafeGLSL 1.0.0-rc1` into `.gsh` / GFD format. Tiled BC texture loading is offloaded to Core 2 strictly outside render passes.
-- **Hardware-friendly audio compression:** a custom `AXAudioEngine` without an SDL mixer layer uses `4-bit IMA-ADPCM` (with `O(1)` seeking) and background streaming on Core 2 for tracks longer than `512 KB`. This reduced the distribution footprint from `~1.28 GB` to `303 MB` (`.wuhb`) / `313 MB` (WUP) and enabled `TVOnly` / `DRCOnly` / `Both` routing for local 1v1 play.
+- **Hardware-friendly audio compression:** a custom `AXAudioEngine` without an SDL mixer layer uses `4-bit IMA-ADPCM` (with `O(1)` seeking) and background streaming on Core 2 for tracks longer than `512 KB`. This reduced the output footprint from `~1.28 GB` to `~303 MB` (`.wuhb`) / `~313 MB` (WUP) and enabled `TVOnly` / `DRCOnly` / `Both` routing for local 1v1 play.
 
 ### Limitations
 
@@ -88,7 +88,7 @@ The core difficulty of Unity ports is fitting thousands of PC shaders (DX11/HLSL
 
 ### Limitations
 
-- Because of the `Unity-master.rpx` + multi-`.rpl` loader architecture, launching via `.wuhb` is impossible: packages ship **strictly in WUP Installer format** (requiring CFW with sigpatches).
+- Because of the `Unity-master.rpx` + multi-`.rpl` loader architecture, launching via `.wuhb` is impossible: the output builds **strictly in WUP Installer format** (requiring CFW with sigpatches).
 - Performance is bounded by Unity 5.6's single-threaded main loop and asset streaming throughput (in Subnautica on real hardware, ~10 FPS in open ocean vs. 24–30 FPS in Cemu).
 
 ---
@@ -112,7 +112,7 @@ When neither source code nor a matching Wii U engine exists (Nintendo's propriet
 
 ### Measured Performance and Limitations
 
-This is the most CPU-intensive approach in single-threaded overhead: emulating a 64-bit address space, byte-swapping endianness, and translating AArch64 semantics onto 32-bit Espresso create heavy load in complex 3D scenes. In a 37-minute continuous run on retail Wii U hardware (**Wave W.10.4-safe**), the published release achieved `18.70 FPS` average outdoors (`MainField`, up to `20.55 FPS`), `21.75 FPS` indoors/tent, and `21.10 FPS` on the title screen, with `0` crashes, `23 MiB` free MEM2, asynchronous saves in `0.33–0.43 s`, and `Hardware-Twin RMSE = 0.611 FPS`.
+This is the most CPU-intensive approach in single-threaded overhead: emulating a 64-bit address space, byte-swapping endianness, and translating AArch64 semantics onto 32-bit Espresso create heavy load in complex 3D scenes. In a 37-minute continuous run on retail Wii U hardware (**Wave W.10.4-safe**), the build achieved `18.70 FPS` average outdoors (`MainField`, up to `20.55 FPS`), `21.75 FPS` indoors/tent, and `21.10 FPS` on the title screen, with `0` crashes, `23 MiB` free MEM2, asynchronous saves in `0.33–0.43 s`, and `Hardware-Twin RMSE = 0.611 FPS`.
 
 ---
 
@@ -126,7 +126,7 @@ This is the most CPU-intensive approach in single-threaded overhead: emulating a
 | **Shader Complexity** | Low (direct editing of native GX2 / CafeGLSL shaders) | Low–medium (hand-authoring `~28` specialized GFD shaders) | High (automated conversion of `4,184–5,600` DX11 shaders, `GrabPass` removal, Early-Z restoration) | Very high (binary Maxwell → R600 translation of `7,459` GX2 shader programs, NVN state emulation) |
 | **Audio Subsystem** | Native Miles/BinkA → `AXInit` on Core 2 (`128` voices @ 32 kHz, dual output) | Custom `AXAudioEngine` + 4-bit IMA-ADPCM + Core 2 streaming | Hardware `GCADPCM` on AX DSP (`~0%` CPU) or `fmodstudio.rpl` on Core 2 | HLE `audren:u`/`audout:u` → `sndcore2` AX DSP 48 kHz (TV + DRC) + `582/582` `.bars` IMA-ADPCM |
 | **Packaging** | `.wuhb` (Aroma) and WUP Installer | `.wuhb` (Aroma) and WUP Installer | **WUP Installer** (`.rpx` + dozens of `.rpl` files) | **WUP Installer** (`.rpx` + 12 `.rpl` files, `WRFX v2` RomFS) |
-| **Code / Asset Separation** | Clean rebuilt code (`0%` original); game assets bundled in container | Clean C++20 code + rebuilt `.blayout`/`OBPK` assets | Requires `Unity-master.rpx` + repacked assets (adapter model over user's PC copy in development for Subnautica) | Published WUP release (`Wave W.10.4-safe`) + open-source recompilation toolkit (`acnh-wiiu-recomp` + `switch-wiiu-recomp`, no Switch dumps in Git) |
+| **Code / Asset Separation (BYOA)** | Clean rebuilt code (`0%` original); assembled locally over the user's copy via `Minecraft Wii U Builder` / `Parhelio Launcher 1.5.0` | Clean C++20 code; `.blayout`/`OBPK` assets assembled locally over the user's PC copy via `Buckshot Roulette Wii U Builder` / `Parhelio Launcher 1.5.0` | Local build over the user's PC copy (`Slime Rancher Wii U Builder` / `Parhelio Launcher 1.5.0`; Subnautica adapter in R&D) | Local WUP build (`Wave W.10.4-safe`) from the user's Switch `v1.0.0` copy via `ACNH Wii U Builder` / `Parhelio Launcher 1.5.0` + open-source toolkit (`acnh-wiiu-recomp` + `switch-wiiu-recomp`) |
 
 ---
 

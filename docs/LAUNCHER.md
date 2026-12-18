@@ -1,11 +1,13 @@
-# Parhelio Launcher — Архитектура, сборка и публикация релизов
+# Parhelio Launcher 1.5.0 и автономные сборщики — Архитектура, сборка и публикация релизов
 
-**Parhelio Launcher** — кроссплатформенный нативный лаунчер и установщик игр Nintendo Wii U на **Rust + Tauri v2** (macOS Apple Silicon, Windows x64, Linux x64).
+**Parhelio Launcher `1.5.0`** — кроссплатформенный нативный настольный инструмент локальной сборки (BYOA) и установки портов Nintendo Wii U на **Rust + Tauri v2** (macOS Apple Silicon `.dmg`, Windows x64 `.exe`, Linux x64 `.AppImage` и `.deb`).
 
-## Установка игры
-1. **Выбор игры** из динамического каталога `launcher-catalog.json` (`.wuhb` для Aroma и/или `WUP Installer .zip`).
-2. **Выбор SD-карты Wii U** (автоопределение съёмного накопителя) или любой локальной папки вручную.
-3. **Загрузка и установка** в 8 параллельных потоков с автопереключением между зеркалами **Cloud.ru (РФ / СНГ)** и **Cloudflare R2 (Мир)**, автоматической раскладкой по путям Wii U и безопасным извлечением SD-карты.
+Параллельно на том же Rust-ядре публикуются **4 отдельных автономных сборщика `1.5.0`** ([Nikita56792/parhelio-builders](https://github.com/Nikita56792/parhelio-builders)): `ACNH-WiiU-Builder`, `Minecraft-WiiU-Builder`, `Buckshot-Roulette-WiiU-Builder` и `Slime-Rancher-WiiU-Builder`. Готовые игровые архивы WUP/WUHB не распространяются.
+
+## Сборка и установка игры (BYOA)
+1. **Выбор игры и исходной копии** (пользователь указывает свою легальную копию игры: Switch v1.0.0, Wii U v688, ПК-копию).
+2. **Выбор SD-карты Wii U** (автоопределение съёмного накопителя) или любой локальной папки вручную (включая режим расшифровки WUP для Cemu).
+3. **Загрузка чистого патч-пака и локальная сборка** в 8 параллельных потоков с автопереключением между зеркалами **Cloud.ru (РФ / СНГ)** и **Cloudflare R2 (Мир)**, локальной упаковкой `.wuhb` / WUP, раскладкой по путям Wii U и безопасным извлечением SD-карты.
 
 ---
 
@@ -20,16 +22,16 @@
 Конфигурация приложения (`launcher/src-tauri/tauri.conf.json`):
 - `productName`: `Parhelio Launcher`
 - `identifier`: `ru.parhelio.launcher`
-- `version`: `1.2.4`
+- `version`: `1.5.0`
 - Release-профиль Rust (`Cargo.toml`): `opt-level = 3`, `lto = "thin"`, `codegen-units = 1`, `strip = true` — компактный и быстрый нативный бинарник.
 
 ---
 
 ## 2. Многопоточный загрузчик (8 потоков) и SmartMirror Failover
 
-Лаунчер **не использует GitHub** для скачивания игр. Все бинарники загружаются напрямую с двух независимых облачных зеркал Parhelio:
-- **РФ / СНГ (Cloud.ru Evolution):** `https://parhelio-dl.s3.cloud.ru/releases/<fileName>`
-- **Мир (Cloudflare R2):** `https://dl.parhelio.ru/releases/<fileName>`
+Лаунчер **не использует GitHub** для скачивания патч-паков и **не раздаёт готовые игровые архивы WUP/WUHB**. Чистые BYOA-патчи и наборы рантайма загружаются напрямую с двух независимых облачных зеркал Parhelio:
+- **РФ / СНГ (Cloud.ru Evolution):** `https://parhelio-dl.s3.cloud.ru/releases/<path>`
+- **Мир (Cloudflare R2):** `https://dl.parhelio.ru/releases/<path>`
 
 Принцип работы загрузчика:
 1. **Проба задержки (`/ping.txt`):** при запуске лаунчер параллельно опрашивает `/ping.txt` на обоих зеркалах (ожидается ответ `ok`) и выбирает ближайшее рабочее зеркало. Пользователь может в любой момент зафиксировать `Авто`, `РФ (Cloud.ru)` или `Мир (Cloudflare R2)`.
@@ -82,18 +84,18 @@
 
 Вкладка **SD-карта** показывает съёмные носители и пути для обоих форматов. Пока окно видно и загрузка не идёт, лаунчер повторяет поиск каждые пять секунд и при возвращении в окно. Для SD-карты лаунчер создаёт недостающие папки автоматически.
 
-- **Aroma (`.wuhb`):** копируется напрямую в `<target>/wiiu/apps/<FileName>.wuhb`.
-- **WUP Installer (`.zip`):** архив (упакованный в store-режиме без сжатия) распаковывается в `<target>/install/<wupFolderName>/` с защитой от zip-slip и созданием промежуточных директорий.
+- **Aroma (`.wuhb`):** записывается напрямую в `<target>/wiiu/apps/`.
+- **WUP Installer:** локально собранный каталог WUP записывается в `<target>/install/<wupFolderName>/`.
 
 Во вкладке **Выбрать путь** пользователь указывает папку через системный диалог. Лаунчер сохраняет файлы `.wuhb` прямо в неё, а пакеты WUP распаковывает по папкам игр. Выбранный путь сохраняется при включении и отключении расшифровки.
 
-### Расшифровка содержимого в версии 1.2.4
+### Расшифровка содержимого (для Cemu)
 
-Во вкладке **Выбрать путь** укажите папку и включите **Расшифровать содержимое**. Для каждой игры в очереди выбирается один пакет WUP. Снятие галочки или возврат на SD восстанавливает исходные форматы ожидающих пакетов. Лаунчер скачает обычный WUP из каталога, проверит Title ID и контрольные суммы, затем создаст `<название>-Decrypted/{code,content,meta}`. Папки из предыдущих версий сохраняют свои имена. При ошибке или отмене временная папка удаляется. Готовая папка игры защищена от перезаписи.
+Во вкладке **Выбрать путь** укажите папку и включите **Расшифровать содержимое**. После локальной сборки пакета WUP из пользовательской копии игры лаунчер проверяет Title ID и контрольные суммы, затем создаёт `<название>-Decrypted/{code,content,meta}`. При ошибке или отмене временная папка удаляется. Готовая папка игры защищена от перезаписи.
 
 Режим рассчитан на сборки Parhelio со стандартным ключом содержимого NUSPacker. При подготовке новых релизов сохраняйте этот формат. Файлы консоли `otp.bin` и `seeprom.bin` для этого режима не нужны. Не включайте их в репозиторий, приложение или раздачу.
 
-Обработка WUP находится в `launcher/src-tauri/src/decrypt.rs`, вызов и прогресс в `installer.rs`, выбор режима и очередь в `launcher/src/App.tsx`. Для проверки из корня проекта положите ZIP из каталога в `downloads/staged-zips/`. Команда оставит распакованные игры в указанной временной папке.
+Обработка WUP находится в `launcher/src-tauri/src/decrypt.rs`, движок локальной BYOA-сборки — в `launcher/src-tauri/src/byoa/` и `acnh_builder/`, а интерфейс — в `launcher/src/App.tsx`, `ByoaModal.tsx` и `AcnhBuilderPanel.tsx`. Для локального прогона тестов расшифровки используйте:
 
 ```bash
 export WUP_TEST_DIR="$(mktemp -d)"
@@ -128,9 +130,9 @@ npm run tauri build
 ```
 
 Готовые установщики появляются в `launcher/src-tauri/target/release/bundle/`:
-- macOS: `dmg/Parhelio Launcher_1.2.4_aarch64.dmg`
-- Windows: `nsis/Parhelio Launcher_1.2.4_x64-setup.exe`
-- Linux: `appimage/Parhelio Launcher_1.2.4_amd64.AppImage`
+- macOS: `dmg/Parhelio Launcher_1.5.0_aarch64.dmg`
+- Windows: `nsis/Parhelio Launcher_1.5.0_x64-setup.exe`
+- Linux: `appimage/Parhelio Launcher_1.5.0_amd64.AppImage` и `deb/Parhelio Launcher_1.5.0_amd64.deb`
 
 ---
 
@@ -139,29 +141,27 @@ npm run tauri build
 ### Автоматическая сборка через GitHub Actions
 Workflow [`.github/workflows/build-launcher.yml`](../.github/workflows/build-launcher.yml) запускается при пуше в `main` с изменениями в `launcher/**` или вручную через `workflow_dispatch`.
 
-Матрица собирает и нормализует три артефакта (+ файлы `.sha256`):
-- `Parhelio-Launcher-1.2.4-macos-arm64.dmg` (`macos-latest`, `aarch64-apple-darwin`)
-- `Parhelio-Launcher-1.2.4-windows-x64.exe` (`windows-latest`, `x86_64-pc-windows-msvc`)
-- `Parhelio-Launcher-1.2.4-linux-x64.AppImage` (`ubuntu-latest`, `x86_64-unknown-linux-gnu`)
+Матрица собирает и нормализует четыре артефакта (+ `SHA256SUMS.txt` / `.sha256`):
+- `Parhelio-Launcher-1.5.0-macos-arm64.dmg` (`macos-latest`, `aarch64-apple-darwin`)
+- `Parhelio-Launcher-1.5.0-windows-x64.exe` (`windows-latest`, `x86_64-pc-windows-msvc`)
+- `Parhelio-Launcher-1.5.0-linux-x64.AppImage` (`ubuntu-latest`, `x86_64-unknown-linux-gnu`)
+- `Parhelio-Launcher-1.5.0-linux-x64.deb` (`ubuntu-latest`, `x86_64-unknown-linux-gnu`)
 
-> **Важно:** GitHub Actions используется **только как сборочный конвейер** (артефакты для скачивания разработчиком). На сайте `parhelio.ru` и `global.parhelio.ru` ссылки на скачивание лаунчера ведут **исключительно на Cloud.ru и Cloudflare R2** через `useSmartMirror().getReleaseUrl(...)`.
+> **Важно:** GitHub Actions используется как сборочный конвейер и публикует `SHA256SUMS.txt` в GitHub Releases; на сайте `parhelio.ru` и `global.parhelio.ru` кнопки скачивания установщиков ведут на зеркала Cloud.ru и Cloudflare R2 через `resolveReleaseUrl(...)`.
 
-### Локальные сборки 1.2.4
+### Публикация собранных установщиков `1.5.0` на зеркала Parhelio
 
-Установщики и контрольные суммы лежат в `launcher/dist-release/`. DMG для Apple Silicon подписан локальной подписью ad hoc. Windows x64 собран на Mac через MinGW и NSIS с включённым `WebView2Loader.dll`. Linux x64 собран в Docker на Debian 12. Публикация выполняется отдельно.
-
-### Публикация собранных установщиков на зеркала Parhelio
-
-1. Скачайте 3 артефакта из запуска `Build Parhelio Launcher` (или возьмите локально собранный `.dmg` на Mac) в локальную папку, например `~/Downloads/parhelio-launcher-1.2.4/`.
+1. Скачайте 4 артефакта из запуска `Build Parhelio Launcher` в локальную папку, например `~/Downloads/parhelio-launcher-1.5.0/`.
 2. Загрузите файлы на оба зеркала через настроенный `rclone` (см. [DEPLOYMENT.md](./DEPLOYMENT.md)):
 
 ```bash
-RELEASE_DIR="$HOME/Downloads/parhelio-launcher-1.2.4"
+RELEASE_DIR="$HOME/Downloads/parhelio-launcher-1.5.0"
 
 for FILE in \
-  Parhelio-Launcher-1.2.4-macos-arm64.dmg \
-  Parhelio-Launcher-1.2.4-windows-x64.exe \
-  Parhelio-Launcher-1.2.4-linux-x64.AppImage
+  Parhelio-Launcher-1.5.0-macos-arm64.dmg \
+  Parhelio-Launcher-1.5.0-windows-x64.exe \
+  Parhelio-Launcher-1.5.0-linux-x64.AppImage \
+  Parhelio-Launcher-1.5.0-linux-x64.deb
 do
   rclone copyto "$RELEASE_DIR/$FILE" "cloudru:parhelio-ru-storage/releases/$FILE" \
     --s3-no-check-bucket --s3-chunk-size 16M --s3-upload-concurrency 4 \
@@ -176,9 +176,10 @@ done
 3. Проверьте доступность с обоих зеркал:
 ```bash
 for FILE in \
-  Parhelio-Launcher-1.2.4-macos-arm64.dmg \
-  Parhelio-Launcher-1.2.4-windows-x64.exe \
-  Parhelio-Launcher-1.2.4-linux-x64.AppImage
+  Parhelio-Launcher-1.5.0-macos-arm64.dmg \
+  Parhelio-Launcher-1.5.0-windows-x64.exe \
+  Parhelio-Launcher-1.5.0-linux-x64.AppImage \
+  Parhelio-Launcher-1.5.0-linux-x64.deb
 do
   curl -sI "https://parhelio-dl.s3.cloud.ru/releases/$FILE" | head -n 1
   curl -sI "https://dl.parhelio.ru/releases/$FILE" | head -n 1

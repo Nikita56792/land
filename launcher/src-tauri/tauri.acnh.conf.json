@@ -1,7 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "ACNH Wii U Builder",
-  "version": "1.4.1",
+  "mainBinaryName": "acnh-wiiu-builder-gui",
+  "version": "1.5.0",
   "identifier": "ru.parhelio.acnh-builder",
   "build": {
     "beforeDevCommand": "npm run dev:acnh",
@@ -22,16 +23,39 @@
       }
     ],
     "security": {
-      "csp": null
+      "csp": "default-src 'self'; img-src 'self' asset: https://asset.localhost https://parhelio.ru https://global.parhelio.ru data:; style-src 'self' 'unsafe-inline'; connect-src ipc: http://ipc.localhost https://parhelio.ru https://global.parhelio.ru"
     }
   },
   "bundle": {
     "active": true,
     "targets": "all",
+    "category": "Utility",
+    "publisher": "Parhelio",
+    "copyright": "Copyright © 2026 Parhelio",
+    "shortDescription": "Build Animal Crossing: New Horizons for Wii U from your Switch v1.0.0 copy",
+    "longDescription": "Standalone desktop builder that converts your own Nintendo Switch v1.0.0 copy of Animal Crossing: New Horizons locally into an installable WUP or unpacked package for Wii U.",
+    "macOS": {
+      "minimumSystemVersion": "12.0"
+    },
+    "linux": {
+      "deb": {
+        "section": "utils"
+      }
+    },
     "windows": {
       "nsis": {
         "installerIcon": "icons/icon.ico",
-        "uninstallerIcon": "icons/icon.ico"
+        "uninstallerIcon": "icons/icon.ico",
+        "languages": [
+          "Russian",
+          "English",
+          "German",
+          "French",
+          "Spanish",
+          "Japanese"
+        ],
+        "displayLanguageSelector": true,
+        "installMode": "currentUser"
       }
     },
     "icon": [

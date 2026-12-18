@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-18T18:30:00Z",
+  "updatedAt": "2026-12-18T22:00:00Z",
   "mirrors": [
     {
       "id": "ru",
@@ -34,29 +34,7 @@
       "accentHex": "#34D399",
       "coverUrl": "https://parhelio.ru/media/art/minecraft-cover.webp",
       "summary": "Два независимых экрана (TV 1080p CAS + GamePad 480p), масштабированный тач-UI и раздельный звук AX на Core 2.",
-      "packages": [
-        {
-          "id": "mc-wuhb",
-          "format": "wuhb",
-          "label": "Aroma (.wuhb)",
-          "fileName": "Minecraft.WiiU.wuhb",
-          "sizeBytes": 1510064148,
-          "sizeLabel": "1.41 ГБ",
-          "defaultSubdir": "wiiu/apps",
-          "installHint": "Копируется в sd:/wiiu/apps/Minecraft.WiiU.wuhb"
-        },
-        {
-          "id": "mc-wup",
-          "format": "wup",
-          "label": "WUP Installer (.zip)",
-          "fileName": "Minecraft_WiiU-WUP.zip",
-          "sizeBytes": 1541515992,
-          "sizeLabel": "1.44 ГБ",
-          "defaultSubdir": "install",
-          "wupFolderName": "Minecraft_WiiU",
-          "installHint": "Распаковывается в sd:/install/Minecraft_WiiU/ для WUP Installer GX2"
-        }
-      ]
+      "packages": []
     },
     {
       "id": "buckshot-roulette",
@@ -70,29 +48,7 @@
       "accentHex": "#F87171",
       "coverUrl": "https://parhelio.ru/media/art/buckshot-cover.webp",
       "summary": "Нативный C++20/WUT рантайм, 28 шейдеров GX2, 720p→1080p AMD CAS, звук AX IMA-ADPCM, локальный 1v1, вибрация VPAD/WPAD и динамик Wii Remote.",
-      "packages": [
-        {
-          "id": "br-wuhb",
-          "format": "wuhb",
-          "label": "Aroma (.wuhb)",
-          "fileName": "BuckshotRoulette.wuhb",
-          "sizeBytes": 318170452,
-          "sizeLabel": "303 МБ",
-          "defaultSubdir": "wiiu/apps",
-          "installHint": "Копируется в sd:/wiiu/apps/BuckshotRoulette.wuhb"
-        },
-        {
-          "id": "br-wup",
-          "format": "wup",
-          "label": "WUP Installer (.zip)",
-          "fileName": "BuckshotRoulette_WiiU-WUP.zip",
-          "sizeBytes": 328673320,
-          "sizeLabel": "313 МБ",
-          "defaultSubdir": "install",
-          "wupFolderName": "BuckshotRoulette_WiiU",
-          "installHint": "Распаковывается в sd:/install/BuckshotRoulette_WiiU/ для WUP Installer GX2"
-        }
-      ]
+      "packages": []
     },
     {
       "id": "slime-rancher",
@@ -106,19 +62,7 @@
       "accentHex": "#C026D3",
       "coverUrl": "https://parhelio.ru/media/art/slime-cover.webp",
       "summary": "Порт Slime Rancher для Wii U в высоком разрешении с живой интерактивной картой на экране GamePad.",
-      "packages": [
-        {
-          "id": "sr-wup",
-          "format": "wup",
-          "label": "WUP Installer (.zip)",
-          "fileName": "SlimeRancher_WiiU_NoLog-WUP.zip",
-          "sizeBytes": 962475312,
-          "sizeLabel": "918 МБ",
-          "defaultSubdir": "install",
-          "wupFolderName": "SlimeRancher_WiiU",
-          "installHint": "Распаковывается в sd:/install/SlimeRancher_WiiU/ для WUP Installer GX2"
-        }
-      ]
+      "packages": []
     },
     {
       "id": "animal-crossing-nh",
@@ -132,19 +76,7 @@
       "accentHex": "#1BB59B",
       "coverUrl": "https://parhelio.ru/media/art/acnh-cover.webp",
       "summary": "Все сцены работают на Wii U (18.7–21.8 FPS, 37 мин без вылетов): 13 модулей Cafe OS, 3-ядерный SMP, 2 278 C HLE, 7 459 шейдеров GX2 с FXAA 3.11 и 3 пакета WRFX v2.",
-      "packages": [
-        {
-          "id": "acnh-wup",
-          "format": "wup",
-          "label": "WUP Installer (.zip)",
-          "fileName": "ACNH_WiiU_NoLog-WUP.zip",
-          "sizeBytes": 3802935102,
-          "sizeLabel": "3.54 ГБ",
-          "defaultSubdir": "install",
-          "wupFolderName": "ACNH_WiiU_WUP_NoLog",
-          "installHint": "Распаковывается в sd:/install/ACNH_WiiU_WUP_NoLog/ для WUP Installer GX2 (нужен CFW с sigpatches)"
-        }
-      ],
+      "packages": [],
       "builder": {
         "engine": "acnh-wiiu-v1",
         "titleId": "0005000021AC0001",

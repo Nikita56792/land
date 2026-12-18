@@ -4,42 +4,147 @@ on:
   push:
     branches:
       - main
+    tags:
+      - "v*"
     paths:
       - "launcher/**"
       - "shared/**"
-      - "public/launcher-catalog.json"
       - ".github/workflows/build-launcher.yml"
   workflow_dispatch:
+    inputs:
+      publish_release:
+        description: "Publish built artifacts to a GitHub Release"
+        required: false
+        default: false
+        type: boolean
+      release_tag:
+        description: "Optional GitHub Release tag (defaults to v<version> from tauri.conf.json)"
+        required: false
+        default: ""
+        type: string
 
 permissions:
   contents: read
 
 concurrency:
   group: build-launcher-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+env:
+  VCPKGRS_DISABLE: "1"
 
 jobs:
+  test:
+    name: Test Frontend & Rust Core
+    runs-on: ubuntu-22.04
+    env:
+      VCPKGRS_DISABLE: "1"
+    outputs:
+      app_version: ${{ steps.meta.outputs.app_version }}
+      identifier: ${{ steps.meta.outputs.identifier }}
+      product_name: ${{ steps.meta.outputs.product_name }}
+      main_binary_name: ${{ steps.meta.outputs.main_binary_name }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: launcher/package-lock.json
+
+      - name: Read app metadata from tauri.conf.json
+        id: meta
+        shell: bash
+        run: |
+          set -euo pipefail
+          APP_VERSION="$(node -p "require('./launcher/src-tauri/tauri.conf.json').version")"
+          IDENTIFIER="$(node -p "require('./launcher/src-tauri/tauri.conf.json').identifier")"
+          PRODUCT_NAME="$(node -p "require('./launcher/src-tauri/tauri.conf.json').productName")"
+          MAIN_BINARY_NAME="$(node -p "require('./launcher/src-tauri/tauri.conf.json').mainBinaryName || 'parhelio-launcher'")"
+          if [[ -z "$APP_VERSION" || "$APP_VERSION" == "undefined" || -z "$IDENTIFIER" || "$IDENTIFIER" == "undefined" || -z "$PRODUCT_NAME" || "$PRODUCT_NAME" == "undefined" ]]; then
+            echo "ERROR: Missing version/identifier/productName in launcher/src-tauri/tauri.conf.json" >&2
+            exit 1
+          fi
+          echo "app_version=$APP_VERSION" >> "$GITHUB_OUTPUT"
+          echo "identifier=$IDENTIFIER" >> "$GITHUB_OUTPUT"
+          echo "product_name=$PRODUCT_NAME" >> "$GITHUB_OUTPUT"
+          echo "main_binary_name=$MAIN_BINARY_NAME" >> "$GITHUB_OUTPUT"
+          echo "Resolved launcher metadata: product='$PRODUCT_NAME' version='$APP_VERSION' id='$IDENTIFIER' bin='$MAIN_BINARY_NAME'"
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Rust build artifacts
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: launcher/src-tauri -> target
+
+      - name: Install Linux Tauri system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev \
+            libgtk-3-dev \
+            libayatana-appindicator3-dev \
+            librsvg2-dev \
+            libxdo-dev \
+            libssl-dev \
+            pkg-config
+
+      - name: Install root and launcher npm dependencies
+        run: npm ci && npm --prefix launcher ci
+
+      - name: Typecheck and build launcher frontend
+        working-directory: launcher
+        run: npm run build
+
+      - name: Run Rust library unit tests
+        working-directory: launcher/src-tauri
+        env:
+          VCPKGRS_DISABLE: "1"
+        run: cargo test --lib
+
+      - name: Run headless BYOA CLI unit tests
+        working-directory: launcher/src-tauri
+        env:
+          VCPKGRS_DISABLE: "1"
+        run: cargo test --no-default-features --features cli-bins --bin parhelio-byoa-cli
+
   build:
     name: Build (${{ matrix.os_label }})
+    needs: test
+    env:
+      APP_VERSION: ${{ needs.test.outputs.app_version }}
+      VCPKGRS_DISABLE: "1"
     strategy:
       fail-fast: false
       matrix:
         include:
-          - os: macos-latest
+          - os: macos-14
             os_label: macOS Apple Silicon
             target: aarch64-apple-darwin
-            bundle: app
-            artifact_name: Parhelio-Launcher-1.4.2-macos-arm64.dmg
+            bundles: app
+            gui_ext: macos-arm64.dmg
+            cli_ext: macos-arm64
+            cli_bin_ext: ""
           - os: windows-latest
             os_label: Windows x64
             target: x86_64-pc-windows-msvc
-            bundle: nsis
-            artifact_name: Parhelio-Launcher-1.4.2-windows-x64.exe
+            bundles: nsis
+            gui_ext: windows-x64.exe
+            cli_ext: windows-x64.exe
+            cli_bin_ext: ".exe"
           - os: ubuntu-22.04
             os_label: Linux x64
             target: x86_64-unknown-linux-gnu
-            bundle: appimage
-            artifact_name: Parhelio-Launcher-1.4.2-linux-x64.AppImage
+            bundles: appimage,deb
+            gui_ext: linux-x64.AppImage
+            deb_ext: linux-x64.deb
+            cli_ext: linux-x64
+            cli_bin_ext: ""
 
     runs-on: ${{ matrix.os }}
 
@@ -89,78 +194,278 @@ jobs:
         env:
           APPIMAGE_EXTRACT_AND_RUN: "1"
           NO_STRIP: "true"
-        run: npm run tauri build -- --target ${{ matrix.target }} --bundles ${{ matrix.bundle }}
+          VCPKGRS_DISABLE: "1"
+        run: npm run tauri build -- --target ${{ matrix.target }} --bundles ${{ matrix.bundles }}
 
-      - name: Normalize release artifact (macOS / Linux)
+      - name: Build standalone headless BYOA CLI (${{ matrix.target }})
+        working-directory: launcher/src-tauri
+        env:
+          VCPKGRS_DISABLE: "1"
+        run: cargo build --release --no-default-features --features cli-bins --bin parhelio-byoa-cli --target ${{ matrix.target }}
+
+      - name: Normalize release artifacts & checksums (macOS / Linux)
         if: runner.os != 'Windows'
         shell: bash
         working-directory: launcher
+        env:
+          VCPKGRS_DISABLE: "1"
         run: |
           set -euo pipefail
-          mkdir -p dist-release
+          mkdir -p dist-release/gui dist-release/cli
           BUNDLE_DIR="src-tauri/target/${{ matrix.target }}/release/bundle"
+          EXPECTED_ID="$(node -p "require('./src-tauri/tauri.conf.json').identifier")"
+          VOLNAME="$(node -p "require('./src-tauri/tauri.conf.json').productName")"
+          GUI_ART="Parhelio-Launcher-${APP_VERSION}-${{ matrix.gui_ext }}"
+          CLI_ART="parhelio-byoa-cli-${APP_VERSION}-${{ matrix.cli_ext }}"
 
-          if [[ "${{ matrix.bundle }}" == "app" ]]; then
+          if [[ -z "${EXPECTED_ID:-}" || "$EXPECTED_ID" == "undefined" ]]; then
+            echo "ERROR: Missing identifier in src-tauri/tauri.conf.json" >&2
+            exit 1
+          fi
+
+          # 1. GUI bundle(s)
+          if [[ "${{ runner.os }}" == "macOS" ]]; then
             APP_BUNDLE="$(find "$BUNDLE_DIR/macos" -maxdepth 1 -type d -name '*.app' | head -n 1)"
             if [[ -z "${APP_BUNDLE:-}" || ! -d "$APP_BUNDLE" ]]; then
               echo "ERROR: Expected .app bundle not found in $BUNDLE_DIR/macos" >&2
               exit 1
             fi
+            if [[ ! -f "$APP_BUNDLE/Contents/Info.plist" ]]; then
+              echo "ERROR: Expected Info.plist not found in $APP_BUNDLE/Contents" >&2
+              exit 1
+            fi
+            BUNDLE_ID="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP_BUNDLE/Contents/Info.plist")"
+            echo "Verified Info.plist CFBundleIdentifier: $BUNDLE_ID"
+            if [[ -z "${BUNDLE_ID:-}" || "$BUNDLE_ID" != "$EXPECTED_ID" ]]; then
+              echo "ERROR: Info.plist CFBundleIdentifier mismatch: expected '$EXPECTED_ID', got '${BUNDLE_ID:-<empty>}'" >&2
+              exit 1
+            fi
             # Replace linker-only signature with a valid deep ad-hoc bundle signature (binds Info.plist & CodeResources)
             xattr -cr "$APP_BUNDLE"
-            codesign --force --deep --sign - --identifier "ru.parhelio.launcher" "$APP_BUNDLE"
+            codesign --force --deep --sign - --identifier "$EXPECTED_ID" "$APP_BUNDLE"
             codesign --verify --deep --strict --verbose=2 "$APP_BUNDLE"
 
             DMG_STAGE="$(mktemp -d)"
             cp -R "$APP_BUNDLE" "$DMG_STAGE/"
             ln -s /Applications "$DMG_STAGE/Applications"
-            hdiutil create -volname "Parhelio Launcher" -srcfolder "$DMG_STAGE" -ov -format UDZO "dist-release/${{ matrix.artifact_name }}"
+            hdiutil create -volname "$VOLNAME" -srcfolder "$DMG_STAGE" -ov -format UDZO "dist-release/gui/$GUI_ART"
             rm -rf "$DMG_STAGE"
           else
-            BIN_FILE="src-tauri/target/${{ matrix.target }}/release/parhelio-launcher"
-            if [[ -f "$BIN_FILE" ]]; then
-              echo "GLIBC symbols required by $BIN_FILE:"
-              objdump -T "$BIN_FILE" | grep -oE 'GLIBC_[0-9]+\.[0-9]+' | sort -Vu | tail -n 10 || true
+            mkdir -p dist-release/deb
+            MAIN_BIN="$(node -p "require('./src-tauri/tauri.conf.json').mainBinaryName || 'parhelio-launcher'")"
+            BIN_FILE="src-tauri/target/${{ matrix.target }}/release/${MAIN_BIN}"
+            if [[ ! -f "$BIN_FILE" ]]; then
+              BIN_FILE="src-tauri/target/${{ matrix.target }}/release/parhelio-launcher"
             fi
-            SRC_FILE="$(find "$BUNDLE_DIR/appimage" -maxdepth 1 -type f -name '*.AppImage' | head -n 1)"
-            if [[ -z "${SRC_FILE:-}" || ! -f "$SRC_FILE" ]]; then
-              echo "ERROR: Expected bundle not found in $BUNDLE_DIR" >&2
+            if [[ ! -f "$BIN_FILE" ]]; then
+              echo "ERROR: Compiled GUI binary not found (checked ${MAIN_BIN} and parhelio-launcher)" >&2
+              exit 1
+            fi
+            echo "GLIBC symbols required by $BIN_FILE:"
+            objdump -T "$BIN_FILE" | grep -oE 'GLIBC_[0-9]+\.[0-9]+' | sort -Vu | tail -n 10 || true
+
+            APPIMAGE_SRC="$(find "$BUNDLE_DIR/appimage" -maxdepth 1 -type f -name '*.AppImage' | head -n 1)"
+            if [[ -z "${APPIMAGE_SRC:-}" || ! -f "$APPIMAGE_SRC" ]]; then
+              echo "ERROR: Expected AppImage bundle not found in $BUNDLE_DIR/appimage" >&2
               find "$BUNDLE_DIR" -maxdepth 3 -ls || true
               exit 1
             fi
-            cp "$SRC_FILE" "dist-release/${{ matrix.artifact_name }}"
+            cp "$APPIMAGE_SRC" "dist-release/gui/$GUI_ART"
+            chmod +x "dist-release/gui/$GUI_ART"
+
+            DEB_ART="Parhelio-Launcher-${APP_VERSION}-${{ matrix.deb_ext }}"
+            DEB_SRC="$(find "$BUNDLE_DIR/deb" -maxdepth 1 -type f -name '*.deb' | head -n 1)"
+            if [[ -z "${DEB_SRC:-}" || ! -f "$DEB_SRC" ]]; then
+              echo "ERROR: Expected .deb bundle not found in $BUNDLE_DIR/deb" >&2
+              find "$BUNDLE_DIR" -maxdepth 3 -ls || true
+              exit 1
+            fi
+            cp "$DEB_SRC" "dist-release/deb/$DEB_ART"
+            dpkg-deb --info "dist-release/deb/$DEB_ART"
+            (cd dist-release/deb && shasum -a 256 "$DEB_ART" > "$DEB_ART.sha256")
           fi
 
-          (cd dist-release && shasum -a 256 "${{ matrix.artifact_name }}" > "${{ matrix.artifact_name }}.sha256")
-          ls -lh dist-release
+          # 2. Standalone headless BYOA CLI binary
+          CLI_SRC="src-tauri/target/${{ matrix.target }}/release/parhelio-byoa-cli"
+          if [[ ! -f "$CLI_SRC" ]]; then
+            echo "ERROR: Expected CLI binary not found at $CLI_SRC" >&2
+            exit 1
+          fi
+          if [[ "${{ runner.os }}" == "Linux" ]]; then
+            echo "GLIBC symbols required by $CLI_SRC:"
+            objdump -T "$CLI_SRC" | grep -oE 'GLIBC_[0-9]+\.[0-9]+' | sort -Vu | tail -n 10 || true
+          fi
+          cp "$CLI_SRC" "dist-release/cli/$CLI_ART"
+          chmod +x "dist-release/cli/$CLI_ART"
+          if [[ "${{ runner.os }}" == "macOS" ]]; then
+            xattr -cr "dist-release/cli/$CLI_ART"
+            codesign --force --sign - --identifier "${EXPECTED_ID}.byoa-cli" "dist-release/cli/$CLI_ART"
+            codesign --verify --strict --verbose=2 "dist-release/cli/$CLI_ART"
+          fi
 
-      - name: Normalize release artifact (Windows)
+          # 3. SHA-256 checksums
+          (cd dist-release/gui && shasum -a 256 "$GUI_ART" > "$GUI_ART.sha256")
+          (cd dist-release/cli && shasum -a 256 "$CLI_ART" > "$CLI_ART.sha256")
+          find dist-release -type f -exec ls -lh {} +
+
+      - name: Normalize release artifacts & checksums (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
         working-directory: launcher
+        env:
+          VCPKGRS_DISABLE: "1"
         run: |
           $ErrorActionPreference = "Stop"
-          New-Item -ItemType Directory -Force -Path "dist-release" | Out-Null
-          $bundleDir = "src-tauri/target/${{ matrix.target }}/release/bundle/nsis"
-          $srcFile = Get-ChildItem -Path $bundleDir -Filter "*.exe" | Select-Object -First 1
+          $outGui = "dist-release/gui"
+          $outCli = "dist-release/cli"
+          New-Item -ItemType Directory -Force -Path $outGui | Out-Null
+          New-Item -ItemType Directory -Force -Path $outCli | Out-Null
 
-          if (-not $srcFile) {
+          $appVersion = $env:APP_VERSION
+          $guiArt = "Parhelio-Launcher-$appVersion-${{ matrix.gui_ext }}"
+          $cliArt = "parhelio-byoa-cli-$appVersion-${{ matrix.cli_ext }}"
+          $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+
+          # 1. GUI NSIS installer
+          $bundleDir = "src-tauri/target/${{ matrix.target }}/release/bundle/nsis"
+          $guiSrc = Get-ChildItem -Path $bundleDir -Filter "*.exe" | Select-Object -First 1
+          if (-not $guiSrc) {
             Write-Error "Expected NSIS installer .exe not found in $bundleDir"
             exit 1
           }
+          $guiDst = "$outGui/$guiArt"
+          Copy-Item -Path $guiSrc.FullName -Destination $guiDst -Force
+          $guiHash = (Get-FileHash -Path $guiDst -Algorithm SHA256).Hash.ToLower()
+          [System.IO.File]::WriteAllText((Join-Path (Resolve-Path $outGui).Path "$guiArt.sha256"), "$guiHash  $guiArt`n", $utf8NoBom)
 
-          $dstPath = "dist-release/${{ matrix.artifact_name }}"
-          Copy-Item -Path $srcFile.FullName -Destination $dstPath -Force
-          $hash = (Get-FileHash -Path $dstPath -Algorithm SHA256).Hash.ToLower()
-          "$hash  ${{ matrix.artifact_name }}" | Out-File -FilePath "$dstPath.sha256" -Encoding ascii
-          Get-ChildItem -Path "dist-release"
+          # 2. Standalone headless BYOA CLI binary
+          $cliSrc = "src-tauri/target/${{ matrix.target }}/release/parhelio-byoa-cli${{ matrix.cli_bin_ext }}"
+          if (-not (Test-Path -Path $cliSrc -PathType Leaf)) {
+            Write-Error "Expected CLI binary not found at $cliSrc"
+            exit 1
+          }
+          $cliDst = "$outCli/$cliArt"
+          Copy-Item -Path $cliSrc -Destination $cliDst -Force
+          $cliHash = (Get-FileHash -Path $cliDst -Algorithm SHA256).Hash.ToLower()
+          [System.IO.File]::WriteAllText((Join-Path (Resolve-Path $outCli).Path "$cliArt.sha256"), "$cliHash  $cliArt`n", $utf8NoBom)
 
-      - name: Upload normalized artifact
+          Get-ChildItem -Path "dist-release" -Recurse
+
+      - name: Upload GUI artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ matrix.artifact_name }}
+          name: Parhelio-Launcher-${{ needs.test.outputs.app_version }}-${{ matrix.gui_ext }}
           path: |
-            launcher/dist-release/${{ matrix.artifact_name }}
-            launcher/dist-release/${{ matrix.artifact_name }}.sha256
+            launcher/dist-release/gui/Parhelio-Launcher-${{ needs.test.outputs.app_version }}-${{ matrix.gui_ext }}
+            launcher/dist-release/gui/Parhelio-Launcher-${{ needs.test.outputs.app_version }}-${{ matrix.gui_ext }}.sha256
           if-no-files-found: error
           retention-days: 30
+
+      - name: Upload Linux .deb artifact
+        if: runner.os == 'Linux'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Parhelio-Launcher-${{ needs.test.outputs.app_version }}-${{ matrix.deb_ext }}
+          path: |
+            launcher/dist-release/deb/Parhelio-Launcher-${{ needs.test.outputs.app_version }}-${{ matrix.deb_ext }}
+            launcher/dist-release/deb/Parhelio-Launcher-${{ needs.test.outputs.app_version }}-${{ matrix.deb_ext }}.sha256
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload CLI artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: parhelio-byoa-cli-${{ needs.test.outputs.app_version }}-${{ matrix.cli_ext }}
+          path: |
+            launcher/dist-release/cli/parhelio-byoa-cli-${{ needs.test.outputs.app_version }}-${{ matrix.cli_ext }}
+            launcher/dist-release/cli/parhelio-byoa-cli-${{ needs.test.outputs.app_version }}-${{ matrix.cli_ext }}.sha256
+          if-no-files-found: error
+          retention-days: 30
+
+  checksums:
+    name: Aggregate SHA-256 Checksums
+    needs: [test, build]
+    runs-on: ubuntu-22.04
+    env:
+      APP_VERSION: ${{ needs.test.outputs.app_version }}
+      VCPKGRS_DISABLE: "1"
+    steps:
+      - name: Download all built artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-artifacts
+
+      - name: Generate combined SHA256SUMS.txt
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist-sums
+          SUMS_FILE="dist-sums/Parhelio-Launcher-${APP_VERSION}-SHA256SUMS.txt"
+          find release-artifacts -type f -name '*.sha256' -print0 | sort -z | xargs -0 cat | tr -d '\r' > "$SUMS_FILE"
+          if [[ ! -s "$SUMS_FILE" ]]; then
+            echo "ERROR: No .sha256 files found in release-artifacts" >&2
+            exit 1
+          fi
+          cat "$SUMS_FILE"
+
+      - name: Upload combined checksum manifest
+        uses: actions/upload-artifact@v4
+        with:
+          name: Parhelio-Launcher-${{ needs.test.outputs.app_version }}-SHA256SUMS
+          path: dist-sums/Parhelio-Launcher-${{ needs.test.outputs.app_version }}-SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 30
+
+  release:
+    name: Publish GitHub Release
+    needs: [test, build, checksums]
+    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.publish_release == true)
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    env:
+      APP_VERSION: ${{ needs.test.outputs.app_version }}
+      VCPKGRS_DISABLE: "1"
+    steps:
+      - name: Download all release artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-artifacts
+
+      - name: Stage flat release assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p release-upload
+          while IFS= read -r -d '' f; do
+            cp "$f" "release-upload/$(basename "$f")"
+          done < <(find release-artifacts -type f -print0 | sort -z)
+          if [[ -z "$(ls -A release-upload)" ]]; then
+            echo "ERROR: No release files staged in release-upload" >&2
+            exit 1
+          fi
+          ls -lh release-upload
+
+      - name: Resolve release tag
+        id: tag
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "${{ github.ref }}" == refs/tags/v* ]]; then
+            TAG="${{ github.ref_name }}"
+          else
+            TAG="${{ inputs.release_tag }}"
+            if [[ -z "$TAG" ]]; then
+              TAG="v${APP_VERSION}"
+            fi
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "Publishing GitHub Release for tag: $TAG"
+
+      - name: Upload assets to GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.tag.outputs.tag }}
+          files: release-upload/*
+          generate_release_notes: true
+          fail_on_unmatched_files: true

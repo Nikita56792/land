@@ -17,8 +17,8 @@ The Nintendo Wii U port of **Buckshot Roulette** (based on the Godot 4 **OpenBuc
 | **Title ID / Product Code** | `000500001337B001` / `WUP-P-OBR0` |
 | **Build / Package Version** | Build **127**, title version **55** (2026-12-07), Region Free |
 | **Executable (`code/game.rpx`)** | `4,156,605` B (~`4.0 MB` / `3.96 MiB`), `-O3 -ffast-math -fno-exceptions` |
-| **Distribution Format (WUP)** | `328,669,820` B (~`313 MB`; `.zip` `328,673,320` B), 17 installer files, 9 `.app`, 472 content files |
-| **Distribution Format (Aroma WUHB)** | `318,170,452` B (~`303 MB`), single `BuckshotRoulette.wuhb` bundle |
+| **Output Format (WUP)** | `~313 MB` (`328,669,820` B), 17 installer files, 9 `.app`, 472 content files (local BYOA build) |
+| **Output Format (Aroma WUHB)** | `~303 MB` (`318,170,452` B), single `.wuhb` bundle (local BYOA build) |
 | **Frame Rate & Video Profile** | `30 FPS` cap; `1280×720` 3D render → `1920×1080` TV output (AMD CAS), `854×480` DRC |
 | **Localization** | 17 languages (`BRLOC1` `.loc` catalogs, `247` keys + pre-built `.r8` font atlases) |
 | **Save Data** | `SD:/save/openbr/` (`/vol/external01/save/openbr[/u_<pid>]`, fallback `/vol/save/openbr/playerdata.cfg`) |
@@ -220,14 +220,14 @@ The input subsystem (`ports/wiiu/src/input/input_manager.h`, `input_manager.cpp`
   3. Callback registration for MEM1 `postColor_[0..1]` buffers: `PROCUI_CALLBACK_RELEASE` (priority `200`, strictly before WHB's `100`) and `PROCUI_CALLBACK_ACQUIRE` (priority `50`, strictly after WHB's `100`).
   4. Strict teardown order in `main.cpp`: `input.stopAllRumble()` → `saveManager.saveToDisk()` → scene and manager reset → `uiRend.shutdown()` → `audio.shutdown()` (`OSJoinThread` Core 2, including the Wii Remote speaker) → `gfx.shutdown(false)` → `AssetPackRegistry::closeAll()` → `deferred_files::shutdown()` → `SDL_Quit()` → `network_diagnostics::shutdown()` → close `openbr_debug.txt` → `WHBLogCafeDeinit()` → `WHBProcShutdown()`.
 
-## 6. Distribution Formats, Verification, and Known Limitations
+## 6. Local BYOA Building, Output Formats, Verification, and Limitations
 
-### `.wuhb` vs. WUP Installer Package
+### Building from Your PC Copy and `.wuhb` vs. WUP
 
-Because the port compiles into a single self-contained WUT executable `game.rpx` with no external dynamic `.rpl` modules, it ships in both formats:
+The port is built locally from your own legally owned PC copy of *Buckshot Roulette* using **Buckshot Roulette Wii U Builder 1.5.0** ([parhelio-builders](https://github.com/Nikita56792/parhelio-builders)) or **[Parhelio Launcher 1.5.0](/infrastructure/parhelio-launcher/)** (prebuilt WUP/WUHB archives are not distributed). Because the port compiles into a single self-contained WUT executable `game.rpx` with no external dynamic `.rpl` modules, both output formats are supported:
 
-- **Aroma WUHB (`303 MB`, `318,170,452` B)** — copy to `SD:/wiiu/apps/BuckshotRoulette.wuhb` and launch directly from the Wii U Menu under Aroma with no installation to internal storage.
-- **WUP Installer Package (`313 MB`, `328,669,820` B / `.zip` `328,673,320` B, 17 files)** — copy to `SD:/Install/BuckshotRoulette_WiiU` to install via WUP Installer GX2 or NUSspli; includes boot logos and a 20-second boot jingle. After packing with `NUSPacker.jar`, `pack_console.py` independently decrypts all 9 `.app` containers, verifying the `TMD`, `H0/H1/H2/H3` hash trees, `FST`, and byte-for-byte integrity of all `472` files.
+- **Aroma WUHB (`~303 MB`)** — written to `SD:/wiiu/apps/` and launched directly from the Wii U Menu under Aroma with no installation to internal storage.
+- **WUP Installer Package (`~313 MB`, 17 files)** — written to `SD:/install/BuckshotRoulette_WiiU/` to install via WUP Installer GX2 or NUSspli; includes boot logos and a 20-second boot jingle. After packaging, all 9 `.app` containers are independently decrypted and verified for `TMD`, `H0/H1/H2/H3` hash trees, `FST`, and byte-for-byte integrity across all `472` files.
 
 Saves are stored as plain `key=value` text (`NativeSaveFileManager`, committed asynchronously via `deferred_file_store.h` on Core 2) under `SD:/save/openbr/` with per-account `u_<pid>` subdirectories, so package updates never overwrite save data.
 

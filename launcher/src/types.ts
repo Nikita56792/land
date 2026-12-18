@@ -155,6 +155,7 @@ export interface ByoaInspectRequest {
   inputPath: string;
   extraInputPaths?: string[];
   preferredGameId?: string | null;
+  strictGameId?: boolean;
   wiiuCommonKeyHex?: string | null;
   keysPath?: string | null;
 }
@@ -199,9 +200,11 @@ export interface ByoaGameDraft {
   inputPath: string;
   extraInputs: string[];
   patchPackPath: string;
+  otpMode: 'file' | 'hex';
   commonKeyHex: string;
   keysPath: string;
   selectedOutput: ByoaOutputFormat;
+  inputNeedsDecryption?: boolean;
   inspection: ByoaInputInspection | null;
   inspectError: string | null;
 }
@@ -213,6 +216,8 @@ export interface ActiveByoaBuild {
   outputFormat: ByoaOutputFormat;
   targetMode: TargetMode;
   targetPath: string;
+  writtenDriveMount?: string | null;
+  cancelling: boolean;
   startedAt: number;
 }
 
@@ -222,13 +227,17 @@ export interface ByoaHistoryItem {
   gameTitle: string;
   gameAccent: string;
   outputFormat: ByoaOutputFormat;
+  targetMode?: TargetMode;
   state: 'done' | 'error' | 'cancelled';
   destinationPath?: string;
+  writtenDriveMount?: string | null;
   bytesWritten?: number;
   filesWritten?: number;
   elapsedMs?: number;
   verifiedSha256?: string | null;
+  warnings?: string[];
   summary?: string;
+  failedPhase?: string | null;
   errorMessage?: string;
   finishedAt: number;
 }

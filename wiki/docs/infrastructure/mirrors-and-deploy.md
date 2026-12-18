@@ -22,8 +22,8 @@ description: "Топология parhelio.ru (Yandex + Cloud.ru) и global.parhe
 
 | Контур | Веб-статика и вики | Файловое зеркало (`/releases/`) | Бюджет / Free Tier | Текущее занятие |
 | :--- | :--- | :--- | :--- | :--- |
-| **РФ / СНГ** | `https://parhelio.ru` — Yandex Object Storage (бакет `parhelio.ru`, `213.180.193.247`) | `https://parhelio-dl.s3.cloud.ru` — Cloud.ru Evolution (бакет `parhelio-ru-storage`, домен `parhelio-dl`) | Yandex: ~2–5 ₽/мес; Cloud.ru: `15 ГБ` хранения, `10 ТБ/мес` трафика | Статика `~15 МБ`, 11 релизов `8.01 GiB` (`8.60 ГБ` / `8 595 311 797 Б`, `~57%`, свободно `~6.40 ГБ`) |
-| **Мир (Global)** | `https://global.parhelio.ru` — Cloudflare Workers Static Assets (`parhelio`, `wrangler.jsonc`) | `https://dl.parhelio.ru` — Cloudflare R2 (бакет `parhelio-wstorage`, регион EEUR) | Workers: Free Plan (`100k` запросов/сутки); R2: `10 ГБ` хранения, безлимитный трафик (`0` за egress) | Статика `~15 МБ`, 11 релизов `8.01 GiB` (`8.60 ГБ` / `8 595 311 797 Б`, `~86%`, свободно `~1.40 ГБ`) |
+| **РФ / СНГ** | `https://parhelio.ru` — Yandex Object Storage (бакет `parhelio.ru`, `213.180.193.247`) | `https://parhelio-dl.s3.cloud.ru` — Cloud.ru Evolution (бакет `parhelio-ru-storage`, домен `parhelio-dl`) | Yandex: ~2–5 ₽/мес; Cloud.ru: `15 ГБ` хранения, `10 ТБ/мес` трафика | Статика `~15 МБ`, настольные установщики и чистые BYOA-паки |
+| **Мир (Global)** | `https://global.parhelio.ru` — Cloudflare Workers Static Assets (`parhelio`, `wrangler.jsonc`) | `https://dl.parhelio.ru` — Cloudflare R2 (бакет `parhelio-wstorage`, регион EEUR) | Workers: Free Plan (`100k` запросов/сутки); R2: `10 ГБ` хранения, безлимитный трафик (`0` за egress) | Статика `~15 МБ`, настольные установщики и чистые BYOA-паки |
 
 ### Карта DNS и TLS зоны `parhelio.ru`
 
@@ -72,7 +72,7 @@ flowchart TD
 
 ---
 
-## 3. Кеширование, CORS и упаковка WUP-архивов
+## 3. Кеширование, CORS и политика BYOA-дистрибуции
 
 ### Заголовки `Cache-Control`
 
@@ -98,15 +98,15 @@ MaxAgeSeconds:  86400
 
 Открытие заголовков `Content-Length`, `Content-Range` и `Accept-Ranges` критично для корректной работы клиентских проб и многопоточных Range-запросов.
 
-### Правило упаковки WUP Installer (`zip -0 -r`)
+### Политика BYOA и локальная сборка пакетов Wii U
 
-Содержимое пакетов WUP Installer (`.app`, `.h3`, `title.cert`, `title.tik`, `title.tmd`) зашифровано Nintendo NUS с использованием AES-CBC. Зашифрованные данные обладают высокой энтропией и практически не сжимаются алгоритмом Deflate, при этом сжатие тратит процессорное время на сборке и замедляет последующую распаковку на SD-карту.
+Parhelio **не публикует и не раздаёт готовые игровые архивы `.wuhb` и WUP** на сайте, в документации и на GitHub. Для всех готовых портов Wii U распространяются исключительно:
 
-Скрипт `scripts/sync-mirrors.sh` упаковывает каталоги WUP строго в режиме **Store (без сжатия)** с сохранением корневой директории тайтла и исключением метафайлов macOS:
+- единое настольное приложение **[Parhelio Launcher `1.5.0`](/infrastructure/parhelio-launcher/)** ([Nikita56792/parhelio-launcher](https://github.com/Nikita56792/parhelio-launcher));
+- четыре специализированных **автономных сборщика `1.5.0`** ([Nikita56792/parhelio-builders](https://github.com/Nikita56792/parhelio-builders));
+- чистые патч-паки и наборы рантайма без оригинальных игровых ресурсов.
 
-```bash
-(cd "$parent_dir" && zip -0 -r -q "$out_zip" "$base_name" -x "*.DS_Store")
-```
+Итоговые пакеты для Wii U (`.wuhb` для Aroma, шифрованный каталог WUP Installer или расшифрованная папка для Cemu) формируются локально на компьютере пользователя из его собственной легально приобретённой копии игры.
 
 ---
 
@@ -142,7 +142,7 @@ MaxAgeSeconds:  86400
 ### Синхронизация релизов (`scripts/sync-mirrors.sh`)
 
 ```bash
-# Упаковать WUP-каталоги (store mode) и залить ping.txt + релизы на оба зеркала
+# Залить ping.txt и установщики приложений Parhelio на оба зеркала
 ./scripts/sync-mirrors.sh --files
 
 # Выборочная синхронизация одного зеркала
@@ -158,21 +158,9 @@ Workflow `.github/workflows/deploy-pages.yml` оставлен как вспом
 
 ---
 
-## 5. Реестр опубликованных релизов (`/releases/`)
+## 5. Реестр опубликованных настольных релизов (`/releases/`)
 
-Все перечисленные 11 файлов (итого `8.01 GiB` / `8.60 ГБ` / `8 595 311 797 Б`) реплицированы с идентичными именами на обоих зеркалах (`https://parhelio-dl.s3.cloud.ru/releases/<file>` и `https://dl.parhelio.ru/releases/<file>`).
-
-### Порты для Nintendo Wii U
-
-| Проект | Версия / Title ID | Файл в `/releases/` | Размер | Формат и назначение |
-| :--- | :--- | :--- | :--- | :--- |
-| **Minecraft: Wii U Edition** | `Update v688` · `00050000101D7500` | `Minecraft.WiiU.wuhb` | `1.41 ГБ` (`1 510 064 148 Б`) | Aroma `.wuhb` → `sd:/wiiu/apps/` |
-| **Minecraft: Wii U Edition** | `Update v688` · `00050000101D7500` | `Minecraft_WiiU-WUP.zip` | `1.44 ГБ` (`1 541 515 992 Б`) | WUP Store `.zip` → `sd:/install/Minecraft_WiiU/` |
-| **Buckshot Roulette** | `Build 127 / v55` · `000500001337B001` | `BuckshotRoulette.wuhb` | `303 МБ` (`318 170 452 Б`) | Aroma `.wuhb` → `sd:/wiiu/apps/` |
-| **Buckshot Roulette** | `Build 127 / v55` · `000500001337B001` | `BuckshotRoulette_WiiU-WUP.zip` | `313 МБ` (`328 673 320 Б`) | WUP Store `.zip` → `sd:/install/BuckshotRoulette_WiiU/` |
-| **Slime Rancher** | `v45 NoLog` · `0005000021000002` | `SlimeRancher_WiiU_NoLog-WUP.zip` | `918 МБ` (`962 475 312 Б`) | WUP `.zip` → `sd:/install/SlimeRancher_WiiU_NoLog/` |
-| **Animal Crossing: NH** | `Wave W.10.4-safe` · `0005000021AC0001` | `ACNH_WiiU_NoLog-WUP.zip` | `3.54 ГБ` (`3 802 935 102 Б`) | WUP Store `.zip` → `sd:/install/ACNH_WiiU_WUP_NoLog/` |
-| **Subnautica** | `R&D v18` · `0005000021000003` | *(не опубликован)* | `9.2 ГБ` (внутр. WUP) | R&D, прорабатывается формат адаптера |
+Все перечисленные установщики приложений и сборщиков реплицируются с идентичными именами на обоих зеркалах (`https://parhelio-dl.s3.cloud.ru/releases/<file>` и `https://dl.parhelio.ru/releases/<file>`). Контрольные суммы SHA-256 для сборок `1.5.0` публикуются в файлах `SHA256SUMS.txt` соответствующих релизов на GitHub.
 
 ### Приложения для macOS (Apple Silicon)
 
@@ -181,12 +169,24 @@ Workflow `.github/workflows/deploy-pages.yml` оставлен как вспом
 | **Epidaurus** | `v0.2.0` | `Epidaurus-0.2.0.dmg` | `26.9 МБ` (`28 236 673 Б`) | Образ `.dmg` (SHA-256 `1056c304...`) |
 | **Kraken** | `v0.4.0` | `Kraken-0.4.0.pkg` | `10.2 МБ` (`10 743 471 Б`) | Установщик `.pkg` (SHA-256 `d2982975...`) |
 
-### Parhelio Launcher (`v1.2.5`)
+### Parhelio Launcher (`v1.5.0` — все порты Wii U в одном приложении)
 
 Исходный код: [Nikita56792/parhelio-launcher](https://github.com/Nikita56792/parhelio-launcher) (MIT).
 
-| Платформа | Файл в `/releases/` | Размер | SHA-256 | Формат и архитектура |
-| :--- | :--- | :--- | :--- | :--- |
-| **macOS** | `Parhelio-Launcher-1.2.5-macos-arm64.dmg` | `4.65 МБ` (`4 876 958 Б`) | `f08759e2ef7c208384aaad70e674675c6300bf5e8be83ab7521d8e3735fd545d` | `arm64` `.dmg` (ad-hoc `codesign --deep`) |
-| **Windows** | `Parhelio-Launcher-1.2.5-windows-x64.exe` | `3.72 МБ` (`3 902 105 Б`) | `9d6ed355e6fb37003442d1036bf77b90dc691f018bd2a777ed22a8389b97362b` | `x86_64` NSIS Installer `.exe` |
-| **Linux** | `Parhelio-Launcher-1.2.5-linux-x64.AppImage` | `79.8 МБ` (`83 716 600 Б`) | `3476a028f31fc63083ab8a24d52c4577018e369764c5726e83cf473e112493ff` | `x86_64` portable `.AppImage` |
+| Платформа | Файл в `/releases/` | Формат и архитектура |
+| :--- | :--- | :--- |
+| **macOS** | `Parhelio-Launcher-1.5.0-macos-arm64.dmg` | Apple Silicon (`arm64`) `.dmg` (ad-hoc `codesign --deep`) |
+| **Windows** | `Parhelio-Launcher-1.5.0-windows-x64.exe` | `x86_64` NSIS Installer `.exe` |
+| **Linux (AppImage)** | `Parhelio-Launcher-1.5.0-linux-x64.AppImage` | `x86_64` portable `.AppImage` |
+| **Linux (Debian/Ubuntu)** | `Parhelio-Launcher-1.5.0-linux-x64.deb` | `x86_64` пакет `.deb` |
+
+### Автономные сборщики Wii U (`v1.5.0` — по одному приложению на игру)
+
+Исходный код: [Nikita56792/parhelio-builders](https://github.com/Nikita56792/parhelio-builders). Каждый сборщик доступен в 4 форматах (`-1.5.0-macos-arm64.dmg`, `-1.5.0-windows-x64.exe`, `-1.5.0-linux-x64.AppImage`, `-1.5.0-linux-x64.deb`) и локально собирает порт из пользовательской копии игры:
+
+| Игра / Версия порта | Префикс артефактов в `/releases/` | Поддерживаемые выходные форматы |
+| :--- | :--- | :--- |
+| **Animal Crossing: New Horizons** (`Wave W.10.4-safe` · `0005000021AC0001`) | `ACNH-WiiU-Builder-1.5.0-*` | WUP Installer / расшифрованная папка (из копии Switch `v1.0.0`) |
+| **Minecraft: Wii U Edition** (`Update v688` · `00050000101D7500`) | `Minecraft-WiiU-Builder-1.5.0-*` | Aroma `.wuhb` / WUP Installer / расшифрованная папка (из копии `v688`) |
+| **Buckshot Roulette** (`Build 127 / v55` · `000500001337B001`) | `Buckshot-Roulette-WiiU-Builder-1.5.0-*` | Aroma `.wuhb` / WUP Installer / расшифрованная папка (из ПК-копии) |
+| **Slime Rancher** (`v45 NoLog` · `0005000021000002`) | `Slime-Rancher-WiiU-Builder-1.5.0-*` | WUP Installer / расшифрованная папка (из ПК-копии `v1.2.2`) |

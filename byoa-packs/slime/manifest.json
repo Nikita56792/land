@@ -5,13 +5,17 @@
   "title": "Slime Rancher (Wii U)",
   "titleId": "0005000021000002",
   "productCode": "WUP-P-SLIM",
-  "byoaStatus": "blocked_by_proprietary_sdk_and_toolchain",
-  "buildAvailable": false,
+  "portVersion": "v45",
+  "byoaStatus": "available_hybrid_server_runtime",
+  "buildAvailable": true,
   "containsCopyrightedBytes": false,
-  "supportedOutputFormats": ["wup", "loadiine"],
+  "defaultWupFolderName": "SlimeRancher_WiiU",
+  "defaultDecryptedFolderName": "SlimeRancher_WiiU",
+  "supportedOutputFormats": ["wup", "decrypted"],
   "unsupportedOutputFormats": ["wuhb"],
   "wuhbUnsupportedReason": "Unity 5.6.5p4 Wii U runtime requires 13 dynamic .rpl modules, cos.xml max_codesize=0x09400000 (148 MB), and Cafe OS /$SAVE quota.",
-  "requiredPcCopy": {
+  "buildNote": "Any legitimate PC copy of Slime Rancher (1) (Steam, GOG, or Epic; Windows, macOS .app, Linux, .zip, .7z, or GOG Inno Setup .exe) is verified locally and built into a console-ready Wii U WUP Installer or unpacked folder using the verified server Wii U runtime package (no Wii U Common Key required).",
+  "historicalSourceBaseline": {
     "gameVersion": "1.2.2",
     "unityVersion": "2017.1.3f1",
     "serializedFileFormat": 17,
@@ -30,31 +34,39 @@
       "Mono.Security.dll": "DF4F2705-87D2-4F10-9095-C46D2B28F5E5"
     }
   },
-  "knownIncompatiblePcCopies": [
-    {
-      "label": "Slime Rancher v1.4.3 (GOG / Modern Steam)",
-      "gameVersion": "1.4.3",
-      "unityVersion": "2019.4.29f1",
-      "serializedFileFormat": 21,
-      "gogGameId": "1459259227",
-      "gogBuildId": "59048694720250552",
-      "innoSetupVersion": "5.6.2 (u)",
-      "assemblyCSharpMvid": "D6C74E9F-3D65-49D7-9370-F55F30487405",
-      "assemblyCSharpSha256": "89da29f875f17291cba47c90dbeaad52f1d7521a562e29cef0f063419f1006d4",
-      "observedInstallerSha256": "bfc4427dd849471a8c8c6ce9dcafb708b93c92bc0bfb11259186276ca9c2ca0b",
-      "observedInstallerBytes": 650932352,
-      "incompatibilityReason": "Built on Unity 2019.4.29f1 (SerializedFile v21, MonoBleedingEdge .NET 4.x, split UnityEngine.*Module.dll); Wii U port targets Unity 2017.1.3f1 (v1.2.2) -> Unity 5.6.5p4."
-    },
-    {
-      "label": "Slime Rancher v0.2.2 (Early Access)",
-      "gameVersion": "0.2.2",
-      "unityVersion": "5.2.2f1",
-      "serializedFileFormat": 15,
-      "assemblyCSharpMvid": "3B0694AE-BAB5-4642-9A4B-7B3A64593207",
-      "incompatibilityReason": "Early Access 2-scene build (mainData/level0); Wii U v45 port targets full v1.2.2 4-scene build."
-    }
-  ],
-  "legalAndTechnicalBlockers": [
+  "acceptedPcCopies": {
+    "policy": "any_slime_rancher_1_pc_copy",
+    "requiredAppInfo": ["Monomi Park", "Slime Rancher"],
+    "rejectedInputs": ["Slime Rancher 2 / sequels", "Existing Wii U dumps", "Incomplete stubs missing core Unity data/Managed files"],
+    "acceptedFormats": ["Folder", ".zip", ".7z", "macOS .app", "GOG Inno Setup 5.x .exe", "PC executable in game folder"],
+    "verifiedFingerprints": [
+      {
+        "label": "Slime Rancher v1.4.3 (GOG / Modern Steam)",
+        "gameVersion": "1.4.3",
+        "unityVersion": "2019.4.29f1",
+        "serializedFileFormat": 21,
+        "gogGameId": "1459259227",
+        "gogBuildId": "59048694720250552",
+        "innoSetupVersion": "5.6.2 (u)",
+        "assemblyCSharpMvid": "D6C74E9F-3D65-49D7-9370-F55F30487405",
+        "assemblyCSharpSha256": "89da29f875f17291cba47c90dbeaad52f1d7521a562e29cef0f063419f1006d4",
+        "observedInstallerSha256": "bfc4427dd849471a8c8c6ce9dcafb708b93c92bc0bfb11259186276ca9c2ca0b",
+        "observedInstallerBytes": 650932352,
+        "hybridBuildSupported": true,
+        "pureLocalRecompileNote": "Built on Unity 2019.4.29f1 (SerializedFile v21, MonoBleedingEdge .NET 4.x, split UnityEngine.*Module.dll); Wii U port binary targets Unity 2017.1.3f1 (v1.2.2) -> Unity 5.6.5p4."
+      },
+      {
+        "label": "Slime Rancher v0.2.2 (Early Access)",
+        "gameVersion": "0.2.2",
+        "unityVersion": "5.2.2f1",
+        "serializedFileFormat": 15,
+        "assemblyCSharpMvid": "3B0694AE-BAB5-4642-9A4B-7B3A64593207",
+        "hybridBuildSupported": true,
+        "pureLocalRecompileNote": "Early Access 2-scene build (mainData/level0); Wii U v45 port targets full v1.2.2 4-scene build."
+      }
+    ]
+  },
+  "pureLocalRecompileBlockers": [
     {
       "id": "unity-565p4-cafe-sdk-donor",
       "severity": "hard_legal_blocker",

@@ -43,10 +43,10 @@ export const stories: Record<string, GameStory> = {
     name: 'Minecraft: Wii U Edition',
     shortTitle: 'Minecraft',
     genre: 'Песочница · Кооператив 2P',
-    status: 'Релиз .wuhb + WUP',
+    status: 'Релиз v688 · BYOA',
     players: '2 игрока · TV + GamePad',
     deck: 'C++-реконструкция v688 с двухэкранным кооперативом без split-screen, апскейлом 1080p AMD FidelityFX CAS и раздельным аудио на TV и GamePad.',
-    heroTag: 'DualScreen Co-op · 1080p CAS · .wuhb + WUP',
+    heroTag: 'DualScreen Co-op · 1080p CAS · BYOA',
     dualTitle: 'Два независимых экрана и два звуковых потока на одной Wii U',
     dualLead:
       'Вместо тесного split-screen каждый игрок получает полноценный рендер: Игрок 1 строит на телевизоре (720p→1080p AMD CAS), а Игрок 2 исследует шахты на GamePad (854×480) с увеличенным сенсорным интерфейсом и отдельным аудиопотоком.',
@@ -64,8 +64,8 @@ export const stories: Record<string, GameStory> = {
         image: './media/art/cutouts/mc-alex.webp',
       },
       {
-        title: 'Два формата: .wuhb и WUP',
-        text: 'Запускайте напрямую под Aroma (.wuhb, 1.41 ГБ) или установите иконкой в системное меню Wii U в формате WUP (1.44 ГБ).',
+        title: 'Сборка в .wuhb и WUP из вашей копии',
+        text: 'Minecraft Wii U Builder 1.5.0 и Parhelio Launcher 1.5.0 локально собирают из вашей копии игры пакет .wuhb для Aroma или WUP Installer для установки в меню Wii U.',
         image: './media/art/cutouts/mc-creeper.webp',
       },
     ],
@@ -78,8 +78,8 @@ export const stories: Record<string, GameStory> = {
     ],
     faq: [
       {
-        q: 'Чем отличаются версии .wuhb (Aroma) и WUP (.zip)?',
-        a: 'Версия .wuhb (1.41 ГБ) запускается напрямую под средой Aroma без установки. Пакет WUP (1.44 ГБ, Title ID 00050000101D7500 v688) устанавливается в память NAND/USB как полноценный канал в меню Wii U для максимальной скорости загрузки и нативного nn::save.',
+        q: 'В каком формате собрать порт — .wuhb (Aroma) или WUP Installer?',
+        a: 'Автономный сборщик Minecraft Wii U Builder 1.5.0 и Parhelio Launcher 1.5.0 локально собирают оба формата из вашей легальной копии игры (v688). Формат .wuhb запускается напрямую под средой Aroma без установки, а пакет WUP Installer (Title ID 00050000101D7500 v688) устанавливается в NAND/USB как полноценный канал в меню Wii U с нативным nn::save.',
       },
       {
         q: 'Как включить режим двух экранов и раздельный звук?',
@@ -97,10 +97,10 @@ export const stories: Record<string, GameStory> = {
     name: 'Buckshot Roulette',
     shortTitle: 'Buckshot Roulette',
     genre: 'Хоррор · Дуэль 1v1',
-    status: 'Релиз .wuhb + WUP',
+    status: 'Релиз Build 127 · BYOA',
     players: '1–2 игрока · TV ↔ GamePad',
     deck: 'Нативный C++20/PowerPC порт Build 127 (v55) с 28 шейдерами GX2, апскейлом 720p→1080p AMD CAS, звуком AX IMA-ADPCM, вибрацией VPAD/WPAD, динамиком Wii Remote и локальной дуэлью 1v1 на двух экранах.',
-    heroTag: 'Build 127 v55 · C++20 / GX2 · .wuhb + WUP',
+    heroTag: 'Build 127 v55 · C++20 / GX2 · BYOA',
     dualTitle: 'Две стороны стола. Скрытый экран GamePad.',
     dualLead:
       'В локальной дуэли на одной Wii U каждый игрок видит стол со своей стороны: Игрок 1 на 1080p-телевизоре (AMD CAS), Игрок 2 — на экране GamePad (854×480) со скрытым просмотром патрона Лупой, сенсорным выбором, адресной вибрацией VPAD/WPAD и персональным звуком.',
@@ -129,8 +129,8 @@ export const stories: Record<string, GameStory> = {
     ],
     faq: [
       {
-        q: 'Какой формат скачать — .wuhb или WUP (.zip)?',
-        a: 'Версия .wuhb (303 МБ) подходит для быстрого запуска под средой Aroma без установки. Пакет WUP (313 МБ, Title ID 000500001337B001, Region Free) устанавливается в память NAND/USB отдельной иконкой прямо в Wii U Menu.',
+        q: 'Какой формат собрать — .wuhb (Aroma) или WUP Installer?',
+        a: 'Buckshot Roulette Wii U Builder 1.5.0 и Parhelio Launcher 1.5.0 собирают оба формата локально из вашей легальной ПК-копии игры. Формат .wuhb подходит для быстрого запуска под средой Aroma без установки, а пакет WUP Installer (Title ID 000500001337B001, Region Free) устанавливается в NAND/USB отдельной иконкой в Wii U Menu.',
       },
       {
         q: 'Чем порт Build 127 отличается от ПК-версии?',
@@ -148,10 +148,10 @@ export const stories: Record<string, GameStory> = {
     name: 'Slime Rancher',
     shortTitle: 'Slime Rancher',
     genre: 'Приключение · Ранчо',
-    status: 'Релиз v45 (WUP)',
+    status: 'Релиз v45 · BYOA',
     players: '1 игрок · TV + карта на GamePad',
     deck: 'Порт PC Slime Rancher v1.2.2 на консольный Unity 5.6.5p4: 100% Full-AOT (50 736 методов), 4 184 GX2-шейдера, Core 2 SIMD, WPVS-окклюзия, OnscreenTV-CAS и живая сенсорная карта 854×480 на GamePad.',
-    heroTag: 'Build v45 · Full-AOT RPX · WUP (918 МБ)',
+    heroTag: 'Build v45 · Full-AOT RPX · BYOA',
     dualTitle: 'Ранчо на телевизоре, интерактивная карта на GamePad',
     dualLead:
       'Пока телевизор выводит Далёкое-Далёкое Запределье с динамическим разрешением и OnscreenTV-CAS, на Wii U GamePad работает независимая нативная сенсорная карта MapUI 854×480 без паузы геймплея — касания изолированы от вакпака.',
@@ -243,10 +243,10 @@ export const stories: Record<string, GameStory> = {
     name: 'Animal Crossing: New Horizons',
     shortTitle: 'Animal Crossing',
     genre: 'Симулятор жизни · Остров',
-    status: 'Релиз Wave W.10.4-safe (WUP)',
+    status: 'Релиз Wave W.10.4-safe · BYOA',
     players: '1 игрок · TV + Off-TV GamePad',
     deck: "Код версии 1.0.0 для Switch перекомпилирован под PowerPC в 13 модулей Cafe OS (3-ядерный Espresso SMP, 2 278 C HLE, 7 459 шейдеров GX2, 576p). Проверено на физической Wii U: 18.7–21.8 FPS.",
-    heroTag: 'Static Recomp · Wave W.10.4-safe · WUP (3.54 ГБ)',
+    heroTag: 'Static Recomp · Wave W.10.4-safe · BYOA',
     dualTitle: 'Остров на телевизоре и Off-TV Play с тачскрином на GamePad',
     dualLead:
       'В релизе Wave W.10.4-safe экран Wii U GamePad работает через аппаратный даунскейлер Latte (854×480 Off-TV Play) с калиброванной проекцией тачскрина в 1280×720 Switch, вибрацией и поддержкой Pro Controller.',
@@ -264,8 +264,8 @@ export const stories: Record<string, GameStory> = {
         image: './media/art/cutouts/acnh-nookphone.webp',
       },
       {
-        title: 'Опубликованный WUP 3.54 ГБ и тест на Wii U',
-        text: 'На реальной Wii U: 18.70 FPS в среднем на острове (до 20.55 FPS), 21.75 FPS в палатке, 21.10 FPS на титуле, 23 MiB свободной MEM2, асинхронные сохранения (0.33–0.43 с), 582/582 .bars IMA-ADPCM и 66 793 файла в 3 пакетах WRFX v2.',
+        title: 'Локальная сборка WUP и тест на Wii U',
+        text: 'Пакет собирается локально из вашей копии Switch v1.0.0 через ACNH Wii U Builder 1.5.0 или Parhelio Launcher 1.5.0. На реальной Wii U: 18.70 FPS в среднем на острове (до 20.55 FPS), 21.75 FPS в палатке, 21.10 FPS на титуле, 23 MiB свободной MEM2, асинхронные сохранения (0.33–0.43 с), 582/582 .bars IMA-ADPCM и 66 793 файла в 3 пакетах WRFX v2.',
       },
     ],
     gallery: [
@@ -277,7 +277,7 @@ export const stories: Record<string, GameStory> = {
       { src: "./media/art/gallery/acnh-q10-villager.webp", caption: "Разговор с жительницей острова" },
     ],
     faq: [
-      { q: "Как устроен порт?", a: "Код версии 1.0.0 для Switch статически перекомпилирован под PowerPC (13 модулей Cafe OS, 3-ядерный Espresso SMP, 2 278 нативных C HLE и 7 459 шейдеров GX2). Инструментарий рекомпиляции вынесен в отдельный репозиторий switch-wiiu-recomp." },
+      { q: "Как устроен порт и как его собрать?", a: "Код версии 1.0.0 для Switch статически перекомпилирован под PowerPC (13 модулей Cafe OS, 3-ядерный Espresso SMP, 2 278 нативных C HLE и 7 459 шейдеров GX2). Сборка пакета WUP выполняется локально из вашей легальной копии Switch v1.0.0 с помощью ACNH Wii U Builder 1.5.0 или Parhelio Launcher 1.5.0. Инструментарий рекомпиляции вынесен в отдельный репозиторий switch-wiiu-recomp." },
     ],
     developerCredit: 'Оригинальная игра: Nintendo EPD',
   },
@@ -311,10 +311,10 @@ export const updates: PortUpdate[] = [
     kind: 'Релиз Wave W.10.4-safe',
     tag: 'РЕЛИЗ',
     date: '2026-12-18',
-    title: 'Animal Crossing — релиз Wave W.10.4-safe (WUP): 18.7–21.8 FPS на реальной Wii U',
-    summary: 'Опубликован WUP-релиз (3.54 ГБ): 13 модулей Cafe OS, 2 278 C HLE, 7 459 шейдеров GX2 (576p), фиксы стабильности пролога/аудио и 18.7–21.8 FPS на реальной Wii U.',
+    title: 'Animal Crossing — релиз Wave W.10.4-safe: 18.7–21.8 FPS на реальной Wii U',
+    summary: 'Релиз Wave W.10.4-safe для локальной сборки (BYOA): 13 модулей Cafe OS, 2 278 C HLE, 7 459 шейдеров GX2 (576p), фиксы стабильности пролога/аудио и 18.7–21.8 FPS на реальной Wii U.',
     intro:
-      'Опубликован WUP-релиз Animal Crossing: New Horizons Wave W.10.4-safe (3.54 ГБ / 3 802 935 102 Б): сборка на базе ядра W.9 + W.10.2-safe + W.10.3-safe дополнена исправлениями SMP-гонок в прологе, SaveMgr и аудио (W.10.4-safe) и работает на реальной Wii U в 18.7–21.8 FPS.',
+      'Вышла ревизия Animal Crossing: New Horizons Wave W.10.4-safe для локальной сборки из вашей копии Switch v1.0.0 (через ACNH Wii U Builder 1.5.0 или Parhelio Launcher 1.5.0): ядро W.9 + W.10.2-safe + W.10.3-safe дополнено исправлениями SMP-гонок в прологе, SaveMgr и аудио (W.10.4-safe) и работает на реальной Wii U в 18.7–21.8 FPS.',
     heroImage: './media/art/gallery/acnh-q10-camp.webp',
     sections: [
       {
@@ -327,7 +327,7 @@ export const updates: PortUpdate[] = [
       },
     ],
     changelog: [
-      'Опубликован WUP-релиз (3.54 ГБ / 3 802 935 102 Б): ядро W.9 + W.10.2-safe + W.10.3-safe + W.10.4-safe (устранены гонки PostGSys/AcnhAudBgC2 и SaveMgr в прологе, атомарный eui::Calc join, глушение AX и запись crash-лога при сбое)',
+      'Релиз Wave W.10.4-safe для локальной сборки WUP (BYOA): ядро W.9 + W.10.2-safe + W.10.3-safe + W.10.4-safe (устранены гонки PostGSys/AcnhAudBgC2 и SaveMgr в прологе, атомарный eui::Calc join, глушение AX и запись crash-лога при сбое)',
       'На реальной Wii U: 18.70 FPS на острове (до 20.55 FPS), 21.75 FPS в палатке, 21.10 FPS на титульном экране, 23 MiB свободной MEM2',
       '13 модулей Cafe OS (149 716 функций), 3-ядерный SMP, 2 278 уникальных C HLE (0-ULP Unicorn, 5 655+ Paired-Singles SIMD); инструментарий вынесен в switch-wiiu-recomp',
       '7 459 шейдеров GX2, Direct 576p HW Scanout; сохранения 0.33–0.43 с, 582/582 .bars IMA-ADPCM (stale=0), 66 793 файла в 3 WRFX v2 (3 352.8 MiB)',
@@ -406,7 +406,7 @@ export const updates: PortUpdate[] = [
     title: 'Buckshot Roulette — Build 127 (v55): динамик Wii Remote, вибрация и оптимизация скиннинга',
     summary: 'Релиз Build 127 (v55, 472 проверенных файла) добавил нативный динамик Wii Remote (3 кГц ADPCM), 3-уровневую вибрацию VPAD/WPAD, быстрый скиннинг на Espresso и приватность Лупы в локальной дуэли 1v1.',
     intro:
-      'Опубликован релиз Buckshot Roulette Build 127 / title_version 55: автономный пакет Aroma .wuhb (303 МБ / 318 170 452 Б) и установщик WUP .zip (313 МБ / 328 673 320 Б, 472 верифицированных файла, исполняемый game.rpx — 4 156 605 Б / 3.96 MiB).',
+      'Вышел релиз Buckshot Roulette Build 127 / title_version 55 для локальной сборки в форматы Aroma .wuhb и WUP Installer из вашей ПК-копии игры (472 верифицированных файла, исполняемый game.rpx — 4 156 605 Б / 3.96 MiB).',
     heroImage: './media/art/buckshot-scene.webp',
     sections: [
       {
@@ -419,7 +419,7 @@ export const updates: PortUpdate[] = [
       },
     ],
     changelog: [
-      'Build 127 / v55: game.rpx 4 156 605 Б (3.96 MiB), .wuhb 303 МБ (318 170 452 Б), WUP .zip 313 МБ (328 673 320 Б), 472 проверенных файла',
+      'Build 127 / v55: game.rpx 4 156 605 Б (3.96 MiB), выходные форматы Aroma .wuhb (~303 МБ) и WUP Installer (~313 МБ), 472 проверенных файла',
       'Нативный динамик Wii Remote (wii_remote_speaker.h, 3 кГц 4-bit Yamaha ADPCM через WENCGetEncodeData на Core 2) + 327 потоков IMA-ADPCM (128.7 МБ)',
       '3-уровневая вибрация VPAD/WPAD (BlankShot / LiveShot / PlayerHit), опция VIBRATION во всех 17 .loc (247 ключей) и мёртвая зона IR 1.2 px',
       'Node::localTransformVersion_ (0.00 мс на статичных руках), переиспользование VBO TV→DRC, приватность Лупы (inspecting_shell_fp) и план пошагового режима на 4 игроков',
@@ -431,10 +431,10 @@ export const updates: PortUpdate[] = [
     kind: 'Релиз v45',
     tag: 'РЕЛИЗ',
     date: '2026-12-07',
-    title: 'Slime Rancher — WUP-сборка v45: Safe2ndSaveRAM, OnscreenTV-CAS и карта 854×480',
-    summary: 'WUP-релиз v45 (918 МБ, 50 736 AOT-методов, 4 184 шейдера GX2) ускорил загрузку, устранил искусственный Boehm-слаб через Safe2ndSaveRAM и перевёл карту GamePad в нативные 854×480.',
+    title: 'Slime Rancher — сборка v45: Safe2ndSaveRAM, OnscreenTV-CAS и карта 854×480',
+    summary: 'Сборка v45 (50 736 AOT-методов, 4 184 шейдера GX2) ускорила загрузку, устранила искусственный Boehm-слаб через Safe2ndSaveRAM и перевела карту GamePad в нативные 854×480.',
     intro:
-      'Выложена декабрьская WUP-сборка Slime Rancher v45 (918 МБ / 962 475 312 Б, 22 файла .app, 57 записей FST, полная криптопроверка AES/TMD/H0–H3/FST PASS) со звуковым сопровождением меню meta/bootSound.btsnd (2.91 МБ).',
+      'Вышла декабрьская сборка Slime Rancher v45 для локальной упаковки в формат WUP Installer из вашей ПК-копии v1.2.2 (22 файла .app, 57 записей FST, полная криптопроверка AES/TMD/H0–H3/FST PASS) со звуковым сопровождением меню meta/bootSound.btsnd (2.91 МБ).',
     heroImage: './media/art/slime-scene.webp',
     sections: [
       {
@@ -447,7 +447,7 @@ export const updates: PortUpdate[] = [
       },
     ],
     changelog: [
-      'WUP-релиз v45 (918 МБ / 962 475 312 Б, 22 .app, 57 FST, AES/TMD/H0–H3/FST PASS) + meta/bootSound.btsnd (2.91 МБ)',
+      'Сборка v45 в формате WUP Installer (~918 МБ на выходе, 22 .app, 57 FST, AES/TMD/H0–H3/FST PASS) + meta/bootSound.btsnd (2.91 МБ)',
       '50 736 / 50 736 Full-AOT Assembly-CSharp (54 343 в 4 DLL), 4 184 GX2-шейдера (3 169 PS + 1 015 VS, 704 B Luma CAS)',
       'level3: 26 280 → 2 988 батчей (-23 292 draw calls, -106 570 мёртвых объектов), фикс LOD0 Ruins/Vaults, WPVS 31.5%, 3-tier deferred audio (97 + 439 + 47)',
       '4-этапный FastAnimAsyncLoad v45, Safe2ndSaveRAM (без искусственного Boehm-слаба), OnscreenTV-CAS (WiiUCasPresentBlit), DRC MapUI 854×480 (7.5–30 Гц); в планах апгрейд PC 1.2.2 → 1.3.0',
@@ -462,7 +462,7 @@ export const updates: PortUpdate[] = [
     title: 'Minecraft: Wii U Edition — декабрьская сборка v688: SeparateGamePad по умолчанию и фоновый DLC',
     summary: 'Обновление v688 включает SeparateGamePad по умолчанию для новых профилей, бесшовный вход P2 даже из Off-TV и асинхронную фоновую предзагрузку DLC.',
     intro:
-      'Вышла декабрьская сборка C++-реконструкции Minecraft: Wii U Edition v688 (Minecraft.Client.rpx — 8.95 МБ / 9 380 635 Б, собран из 3 753 .cpp, 3 873 .hpp и 143 .h компилятором RedHills Clang 19 + LLVM 22 + WUT) в форматах Aroma .wuhb (1.41 ГБ / 1 510 064 148 Б) и WUP .zip (1.44 ГБ / 1 541 515 992 Б).',
+      'Вышла декабрьская сборка C++-реконструкции Minecraft: Wii U Edition v688 (Minecraft.Client.rpx — 8.95 МБ / 9 380 635 Б, собран из 3 753 .cpp, 3 873 .hpp и 143 .h компилятором RedHills Clang 19 + LLVM 22 + WUT) с локальной упаковкой в форматы Aroma .wuhb и WUP Installer из вашей копии игры.',
     heroImage: './media/art/minecraft-scene.webp',
     sections: [
       {
@@ -476,7 +476,7 @@ export const updates: PortUpdate[] = [
     ],
     changelog: [
       'Minecraft.Client.rpx (8.95 МБ / 9 380 635 Б, 3 753 .cpp, 3 873 .hpp, 143 .h, RedHills Clang 19 + LLVM 22 + WUT)',
-      'Два пакета: .wuhb 1.41 ГБ (1 510 064 148 Б) и WUP .zip 1.44 ГБ (1 541 515 992 Б)',
+      'Выходные форматы локальной сборки: Aroma .wuhb и WUP Installer (из вашей копии игры v688)',
       'SeparateGamePad по умолчанию для новых профилей (GameSettings.cpp bit 17/6) и бесшовный вход P2 из Off-TV (IsDrcPreventingSplitscreen / ShowGamePadMirrorWhileJoining)',
       'Асинхронная предзагрузка DLC в CStorage::MountInstalledDLC_thread() (чанки 64 КБ до 16 MiB), 1080p AMD CAS (0.38) и nn::save 512 МБ (лимит 480 МБ, до 99 миров)',
     ],

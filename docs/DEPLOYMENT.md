@@ -72,7 +72,7 @@ CLOUDFLARE_API_TOKEN=""
 ## 4. Загрузка и обновление бинарников на обоих зеркалах
 
 ```bash
-# Запаковать WUP-папки в ZIP (store mode) и залить все файлы + ping.txt в R2 и Cloud.ru
+# Залить настольные установщики приложений/сборщиков + ping.txt в R2 и Cloud.ru
 ./scripts/sync-mirrors.sh --files
 
 # Только Cloudflare R2 или только Cloud.ru:

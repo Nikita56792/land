@@ -22,8 +22,8 @@ The web application (including the built Docusaurus documentation under `/docs/`
 
 | Circuit | Web Static & Wiki | File Mirror (`/releases/`) | Budget / Free Tier | Current Usage |
 | :--- | :--- | :--- | :--- | :--- |
-| **RU / CIS** | `https://parhelio.ru` — Yandex Object Storage (bucket `parhelio.ru`, `213.180.193.247`) | `https://parhelio-dl.s3.cloud.ru` — Cloud.ru Evolution (bucket `parhelio-ru-storage`, domain `parhelio-dl`) | Yandex: ~2–5 RUB/month; Cloud.ru: `15 GB` storage, `10 TB/month` traffic | Static `~15 MB`, 11 releases `8.01 GiB` (`8.60 GB` / `8,595,311,797 B`, `~57%`, `~6.40 GB` free) |
-| **Global** | `https://global.parhelio.ru` — Cloudflare Workers Static Assets (`parhelio`, `wrangler.jsonc`) | `https://dl.parhelio.ru` — Cloudflare R2 (bucket `parhelio-wstorage`, region EEUR) | Workers: Free Plan (`100k` requests/day); R2: `10 GB` storage, unlimited egress (`0` egress fees) | Static `~15 MB`, 11 releases `8.01 GiB` (`8.60 GB` / `8,595,311,797 B`, `~86%`, `~1.40 GB` free) |
+| **RU / CIS** | `https://parhelio.ru` — Yandex Object Storage (bucket `parhelio.ru`, `213.180.193.247`) | `https://parhelio-dl.s3.cloud.ru` — Cloud.ru Evolution (bucket `parhelio-ru-storage`, domain `parhelio-dl`) | Yandex: ~2–5 RUB/month; Cloud.ru: `15 GB` storage, `10 TB/month` traffic | Static `~15 MB`, desktop installers & clean BYOA packs |
+| **Global** | `https://global.parhelio.ru` — Cloudflare Workers Static Assets (`parhelio`, `wrangler.jsonc`) | `https://dl.parhelio.ru` — Cloudflare R2 (bucket `parhelio-wstorage`, region EEUR) | Workers: Free Plan (`100k` requests/day); R2: `10 GB` storage, unlimited egress (`0` egress fees) | Static `~15 MB`, desktop installers & clean BYOA packs |
 
 ### DNS and TLS Map for `parhelio.ru`
 
@@ -72,7 +72,7 @@ On public domains, probes go directly from the browser to the storage buckets. D
 
 ---
 
-## 3. Caching, CORS, and WUP Archive Packaging
+## 3. Caching, CORS, and BYOA Distribution Policy
 
 ### `Cache-Control` Headers
 
@@ -98,15 +98,15 @@ MaxAgeSeconds:  86400
 
 Exposing `Content-Length`, `Content-Range`, and `Accept-Ranges` is essential for client-side probes and multi-threaded HTTP Range downloads.
 
-### WUP Installer Packaging Rule (`zip -0 -r`)
+### BYOA Policy and Local Wii U Package Assembly
 
-WUP Installer package contents (`.app`, `.h3`, `title.cert`, `title.tik`, `title.tmd`) are encrypted by Nintendo NUS with AES-CBC. Encrypted payloads have high entropy and barely compress under Deflate, while compression wastes build CPU cycles and slows down extraction onto SD cards.
+Parhelio **does not host or link prebuilt `.wuhb` or WUP game archives** on its website, wiki, or GitHub repositories. For all ready Wii U ports, Parhelio distributes strictly:
 
-`scripts/sync-mirrors.sh` packs WUP directories strictly in **Store mode (no compression)**, preserving the root title directory and excluding macOS metadata files:
+- the all-in-one **[Parhelio Launcher `1.5.0`](/infrastructure/parhelio-launcher/)** ([Nikita56792/parhelio-launcher](https://github.com/Nikita56792/parhelio-launcher));
+- four per-game **Standalone Builders `1.5.0`** ([Nikita56792/parhelio-builders](https://github.com/Nikita56792/parhelio-builders));
+- clean patch packs and runtime kits containing zero original game assets.
 
-```bash
-(cd "$parent_dir" && zip -0 -r -q "$out_zip" "$base_name" -x "*.DS_Store")
-```
+Final Wii U outputs (Aroma `.wuhb`, encrypted WUP Installer directories, or decrypted Cemu folders) are assembled locally on the user's machine from their own legally owned copy of the game.
 
 ---
 
@@ -142,7 +142,7 @@ Script stages:
 ### Syncing Releases (`scripts/sync-mirrors.sh`)
 
 ```bash
-# Pack WUP directories (store mode) and upload ping.txt + releases to both mirrors
+# Upload ping.txt and Parhelio desktop app installers to both mirrors
 ./scripts/sync-mirrors.sh --files
 
 # Sync a single mirror selectively
@@ -158,21 +158,9 @@ The `.github/workflows/deploy-pages.yml` workflow is kept only as a secondary mi
 
 ---
 
-## 5. Published Release Registry (`/releases/`)
+## 5. Published Desktop Release Registry (`/releases/`)
 
-All 11 published release objects below are replicated with identical names across both mirrors (`https://parhelio-dl.s3.cloud.ru/releases/<file>` and `https://dl.parhelio.ru/releases/<file>`), totaling **`8.01 GiB`** (`8.60 GB` / `8,595,311,797 B`).
-
-### Nintendo Wii U Ports
-
-| Project | Version / Title ID | File in `/releases/` | Size | Format & Target |
-| :--- | :--- | :--- | :--- | :--- |
-| **Minecraft: Wii U Edition** | `Update v688` · `00050000101D7500` | `Minecraft.WiiU.wuhb` | `1.41 GB` (`1,510,064,148 B`) | Aroma `.wuhb` → `sd:/wiiu/apps/` |
-| **Minecraft: Wii U Edition** | `Update v688` · `00050000101D7500` | `Minecraft_WiiU-WUP.zip` | `1.44 GB` (`1,541,515,992 B`) | WUP Store `.zip` → `sd:/install/Minecraft_WiiU/` |
-| **Buckshot Roulette** | `Build 127 / v55` · `000500001337B001` | `BuckshotRoulette.wuhb` | `303 MB` (`318,170,452 B`) | Aroma `.wuhb` → `sd:/wiiu/apps/` |
-| **Buckshot Roulette** | `Build 127 / v55` · `000500001337B001` | `BuckshotRoulette_WiiU-WUP.zip` | `313 MB` (`328,673,320 B`) | WUP Store `.zip` → `sd:/install/BuckshotRoulette_WiiU/` |
-| **Slime Rancher** | `v45 NoLog` · `0005000021000002` | `SlimeRancher_WiiU_NoLog-WUP.zip` | `918 MB` (`962,475,312 B`) | WUP Store `.zip` → `sd:/install/SlimeRancher_WiiU_NoLog/` |
-| **Animal Crossing: NH** | `Wave W.10.4-safe` · `0005000021AC0001` | `ACNH_WiiU_NoLog-WUP.zip` | `3.54 GB` (`3,802,935,102 B`) | WUP Store `.zip` → `sd:/install/ACNH_WiiU_WUP_NoLog/` |
-| **Subnautica** | `R&D v18` · `0005000021000003` | *(unpublished)* | `9.2 GB` (internal WUP) | R&D, adapter format in development |
+All desktop application and builder installers below are replicated with identical filenames across both mirrors (`https://parhelio-dl.s3.cloud.ru/releases/<file>` and `https://dl.parhelio.ru/releases/<file>`). SHA-256 checksums for `1.5.0` releases are published in `SHA256SUMS.txt` alongside each GitHub Release.
 
 ### macOS Applications (Apple Silicon)
 
@@ -181,12 +169,24 @@ All 11 published release objects below are replicated with identical names acros
 | **Epidaurus** | `v0.2.0` | `Epidaurus-0.2.0.dmg` | `26.9 MB` (`28,236,673 B`) | `.dmg` disk image (SHA-256 `1056c304...`) |
 | **Kraken** | `v0.4.0` | `Kraken-0.4.0.pkg` | `10.2 MB` (`10,743,471 B`) | `.pkg` installer (SHA-256 `d2982975...`) |
 
-### Parhelio Launcher (`v1.2.5`)
+### Parhelio Launcher (`v1.5.0` — All Wii U Ports in One App)
 
 Source code: [Nikita56792/parhelio-launcher](https://github.com/Nikita56792/parhelio-launcher) (MIT).
 
-| Platform | File in `/releases/` | Size | SHA-256 | Format & Architecture |
-| :--- | :--- | :--- | :--- | :--- |
-| **macOS** | `Parhelio-Launcher-1.2.5-macos-arm64.dmg` | `4.65 MB` (`4,876,958 B`) | `f08759e2ef7c208384aaad70e674675c6300bf5e8be83ab7521d8e3735fd545d` | `arm64` `.dmg` (ad-hoc `codesign --deep`) |
-| **Windows** | `Parhelio-Launcher-1.2.5-windows-x64.exe` | `3.72 MB` (`3,902,105 B`) | `9d6ed355e6fb37003442d1036bf77b90dc691f018bd2a777ed22a8389b97362b` | `x86_64` NSIS Installer `.exe` |
-| **Linux** | `Parhelio-Launcher-1.2.5-linux-x64.AppImage` | `79.8 MB` (`83,716,600 B`) | `3476a028f31fc63083ab8a24d52c4577018e369764c5726e83cf473e112493ff` | `x86_64` portable `.AppImage` |
+| Platform | File in `/releases/` | Format & Architecture |
+| :--- | :--- | :--- |
+| **macOS** | `Parhelio-Launcher-1.5.0-macos-arm64.dmg` | Apple Silicon (`arm64`) `.dmg` (ad-hoc `codesign --deep`) |
+| **Windows** | `Parhelio-Launcher-1.5.0-windows-x64.exe` | `x86_64` NSIS Installer `.exe` |
+| **Linux (AppImage)** | `Parhelio-Launcher-1.5.0-linux-x64.AppImage` | `x86_64` portable `.AppImage` |
+| **Linux (Debian/Ubuntu)** | `Parhelio-Launcher-1.5.0-linux-x64.deb` | `x86_64` `.deb` package |
+
+### Standalone Wii U Builders (`v1.5.0` — One App per Game)
+
+Source code: [Nikita56792/parhelio-builders](https://github.com/Nikita56792/parhelio-builders). Each builder ships in all 4 formats (`-1.5.0-macos-arm64.dmg`, `-1.5.0-windows-x64.exe`, `-1.5.0-linux-x64.AppImage`, `-1.5.0-linux-x64.deb`) and builds the port locally from your own legally owned game copy:
+
+| Game / Port Release | Filename Prefix in `/releases/` | Local Output Formats |
+| :--- | :--- | :--- |
+| **Animal Crossing: New Horizons** (`Wave W.10.4-safe` · `0005000021AC0001`) | `ACNH-WiiU-Builder-1.5.0-*` | WUP Installer / decrypted folder (from Switch `v1.0.0` copy) |
+| **Minecraft: Wii U Edition** (`Update v688` · `00050000101D7500`) | `Minecraft-WiiU-Builder-1.5.0-*` | Aroma `.wuhb` / WUP Installer / decrypted folder (from `v688` copy) |
+| **Buckshot Roulette** (`Build 127 / v55` · `000500001337B001`) | `Buckshot-Roulette-WiiU-Builder-1.5.0-*` | Aroma `.wuhb` / WUP Installer / decrypted folder (from PC copy) |
+| **Slime Rancher** (`v45 NoLog` · `0005000021000002`) | `Slime-Rancher-WiiU-Builder-1.5.0-*` | WUP Installer / decrypted folder (from PC `v1.2.2` copy) |

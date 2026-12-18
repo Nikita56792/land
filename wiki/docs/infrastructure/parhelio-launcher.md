@@ -1,18 +1,19 @@
 ---
 id: parhelio-launcher
-title: "Parhelio Launcher: нативное ядро Rust + Tauri v2, HTTP Range и запись на SD"
+title: "Parhelio Launcher 1.5.0 и автономные сборщики: BYOA-движок Rust + Tauri v2 и запись на SD"
 sidebar_label: "Parhelio Launcher"
 sidebar_position: 1
-description: "Архитектура кроссплатформенного лаунчера Parhelio v1.2.5: 8-поточный загрузчик с двунаправленным failover, автодетектор SD/USB, потоковая распаковка и расшифровка WUP, подпись macOS и CI-матрица."
+description: "Архитектура Parhelio Launcher 1.5.0 и 4 автономных сборщиков Wii U: локальная сборка из копий пользователя (BYOA), загрузка чистых патч-паков с failover, автодетектор SD/USB, упаковка и расшифровка WUP, подпись macOS и CI-матрица."
 ---
 
-# Parhelio Launcher: нативное ядро Rust + Tauri v2, HTTP Range и запись на SD
+# Parhelio Launcher 1.5.0 и автономные сборщики: BYOA-движок Rust + Tauri v2 и запись на SD
 
-**Parhelio Launcher** (`v1.2.5`, идентификатор пакета `ru.parhelio.launcher`) — нативное кроссплатформенное настольное приложение для автоматизированной загрузки портов Nintendo Wii U с зеркал Parhelio, их раскладки на SD-карту и опциональной расшифровки WUP в локальную папку.
+**Parhelio Launcher** (`v1.5.0`, идентификатор пакета `ru.parhelio.launcher`) — нативное кроссплатформенное настольное приложение для **локальной сборки портов Nintendo Wii U из легальной копии игры пользователя (BYOA)**, их корректной раскладки на SD-карту Wii U и опциональной расшифровки WUP для Cemu.
 
-Лаунчер устраняет типовые ошибки ручной установки (выбор неверного каталога `wiiu/apps` vs `install`, двойную вложенность `install/install/`, недозаписанные кэши SD-карты, мусорные метафайлы macOS) и заменяет однопоточную загрузку браузера на 8-поточный HTTP Range клиент с автоматическим переключением зеркал.
+Для пользователей, которым нужен только один конкретный порт, параллельно выпускаются **4 отдельных автономных сборщика `1.5.0`** (для *Animal Crossing: New Horizons*, *Minecraft: Wii U Edition*, *Buckshot Roulette* и *Slime Rancher*), построенные на том же Rust-ядре. Ни лаунчер, ни сайт **не распространяют готовые игровые архивы WUP/WUHB** — с зеркал загружаются только чистые патч-паки и компоненты рантайма без оригинальных ассетов игр.
 
-**Исходный код:** [github.com/Nikita56792/parhelio-launcher](https://github.com/Nikita56792/parhelio-launcher) (лицензия MIT).
+- **Исходный код лаунчера:** [github.com/Nikita56792/parhelio-launcher](https://github.com/Nikita56792/parhelio-launcher) (лицензия MIT).
+- **Исходный код автономных сборщиков:** [github.com/Nikita56792/parhelio-builders](https://github.com/Nikita56792/parhelio-builders).
 
 ---
 
@@ -27,15 +28,27 @@ description: "Архитектура кроссплатформенного ла
 | **Окно и бандл** | `launcher/src-tauri/tauri.conf.json` | `productName: "Parhelio Launcher"`, `identifier: "ru.parhelio.launcher"`, `1180×760` (`minWidth: 940`, `minHeight: 620`) |
 | **Профиль сборки** | `launcher/src-tauri/Cargo.toml` | `[profile.release]`: `opt-level = 3`, `lto = "thin"`, `codegen-units = 1`, `strip = true` |
 
-### Размеры релизных сборок (`v1.2.5`)
+### Релизные артефакты (`v1.5.0`)
 
-Использование системного WebView (WKWebView на macOS, WebView2 на Windows) вместо встроенного Chromium позволило удержать размер нативных установщиков в единицах мегабайт:
+Использование системного WebView (WKWebView на macOS, WebView2 на Windows) вместо встроенного Chromium позволяет выпускать компактные нативные установщики под все 3 настольные ОС. Контрольные суммы публикуются в `SHA256SUMS.txt` на страницах релизов GitHub.
 
-| Платформа | Архитектура и формат | Имя файла в `/releases/` | Точный размер | SHA-256 | Примечание |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| **macOS** | `aarch64` `.dmg` (UDZO) | `Parhelio-Launcher-1.2.5-macos-arm64.dmg` | `4.65 МБ` (`4 876 958 Б`) | `f08759e2ef7c208384aaad70e674675c6300bf5e8be83ab7521d8e3735fd545d` | Системный WKWebView, ad-hoc `codesign --deep` |
-| **Windows** | `x86_64` NSIS `.exe` | `Parhelio-Launcher-1.2.5-windows-x64.exe` | `3.72 МБ` (`3 902 105 Б`) | `9d6ed355e6fb37003442d1036bf77b90dc691f018bd2a777ed22a8389b97362b` | Системный WebView2 |
-| **Linux** | `x86_64` `.AppImage` | `Parhelio-Launcher-1.2.5-linux-x64.AppImage` | `79.8 МБ` (`83 716 600 Б`) | `3476a028f31fc63083ab8a24d52c4577018e369764c5726e83cf473e112493ff` | Автономный контейнер со вложенными библиотеками WebKitGTK / GTK |
+#### Parhelio Launcher (`v1.5.0` — все порты в одном приложении)
+
+| Платформа | Архитектура и формат | Имя файла в `/releases/` | Примечание |
+| :--- | :--- | :--- | :--- |
+| **macOS** | `aarch64` `.dmg` (UDZO) | `Parhelio-Launcher-1.5.0-macos-arm64.dmg` | Системный WKWebView, ad-hoc `codesign --deep` |
+| **Windows** | `x86_64` NSIS `.exe` | `Parhelio-Launcher-1.5.0-windows-x64.exe` | Системный WebView2 |
+| **Linux (AppImage)** | `x86_64` `.AppImage` | `Parhelio-Launcher-1.5.0-linux-x64.AppImage` | Автономный контейнер со вложенными библиотеками WebKitGTK / GTK |
+| **Linux (Debian/Ubuntu)** | `x86_64` `.deb` | `Parhelio-Launcher-1.5.0-linux-x64.deb` | Системный пакет Debian/Ubuntu (`libwebkit2gtk-4.1`) |
+
+#### 4 автономных сборщика (`v1.5.0` — [Nikita56792/parhelio-builders](https://github.com/Nikita56792/parhelio-builders))
+
+| Игра | macOS (`arm64`) | Windows (`x64`) | Linux (`x64`) |
+| :--- | :--- | :--- | :--- |
+| **Animal Crossing: NH** | `ACNH-WiiU-Builder-1.5.0-macos-arm64.dmg` | `ACNH-WiiU-Builder-1.5.0-windows-x64.exe` | `.AppImage` / `.deb` (`ACNH-WiiU-Builder-1.5.0-linux-x64.*`) |
+| **Minecraft: Wii U Edition** | `Minecraft-WiiU-Builder-1.5.0-macos-arm64.dmg` | `Minecraft-WiiU-Builder-1.5.0-windows-x64.exe` | `.AppImage` / `.deb` (`Minecraft-WiiU-Builder-1.5.0-linux-x64.*`) |
+| **Buckshot Roulette** | `Buckshot-Roulette-WiiU-Builder-1.5.0-macos-arm64.dmg` | `Buckshot-Roulette-WiiU-Builder-1.5.0-windows-x64.exe` | `.AppImage` / `.deb` (`Buckshot-Roulette-WiiU-Builder-1.5.0-linux-x64.*`) |
+| **Slime Rancher** | `Slime-Rancher-WiiU-Builder-1.5.0-macos-arm64.dmg` | `Slime-Rancher-WiiU-Builder-1.5.0-windows-x64.exe` | `.AppImage` / `.deb` (`Slime-Rancher-WiiU-Builder-1.5.0-linux-x64.*`) |
 
 ### Структура модулей и IPC-интерфейс
 
@@ -43,63 +56,56 @@ description: "Архитектура кроссплатформенного ла
 
 | Модуль (`launcher/src-tauri/src/`) | Ответственность |
 | :--- | :--- |
-| `lib.rs` | Инициализация плагинов (`dialog`, `opener`), регистрация 8 IPC-команд, `AppState` |
+| `lib.rs` | Инициализация плагинов (`dialog`, `opener`), регистрация IPC-команд, `AppState` |
 | `catalog.rs` | Параллельная загрузка `launcher-catalog.json` с двух доменов |
 | `mirrors.rs` | Параллельный пинг `/ping.txt`, 512 КиБ тест скорости и сортировка зеркал |
 | `drives.rs` | Кроссплатформенный скан дисков (`sysinfo`), эвристика Wii U SD, расчёт свободного места и `eject` |
-| `downloader.rs` | 8-поточный HTTP Range загрузчик, `PositionedFile`, failover и телеметрия прогресса |
-| `installer.rs` | Pre-flight проверки, копирование `.wuhb`, потоковая распаковка WUP с защитой от Zip-Slip и вызов расшифровки |
-| `decrypt.rs` | Встроенная расшифровка WUP-пакетов Parhelio в `<Title>-Decrypted/{code,content,meta}` с проверкой Title ID и контрольных сумм (без `otp.bin`/`seeprom.bin`) |
+| `byoa/` | Чистый Rust-движок локальной сборки из пользовательских копий игр (`VirtualSource`, BPS1/VCDIFF патчер, загрузка чистых `.ppack`, упаковщики `wuhb.rs` и `wup_pack.rs`, сборщики `minecraft`, `buckshot`, `slime_rancher`) |
+| `acnh_builder/` | Локальный сборщик *Animal Crossing: New Horizons* из копии Switch `v1.0.0` (`kit.rs`, `runner.rs`) |
+| `decrypt.rs` | Встроенная расшифровка локально собранных WUP-пакетов в `<Title>-Decrypted/{code,content,meta}` с проверкой Title ID и контрольных сумм (без `otp.bin`/`seeprom.bin`) |
 
-Зарегистрированные IPC-команды Tauri (`invoke`):
+Основные IPC-команды Tauri (`invoke`):
 
-| Команда | Сигнатура и назначение |
+| Команда | Назначение |
 | :--- | :--- |
-| `fetch_catalog` | Возвращает массив полученных JSON для проверки на стороне клиента |
+| `fetch_catalog` | Возвращает массив полученных JSON-каталогов для проверки на стороне клиента |
 | `probe_mirrors` | Запускает параллельный замер доступности, RTT и скорости обоих зеркал (`Vec<MirrorStatus>`) |
 | `list_drives` | Выполняет сканирование подключённых накопителей в `tokio::task::spawn_blocking` (`Vec<DriveInfo>`) |
 | `eject_drive(mount_path)` | Безопасно размонтирует и извлекает носитель средствами ОС |
-| `install_package(request)` | Захватывает `install_lock`, скачивает пакет во временный файл и устанавливает его на носитель |
-| `cancel_install()` | Устанавливает `cancel_flag` (`Ordering::SeqCst`) для немедленной остановки потоков и очистки временных файлов |
-| `check_installed(target_path, target_mode)` | Сканирует выбранный каталог на наличие уже установленных пакетов из каталога |
+| `byoa_*` / `acnh_build_*` | Инспекция пользовательской копии, загрузка чистого патч-пака/билд-кита с failover, локальная сборка `.wuhb` / WUP / расшифрованной папки и запись на SD или в выбранный каталог |
 | `open_folder(path)` | Открывает каталог назначения в системном файловом менеджере (`open`, `explorer`, `xdg-open`) |
-
-Прогресс передаётся во фронтенд через push-событие `install-progress` (`InstallProgress`) с интервалом `120 мс` и фазами `connecting`, `downloading`, `copying`, `extracting`, `verifying`, `done`, `cancelled`, `error`.
 
 ---
 
-## 2. Архитектура и поток данных установки
+## 2. Архитектура и поток данных локальной сборки (BYOA)
 
 ```mermaid
 flowchart TD
-    UI["React 19 UI (launcher/src/App.tsx)"] -->|"invoke('fetch_catalog')"| Cat["catalog.rs: parhelio.ru и global.parhelio.ru параллельно"]
+    UI["React 19 UI (App / ByoaModal / AcnhBuilderPanel)"] -->|"invoke('fetch_catalog')"| Cat["catalog.rs: parhelio.ru и global.parhelio.ru параллельно"]
     Cat --> Verify["catalog.ts: валидация, выбор по updatedAt, локальный кеш"]
     Verify --> UI
-    DL -->|"Автовыбор зеркала"| Mir["mirrors.rs: /ping.txt + Range 512 KiB speed probe"]
     UI -->|"invoke('list_drives')"| Drv["drives.rs: sysinfo + OS rules + Wii U SD heuristic"]
-    UI -->|"invoke('install_package')"| Inst["installer.rs: install_lock + free space check (+32 MiB)"]
-    Inst -->|"Step 1"| DL["downloader.rs: 8 workers x 8 MiB HTTP Range + failover"]
-    DL -->|"Cloud.ru / Cloudflare R2"| Tmp["Local temp file ($TMPDIR/parhelio-launcher/*.part)"]
-    Tmp -->|"Format == wuhb"| Copy["4 MiB sequential copy -> .tmp -> sync_all() -> rename"]
-    Tmp -->|"Format == wup"| Unzip["2-pass ZipArchive -> Zip-Slip & junk filter -> 4 MiB extract -> sync_all()"]
-    Copy -->|"emit('install-progress', 120ms)"| UI
-    Unzip -->|"emit('install-progress', 120ms)"| UI
-    Copy --> SD["Target SD / Folder (wiiu/apps/ or install/)"]
-    Unzip --> SD
+    UI -->|"Локальная копия игры"| Src["VirtualSource: каталог / .wua / .wuhb / .wud / NSP / XCI / PC"]
+    Mir["mirrors.rs: /ping.txt + Range 512 KiB speed probe"] -->|"Автовыбор зеркала"| Pack["Чистый патч-пак .ppack / билд-кит (Cloud.ru / R2, SHA-256)"]
+    Src --> Engine["byoa/ и acnh_builder/: патчинг BPS1/VCDIFF + сборка ассетов"]
+    Pack --> Engine
+    Engine -->|"Format == wuhb"| Wuhb["wuhb.rs -> sd:/wiiu/apps/ (sync_all)"]
+    Engine -->|"Format == wup"| Wup["wup_pack.rs (rayon) -> sd:/install/<Title>/ (sync_all)"]
+    Engine -->|"Cemu / Decrypted"| Dec["decrypt.rs -> <Title>-Decrypted/{code,content,meta}"]
 ```
 
 ---
 
 ## 3. 8-поточный HTTP Range загрузчик, live-бенчмарк и failover
 
-Лаунчер загружает бинарники исключительно с двух облачных зеркал Parhelio (`https://parhelio-dl.s3.cloud.ru/releases/<fileName>` и `https://dl.parhelio.ru/releases/<fileName>`).
+Для загрузки чистых BYOA-патч-паков и наборов рантайма (без оригинальных файлов игр) лаунчер и автономные сборщики используют два облачных зеркала Parhelio (`https://parhelio-dl.s3.cloud.ru` и `https://dl.parhelio.ru`).
 
 ### Live-бенчмарк зеркал (`mirrors.rs`)
 
 Функция `probe_all_mirrors()` параллельно (`join_all`) тестирует каждое зеркало в два шага:
 
 1. **Проверка доступности и RTT:** запрос `GET /ping.txt` (`PING_TIMEOUT = 2500 мс`, `connect_timeout = 2000 мс`). Зеркало считается доступным только при HTTP 2xx и теле ответа, начинающемся с `ok`.
-2. **Замер пропускной способности:** если пинг пройден, выполняется запрос с заголовком `Range: bytes=0-524287` (`512 КиБ`, `SPEED_PROBE_TIMEOUT = 3500 мс`) к одному из эталонных объектов (`/releases/Kraken-0.4.0.pkg` или `/releases/BuckshotRoulette.wuhb`). При получении не менее `16 384 Б` вычисляется `speed_mbps` с округлением до `0.1 Мбит/с`.
+2. **Замер пропускной способности:** если пинг пройден, выполняется запрос с заголовком `Range: bytes=0-524287` (`512 КиБ`, `SPEED_PROBE_TIMEOUT = 3500 мс`) к эталонному объекту (`/releases/Kraken-0.4.0.pkg`). При получении не менее `16 384 Б` вычисляется `speed_mbps` с округлением до `0.1 Мбит/с`.
 
 Рекомендуемое зеркало (`mark_recommended`) выбирается функцией `compare_mirror_quality`: приоритет имеет более высокая `speed_mbps`, а при равенстве или отсутствии замера скорости — меньшая задержка `latency_ms`. Лаунчер автоматически сохраняет порядок зеркал на пять минут. Если основной источник недоступен, загрузчик использует резервный.
 
@@ -156,38 +162,25 @@ let _ = active_mirror_idx.compare_exchange(
 
 Для каждого найденного тома вычисляется эвристика `is_likely_wiiu_sd`: истинна при наличии каталога `wiiu/apps` (или `wiiu/`), каталога `install/` либо файловой системы семейства FAT (`fat`, `msdos`). Список сортируется так, чтобы вероятные SD-карты Wii U с существующими маркерами всегда отображались первыми.
 
-### Проверка места и три режима пути (`installer.rs`)
+### Проверка места, режимы вывода и последовательная запись на SD
 
-Перед началом загрузки `install_package()` проверяет доступное место через `available_space_for_path()` одновременно на **целевом накопителе** и на **системном диске** (для временного файла в `$TMPDIR/parhelio-launcher/*.part`), требуя `size_bytes + 32 МиБ` (`SAFETY_SPACE_MARGIN_BYTES`). При обновлении существующего `.wuhb` его текущий размер вычитается из требуемого свободного места. Временный файл защищён RAII-гардом `TempFileGuard`, гарантирующим удаление при отмене или ошибке.
+Перед началом локальной сборки движок `byoa/` проверяет доступное свободное место на целевом накопителе и в рабочем каталоге временных файлов, а временные файлы очищаются автоматически при отмене или ошибке.
 
-Режимы назначения (`resolve_destination`):
-
-| Режим в UI (`TargetMode`) | Формат `.wuhb` | Формат `WUP (.zip)` |
+| Выходной формат | На SD-карте Wii U | В выбранной локальной папке |
 | :--- | :--- | :--- |
-| `sd_auto` («Авто SD») | `<root>/wiiu/apps/<fileName>` | Распаковка в `<root>/install/` |
-| `custom_apps` (`wiiu/apps`) | `<folder>/<fileName>` | Распаковка в `<folder>` (переопределение) |
-| `custom_install` (`install`) | `<folder>/<fileName>` (переопределение) | Распаковка в `<folder>` |
+| **Aroma (`.wuhb`)** | `<root>/wiiu/apps/<Title>.wuhb` | `<folder>/<Title>.wuhb` |
+| **WUP Installer** | `<root>/install/<wupFolderName>/` | `<folder>/<wupFolderName>/` |
+| **Расшифрованная папка (Cemu)** | — | `<folder>/<Title>-Decrypted/{code,content,meta}` |
 
-На уровне Rust также поддержаны строгие режимы `custom_wuhb_dir` и `custom_wup_dir`, возвращающие ошибку при несоответствии формата, а `validate_file_name` запрещает разделители пути, `..` и нулевые байты.
+Поскольку SD-карты (особенно в FAT32) теряют скорость при случайной многопоточной записи, упаковка выполняется на локальном диске (включая `rayon`-параллельное шифрование WUP), а запись итоговых файлов на SD-карту идёт последовательно с принудительным `sync_all()` и без служебных метафайлов macOS (`._*`, `.DS_Store`).
 
-### Последовательная запись `.wuhb` и безопасная распаковка WUP
+### BYOA-сборка `v1.5.0`, расшифровка содержимого и история версий
 
-Поскольку SD-карты (особенно в FAT32) резко теряют скорость при параллельной случайной записи, загрузка идёт в локальный временный файл в 8 потоков, а запись на SD всегда выполняется **последовательно в 1 поток** буфером `4 МиБ` (`IO_BUFFER_SIZE`):
-
-- **`.wuhb` (`copy_wuhb_to_destination`):** старая копия удаляется заранее (чтобы избежать переполнения почти полной SD-карты), файл записывается во временное имя `*.wuhb.parhelio.tmp`, затем вызывается `writer.sync_all()` для сброса буферов ОС на флеш-память и выполняется атомарный `fs::rename`.
-- **WUP `.zip` (`extract_wup_zip_to_destination`):** выполняется в два прохода. На первом проходе каждый элемент `ZipArchive` проверяется функцией `sanitize_zip_entry_path`:
-  - **Защита от Zip-Slip:** отклоняются абсолютные пути (начинающиеся с `/`), префиксы букв дисков Windows (`C:`), переходы `..`, нулевые байты `\0` и любые компоненты пути, отличные от `Component::Normal`.
-  - **Фильтрация служебного мусора:** игнорируются записи внутри `__MACOSX/`, а также `.DS_Store`, `Thumbs.db` и AppleDouble-файлы `._*`.
-  - **Защита от двойного `install/install/`:** если целевая папка оканчивается на `install`, а внутри архива пути начинаются с `install/<Title>/...`, ведущий сегмент `install` автоматически отбрасывается.
-  - **Оборачивание «голых» файлов:** если архив содержит файлы WUP прямо в корне без папки тайтла, они автоматически помещаются в подпапку `wup_folder_name` из каталога.
-  - На втором проходе файлы извлекаются буфером `4 МиБ`, и после каждого файла вызывается `out_file.sync_all()`.
-
-### Расшифровка содержимого и улучшения `v1.2.2–1.2.5`
-
-- **Двунаправленный failover и стабильность крупных загрузок (`v1.2.5`, `downloader.rs`):** исправлена ошибка `Stream interrupted: error decoding response body` в конце многогигабайтных архивов (например, 3.54 ГБ WUP Animal Crossing). Добавлены сброс счётчика сбоев при каждом успешном чанке, двунаправленное переключение зеркал `(idx + 1) % len`, `.no_gzip()` + `Accept-Encoding: identity`, таймаут чтения `12 с`, проверка `Content-Range` и ограничение прогресса `<= 99%` до завершения всех потоков.
-- **Расшифровка WUP (`v1.2.4`, `decrypt.rs`):** во вкладке **Выбрать путь** можно включить **Расшифровать содержимое** — лаунчер скачивает стандартный WUP-архив из каталога, проверяет Title ID и контрольные суммы и раскладывает расшифрованный контент в `<название>-Decrypted/{code,content,meta}` (удобно для Cemu). Файлы консоли `otp.bin` и `seeprom.bin` не требуются; готовые папки защищены от перезаписи, а при отмене временный каталог удаляется.
+- **Полный переход на BYOA и 4 автономных сборщика (`v1.5.0`):** прямые загрузки готовых игровых архивов WUP/WUHB полностью удалены из каталога, интерфейса лаунчера и сайта. Все 4 готовых порта (*Animal Crossing: NH*, *Minecraft: Wii U Edition*, *Buckshot Roulette*, *Slime Rancher*) собираются локально на устройстве пользователя из его собственной легальной копии игры; добавлены `.deb`-пакеты для Linux и выпущены 4 индивидуальных сборщика в [Nikita56792/parhelio-builders](https://github.com/Nikita56792/parhelio-builders).
+- **Двунаправленный failover и стабильность крупных загрузок (`v1.2.5`, `downloader.rs`):** устранена ошибка `Stream interrupted: error decoding response body` при обрывах TCP на крупных файлах. Добавлены сброс счётчика сбоев при каждом успешном чанке, двунаправленное переключение зеркал `(idx + 1) % len`, `.no_gzip()` + `Accept-Encoding: identity`, таймаут чтения `12 с`, проверка `Content-Range` и ограничение прогресса `<= 99%` до завершения всех потоков.
+- **Расшифровка WUP (`v1.2.4`, `decrypt.rs`):** во вкладке **Выбрать путь** можно включить **Расшифровать содержимое** — после локальной сборки пакета WUP проверяются Title ID и контрольные суммы, и расшифрованный контент раскладывается в `<название>-Decrypted/{code,content,meta}` (удобно для Cemu). Файлы консоли `otp.bin` и `seeprom.bin` не требуются; готовые папки защищены от перезаписи, а при отмене временный каталог удаляется.
 - **Новый фирменный знак (`v1.2.3`):** в шапке лаунчера используется знак 03 «Складка» (`mark.svg`), адаптивный `favicon.svg` и обновлённый набор иконок приложения (`app-icon.svg` → `icon.icns` / `icon.ico`).
-- **Очередь загрузок и SD-детект (`v1.2.2`):** на macOS физические SD-карты (включая встроенный кардридер) определяются через `diskutil list -plist physical`; у готовых строк появилась кнопка открытия папки, а при запуске очереди настройки сворачиваются с автопрокруткой к активному пакету (6 языков).
+- **Очередь задач и SD-детект (`v1.2.2`):** на macOS физические SD-карты (включая встроенный кардридер) определяются через `diskutil list -plist physical`; у готовых строк появилась кнопка открытия папки, а интерфейс поддерживает 6 языков.
 
 ---
 
@@ -208,9 +201,9 @@ let _ = active_mirror_idx.compare_exchange(
 
 | Раннер GitHub Actions | Таргет Rust | Бандл Tauri | Нормализованный артефакт |
 | :--- | :--- | :--- | :--- |
-| `macos-latest` | `aarch64-apple-darwin` | `app` → `hdiutil create -format UDZO` | `Parhelio-Launcher-1.2.5-macos-arm64.dmg` + `.sha256` |
-| `windows-latest` | `x86_64-pc-windows-msvc` | `nsis` | `Parhelio-Launcher-1.2.5-windows-x64.exe` + `.sha256` |
-| `ubuntu-22.04` | `x86_64-unknown-linux-gnu` | `appimage` (`APPIMAGE_EXTRACT_AND_RUN=1`, `NO_STRIP=true`) | `Parhelio-Launcher-1.2.5-linux-x64.AppImage` + `.sha256` |
+| `macos-latest` | `aarch64-apple-darwin` | `app` → `hdiutil create -format UDZO` | `Parhelio-Launcher-1.5.0-macos-arm64.dmg` + `.sha256` |
+| `windows-latest` | `x86_64-pc-windows-msvc` | `nsis` | `Parhelio-Launcher-1.5.0-windows-x64.exe` + `.sha256` |
+| `ubuntu-22.04` | `x86_64-unknown-linux-gnu` | `appimage`, `deb` (`APPIMAGE_EXTRACT_AND_RUN=1`, `NO_STRIP=true`) | `Parhelio-Launcher-1.5.0-linux-x64.AppImage`, `Parhelio-Launcher-1.5.0-linux-x64.deb` + `.sha256` |
 
 :::info Роль GitHub Actions
 GitHub Actions используется **только как сборочная ферма** (артефакты хранятся 30 дней для разработчика). После сборки установщики загружаются на облачные зеркала Cloud.ru и Cloudflare R2 через `rclone`; ссылки на скачивание на сайте ведут исключительно на зеркала Parhelio.

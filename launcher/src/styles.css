@@ -815,6 +815,18 @@ button:disabled {
   border-color: rgba(225, 29, 72, 0.28);
 }
 
+.queue-item.is-clickable {
+  cursor: pointer;
+  transition:
+    background 0.14s ease,
+    border-color 0.14s ease;
+}
+
+.queue-item.is-clickable:hover {
+  background: var(--bg-surface-hover);
+  border-color: rgba(225, 29, 72, 0.52);
+}
+
 .queue-dot {
   width: 8px;
   height: 8px;
@@ -2867,7 +2879,7 @@ button:disabled {
 }
 
 .byoa-dropzone.has-input .byoa-drop-sub {
-  max-width: 520px;
+  max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -3235,12 +3247,21 @@ button:disabled {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  max-width: 100%;
   padding: 3px 6px 3px 9px;
   border-radius: 8px;
-  background: var(--bg-subtle);
-  border: 1px solid var(--border-hairline);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
   font-size: 11.5px;
+  font-weight: 550;
   color: var(--text-primary);
+}
+
+.byoa-path-chip > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .byoa-tile-badge {
@@ -3281,6 +3302,7 @@ button:disabled {
   --acnh-accent-soft: rgba(27, 181, 155, 0.12);
   --acnh-accent-border: rgba(27, 181, 155, 0.34);
   --acnh-accent-ring: rgba(27, 181, 155, 0.28);
+  --acnh-step-shadow: rgba(15, 118, 110, 0.09);
   --acnh-on-accent: #ffffff;
 }
 
@@ -3291,6 +3313,7 @@ button:disabled {
   --acnh-accent-soft: rgba(27, 181, 155, 0.16);
   --acnh-accent-border: rgba(45, 212, 184, 0.38);
   --acnh-accent-ring: rgba(27, 181, 155, 0.34);
+  --acnh-step-shadow: rgba(27, 181, 155, 0.14);
   --acnh-on-accent: #062822;
 }
 
@@ -3546,7 +3569,7 @@ button:disabled {
 .acnh-step-card.is-current,
 .acnh-step-card.is-ready {
   border-color: var(--acnh-accent-border);
-  box-shadow: 0 4px 18px rgba(15, 118, 110, 0.08);
+  box-shadow: 0 4px 18px var(--acnh-step-shadow, rgba(15, 23, 42, 0.08));
 }
 
 .acnh-step-card.is-done {
@@ -3610,6 +3633,8 @@ button:disabled {
 
 .acnh-step-center {
   flex: 1;
+  width: 100%;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -3667,8 +3692,18 @@ button:disabled {
   justify-content: center;
   gap: 6px;
   flex-wrap: wrap;
+  max-width: 100%;
+  min-width: 0;
   font-size: 11.5px;
   color: var(--text-secondary);
+}
+
+.byoa-step-version {
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .acnh-step-sub {
@@ -3959,6 +3994,14 @@ button:disabled {
   color: var(--text-primary);
 }
 
+.acnh-focus-desc {
+  max-width: 440px;
+  margin: -2px 0 4px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--text-secondary);
+}
+
 .acnh-focus-pct {
   font-size: 28px;
   font-weight: 750;
@@ -3974,6 +4017,7 @@ button:disabled {
 
 .acnh-focus-stats {
   justify-content: center;
+  gap: 6px 14px;
 }
 
 .acnh-focus-dest {
@@ -4176,4 +4220,197 @@ button:disabled {
   .acnh-modal-scroll {
     padding: 12px 14px 16px;
   }
+}
+
+/* =========================================================================
+   BYOA 3-Step BalenaEtcher Accent Themes & Helpers
+   ========================================================================= */
+.byoa-etcher-root {
+  --acnh-accent: var(--accent);
+  --acnh-accent-hover: var(--accent-hover);
+  --acnh-accent-text: var(--accent);
+  --acnh-accent-soft: var(--accent-soft);
+  --acnh-accent-border: var(--accent-ring);
+  --acnh-accent-ring: var(--accent-ring);
+  --acnh-step-shadow: var(--accent-soft);
+  --acnh-on-accent: var(--on-accent, #ffffff);
+}
+
+:root:not([data-theme="dark"]) .byoa-theme-minecraft,
+[data-theme="light"] .byoa-theme-minecraft {
+  --acnh-accent: #059669;
+  --acnh-accent-hover: #047857;
+  --acnh-accent-text: #047857;
+  --acnh-accent-soft: rgba(16, 185, 129, 0.12);
+  --acnh-accent-border: rgba(16, 185, 129, 0.36);
+  --acnh-accent-ring: rgba(16, 185, 129, 0.28);
+  --acnh-step-shadow: rgba(5, 150, 105, 0.09);
+  --acnh-on-accent: #ffffff;
+}
+
+[data-theme="dark"] .byoa-theme-minecraft {
+  --acnh-accent: #10b981;
+  --acnh-accent-hover: #34d399;
+  --acnh-accent-text: #6ee7b7;
+  --acnh-accent-soft: rgba(52, 211, 153, 0.16);
+  --acnh-accent-border: rgba(52, 211, 153, 0.38);
+  --acnh-accent-ring: rgba(16, 185, 129, 0.34);
+  --acnh-step-shadow: rgba(16, 185, 129, 0.14);
+  --acnh-on-accent: #052e16;
+}
+
+:root:not([data-theme="dark"]) .byoa-theme-buckshot,
+[data-theme="light"] .byoa-theme-buckshot {
+  --acnh-accent: #dc2626;
+  --acnh-accent-hover: #b91c1c;
+  --acnh-accent-text: #b91c1c;
+  --acnh-accent-soft: rgba(220, 38, 38, 0.1);
+  --acnh-accent-border: rgba(220, 38, 38, 0.32);
+  --acnh-accent-ring: rgba(220, 38, 38, 0.26);
+  --acnh-step-shadow: rgba(220, 38, 38, 0.09);
+  --acnh-on-accent: #ffffff;
+}
+
+[data-theme="dark"] .byoa-theme-buckshot {
+  --acnh-accent: #ef4444;
+  --acnh-accent-hover: #f87171;
+  --acnh-accent-text: #fca5a5;
+  --acnh-accent-soft: rgba(248, 113, 113, 0.16);
+  --acnh-accent-border: rgba(248, 113, 113, 0.38);
+  --acnh-accent-ring: rgba(239, 68, 68, 0.34);
+  --acnh-step-shadow: rgba(239, 68, 68, 0.14);
+  --acnh-on-accent: #ffffff;
+}
+
+:root:not([data-theme="dark"]) .byoa-theme-slime,
+[data-theme="light"] .byoa-theme-slime {
+  --acnh-accent: #c026d3;
+  --acnh-accent-hover: #a21caf;
+  --acnh-accent-text: #86198f;
+  --acnh-accent-soft: rgba(192, 38, 211, 0.1);
+  --acnh-accent-border: rgba(192, 38, 211, 0.34);
+  --acnh-accent-ring: rgba(192, 38, 211, 0.28);
+  --acnh-step-shadow: rgba(192, 38, 211, 0.1);
+  --acnh-on-accent: #ffffff;
+}
+
+[data-theme="dark"] .byoa-theme-slime {
+  --acnh-accent: #e879f9;
+  --acnh-accent-hover: #f0abfc;
+  --acnh-accent-text: #f0abfc;
+  --acnh-accent-soft: rgba(232, 121, 249, 0.16);
+  --acnh-accent-border: rgba(232, 121, 249, 0.4);
+  --acnh-accent-ring: rgba(232, 121, 249, 0.34);
+  --acnh-step-shadow: rgba(232, 121, 249, 0.14);
+  --acnh-on-accent: #2e0537;
+}
+
+.byoa-etcher-root .acnh-standalone-topbar {
+  border-bottom-color: var(--acnh-accent-border);
+}
+
+.byoa-etcher-root .progress-fill.is-acnh {
+  background: linear-gradient(
+    90deg,
+    var(--acnh-accent),
+    var(--acnh-accent-hover)
+  );
+}
+
+.byoa-format-block {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border-hairline);
+}
+
+.byoa-format-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.byoa-format-pill {
+  width: 100%;
+  text-align: left;
+  padding: 6px 9px;
+  border-radius: 8px;
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-subtle);
+  color: var(--text-secondary);
+  font-size: 11.5px;
+  font-weight: 550;
+  line-height: 1.3;
+  transition:
+    background 0.14s ease,
+    border-color 0.14s ease,
+    color 0.14s ease,
+    box-shadow 0.14s ease;
+}
+
+.byoa-format-pill:hover:not(:disabled) {
+  background: var(--bg-surface-hover);
+  border-color: var(--border-strong);
+  color: var(--text-primary);
+}
+
+.byoa-format-pill.is-active {
+  background: var(--acnh-accent-soft);
+  border-color: var(--acnh-accent);
+  color: var(--acnh-accent-text);
+  font-weight: 650;
+  box-shadow: 0 0 0 1px var(--acnh-accent-border);
+}
+
+.byoa-done-warnings {
+  width: 100%;
+  max-width: 560px;
+  text-align: left;
+}
+
+.byoa-done-support {
+  width: 100%;
+  max-width: 520px;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.byoa-quiet-advanced {
+  border-radius: 10px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-hairline);
+  padding: 7px 11px;
+}
+
+.byoa-quiet-advanced-summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-muted);
+  user-select: none;
+  list-style: none;
+}
+
+.byoa-quiet-advanced-summary::-webkit-details-marker {
+  display: none;
+}
+
+.byoa-quiet-advanced-summary:hover {
+  color: var(--text-primary);
+}
+
+.byoa-quiet-advanced-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border-hairline);
 }

@@ -1,10 +1,20 @@
-name: Build Standalone Wii U Game Builders
+name: Build Standalone Wii U Game Builders (GUI + CLI)
 
 on:
+  push:
+    branches:
+      - main
+    tags:
+      - "v*"
+    paths:
+      - "launcher/**"
+      - "shared/**"
+      - "byoa-packs/**"
+      - ".github/workflows/build-game-builders.yml"
   workflow_dispatch:
     inputs:
       game:
-        description: "Which standalone game builder to build (all, minecraft, buckshot)"
+        description: "Which standalone game builder to build (all, minecraft, buckshot, slime)"
         required: true
         default: "all"
         type: choice
@@ -12,54 +22,176 @@ on:
           - all
           - minecraft
           - buckshot
+          - slime
+      publish_release:
+        description: "Publish built artifacts to a GitHub Release"
+        required: false
+        default: false
+        type: boolean
+      release_tag:
+        description: "Optional GitHub Release tag (defaults to v<version>)"
+        required: false
+        default: ""
+        type: string
 
 permissions:
   contents: read
 
+concurrency:
+  group: build-game-builders-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  VCPKGRS_DISABLE: "1"
+
 jobs:
-  prepare:
+  test:
+    name: Test Game Builders Frontend & Rust Core
     runs-on: ubuntu-22.04
+    env:
+      VCPKGRS_DISABLE: "1"
     outputs:
       games: ${{ steps.select.outputs.games }}
+      app_version: ${{ steps.select.outputs.app_version }}
     steps:
-      - name: Select game matrix
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: launcher/package-lock.json
+
+      - name: Resolve dynamic game matrix from tauri.*.conf.json
         id: select
         shell: bash
+        env:
+          GAME_INPUT: ${{ inputs.game || 'all' }}
         run: |
-          MC='{"id":"minecraft","app_name":"Minecraft Wii U Builder","config":"src-tauri/tauri.minecraft.conf.json","identifier":"ru.parhelio.minecraft-builder","prefix":"Minecraft-WiiU-Builder-1.4.1","cli_bin":"parhelio-minecraft-builder"}'
-          BR='{"id":"buckshot","app_name":"Buckshot Roulette Wii U Builder","config":"src-tauri/tauri.buckshot.conf.json","identifier":"ru.parhelio.buckshot-builder","prefix":"Buckshot-Roulette-WiiU-Builder-1.4.1","cli_bin":"parhelio-buckshot-builder"}'
-          case "${{ inputs.game }}" in
-            minecraft) echo "games=[$MC]" >> "$GITHUB_OUTPUT" ;;
-            buckshot)  echo "games=[$BR]" >> "$GITHUB_OUTPUT" ;;
-            *)         echo "games=[$MC,$BR]" >> "$GITHUB_OUTPUT" ;;
-          esac
+          set -euo pipefail
+          node -e '
+            const fs = require("fs");
+            const specs = [
+              { id: "minecraft", config: "src-tauri/tauri.minecraft.conf.json", gui_prefix: "Minecraft-WiiU-Builder", cli_bin: "parhelio-minecraft-builder" },
+              { id: "buckshot",  config: "src-tauri/tauri.buckshot.conf.json",  gui_prefix: "Buckshot-Roulette-WiiU-Builder", cli_bin: "parhelio-buckshot-builder" },
+              { id: "slime",     config: "src-tauri/tauri.slime.conf.json",     gui_prefix: "Slime-Rancher-WiiU-Builder", cli_bin: "parhelio-slime-builder" },
+            ];
+            const sel = process.env.GAME_INPUT || "all";
+            const chosen = sel === "all" ? specs : specs.filter((s) => s.id === sel);
+            if (chosen.length === 0) {
+              console.error("ERROR: Unknown game selector:", sel);
+              process.exit(1);
+            }
+            const games = chosen.map((s) => {
+              const cfg = require("./launcher/" + s.config);
+              if (!cfg.version || !cfg.identifier || !cfg.productName) {
+                throw new Error("Missing version/identifier/productName in " + s.config);
+              }
+              return {
+                id: s.id,
+                app_name: cfg.productName,
+                version: cfg.version,
+                config: s.config,
+                identifier: cfg.identifier,
+                main_bin: cfg.mainBinaryName || "parhelio-launcher",
+                gui_prefix: s.gui_prefix,
+                cli_bin: s.cli_bin,
+              };
+            });
+            const versions = [...new Set(games.map((g) => g.version))];
+            const appVersion = versions.length === 1 ? versions[0] : require("./launcher/src-tauri/tauri.conf.json").version;
+            if (!appVersion) {
+              throw new Error("Failed to resolve APP_VERSION");
+            }
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, `games=${JSON.stringify(games)}\n`);
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, `app_version=${appVersion}\n`);
+            console.log("Selected game matrix:", JSON.stringify(games, null, 2));
+            console.log("Resolved aggregate APP_VERSION:", appVersion);
+          '
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Rust build artifacts
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: launcher/src-tauri -> target
+
+      - name: Install Linux Tauri system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev \
+            libgtk-3-dev \
+            libayatana-appindicator3-dev \
+            librsvg2-dev \
+            libxdo-dev \
+            libssl-dev \
+            pkg-config
+
+      - name: Install root and launcher npm dependencies
+        run: npm ci && npm --prefix launcher ci
+
+      - name: Typecheck and build all standalone game builder frontends
+        working-directory: launcher
+        run: |
+          npm run build
+          npm run build:minecraft
+          npm run build:buckshot
+          npm run build:slime
+
+      - name: Run Rust library unit tests
+        working-directory: launcher/src-tauri
+        env:
+          VCPKGRS_DISABLE: "1"
+        run: cargo test --lib
+
+      - name: Run standalone BYOA CLI unit tests
+        working-directory: launcher/src-tauri
+        env:
+          VCPKGRS_DISABLE: "1"
+        run: >-
+          cargo test --no-default-features --features cli-bins
+          --bin parhelio-byoa-cli
+          --bin parhelio-minecraft-builder
+          --bin parhelio-buckshot-builder
+          --bin parhelio-slime-builder
 
   build:
-    needs: prepare
+    needs: test
     name: Build ${{ matrix.game.app_name }} (${{ matrix.platform.os_label }})
+    env:
+      APP_VERSION: ${{ matrix.game.version }}
+      VCPKGRS_DISABLE: "1"
     strategy:
       fail-fast: false
       matrix:
-        game: ${{ fromJSON(needs.prepare.outputs.games) }}
+        game: ${{ fromJSON(needs.test.outputs.games) }}
         platform:
-          - os: macos-latest
+          - os: macos-14
             os_label: macOS Apple Silicon
             target: aarch64-apple-darwin
-            bundle: app
+            bundles: app
             ext: macos-arm64.dmg
             cli_ext: macos-arm64
+            cli_bin_ext: ""
           - os: windows-latest
             os_label: Windows x64
             target: x86_64-pc-windows-msvc
-            bundle: nsis
+            bundles: nsis
             ext: windows-x64.exe
             cli_ext: windows-x64.exe
+            cli_bin_ext: ".exe"
           - os: ubuntu-22.04
             os_label: Linux x64
             target: x86_64-unknown-linux-gnu
-            bundle: appimage
+            bundles: appimage,deb
             ext: linux-x64.AppImage
+            deb_ext: linux-x64.deb
             cli_ext: linux-x64
+            cli_bin_ext: ""
 
     runs-on: ${{ matrix.platform.os }}
 
@@ -109,68 +241,281 @@ jobs:
         env:
           APPIMAGE_EXTRACT_AND_RUN: "1"
           NO_STRIP: "true"
-        run: npm run tauri build -- --config ${{ matrix.game.config }} --target ${{ matrix.platform.target }} --bundles ${{ matrix.platform.bundle }}
+          VCPKGRS_DISABLE: "1"
+        run: npm run tauri build -- --config ${{ matrix.game.config }} --target ${{ matrix.platform.target }} --bundles ${{ matrix.platform.bundles }}
 
       - name: Build standalone headless CLI (${{ matrix.game.cli_bin }})
         working-directory: launcher/src-tauri
+        env:
+          VCPKGRS_DISABLE: "1"
         run: cargo build --release --no-default-features --features cli-bins --bin ${{ matrix.game.cli_bin }} --target ${{ matrix.platform.target }}
 
-      - name: Normalize release artifacts (macOS / Linux)
+      - name: Normalize release artifacts & checksums (macOS / Linux)
         if: runner.os != 'Windows'
         shell: bash
         working-directory: launcher
+        env:
+          VCPKGRS_DISABLE: "1"
         run: |
           set -euo pipefail
-          OUT="dist-release/${{ matrix.game.id }}"
-          mkdir -p "$OUT"
+          OUT_GUI="dist-release/${{ matrix.game.id }}/gui"
+          OUT_CLI="dist-release/${{ matrix.game.id }}/cli"
+          mkdir -p "$OUT_GUI" "$OUT_CLI"
           BUNDLE_DIR="src-tauri/target/${{ matrix.platform.target }}/release/bundle"
-          GUI_ART="${{ matrix.game.prefix }}-${{ matrix.platform.ext }}"
-          CLI_ART="${{ matrix.game.cli_bin }}-1.4.1-${{ matrix.platform.cli_ext }}"
+          EXPECTED_ID="$(node -p "require('./${{ matrix.game.config }}').identifier")"
+          VOLNAME="$(node -p "require('./${{ matrix.game.config }}').productName")"
+          GUI_ART="${{ matrix.game.gui_prefix }}-${APP_VERSION}-${{ matrix.platform.ext }}"
+          CLI_ART="${{ matrix.game.cli_bin }}-${APP_VERSION}-${{ matrix.platform.cli_ext }}"
 
-          if [[ "${{ matrix.platform.bundle }}" == "app" ]]; then
+          if [[ -z "${EXPECTED_ID:-}" || "$EXPECTED_ID" == "undefined" ]]; then
+            echo "ERROR: Missing identifier in ${{ matrix.game.config }}" >&2
+            exit 1
+          fi
+
+          # 1. Standalone single-game GUI app
+          if [[ "${{ runner.os }}" == "macOS" ]]; then
             APP_BUNDLE="$(find "$BUNDLE_DIR/macos" -maxdepth 1 -type d -name '*.app' | head -n 1)"
+            if [[ -z "${APP_BUNDLE:-}" || ! -d "$APP_BUNDLE" ]]; then
+              echo "ERROR: Expected .app bundle not found in $BUNDLE_DIR/macos" >&2
+              exit 1
+            fi
+            if [[ ! -f "$APP_BUNDLE/Contents/Info.plist" ]]; then
+              echo "ERROR: Expected Info.plist not found in $APP_BUNDLE/Contents" >&2
+              exit 1
+            fi
+            BUNDLE_ID="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP_BUNDLE/Contents/Info.plist")"
+            echo "Verified Info.plist CFBundleIdentifier: $BUNDLE_ID"
+            if [[ -z "${BUNDLE_ID:-}" || "$BUNDLE_ID" != "$EXPECTED_ID" ]]; then
+              echo "ERROR: Info.plist CFBundleIdentifier mismatch: expected '$EXPECTED_ID', got '${BUNDLE_ID:-<empty>}'" >&2
+              exit 1
+            fi
+            # Replace linker-only signature with a valid deep ad-hoc bundle signature (binds Info.plist & CodeResources)
             xattr -cr "$APP_BUNDLE"
-            codesign --force --deep --sign - --identifier "${{ matrix.game.identifier }}" "$APP_BUNDLE"
+            codesign --force --deep --sign - --identifier "$EXPECTED_ID" "$APP_BUNDLE"
             codesign --verify --deep --strict --verbose=2 "$APP_BUNDLE"
+
             DMG_STAGE="$(mktemp -d)"
             cp -R "$APP_BUNDLE" "$DMG_STAGE/"
             ln -s /Applications "$DMG_STAGE/Applications"
-            hdiutil create -volname "${{ matrix.game.app_name }}" -srcfolder "$DMG_STAGE" -ov -format UDZO "$OUT/$GUI_ART"
+            hdiutil create -volname "$VOLNAME" -srcfolder "$DMG_STAGE" -ov -format UDZO "$OUT_GUI/$GUI_ART"
             rm -rf "$DMG_STAGE"
           else
-            SRC_FILE="$(find "$BUNDLE_DIR/appimage" -maxdepth 1 -type f -name '*.AppImage' | head -n 1)"
-            cp "$SRC_FILE" "$OUT/$GUI_ART"
+            OUT_DEB="dist-release/${{ matrix.game.id }}/deb"
+            mkdir -p "$OUT_DEB"
+            MAIN_BIN="$(node -p "require('./${{ matrix.game.config }}').mainBinaryName || 'parhelio-launcher'")"
+            BIN_FILE="src-tauri/target/${{ matrix.platform.target }}/release/${MAIN_BIN}"
+            if [[ ! -f "$BIN_FILE" ]]; then
+              BIN_FILE="src-tauri/target/${{ matrix.platform.target }}/release/parhelio-launcher"
+            fi
+            if [[ ! -f "$BIN_FILE" ]]; then
+              echo "ERROR: Compiled GUI binary not found (checked ${MAIN_BIN} and parhelio-launcher)" >&2
+              exit 1
+            fi
+            echo "GLIBC symbols required by $BIN_FILE:"
+            objdump -T "$BIN_FILE" | grep -oE 'GLIBC_[0-9]+\.[0-9]+' | sort -Vu | tail -n 10 || true
+
+            APPIMAGE_SRC="$(find "$BUNDLE_DIR/appimage" -maxdepth 1 -type f -name '*.AppImage' | head -n 1)"
+            if [[ -z "${APPIMAGE_SRC:-}" || ! -f "$APPIMAGE_SRC" ]]; then
+              echo "ERROR: Expected AppImage bundle not found in $BUNDLE_DIR/appimage" >&2
+              find "$BUNDLE_DIR" -maxdepth 3 -ls || true
+              exit 1
+            fi
+            cp "$APPIMAGE_SRC" "$OUT_GUI/$GUI_ART"
+            chmod +x "$OUT_GUI/$GUI_ART"
+
+            DEB_ART="${{ matrix.game.gui_prefix }}-${APP_VERSION}-${{ matrix.platform.deb_ext }}"
+            DEB_SRC="$(find "$BUNDLE_DIR/deb" -maxdepth 1 -type f -name '*.deb' | head -n 1)"
+            if [[ -z "${DEB_SRC:-}" || ! -f "$DEB_SRC" ]]; then
+              echo "ERROR: Expected .deb bundle not found in $BUNDLE_DIR/deb" >&2
+              find "$BUNDLE_DIR" -maxdepth 3 -ls || true
+              exit 1
+            fi
+            cp "$DEB_SRC" "$OUT_DEB/$DEB_ART"
+            dpkg-deb --info "$OUT_DEB/$DEB_ART"
+            (cd "$OUT_DEB" && shasum -a 256 "$DEB_ART" > "$DEB_ART.sha256")
           fi
 
-          cp "src-tauri/target/${{ matrix.platform.target }}/release/${{ matrix.game.cli_bin }}" "$OUT/$CLI_ART"
-          chmod +x "$OUT/$CLI_ART"
-          (cd "$OUT" && shasum -a 256 "$GUI_ART" > "$GUI_ART.sha256" && shasum -a 256 "$CLI_ART" > "$CLI_ART.sha256")
-          ls -lh "$OUT"
+          # 2. Standalone headless CLI binary
+          CLI_SRC="src-tauri/target/${{ matrix.platform.target }}/release/${{ matrix.game.cli_bin }}"
+          if [[ ! -f "$CLI_SRC" ]]; then
+            echo "ERROR: Expected CLI binary not found at $CLI_SRC" >&2
+            exit 1
+          fi
+          if [[ "${{ runner.os }}" == "Linux" ]]; then
+            echo "GLIBC symbols required by $CLI_SRC:"
+            objdump -T "$CLI_SRC" | grep -oE 'GLIBC_[0-9]+\.[0-9]+' | sort -Vu | tail -n 10 || true
+          fi
+          cp "$CLI_SRC" "$OUT_CLI/$CLI_ART"
+          chmod +x "$OUT_CLI/$CLI_ART"
+          if [[ "${{ runner.os }}" == "macOS" ]]; then
+            xattr -cr "$OUT_CLI/$CLI_ART"
+            codesign --force --sign - --identifier "${EXPECTED_ID}.cli" "$OUT_CLI/$CLI_ART"
+            codesign --verify --strict --verbose=2 "$OUT_CLI/$CLI_ART"
+          fi
 
-      - name: Normalize release artifacts (Windows)
+          # 3. SHA-256 checksums for every artifact
+          (cd "$OUT_GUI" && shasum -a 256 "$GUI_ART" > "$GUI_ART.sha256")
+          (cd "$OUT_CLI" && shasum -a 256 "$CLI_ART" > "$CLI_ART.sha256")
+          find "dist-release/${{ matrix.game.id }}" -type f -exec ls -lh {} +
+
+      - name: Normalize release artifacts & checksums (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
         working-directory: launcher
+        env:
+          VCPKGRS_DISABLE: "1"
         run: |
           $ErrorActionPreference = "Stop"
-          $out = "dist-release/${{ matrix.game.id }}"
-          New-Item -ItemType Directory -Force -Path $out | Out-Null
-          $bundleDir = "src-tauri/target/${{ matrix.platform.target }}/release/bundle/nsis"
-          $srcFile = Get-ChildItem -Path $bundleDir -Filter "*.exe" | Select-Object -First 1
-          $guiArt = "${{ matrix.game.prefix }}-${{ matrix.platform.ext }}"
-          $cliArt = "${{ matrix.game.cli_bin }}-1.4.1-${{ matrix.platform.cli_ext }}"
-          Copy-Item -Path $srcFile.FullName -Destination "$out/$guiArt" -Force
-          Copy-Item -Path "src-tauri/target/${{ matrix.platform.target }}/release/${{ matrix.game.cli_bin }}.exe" -Destination "$out/$cliArt" -Force
-          foreach ($f in @($guiArt, $cliArt)) {
-            $hash = (Get-FileHash -Path "$out/$f" -Algorithm SHA256).Hash.ToLower()
-            "$hash  $f" | Out-File -FilePath "$out/$f.sha256" -Encoding ascii
-          }
-          Get-ChildItem -Path $out
+          $outGui = "dist-release/${{ matrix.game.id }}/gui"
+          $outCli = "dist-release/${{ matrix.game.id }}/cli"
+          New-Item -ItemType Directory -Force -Path $outGui | Out-Null
+          New-Item -ItemType Directory -Force -Path $outCli | Out-Null
 
-      - name: Upload normalized artifacts
+          $appVersion = $env:APP_VERSION
+          $guiArt = "${{ matrix.game.gui_prefix }}-$appVersion-${{ matrix.platform.ext }}"
+          $cliArt = "${{ matrix.game.cli_bin }}-$appVersion-${{ matrix.platform.cli_ext }}"
+          $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+
+          # 1. Standalone single-game GUI NSIS installer (separate folder avoids Windows case-insensitive collisions)
+          $bundleDir = "src-tauri/target/${{ matrix.platform.target }}/release/bundle/nsis"
+          $guiSrc = Get-ChildItem -Path $bundleDir -Filter "*.exe" | Select-Object -First 1
+          if (-not $guiSrc) {
+            Write-Error "Expected NSIS installer .exe not found in $bundleDir"
+            exit 1
+          }
+          $guiDst = "$outGui/$guiArt"
+          Copy-Item -Path $guiSrc.FullName -Destination $guiDst -Force
+          $guiHash = (Get-FileHash -Path $guiDst -Algorithm SHA256).Hash.ToLower()
+          [System.IO.File]::WriteAllText((Join-Path (Resolve-Path $outGui).Path "$guiArt.sha256"), "$guiHash  $guiArt`n", $utf8NoBom)
+
+          # 2. Standalone headless CLI binary
+          $cliSrc = "src-tauri/target/${{ matrix.platform.target }}/release/${{ matrix.game.cli_bin }}${{ matrix.platform.cli_bin_ext }}"
+          if (-not (Test-Path -Path $cliSrc -PathType Leaf)) {
+            Write-Error "Expected CLI binary not found at $cliSrc"
+            exit 1
+          }
+          $cliDst = "$outCli/$cliArt"
+          Copy-Item -Path $cliSrc -Destination $cliDst -Force
+          $cliHash = (Get-FileHash -Path $cliDst -Algorithm SHA256).Hash.ToLower()
+          [System.IO.File]::WriteAllText((Join-Path (Resolve-Path $outCli).Path "$cliArt.sha256"), "$cliHash  $cliArt`n", $utf8NoBom)
+
+          Get-ChildItem -Path "dist-release/${{ matrix.game.id }}" -Recurse
+
+      - name: Upload GUI artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ matrix.game.prefix }}-${{ matrix.platform.cli_ext }}
-          path: launcher/dist-release/${{ matrix.game.id }}/*
+          name: ${{ matrix.game.gui_prefix }}-${{ matrix.game.version }}-${{ matrix.platform.ext }}
+          path: |
+            launcher/dist-release/${{ matrix.game.id }}/gui/${{ matrix.game.gui_prefix }}-${{ matrix.game.version }}-${{ matrix.platform.ext }}
+            launcher/dist-release/${{ matrix.game.id }}/gui/${{ matrix.game.gui_prefix }}-${{ matrix.game.version }}-${{ matrix.platform.ext }}.sha256
           if-no-files-found: error
           retention-days: 30
+
+      - name: Upload Linux .deb artifact
+        if: runner.os == 'Linux'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.game.gui_prefix }}-${{ matrix.game.version }}-${{ matrix.platform.deb_ext }}
+          path: |
+            launcher/dist-release/${{ matrix.game.id }}/deb/${{ matrix.game.gui_prefix }}-${{ matrix.game.version }}-${{ matrix.platform.deb_ext }}
+            launcher/dist-release/${{ matrix.game.id }}/deb/${{ matrix.game.gui_prefix }}-${{ matrix.game.version }}-${{ matrix.platform.deb_ext }}.sha256
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload CLI artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.game.cli_bin }}-${{ matrix.game.version }}-${{ matrix.platform.cli_ext }}
+          path: |
+            launcher/dist-release/${{ matrix.game.id }}/cli/${{ matrix.game.cli_bin }}-${{ matrix.game.version }}-${{ matrix.platform.cli_ext }}
+            launcher/dist-release/${{ matrix.game.id }}/cli/${{ matrix.game.cli_bin }}-${{ matrix.game.version }}-${{ matrix.platform.cli_ext }}.sha256
+          if-no-files-found: error
+          retention-days: 30
+
+  checksums:
+    name: Aggregate SHA-256 Checksums
+    needs: [test, build]
+    runs-on: ubuntu-22.04
+    env:
+      APP_VERSION: ${{ needs.test.outputs.app_version }}
+      VCPKGRS_DISABLE: "1"
+    steps:
+      - name: Download all built artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-artifacts
+
+      - name: Generate combined SHA256SUMS.txt
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist-sums
+          SUMS_FILE="dist-sums/Parhelio-Game-Builders-${APP_VERSION}-SHA256SUMS.txt"
+          find release-artifacts -type f -name '*.sha256' -print0 | sort -z | xargs -0 cat | tr -d '\r' > "$SUMS_FILE"
+          if [[ ! -s "$SUMS_FILE" ]]; then
+            echo "ERROR: No .sha256 files found in release-artifacts" >&2
+            exit 1
+          fi
+          cat "$SUMS_FILE"
+
+      - name: Upload combined checksum manifest
+        uses: actions/upload-artifact@v4
+        with:
+          name: Parhelio-Game-Builders-${{ needs.test.outputs.app_version }}-SHA256SUMS
+          path: dist-sums/Parhelio-Game-Builders-${{ needs.test.outputs.app_version }}-SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 30
+
+  release:
+    name: Publish GitHub Release
+    needs: [test, build, checksums]
+    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.publish_release == true)
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    env:
+      APP_VERSION: ${{ needs.test.outputs.app_version }}
+      VCPKGRS_DISABLE: "1"
+    steps:
+      - name: Download all release artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-artifacts
+
+      - name: Stage flat release assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p release-upload
+          while IFS= read -r -d '' f; do
+            cp "$f" "release-upload/$(basename "$f")"
+          done < <(find release-artifacts -type f -print0 | sort -z)
+          if [[ -z "$(ls -A release-upload)" ]]; then
+            echo "ERROR: No release files staged in release-upload" >&2
+            exit 1
+          fi
+          ls -lh release-upload
+
+      - name: Resolve release tag
+        id: tag
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "${{ github.ref }}" == refs/tags/v* ]]; then
+            TAG="${{ github.ref_name }}"
+          else
+            TAG="${{ inputs.release_tag }}"
+            if [[ -z "$TAG" ]]; then
+              TAG="v${APP_VERSION}"
+            fi
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "Publishing GitHub Release for tag: $TAG"
+
+      - name: Upload assets to GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.tag.outputs.tag }}
+          files: release-upload/*
+          generate_release_notes: true
+          fail_on_unmatched_files: true

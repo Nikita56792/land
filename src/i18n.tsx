@@ -132,6 +132,13 @@ export interface UiStrings {
   launcherLead: string;
   launcherVersionHeading: string;
   portLauncherLink: string;
+  builderHeading: string;
+  builderHint: string;
+  buildersRepoLink: string;
+  launcherRepoLink: string;
+  standaloneBuildersHeading: string;
+  standaloneBuildersLead: string;
+  checksumsPendingNote: string;
   installGuideLink: string;
   mediaSectionAria: string;
   inGameHeading: string;
@@ -202,9 +209,19 @@ const UI_STRINGS: Record<Locale, UiStrings> = {
     buildChangesSummary: "Изменения в сборке",
     portPageLink: "Страница порта",
     launcherLead:
-      "Выберите игру и формат пакета. Лаунчер скачает файлы и разложит их по папкам на SD-карте или в выбранной папке (включая расшифровку WUP).",
-    launcherVersionHeading: "Опубликованная версия 1.2.5",
-    portLauncherLink: "Скачать через Parhelio Launcher",
+      "Собирайте порты Wii U локально из ваших легальных копий игр (BYOA) и записывайте их на SD-карту или в выбранную папку, включая расшифровку WUP для Cemu. Готовые файлы игр не распространяются.",
+    launcherVersionHeading: "Parhelio Launcher 1.5.0",
+    portLauncherLink: "Parhelio Launcher 1.5.0 (все игры в одном приложении)",
+    builderHeading: "Автономный сборщик 1.5.0",
+    builderHint:
+      "Собирает порт локально из вашей легальной копии игры. Готовые WUP/WUHB-архивы не распространяются.",
+    buildersRepoLink: "Репозиторий сборщиков (parhelio-builders)",
+    launcherRepoLink: "Исходный код лаунчера (parhelio-launcher)",
+    standaloneBuildersHeading: "Автономные сборщики по играм (1.5.0)",
+    standaloneBuildersLead:
+      "Если нужен только один порт, скачайте отдельный сборщик для конкретной игры. Каждый инструмент работает локально поверх вашей собственной копии игры.",
+    checksumsPendingNote:
+      "Контрольные суммы SHA-256 публикуются в SHA256SUMS.txt вместе с релизами v1.5.0 на GitHub.",
     installGuideLink: "Инструкция по установке",
     mediaSectionAria: "Снимки и видео",
     inGameHeading: "В игре",
@@ -273,9 +290,19 @@ const UI_STRINGS: Record<Locale, UiStrings> = {
     buildChangesSummary: "Build changelog",
     portPageLink: "Port page",
     launcherLead:
-      "Pick a game and package format. The launcher downloads the files and places them on your SD card or a chosen folder (including WUP decryption).",
-    launcherVersionHeading: "Published version 1.2.5",
-    portLauncherLink: "Download with Parhelio Launcher",
+      "Build Wii U ports locally from your own legally owned game copies (BYOA) and write them cleanly to your SD card or a chosen folder (including WUP decryption for Cemu). Prebuilt game archives are not distributed.",
+    launcherVersionHeading: "Parhelio Launcher 1.5.0",
+    portLauncherLink: "Parhelio Launcher 1.5.0 (all games in one app)",
+    builderHeading: "Standalone Builder 1.5.0",
+    builderHint:
+      "Builds this port locally from your own legally owned copy of the game. No prebuilt WUP/WUHB archives are hosted here.",
+    buildersRepoLink: "Standalone builders repo (parhelio-builders)",
+    launcherRepoLink: "Launcher source code (parhelio-launcher)",
+    standaloneBuildersHeading: "Individual Standalone Builders (1.5.0)",
+    standaloneBuildersLead:
+      "Only need one port? Download the dedicated builder for that game. Every builder compiles the Wii U package locally from your own legally owned game copy.",
+    checksumsPendingNote:
+      "SHA-256 checksums are published in SHA256SUMS.txt alongside the v1.5.0 GitHub Releases.",
     installGuideLink: "Installation guide",
     mediaSectionAria: "Screenshots and video",
     inGameHeading: "In-game",
@@ -344,9 +371,19 @@ const UI_STRINGS: Record<Locale, UiStrings> = {
     buildChangesSummary: "Änderungen im Build",
     portPageLink: "Port-Seite",
     launcherLead:
-      "Wähle ein Spiel und ein Paketformat. Der Launcher lädt die Dateien herunter und legt sie auf der SD-Karte oder in einem gewählten Ordner ab (inkl. WUP-Entschlüsselung).",
-    launcherVersionHeading: "Veröffentlichte Version 1.2.5",
-    portLauncherLink: "Mit Parhelio Launcher herunterladen",
+      "Erstelle Wii-U-Ports lokal aus deinen eigenen legal erworbenen Spielkopien (BYOA) und schreibe sie sauber auf die SD-Karte oder in einen gewählten Ordner (inkl. WUP-Entschlüsselung für Cemu). Vorgefertigte Spielarchive werden nicht bereitgestellt.",
+    launcherVersionHeading: "Parhelio Launcher 1.5.0",
+    portLauncherLink: "Parhelio Launcher 1.5.0 (alle Spiele in einer App)",
+    builderHeading: "Eigenständiger Builder 1.5.0",
+    builderHint:
+      "Erstellt diesen Port lokal aus deiner eigenen legalen Spielkopie. Vorgefertigte WUP-/WUHB-Archive werden nicht angeboten.",
+    buildersRepoLink: "Builder-Repository (parhelio-builders)",
+    launcherRepoLink: "Launcher-Quellcode (parhelio-launcher)",
+    standaloneBuildersHeading: "Einzelne Standalone-Builder (1.5.0)",
+    standaloneBuildersLead:
+      "Du brauchst nur einen einzelnen Port? Lade den jeweiligen Standalone-Builder herunter. Jedes Tool erstellt das Wii-U-Paket lokal aus deiner eigenen Spielkopie.",
+    checksumsPendingNote:
+      "SHA-256-Prüfsummen werden in SHA256SUMS.txt zusammen mit den v1.5.0-Releases auf GitHub veröffentlicht.",
     installGuideLink: "Installationsanleitung",
     mediaSectionAria: "Screenshots und Video",
     inGameHeading: "Im Spiel",
@@ -416,9 +453,19 @@ const UI_STRINGS: Record<Locale, UiStrings> = {
     buildChangesSummary: "Journal des modifications",
     portPageLink: "Page du port",
     launcherLead:
-      "Choisissez un jeu et un format de paquet. Le lanceur télécharge les fichiers et les place sur la carte SD ou dans un dossier choisi (avec déchiffrement WUP).",
-    launcherVersionHeading: "Version publiée 1.2.5",
-    portLauncherLink: "Télécharger avec Parhelio Launcher",
+      "Compilez les portages Wii U localement à partir de vos propres copies légales des jeux (BYOA) et installez-les sur la carte SD ou dans un dossier choisi (déchiffrement WUP pour Cemu inclus). Aucune archive de jeu précompilée n'est distribuée.",
+    launcherVersionHeading: "Parhelio Launcher 1.5.0",
+    portLauncherLink: "Parhelio Launcher 1.5.0 (tous les jeux dans une app)",
+    builderHeading: "Compilateur autonome 1.5.0",
+    builderHint:
+      "Assemble ce portage localement à partir de votre propre copie légale du jeu. Aucune archive WUP/WUHB prête à l'emploi n'est distribuée.",
+    buildersRepoLink: "Dépôt des compilateurs (parhelio-builders)",
+    launcherRepoLink: "Code source du lanceur (parhelio-launcher)",
+    standaloneBuildersHeading: "Compilateurs autonomes par jeu (1.5.0)",
+    standaloneBuildersLead:
+      "Vous n'avez besoin que d'un seul portage ? Téléchargez le compilateur dédié à ce jeu. Chaque outil génère le paquet Wii U localement depuis votre propre copie du jeu.",
+    checksumsPendingNote:
+      "Les sommes de contrôle SHA-256 sont publiées dans SHA256SUMS.txt avec les versions v1.5.0 sur GitHub.",
     installGuideLink: "Guide d'installation",
     mediaSectionAria: "Captures et vidéo",
     inGameHeading: "En jeu",
@@ -488,9 +535,19 @@ const UI_STRINGS: Record<Locale, UiStrings> = {
     buildChangesSummary: "Cambios en la compilación",
     portPageLink: "Página del port",
     launcherLead:
-      "Elige un juego y un formato de paquete. El launcher descarga los archivos y los coloca en la tarjeta SD o en una carpeta elegida (incluido descifrado WUP).",
-    launcherVersionHeading: "Versión publicada 1.2.5",
-    portLauncherLink: "Descargar con Parhelio Launcher",
+      "Compila los ports de Wii U localmente a partir de tus propias copias legales de los juegos (BYOA) y colócalos en la tarjeta SD o en la carpeta elegida (incluido descifrado WUP para Cemu). No se distribuyen archivos de juegos ya compilados.",
+    launcherVersionHeading: "Parhelio Launcher 1.5.0",
+    portLauncherLink: "Parhelio Launcher 1.5.0 (todos los juegos en una app)",
+    builderHeading: "Compilador independiente 1.5.0",
+    builderHint:
+      "Genera este port localmente desde tu propia copia legal del juego. No se distribuyen archivos WUP/WUHB precompilados.",
+    buildersRepoLink: "Repositorio de compiladores (parhelio-builders)",
+    launcherRepoLink: "Código fuente del launcher (parhelio-launcher)",
+    standaloneBuildersHeading: "Compiladores independientes por juego (1.5.0)",
+    standaloneBuildersLead:
+      "¿Solo necesitas un port? Descarga el compilador independiente de ese juego. Cada herramienta genera el paquete de Wii U localmente a partir de tu propia copia del juego.",
+    checksumsPendingNote:
+      "Las sumas de verificación SHA-256 se publican en SHA256SUMS.txt junto con las versiones v1.5.0 en GitHub.",
     installGuideLink: "Guía de instalación",
     mediaSectionAria: "Capturas y vídeo",
     inGameHeading: "En juego",
@@ -559,9 +616,19 @@ const UI_STRINGS: Record<Locale, UiStrings> = {
     buildChangesSummary: "ビルドの変更点",
     portPageLink: "ポートページ",
     launcherLead:
-      "ゲームとパッケージ形式を選ぶと、SD カードまたは指定フォルダへ自動配置します（WUP 復号にも対応）。",
-    launcherVersionHeading: "公開バージョン 1.2.5",
-    portLauncherLink: "Parhelio Launcher でダウンロード",
+      "ご自身で所有する正規のゲームデータ（BYOA）から Wii U ポートをローカルでビルドし、SD カードや指定フォルダへ配置します（Cemu 向け WUP 復号にも対応）。ビルド済みゲームファイルは配布していません。",
+    launcherVersionHeading: "Parhelio Launcher 1.5.0",
+    portLauncherLink: "Parhelio Launcher 1.5.0（全タイトル対応の統合アプリ）",
+    builderHeading: "スタンドアロンビルダー 1.5.0",
+    builderHint:
+      "お持ちの正規ゲームデータからこのポートをローカルで構築します。ビルド済み WUP / WUHB ファイルの直接配布は行っていません。",
+    buildersRepoLink: "ビルダーリポジトリ（parhelio-builders）",
+    launcherRepoLink: "ランチャーのソースコード（parhelio-launcher）",
+    standaloneBuildersHeading: "タイトル別スタンドアロンビルダー（1.5.0）",
+    standaloneBuildersLead:
+      "特定の 1 タイトルだけが必要な場合は、対応する個別ビルダーをご利用ください。いずれも所有する正規コピーから Wii U パッケージをローカル生成します。",
+    checksumsPendingNote:
+      "SHA-256 チェックサムは GitHub Releases の v1.5.0 に同梱される SHA256SUMS.txt で公開されます。",
     installGuideLink: "インストール手順",
     mediaSectionAria: "スクリーンショットと動画",
     inGameHeading: "ゲーム画面",

@@ -16,6 +16,7 @@ launcher/dist/
 launcher/dist-acnh/
 launcher/dist-minecraft/
 launcher/dist-buckshot/
+launcher/dist-slime/
 launcher/dist-release/
 launcher/src-tauri/target/
 launcher/src-tauri/gen/

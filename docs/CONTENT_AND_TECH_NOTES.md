@@ -14,7 +14,7 @@
   - `DualScreenUI`: масштабирование меню P2 (`1.14×` для сундуков/зельеварения, `1.35×` для инвентаря/верстака/печи) с точным ремаппингом касаний `VPADGetTPCalibratedPoint`.
   - Раздельное аудио Miles + BinkA на **Core 2** (`AXInit`, 128 голосов 32 кГц): два 3D-слушателя и два музыкальных потока (HDMI vs GamePad 3.5 мм).
   - 60 FPS vsync + 20 TPS, `nn::save` (51 МБ квота, до 99 миров), `nn::swkbd`, GamePad + до 4 Pro / Classic / Wii Remote.
-- **Форматы:** Aroma `.wuhb` (`1.41 ГБ`) и WUP Installer `.zip` (`1.44 ГБ`).
+- **Выходные форматы (локальная сборка BYOA):** Aroma `.wuhb` (`~1.41 ГБ`) и WUP Installer (`~1.44 ГБ`).
 
 ### 2. Buckshot Roulette (`Build 116 / v44` · `000500001337B001` · `WUP-P-OBR0`)
 - **Источник:** `/Users/nikitasyzdykov/Kraken Disk/Desktop/what-to-do/OpenBuckshotRoulette-main`
@@ -24,7 +24,7 @@
   - Нативный **`AXAudioEngine`** + **4-bit IMA-ADPCM** (сжатие с ~1.28 ГБ до **303–313 МБ**), фоновый стриминг >512 КБ на Core 2, маршрутизация `TVOnly` / `DRCOnly` / `Both`.
   - Полный SP + локальный PvP **1v1 (TV ↔ GamePad)** с раздельной FP/TP-видимостью предметов, личной паузой и звуком.
   - GamePad (антидребезг 2.5 px), Pro Controller, Classic, Wii Remote + IR-указатель (3.0 px), `nn::swkbd`, 17 языков, подтверждённый чистый ProcUI-выход.
-- **Форматы:** Aroma `.wuhb` (`303 МБ`) и WUP Installer `.zip` (`313 МБ`, AES/TMD/H0–H3/FST PASS).
+- **Выходные форматы (локальная сборка BYOA):** Aroma `.wuhb` (`~303 МБ`) и WUP Installer (`~313 МБ`, AES/TMD/H0–H3/FST PASS).
 
 ### 3. Slime Rancher (`v42 NoLog` · `0005000021000002` · `WUP-P-SLIM`)
 - **Источник:** `/Users/nikitasyzdykov/Kraken Disk/Downloads/slime-wiiu-sprint`
@@ -34,7 +34,7 @@
   - Статический батчинг `level3` (`24 434 → 2 686` батчей, `-70 436` объектов), Float16 VBO + Tom Forsyth, **Dual-Volume WPVS** (`12 742` ячеек, отсечение >32% батчей), Single-RT **Luma-only AMD CAS** + DRS (`720p→648p→576p`).
   - 100% AudioClip (`583/583`) в аппаратном **GCADPCM** (AX DSP 120 МГц, ~0% CPU) + патч вывода одновременно на TV и GamePad.
   - Интерактивная карта **`MapUI` на GamePad** (рендер 3–15 Гц, ~0.05 мс GPU, без паузы TV, тач изолирован от вакпака), Zero-GC, FastSyncLoad v42, безопасный `/$SAVE`.
-- **Формат:** **только WUP Installer `.zip`** (`902 МБ`, 23 `.app`, AES/TMD/H0–H3/FST PASS; `.wuhb` нет).
+- **Выходной формат (локальная сборка BYOA):** **только WUP Installer** (`~918 МБ`, AES/TMD/H0–H3/FST PASS; `.wuhb` не поддерживается).
 
 ### 4. Animal Crossing: New Horizons (Wave Q10.5, 10 декабря 2026)
 

@@ -8,10 +8,10 @@ description: "Technical documentation of the static recompilation of Animal Cros
 
 # Animal Crossing: New Horizons (Wii U) — Static Recompilation AArch64 → PPC32
 
-:::info Published Release · Wave W.10.4-safe
-The published WUP package **`ACNH_WiiU_NoLog-WUP.zip`** (`3.54 GB` / `3,802,935,102 B`, install path `sd:/install/ACNH_WiiU_WUP_NoLog/`, Title ID `0005000021AC0001`, 31 files: `22 .app` + `6 .h3` + `title.tmd`/`title.tik`/`title.cert`) is available for installation via **WUP Installer GX2**, **NUSspli**, or **Parhelio Launcher 1.2.5** on a Wii U running CFW with sigpatches.
+:::info Wave W.10.4-safe Release · Local BYOA Build
+The port is assembled locally on your computer from your own legally owned copy of *Animal Crossing: New Horizons* for Nintendo Switch (`v1.0.0`) using **ACNH Wii U Builder 1.5.0** ([parhelio-builders](https://github.com/Nikita56792/parhelio-builders)) or **[Parhelio Launcher 1.5.0](/infrastructure/parhelio-launcher/)**. It outputs an installable WUP directory (`sd:/install/ACNH_WiiU_WUP_NoLog/`, Title ID `0005000021AC0001`, 31 files: `22 .app` + `6 .h3` + `title.tmd`/`title.tik`/`title.cert`) for **WUP Installer GX2** or **NUSspli** on a Wii U running CFW with sigpatches, or a decrypted folder for Cemu. Prebuilt WUP game archives are not distributed.
 
-The release is built on the **Wave W.9** core plus 4 **W.10.2-safe** user fixes and the **W.10.3-safe** Tent-exit UI Draw/Worker1 fix. A continuous 37-minute gameplay run on retail Wii U hardware verified `18.70 FPS` average outdoors in `MainField` (up to `20.55 FPS`), `21.75 FPS` indoors/tent, `21.10 FPS` on the Title Screen, `0` crashes, and `23 MiB` free MEM2 (`0 ORANGE`).
+The release is built on the **Wave W.9** core plus 4 **W.10.2-safe** user fixes, the **W.10.3-safe** Tent-exit UI Draw/Worker1 fix, and **W.10.4-safe** opening/SaveMgr/audio SMP stability fixes. A continuous 37-minute gameplay run on retail Wii U hardware verified `18.70 FPS` average outdoors in `MainField` (up to `20.55 FPS`), `21.75 FPS` indoors/tent, `21.10 FPS` on the Title Screen, `0` crashes, and `23 MiB` free MEM2 (`0 ORANGE`).
 :::
 
 ## 1. Project Specification and Hardware Context
@@ -27,8 +27,8 @@ Unlike emulators relying on runtime JIT translation, the system translates the `
 | **Target GPU and memory** | Latte R600/R700 @ 550 MHz; `32 MB` MEM1 eDRAM + MEM2 DDR3 + `29.7 MiB` Foreground Bucket heap (`23 MiB` free MEM2, `0 ORANGE`) |
 | **Executable modules (`code/`)** | `13` Cafe OS modules (`acnh.rpx` + 12 `.rpl`); `149,716` lifted functions; `5,648,639` dead `R_PPC_NONE` relocations stripped (`92.03%`, `-64.64 MiB` boot zlib); `100%` vtable coverage (`76,042 / 76,042`) |
 | **Native HLEs and shaders** | `2,278` unique native C HLEs (`0-ULP` Unicorn verified, `5,655+` Paired-Singles SIMD); `7,459` translated GX2 shaders (`0` R600 audit errors) |
-| **RomFS / published WUP size** | `66,793` files in 3 `WRFX v2` `.pak` archives (`3,352.8 MiB`) → **`ACNH_WiiU_NoLog-WUP.zip`** (`3.54 GB` / `3,802,935,102 B`) |
-| **WUP layout & installation** | `31` files (`22 .app` + `6 .h3` + `title.tmd`/`title.tik`/`title.cert`), path `sd:/install/ACNH_WiiU_WUP_NoLog/`, WUP Installer GX2 / NUSspli / Parhelio Launcher 1.2.5 (CFW + sigpatches) |
+| **RomFS / generated WUP size** | `66,793` files in 3 `WRFX v2` `.pak` archives (`3,352.8 MiB`) → output WUP directory (`~3.54 GB`, built locally from your Switch `v1.0.0` copy) |
+| **WUP build & installation (BYOA)** | `31` files (`22 .app` + `6 .h3` + `title.tmd`/`title.tik`/`title.cert`), built locally via **ACNH Wii U Builder 1.5.0** / **Parhelio Launcher 1.5.0** → `sd:/install/ACNH_WiiU_WUP_NoLog/`, installed via WUP Installer GX2 / NUSspli (CFW + sigpatches) |
 | **Port repository** | [Nikita56792/acnh-wiiu-recomp](https://github.com/Nikita56792/acnh-wiiu-recomp) (ACNH port sources, runtime, HLEs, NVN→GX2, WLZ4, no Switch dumps) |
 | **Recompilation toolkit** | [Nikita56792/switch-wiiu-recomp](https://github.com/Nikita56792/switch-wiiu-recomp) (reusable Switch AArch64/NVN → Wii U PPC32/GX2 static recompilation toolkit, ~165 files / ~183K LOC, GPL-3.0) |
 
@@ -207,7 +207,7 @@ The original Switch RomFS (`66,793` files, **14 languages**) contains thousands 
 | Archives and assets (`66,793` files, 14 languages) | Zstd/Yaz0 + Tegra ASTC/BC6H/BC7 | 3 `WRFX v2` `.pak` (`WLZ4` + linear BC1–BC5) | **`3,352.8 MiB`** |
 | Audio banks | Switch `.bars` | IMA-ADPCM for `48 kHz` AX DSP | **`582 / 582`** (`stale=0`) |
 | `OpeningMovie` video | `OpeningMovie.webm` (VP9 + Vorbis) | `OpeningMovie.h264` (`720p30` Main L4.0) + `.s16be.pcm` | `34.3 MB` + `12.5 MB` |
-| Published WUP release | Switch NSP (`v1.0.0`) | **`ACNH_WiiU_NoLog-WUP.zip`** (`sd:/install/ACNH_WiiU_WUP_NoLog/`) | **`3.54 GB`** (`3,802,935,102 B`), `31` files (`22 .app` + `6 .h3` + `title.tmd`/`tik`/`cert`) |
+| Locally assembled WUP | Switch copy (`v1.0.0`) | WUP directory (`sd:/install/ACNH_WiiU_WUP_NoLog/`) | **`~3.54 GB`**, `31` files (`22 .app` + `6 .h3` + `title.tmd`/`tik`/`cert`) |
 
 ### 5.3 Off-TV Play, Input, and amiibo/NFC (`nn_nfp`)
 
@@ -236,10 +236,10 @@ The metrics below were verified across a **continuous 37-minute gameplay session
 ### 6.1 Hardware-Twin Model, Release Installation, and Companion Toolkit
 
 1. **Hardware-Twin predictive model (`RMSE = 0.611 FPS`)**: to evaluate HLE, L2 cache, and DRS changes before every full WUP repack/install cycle on hardware, performance is predicted using a calibrated Hardware-Twin model with **`RMSE = 0.611 FPS`** against retail Wii U measurements.
-2. **Installing `ACNH_WiiU_NoLog-WUP.zip`**:
-   - extract the archive (`3.54 GB` / `3,802,935,102 B`) to `sd:/install/ACNH_WiiU_WUP_NoLog/` on the SD card;
-   - install the title (`Title ID: 0005000021AC0001`, 31 files: `22 .app` + `6 .h3` + `title.tmd`/`title.tik`/`title.cert`) using **WUP Installer GX2**, **NUSspli**, or **Parhelio Launcher 1.2.5**;
-   - requires a Wii U with CFW and sigpatches enabled.
+2. **Local BYOA build & installation:**
+   - launch **ACNH Wii U Builder 1.5.0** ([parhelio-builders](https://github.com/Nikita56792/parhelio-builders)) or **[Parhelio Launcher 1.5.0](/infrastructure/parhelio-launcher/)** and select your legally owned Switch `v1.0.0` copy of *Animal Crossing: New Horizons*;
+   - the builder writes the installable WUP directory (`Title ID: 0005000021AC0001`, 31 files: `22 .app` + `6 .h3` + `title.tmd`/`title.tik`/`title.cert`) directly to `sd:/install/ACNH_WiiU_WUP_NoLog/` (or outputs a decrypted folder for Cemu);
+   - install the title on Wii U via **WUP Installer GX2** or **NUSspli** (requires CFW with sigpatches enabled).
 3. **Reusable toolkit repository**: the game-agnostic Switch AArch64/NVN → Wii U PPC32/GX2 static recompilation toolchain is published separately at [Nikita56792/switch-wiiu-recomp](https://github.com/Nikita56792/switch-wiiu-recomp) (~165 files / ~183K LOC, GPL-3.0), alongside the ACNH port repository [Nikita56792/acnh-wiiu-recomp](https://github.com/Nikita56792/acnh-wiiu-recomp).
 
 ### 6.2 Wave W.10.4-safe Release Acceptance Criteria
@@ -255,6 +255,6 @@ The published build satisfies the following verified invariants:
    14 languages, nn_nfp amiibo/NFC support.
 5. Retail Wii U validation (37 min): MainField 18.70 FPS (up to 20.55), Indoor/Tent 21.75 FPS, Title 21.10 FPS,
    0 crashes, 23 MiB free MEM2 (0 ORANGE) via 29.7 MiB Foreground Bucket heap, Hardware-Twin RMSE = 0.611 FPS.
-6. Published WUP package: ACNH_WiiU_NoLog-WUP.zip (3.54 GB / 3,802,935,102 B), Title ID 0005000021AC0001,
+6. Generated WUP package (local BYOA build): Title ID 0005000021AC0001, ~3.54 GB,
    31 files (22 .app + 6 .h3 + title.tmd/tik/cert), sd:/install/ACNH_WiiU_WUP_NoLog/.
 ```

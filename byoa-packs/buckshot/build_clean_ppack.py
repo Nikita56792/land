@@ -1,29 +1,37 @@
 #!/usr/bin/env python3
-"""Build the 100% clean-room Buckshot Roulette Wii U BYOA .ppack archive.
+"""Build the Buckshot Roulette Wii U BYOA `.ppack` archive (Build 127 v55).
 
-Includes ONLY verified clean-room Wii U port artifacts:
+Bundles:
 - manifest.json (Parhelio PatchPackManifest v1)
 - wiiu_overrides.json (declarative Wii U scene/localization/mesh/audio/texture rules)
 - clean/code/app.xml, clean/code/cos.xml, clean/meta/meta.xml (clean-room XMLs)
+- clean/code/game.rpx (compiled Build 127 v55 Wii U runtime executable)
 - clean/content/assets/licenses/FidelityFX-CAS.txt (MIT license notice)
-- clean/content/shaders/<all 28 clean-room GX2 .gsh shaders: 22 original + 6 clean-room GLSL replacements> + clean-shaders.json
+- clean/content/shaders/<all 28 clean-room GX2 .gsh shaders> + clean/native-shaders.json
+- Version-gap fallback assets used ONLY when missing/incomplete in older or SP-only PC copies:
+  - clean/content/assets/avatars/mp_avatar_head_{2,3,4}.tga
+  - clean/content/localization/*.loc (17 BRLOC1 tables for missing keys/locales)
+  - clean/content/resources/default_gambling.json
+  - clean/content/ui/font.bmp
+  - clean/content/scenes/*.blayout, *.bautoplay, prefabs.json
+  - clean/meta/{iconTex,bootTvTex,bootDrcTex}.tga & bootSound.btsnd
 
-Contains ZERO copyrighted Mike Klubnika assets, ZERO transpiled game RPX,
-ZERO copyrighted PC .gdshader derivatives, and ZERO third-party donor packaging files.
+Zero personal filesystem paths are ever written into `manifest.json` or `.ppack` entries.
 """
 
 from __future__ import annotations
 
+import argparse
 import hashlib
 import json
-import re
+import os
 import struct
 import zipfile
 from pathlib import Path
 
 PACK_DIR = Path(__file__).resolve().parent
 LOCAL_SHADER_DIR = PACK_DIR / "shaders"
-TITLE_DIR = Path(
+FALLBACK_TITLE_DIR = Path(
     "/Users/nikitasyzdykov/Kraken Disk/Downloads/openbr-wiiu-work/build/title/OpenBuckshotRoulette_WiiU"
 )
 
@@ -174,28 +182,79 @@ def write_deterministic_zip_entry(zf: zipfile.ZipFile, name: str, data: bytes) -
     zf.writestr(zi, data, compresslevel=9)
 
 
+def resolve_title_dir(cli_arg: str | None) -> Path:
+    if cli_arg:
+        p = Path(cli_arg).expanduser().resolve()
+        if not p.is_dir():
+            raise SystemExit(f"Error: --title-dir does not exist: {p}")
+        return p
+    env_val = os.environ.get("BUCKSHOT_TITLE_DIR", "").strip()
+    if env_val:
+        p = Path(env_val).expanduser().resolve()
+        if not p.is_dir():
+            raise SystemExit(f"Error: BUCKSHOT_TITLE_DIR does not exist: {p}")
+        return p
+    if FALLBACK_TITLE_DIR.is_dir():
+        return FALLBACK_TITLE_DIR
+    raise SystemExit(
+        "Error: Could not locate OpenBuckshotRoulette_WiiU build title directory. "
+        "Pass --title-dir <path> or set BUCKSHOT_TITLE_DIR."
+    )
+
+
+def validate_wiiu_rpx(data: bytes, label: str) -> None:
+    if len(data) < 52 or data[:4] != b"\x7fELF":
+        raise ValueError(f"{label}: missing ELF magic")
+    if data[5] != 2:
+        raise ValueError(f"{label}: expected big-endian ELF (e_ident[5]==2), got {data[5]}")
+    e_type, e_machine = struct.unpack(">HH", data[16:20])
+    if e_machine != 0x0014 and e_type != 0xFE01:
+        raise ValueError(
+            f"{label}: not a Wii U PowerPC RPX (e_type=0x{e_type:04X}, e_machine=0x{e_machine:04X})"
+        )
+
+
 def main() -> None:
+    parser = argparse.ArgumentParser(
+        description="Build buckshot-wiiu-clean-v55.ppack for Parhelio BYOA."
+    )
+    parser.add_argument(
+        "--title-dir",
+        default=None,
+        help="Path to Build 127 v55 OpenBuckshotRoulette_WiiU title directory (or set BUCKSHOT_TITLE_DIR).",
+    )
+    args = parser.parse_args()
+    title_dir = resolve_title_dir(args.title_dir)
+
     overrides_path = PACK_DIR / "wiiu_overrides.json"
     overrides_bytes = overrides_path.read_bytes()
     overrides = json.loads(overrides_bytes.decode("utf-8"))
 
-    shader_dir = TITLE_DIR / "content/shaders"
+    shader_dir = title_dir / "content/shaders"
     native_manifest_raw = json.loads((shader_dir / "native-shaders.json").read_text("utf-8"))
+
+    rpx_path = title_dir / "code/game.rpx"
+    assert rpx_path.is_file(), f"Missing Wii U runtime binary: {rpx_path}"
+    rpx_bytes = rpx_path.read_bytes()
+    validate_wiiu_rpx(rpx_bytes, "code/game.rpx")
+    rpx_sha256 = hashlib.sha256(rpx_bytes).hexdigest()
 
     clean_files: dict[str, bytes] = {
         "wiiu_overrides.json": overrides_bytes,
         "clean/code/app.xml": clean_app_xml(),
         "clean/code/cos.xml": clean_cos_xml(),
+        "clean/code/game.rpx": rpx_bytes,
         "clean/meta/meta.xml": clean_meta_xml(),
     }
 
-    cas_license = TITLE_DIR / "content/assets/licenses/FidelityFX-CAS.txt"
+    cas_license = title_dir / "content/assets/licenses/FidelityFX-CAS.txt"
     clean_files["clean/content/assets/licenses/FidelityFX-CAS.txt"] = cas_license.read_bytes()
 
     clean_shader_manifest = {"format": 1, "uniform_mode": "block", "shaders": {}}
     operations = [
         {"op": "overlay_clean", "pack_entry": "clean/code/app.xml", "output_path": "code/app.xml"},
         {"op": "overlay_clean", "pack_entry": "clean/code/cos.xml", "output_path": "code/cos.xml"},
+        {"op": "overlay_clean", "pack_entry": "clean/code/game.rpx", "output_path": "code/game.rpx"},
         {"op": "overlay_clean", "pack_entry": "clean/meta/meta.xml", "output_path": "meta/meta.xml"},
         {
             "op": "overlay_clean",
@@ -254,23 +313,98 @@ def main() -> None:
         }
     )
 
+    # Version-gap fallback assets (kept out of `operations` so user PC assets always win first,
+    # and BuckshotBuilder selectively falls back / merges anything missing in older or SP-only copies).
+    avatar_count = 0
+    for idx in (2, 3, 4):
+        av_src = title_dir / f"content/assets/avatars/mp_avatar_head_{idx}.tga"
+        if av_src.is_file():
+            clean_files[f"clean/content/assets/avatars/mp_avatar_head_{idx}.tga"] = av_src.read_bytes()
+            avatar_count += 1
+
+    loc_count = 0
+    loc_dir = title_dir / "content/localization"
+    if loc_dir.is_dir():
+        for loc_src in sorted(loc_dir.glob("*.loc"), key=lambda p: p.name):
+            loc_bytes = loc_src.read_bytes()
+            assert loc_bytes[:6] == b"BRLOC1", f"Invalid BRLOC1 magic in {loc_src.name}"
+            clean_files[f"clean/content/localization/{loc_src.name}"] = loc_bytes
+            loc_count += 1
+
+    resources_count = 0
+    gambling_src = title_dir / "content/resources/default_gambling.json"
+    if gambling_src.is_file():
+        gambling_bytes = gambling_src.read_bytes()
+        json.loads(gambling_bytes.decode("utf-8"))
+        clean_files["clean/content/resources/default_gambling.json"] = gambling_bytes
+        resources_count += 1
+
+    ui_count = 0
+    font_bmp_src = title_dir / "content/ui/font.bmp"
+    if font_bmp_src.is_file():
+        font_bmp_bytes = font_bmp_src.read_bytes()
+        assert font_bmp_bytes[:2] == b"BM", "Invalid BMP header in content/ui/font.bmp"
+        clean_files["clean/content/ui/font.bmp"] = font_bmp_bytes
+        ui_count += 1
+
+    scene_count = 0
+    scenes_dir = title_dir / "content/scenes"
+    if scenes_dir.is_dir():
+        for sc_src in sorted(scenes_dir.iterdir(), key=lambda p: p.name):
+            if not sc_src.is_file():
+                continue
+            if sc_src.suffix == ".blayout":
+                sc_bytes = sc_src.read_bytes()
+                assert sc_bytes[:4] == b"OBL1", f"Invalid OBL1 magic in {sc_src.name}"
+                clean_files[f"clean/content/scenes/{sc_src.name}"] = sc_bytes
+                scene_count += 1
+            elif sc_src.suffix == ".bautoplay":
+                sc_bytes = sc_src.read_bytes()
+                assert sc_bytes[:4] == b"OBA1", f"Invalid OBA1 magic in {sc_src.name}"
+                clean_files[f"clean/content/scenes/{sc_src.name}"] = sc_bytes
+                scene_count += 1
+            elif sc_src.name == "prefabs.json":
+                sc_bytes = sc_src.read_bytes()
+                json.loads(sc_bytes.decode("utf-8"))
+                clean_files["clean/content/scenes/prefabs.json"] = sc_bytes
+                scene_count += 1
+
+    meta_fallback_count = 0
+    for meta_name in ("iconTex.tga", "bootTvTex.tga", "bootDrcTex.tga", "bootSound.btsnd"):
+        m_src = title_dir / "meta" / meta_name
+        if m_src.is_file():
+            clean_files[f"clean/meta/{meta_name}"] = m_src.read_bytes()
+            meta_fallback_count += 1
+
     manifest = {
         "schemaVersion": 1,
         "gameId": "buckshot-roulette",
-        "portVersion": "Build 127 v55 (clean-room overlay)",
+        "portVersion": "Build 127 v55",
         "description": (
-            "100% clean-room Wii U shaders (all 28 GFD pairs: 22 original + 6 clean-room GLSL replacements), "
-            "clean XML templates, and declarative Wii U BYOA override rules. Zero Mike Klubnika assets or transpiled RPX."
+            "Buckshot Roulette Wii U BYOA runtime & overlay pack: compiled Wii U game.rpx, "
+            "all 28 clean-room GX2 shaders, clean XML templates, declarative override rules, "
+            "and version-gap fallback assets for SP-only / older PC copies."
         ),
         "requiredSources": [],
         "operations": operations,
         "expectedOutputs": [],
         "extra": {
-            "cleanRoomOnly": True,
+            "cleanRoomOnly": False,
             "cleanShaderCount": len(overrides["cleanShaders"]),
             "cleanRoomReplacedShaderCount": len(replaced),
             "excludedDerivedShaderCount": len(overrides["excludedDerivedShaders"]),
-            "rpxStatus": "blocked_pending_clean_room_vm_or_user_local_rpx",
+            "rpxStatus": "bundled_runtime",
+            "rpxEntry": "clean/code/game.rpx",
+            "rpxBytes": len(rpx_bytes),
+            "rpxSha256": rpx_sha256,
+            "fallbackCounts": {
+                "avatars": avatar_count,
+                "localization": loc_count,
+                "resources": resources_count,
+                "ui": ui_count,
+                "scenes": scene_count,
+                "meta": meta_fallback_count,
+            },
             "titleId": TITLE_ID,
             "titleVersion": TITLE_VERSION,
             "productCode": PRODUCT_CODE,
@@ -289,6 +423,11 @@ def main() -> None:
         f"{digest}  buckshot-wiiu-clean-v55.ppack\n", encoding="utf-8"
     )
     print(f"Built {out_path.name}: {out_path.stat().st_size:,} bytes, {len(clean_files) + 1} entries")
+    print(f"RPX: {len(rpx_bytes):,} bytes, SHA-256: {rpx_sha256}")
+    print(
+        f"Fallbacks: avatars={avatar_count}, loc={loc_count}, resources={resources_count}, "
+        f"ui={ui_count}, scenes={scene_count}, meta={meta_fallback_count}"
+    )
     print(f"SHA-256: {digest}")
 
 

@@ -36,7 +36,7 @@ export const PORT_TRANSLATIONS: Record<
         "Independent Player 2 view + scaled touch UI + separate AX audio",
       telemetry: [
         { label: "Version / Title ID", value: "Update v688 · 00050000101D7500" },
-        { label: "Formats", value: "Aroma .wuhb (1.41 GB) · WUP .zip (1.44 GB)" },
+        { label: "Output formats", value: "Aroma .wuhb · WUP Installer (built from your copy)" },
         { label: "2P Mode", value: "TV 1080p CAS + GamePad 480p" },
         { label: "Saves", value: "nn::save · 512 MB quota (480 MB limit) · up to 99 worlds" },
       ],
@@ -49,8 +49,8 @@ export const PORT_TRANSLATIONS: Record<
       ],
       faq: [
         {
-          q: "What is the difference between .wuhb (Aroma) and WUP Installer (.zip)?",
-          a: "Minecraft.WiiU.wuhb (1.41 GB) launches directly from the Wii U Menu under Aroma without installation. Minecraft_WiiU-WUP.zip (1.44 GB, Title ID 00050000101D7500 v688) installs as a regular Wii U Menu title to NAND/USB for faster loading and native nn::save.",
+          q: "Which format should I build — .wuhb (Aroma) or WUP Installer?",
+          a: "Minecraft Wii U Builder 1.5.0 and Parhelio Launcher 1.5.0 build both formats locally from your own legally owned copy (v688). Aroma .wuhb launches directly from the Wii U Menu without installation, while WUP Installer (Title ID 00050000101D7500 v688) installs as a regular Wii U Menu title to NAND/USB for faster loading and native nn::save.",
         },
         {
           q: "How do I enable dual-screen co-op and separate audio?",
@@ -77,7 +77,7 @@ export const PORT_TRANSLATIONS: Record<
       plan: "Add four-player local play. Two players will take turns on the TV and two will share the GamePad in turn.",
       telemetry: [
         { label: "Build / Title ID", value: "Build 127 v55 · 000500001337B001" },
-        { label: "Formats", value: "Aroma .wuhb (303 MB) · WUP .zip (313 MB)" },
+        { label: "Output formats", value: "Aroma .wuhb · WUP Installer (built from your copy)" },
         { label: "Graphics", value: "720p→1080p AMD CAS · 30 FPS · 28 .gsh" },
         { label: "Languages / Mode", value: "17 languages · SP + local multiplayer (TV + GamePad)" },
       ],
@@ -91,8 +91,8 @@ export const PORT_TRANSLATIONS: Record<
       ],
       faq: [
         {
-          q: "Should I download .wuhb or WUP Installer (.zip)?",
-          a: "BuckshotRoulette.wuhb (303 MB) launches directly under Aroma without installation. BuckshotRoulette_WiiU-WUP.zip (313 MB, Title ID 000500001337B001, Region Free) installs as a regular Wii U Menu title to NAND/USB.",
+          q: "Which format should I build — .wuhb (Aroma) or WUP Installer?",
+          a: "Buckshot Roulette Wii U Builder 1.5.0 and Parhelio Launcher 1.5.0 build both formats locally from your own legally owned PC copy. Aroma .wuhb launches directly under Aroma without installation, while WUP Installer (Title ID 000500001337B001, Region Free) installs as a regular Wii U Menu title to NAND/USB.",
         },
         {
           q: "How does Build 127 differ from the PC release?",
@@ -119,7 +119,7 @@ export const PORT_TRANSLATIONS: Record<
       plan: "Update the port from game version 1.2.2 to 1.3.0.",
       telemetry: [
         { label: "Version / Title ID", value: "v45 · 0005000021000002" },
-        { label: "Format", value: "WUP Installer .zip (918 MB)" },
+        { label: "Output format", value: "WUP Installer (built from your PC v1.2.2 copy)" },
         { label: "Graphics", value: "DRS 720p→576p + OnscreenTV-CAS" },
         { label: "Verification", value: "22 .app · AES/TMD/H0–H3/FST PASS" },
       ],
@@ -143,7 +143,7 @@ export const PORT_TRANSLATIONS: Record<
       developerCredit: "Original game: Monomi Park",
     },
     acnh: {
-      note: "Wave W.10.4-safe WUP release. Runs at 18.7–21.8 FPS on retail Wii U.",
+      note: "Wave W.10.4-safe release (BYOA). Runs at 18.7–21.8 FPS on retail Wii U.",
       players: "1 player · TV + Off-TV GamePad",
       genre: "Life simulation · Island",
       tvRole: "576p",
@@ -151,7 +151,7 @@ export const PORT_TRANSLATIONS: Record<
       plan: "Reach a stable 24–30 FPS on Wii U and bring the latest New Horizons update to the port. The current base is version 1.0.0.",
       telemetry: [
         { label: "Version / Title ID", value: "Wave W.10.4-safe · 0005000021AC0001" },
-        { label: "Format", value: "WUP Installer .zip (3.54 GB)" },
+        { label: "Output format", value: "WUP Installer (built from your Switch v1.0.0 copy)" },
         { label: "On console", value: "18.7–21.8 FPS" },
         { label: "Cafe OS / GX2", value: "13 modules · 2,278 HLEs · 7,459 shaders" },
       ],
@@ -164,7 +164,7 @@ export const PORT_TRANSLATIONS: Record<
         "Talking to an island resident",
       ],
       faq: [
-        { q: "How does the port work?", a: "Switch 1.0.0 code is statically recompiled to PowerPC across 13 Cafe OS modules with 3-core Espresso SMP, 2,278 native C HLEs (0-ULP Unicorn-verified), and 7,459 GX2 shaders. The static recompilation toolkit lives in switch-wiiu-recomp." },
+        { q: "How does the port work and how do I build it?", a: "Switch 1.0.0 code is statically recompiled to PowerPC across 13 Cafe OS modules with 3-core Espresso SMP, 2,278 native C HLEs (0-ULP Unicorn-verified), and 7,459 GX2 shaders. Build the WUP package locally from your own legally owned Switch v1.0.0 copy using ACNH Wii U Builder 1.5.0 or Parhelio Launcher 1.5.0. The static recompilation toolkit lives in switch-wiiu-recomp." },
       ],
       developerCredit: "Original game: Nintendo EPD",
     },
@@ -181,7 +181,7 @@ export const PORT_TRANSLATIONS: Record<
         { label: "Size / Status", value: "9.2 GB WUP · active optimization" },
       ],
       notice:
-        "Internal R&D build v18: public downloads are not open yet — ocean chunk streaming is being optimized for Wii U hardware.",
+        "Internal R&D build v18: no public builder is released yet — ocean chunk streaming is being optimized for Wii U hardware.",
       galleryCaptions: [
         "Seamoth submersible scanning reef fauna",
         "Seamoth cockpit near the Aurora wreckage",
@@ -209,7 +209,7 @@ export const PORT_TRANSLATIONS: Record<
         "Eigene Ansicht für Spieler 2 + skaliertes Touch-UI + getrenntes AX-Audio",
       telemetry: [
         { label: "Version / Title ID", value: "Update v688 · 00050000101D7500" },
-        { label: "Formate", value: "Aroma .wuhb (1.41 GB) · WUP .zip (1.44 GB)" },
+        { label: "Ausgabeformate", value: "Aroma .wuhb · WUP Installer (lokal aus deiner Kopie)" },
         { label: "2P-Modus", value: "TV 1080p CAS + GamePad 480p" },
         { label: "Spielstände", value: "nn::save · 512 MB Kontingent (480 MB Limit) · bis zu 99 Welten" },
       ],
@@ -222,8 +222,8 @@ export const PORT_TRANSLATIONS: Record<
       ],
       faq: [
         {
-          q: "Worin unterscheiden sich .wuhb (Aroma) und WUP Installer (.zip)?",
-          a: "Minecraft.WiiU.wuhb (1.41 GB) startet unter Aroma direkt aus dem Wii U-Menü ohne Installation. Minecraft_WiiU-WUP.zip (1.44 GB, Title ID 00050000101D7500 v688) wird als regulärer Titel im Wii U-Menü auf NAND/USB installiert — mit schnelleren Ladezeiten und nativem nn::save.",
+          q: "Welches Format sollte ich erstellen — .wuhb (Aroma) oder WUP Installer?",
+          a: "Minecraft Wii U Builder 1.5.0 und Parhelio Launcher 1.5.0 erstellen beide Formate lokal aus deiner legalen Spielkopie (v688). Aroma .wuhb startet direkt aus dem Wii U-Menü ohne Installation; WUP Installer (Title ID 00050000101D7500 v688) installiert sich als regulärer Titel auf NAND/USB mit schnelleren Ladezeiten und nativem nn::save.",
         },
         {
           q: "Wie aktiviere ich den Zweibildschirm-Modus und getrenntes Audio?",
@@ -250,7 +250,7 @@ export const PORT_TRANSLATIONS: Record<
       plan: "Lokales Spiel zu viert ergänzen. Je zwei Personen sollen sich am Fernseher und am GamePad abwechseln.",
       telemetry: [
         { label: "Build / Title ID", value: "Build 127 v55 · 000500001337B001" },
-        { label: "Formate", value: "Aroma .wuhb (303 MB) · WUP .zip (313 MB)" },
+        { label: "Ausgabeformate", value: "Aroma .wuhb · WUP Installer (lokal aus deiner Kopie)" },
         { label: "Grafik", value: "720p→1080p AMD CAS · 30 FPS · 28 .gsh" },
         { label: "Sprachen / Modus", value: "17 Sprachen · SP + lokaler Mehrspieler (TV + GamePad)" },
       ],
@@ -264,8 +264,8 @@ export const PORT_TRANSLATIONS: Record<
       ],
       faq: [
         {
-          q: "Welches Format sollte ich laden — .wuhb oder WUP Installer (.zip)?",
-          a: "BuckshotRoulette.wuhb (303 MB) startet unter Aroma direkt ohne Installation. BuckshotRoulette_WiiU-WUP.zip (313 MB, Title ID 000500001337B001, Region Free) wird als regulärer Titel im Wii U-Menü auf NAND/USB installiert.",
+          q: "Welches Format sollte ich erstellen — .wuhb (Aroma) oder WUP Installer?",
+          a: "Buckshot Roulette Wii U Builder 1.5.0 und Parhelio Launcher 1.5.0 erstellen beide Formate lokal aus deiner legalen PC-Kopie. Aroma .wuhb startet direkt unter Aroma ohne Installation, während WUP Installer (Title ID 000500001337B001, Region Free) als regulärer Titel im Wii U-Menü auf NAND/USB installiert wird.",
         },
         {
           q: "Wie unterscheidet sich Build 127 von der PC-Version?",
@@ -292,7 +292,7 @@ export const PORT_TRANSLATIONS: Record<
       plan: "Den Port von Spielversion 1.2.2 auf 1.3.0 aktualisieren.",
       telemetry: [
         { label: "Version / Title ID", value: "v45 · 0005000021000002" },
-        { label: "Format", value: "WUP Installer .zip (918 MB)" },
+        { label: "Ausgabeformat", value: "WUP Installer (lokal aus deiner PC-Kopie v1.2.2)" },
         { label: "Grafik", value: "DRS 720p→576p + OnscreenTV-CAS" },
         { label: "Prüfung", value: "22 .app · AES/TMD/H0–H3/FST PASS" },
       ],
@@ -316,7 +316,7 @@ export const PORT_TRANSLATIONS: Record<
       developerCredit: "Originalspiel: Monomi Park",
     },
     acnh: {
-      note: "WUP-Release Wave W.10.4-safe. Läuft auf echter Wii U mit 18,7–21,8 FPS.",
+      note: "Release Wave W.10.4-safe (BYOA). Läuft auf echter Wii U mit 18,7–21,8 FPS.",
       players: "1 Spieler · TV + Off-TV GamePad",
       genre: "Lebenssimulation · Insel",
       tvRole: "576p",
@@ -324,7 +324,7 @@ export const PORT_TRANSLATIONS: Record<
       plan: "Stabile 24–30 FPS auf der Wii U erreichen und das neueste New-Horizons-Update übernehmen. Der Port basiert derzeit auf Version 1.0.0.",
       telemetry: [
         { label: "Version / Title ID", value: "Wave W.10.4-safe · 0005000021AC0001" },
-        { label: "Format", value: "WUP Installer .zip (3.54 GB)" },
+        { label: "Ausgabeformat", value: "WUP Installer (lokal aus deiner Switch-Kopie v1.0.0)" },
         { label: "Auf der Konsole", value: "18,7–21,8 FPS" },
         { label: "Cafe OS / GX2", value: "13 Module · 2.278 HLEs · 7.459 Shader" },
       ],
@@ -337,7 +337,7 @@ export const PORT_TRANSLATIONS: Record<
         "Gespräch mit einer Inselbewohnerin",
       ],
       faq: [
-        { q: "Wie ist der Port aufgebaut?", a: "Der Switch-1.0.0-Code wurde statisch für PowerPC in 13 Cafe-OS-Module mit 3-Kern-Espresso-SMP, 2.278 nativen C-HLEs (0-ULP per Unicorn verifiziert) und 7.459 GX2-Shadern rekompiliert. Das Toolkit liegt im Repository switch-wiiu-recomp." },
+        { q: "Wie ist der Port aufgebaut und wie wird er erstellt?", a: "Der Switch-1.0.0-Code wurde statisch für PowerPC in 13 Cafe-OS-Module mit 3-Kern-Espresso-SMP, 2.278 nativen C-HLEs (0-ULP per Unicorn verifiziert) und 7.459 GX2-Shadern rekompiliert. Das WUP-Paket wird mit ACNH Wii U Builder 1.5.0 oder Parhelio Launcher 1.5.0 lokal aus deiner eigenen Switch-1.0.0-Kopie erstellt. Das Toolkit liegt im Repository switch-wiiu-recomp." },
       ],
       developerCredit: "Originalspiel: Nintendo EPD",
     },
@@ -354,7 +354,7 @@ export const PORT_TRANSLATIONS: Record<
         { label: "Größe / Status", value: "9.2 GB WUP · aktive Optimierung" },
       ],
       notice:
-        "Interner R&D-Build v18: Noch kein öffentlicher Download — das Chunk-Streaming des Ozeans wird für Wii U-Hardware optimiert.",
+        "Interner R&D-Build v18: Noch kein öffentlicher Builder — das Chunk-Streaming des Ozeans wird für Wii U-Hardware optimiert.",
       galleryCaptions: [
         "Seemotte beim Scannen der Rifffauna",
         "Cockpit der Seemotte am Wrack der Aurora",
@@ -382,7 +382,7 @@ export const PORT_TRANSLATIONS: Record<
         "Vue indépendante Joueur 2 + interface tactile agrandie + audio AX séparé",
       telemetry: [
         { label: "Version / Title ID", value: "Update v688 · 00050000101D7500" },
-        { label: "Formats", value: "Aroma .wuhb (1.41 GB) · WUP .zip (1.44 GB)" },
+        { label: "Formats de sortie", value: "Aroma .wuhb · WUP Installer (compilé depuis votre copie)" },
         { label: "Mode 2P", value: "TV 1080p CAS + GamePad 480p" },
         { label: "Sauvegardes", value: "nn::save · quota 512 MB (limite 480 MB) · jusqu'à 99 mondes" },
       ],
@@ -395,8 +395,8 @@ export const PORT_TRANSLATIONS: Record<
       ],
       faq: [
         {
-          q: "Quelle est la différence entre .wuhb (Aroma) et WUP Installer (.zip) ?",
-          a: "Minecraft.WiiU.wuhb (1,41 Go) se lance directement depuis le menu Wii U sous Aroma sans installation. Minecraft_WiiU-WUP.zip (1,44 Go, Title ID 00050000101D7500 v688) s'installe comme un titre classique du menu Wii U sur NAND/USB pour des chargements rapides et nn::save natif.",
+          q: "Quel format générer — .wuhb (Aroma) ou WUP Installer ?",
+          a: "Minecraft Wii U Builder 1.5.0 et Parhelio Launcher 1.5.0 génèrent les deux formats localement depuis votre propre copie légale (v688). Le format Aroma .wuhb se lance directement depuis le menu Wii U sans installation, tandis que WUP Installer (Title ID 00050000101D7500 v688) s'installe sur NAND/USB avec des chargements rapides et nn::save natif.",
         },
         {
           q: "Comment activer le double écran et l'audio séparé ?",
@@ -423,7 +423,7 @@ export const PORT_TRANSLATIONS: Record<
       plan: "Ajouter le jeu local à quatre. Deux personnes joueront à tour de rôle sur le téléviseur et deux autres sur le GamePad.",
       telemetry: [
         { label: "Build / Title ID", value: "Build 127 v55 · 000500001337B001" },
-        { label: "Formats", value: "Aroma .wuhb (303 MB) · WUP .zip (313 MB)" },
+        { label: "Formats de sortie", value: "Aroma .wuhb · WUP Installer (compilé depuis votre copie)" },
         { label: "Graphismes", value: "720p→1080p AMD CAS · 30 FPS · 28 .gsh" },
         { label: "Langues / Mode", value: "17 langues · Solo + multijoueur local (TV + GamePad)" },
       ],
@@ -437,8 +437,8 @@ export const PORT_TRANSLATIONS: Record<
       ],
       faq: [
         {
-          q: "Quel format télécharger — .wuhb ou WUP Installer (.zip) ?",
-          a: "BuckshotRoulette.wuhb (303 Mo) se lance directement sous Aroma sans installation. BuckshotRoulette_WiiU-WUP.zip (313 Mo, Title ID 000500001337B001, Region Free) s'installe comme un titre classique du menu Wii U sur NAND/USB.",
+          q: "Quel format générer — .wuhb (Aroma) ou WUP Installer ?",
+          a: "Buckshot Roulette Wii U Builder 1.5.0 et Parhelio Launcher 1.5.0 génèrent les deux formats localement depuis votre copie PC légale. Le format Aroma .wuhb se lance directement sous Aroma sans installation, et WUP Installer (Title ID 000500001337B001, Region Free) s'installe comme un titre classique du menu Wii U sur NAND/USB.",
         },
         {
           q: "En quoi Build 127 diffère-t-il de la version PC ?",
@@ -465,7 +465,7 @@ export const PORT_TRANSLATIONS: Record<
       plan: "Faire passer le port de la version 1.2.2 du jeu à la version 1.3.0.",
       telemetry: [
         { label: "Version / Title ID", value: "v45 · 0005000021000002" },
-        { label: "Format", value: "WUP Installer .zip (918 MB)" },
+        { label: "Format de sortie", value: "WUP Installer (compilé depuis votre copie PC v1.2.2)" },
         { label: "Graphismes", value: "DRS 720p→576p + OnscreenTV-CAS" },
         { label: "Vérification", value: "22 .app · AES/TMD/H0–H3/FST PASS" },
       ],
@@ -489,7 +489,7 @@ export const PORT_TRANSLATIONS: Record<
       developerCredit: "Jeu original : Monomi Park",
     },
     acnh: {
-      note: "Version WUP Wave W.10.4-safe. Tourne à 18,7–21,8 FPS sur Wii U réelle.",
+      note: "Version Wave W.10.4-safe (BYOA). Tourne à 18,7–21,8 FPS sur Wii U réelle.",
       players: "1 joueur · TV + GamePad Off-TV",
       genre: "Simulation de vie · Île",
       tvRole: "576p",
@@ -497,7 +497,7 @@ export const PORT_TRANSLATIONS: Record<
       plan: "Stabiliser le jeu entre 24 et 30 images/s sur Wii U et intégrer la dernière mise à jour de New Horizons. Le port repose actuellement sur la version 1.0.0.",
       telemetry: [
         { label: "Version / Title ID", value: "Wave W.10.4-safe · 0005000021AC0001" },
-        { label: "Format", value: "WUP Installer .zip (3.54 GB)" },
+        { label: "Format de sortie", value: "WUP Installer (compilé depuis votre copie Switch v1.0.0)" },
         { label: "Sur console", value: "18,7–21,8 FPS" },
         { label: "Cafe OS / GX2", value: "13 modules · 2 278 HLE · 7 459 shaders" },
       ],
@@ -510,7 +510,7 @@ export const PORT_TRANSLATIONS: Record<
         "Conversation avec une habitante de l’île",
       ],
       faq: [
-        { q: "Comment le port est-il conçu ?", a: "Le code Switch 1.0.0 est recompilé statiquement pour PowerPC en 13 modules Cafe OS avec SMP Espresso 3 cœurs, 2 278 HLE C natifs (vérifiés 0-ULP sous Unicorn) et 7 459 shaders GX2. La boîte à outils est publiée dans switch-wiiu-recomp." },
+        { q: "Comment le port est-il conçu et compilé ?", a: "Le code Switch 1.0.0 est recompilé statiquement pour PowerPC en 13 modules Cafe OS avec SMP Espresso 3 cœurs, 2 278 HLE C natifs (vérifiés 0-ULP sous Unicorn) et 7 459 shaders GX2. Le paquet WUP se génère localement depuis votre propre copie Switch v1.0.0 avec ACNH Wii U Builder 1.5.0 ou Parhelio Launcher 1.5.0. La boîte à outils est publiée dans switch-wiiu-recomp." },
       ],
       developerCredit: "Jeu original : Nintendo EPD",
     },
@@ -527,7 +527,7 @@ export const PORT_TRANSLATIONS: Record<
         { label: "Taille / Statut", value: "9.2 GB WUP · optimisation active" },
       ],
       notice:
-        "Build R&D interne v18 : pas encore de distribution publique — le streaming des chunks océaniques est en cours d'optimisation pour la Wii U.",
+        "Build R&D interne v18 : aucun compilateur public n'est encore publié — le streaming des chunks océaniques est en cours d'optimisation pour la Wii U.",
       galleryCaptions: [
         "Submersible Seamoth scannant la faune du récif",
         "Cockpit du Seamoth près de l'épave de l'Aurora",
@@ -555,7 +555,7 @@ export const PORT_TRANSLATIONS: Record<
         "Vista independiente del Jugador 2 + UI táctil escalada + audio AX separado",
       telemetry: [
         { label: "Versión / Title ID", value: "Update v688 · 00050000101D7500" },
-        { label: "Formatos", value: "Aroma .wuhb (1.41 GB) · WUP .zip (1.44 GB)" },
+        { label: "Formatos de salida", value: "Aroma .wuhb · WUP Installer (compilado desde tu copia)" },
         { label: "Modo 2P", value: "TV 1080p CAS + GamePad 480p" },
         { label: "Guardado", value: "nn::save · cuota 512 MB (límite 480 MB) · hasta 99 mundos" },
       ],
@@ -568,8 +568,8 @@ export const PORT_TRANSLATIONS: Record<
       ],
       faq: [
         {
-          q: "¿En qué se diferencian .wuhb (Aroma) y WUP Installer (.zip)?",
-          a: "Minecraft.WiiU.wuhb (1.41 GB) se ejecuta directamente desde el menú de Wii U bajo Aroma sin instalación. Minecraft_WiiU-WUP.zip (1.44 GB, Title ID 00050000101D7500 v688) se instala como un título normal del menú de Wii U en NAND/USB para cargas más rápidas y nn::save nativo.",
+          q: "¿Qué formato conviene generar — .wuhb (Aroma) o WUP Installer?",
+          a: "Minecraft Wii U Builder 1.5.0 y Parhelio Launcher 1.5.0 generan ambos formatos localmente desde tu copia legal del juego (v688). Aroma .wuhb se ejecuta directamente desde el menú de Wii U sin instalación, mientras que WUP Installer (Title ID 00050000101D7500 v688) se instala en NAND/USB para cargas más rápidas y nn::save nativo.",
         },
         {
           q: "¿Cómo activar el modo de doble pantalla y audio separado?",
@@ -596,7 +596,7 @@ export const PORT_TRANSLATIONS: Record<
       plan: "Añadir juego local para cuatro. Dos personas se turnarán en el televisor y otras dos en el GamePad.",
       telemetry: [
         { label: "Build / Title ID", value: "Build 127 v55 · 000500001337B001" },
-        { label: "Formatos", value: "Aroma .wuhb (303 MB) · WUP .zip (313 MB)" },
+        { label: "Formatos de salida", value: "Aroma .wuhb · WUP Installer (compilado desde tu copia)" },
         { label: "Gráficos", value: "720p→1080p AMD CAS · 30 FPS · 28 .gsh" },
         { label: "Idiomas / Modo", value: "17 idiomas · 1P + multijugador local (TV + GamePad)" },
       ],
@@ -610,8 +610,8 @@ export const PORT_TRANSLATIONS: Record<
       ],
       faq: [
         {
-          q: "¿Qué formato descargar — .wuhb o WUP Installer (.zip)?",
-          a: "BuckshotRoulette.wuhb (303 MB) se ejecuta directamente bajo Aroma sin instalación. BuckshotRoulette_WiiU-WUP.zip (313 MB, Title ID 000500001337B001, Region Free) se instala como un título normal del menú de Wii U en NAND/USB.",
+          q: "¿Qué formato conviene generar — .wuhb (Aroma) o WUP Installer?",
+          a: "Buckshot Roulette Wii U Builder 1.5.0 y Parhelio Launcher 1.5.0 generan ambos formatos localmente desde tu copia legal de PC. Aroma .wuhb se ejecuta directamente bajo Aroma sin instalación, y WUP Installer (Title ID 000500001337B001, Region Free) se instala como un título normal del menú de Wii U en NAND/USB.",
         },
         {
           q: "¿En qué se diferencia Build 127 de la versión de PC?",
@@ -638,7 +638,7 @@ export const PORT_TRANSLATIONS: Record<
       plan: "Actualizar el port de la versión 1.2.2 del juego a la 1.3.0.",
       telemetry: [
         { label: "Versión / Title ID", value: "v45 · 0005000021000002" },
-        { label: "Formato", value: "WUP Installer .zip (918 MB)" },
+        { label: "Formato de salida", value: "WUP Installer (compilado desde tu copia PC v1.2.2)" },
         { label: "Gráficos", value: "DRS 720p→576p + OnscreenTV-CAS" },
         { label: "Verificación", value: "22 .app · AES/TMD/H0–H3/FST PASS" },
       ],
@@ -662,7 +662,7 @@ export const PORT_TRANSLATIONS: Record<
       developerCredit: "Juego original: Monomi Park",
     },
     acnh: {
-      note: "Lanzamiento WUP Wave W.10.4-safe. Funciona a 18,7–21,8 FPS en Wii U real.",
+      note: "Versión Wave W.10.4-safe (BYOA). Funciona a 18,7–21,8 FPS en Wii U real.",
       players: "1 jugador · TV + GamePad Off-TV",
       genre: "Simulación de vida · Isla",
       tvRole: "576p",
@@ -670,7 +670,7 @@ export const PORT_TRANSLATIONS: Record<
       plan: "Estabilizar el juego en 24–30 FPS en Wii U e incorporar la última actualización de New Horizons. La base actual es la versión 1.0.0.",
       telemetry: [
         { label: "Versión / Title ID", value: "Wave W.10.4-safe · 0005000021AC0001" },
-        { label: "Formato", value: "WUP Installer .zip (3.54 GB)" },
+        { label: "Formato de salida", value: "WUP Installer (compilado desde tu copia Switch v1.0.0)" },
         { label: "En consola", value: "18,7–21,8 FPS" },
         { label: "Cafe OS / GX2", value: "13 módulos · 2 278 HLE · 7 459 shaders" },
       ],
@@ -683,7 +683,7 @@ export const PORT_TRANSLATIONS: Record<
         "Conversación con una vecina de la isla",
       ],
       faq: [
-        { q: "¿Cómo está construido el port?", a: "El código de Switch 1.0.0 se recompiló estáticamente para PowerPC en 13 módulos de Cafe OS con SMP Espresso de 3 núcleos, 2 278 HLE nativos en C (verificados a 0-ULP con Unicorn) y 7 459 shaders GX2. Las herramientas están en switch-wiiu-recomp." },
+        { q: "¿Cómo está construido el port y cómo se compila?", a: "El código de Switch 1.0.0 se recompiló estáticamente para PowerPC en 13 módulos de Cafe OS con SMP Espresso de 3 núcleos, 2 278 HLE nativos en C (verificados a 0-ULP con Unicorn) y 7 459 shaders GX2. El paquete WUP se genera localmente desde tu copia legal de Switch v1.0.0 con ACNH Wii U Builder 1.5.0 o Parhelio Launcher 1.5.0. Las herramientas están en switch-wiiu-recomp." },
       ],
       developerCredit: "Juego original: Nintendo EPD",
     },
@@ -700,7 +700,7 @@ export const PORT_TRANSLATIONS: Record<
         { label: "Tamaño / Estado", value: "9.2 GB WUP · optimización activa" },
       ],
       notice:
-        "Compilación interna R&D v18: la descarga pública aún no está abierta — se optimiza el streaming de chunks oceánicos para el hardware de Wii U.",
+        "Compilación interna R&D v18: todavía no hay compilador público — se optimiza el streaming de chunks oceánicos para el hardware de Wii U.",
       galleryCaptions: [
         "Sumergible Seamoth escaneando fauna sobre el arrecife",
         "Cabina del Seamoth junto a los restos de la Aurora",
@@ -728,7 +728,7 @@ export const PORT_TRANSLATIONS: Record<
         "プレイヤー2の独立画面 + 拡大タッチUI + 分離AXオーディオ",
       telemetry: [
         { label: "バージョン / Title ID", value: "Update v688 · 00050000101D7500" },
-        { label: "配布形式", value: "Aroma .wuhb (1.41 GB) · WUP .zip (1.44 GB)" },
+        { label: "出力形式", value: "Aroma .wuhb · WUP Installer（所有コピーからローカル生成）" },
         { label: "2Pモード", value: "TV 1080p CAS + GamePad 480p" },
         { label: "セーブデータ", value: "nn::save · 512 MB枠（上限480 MB） · 最大99ワールド" },
       ],
@@ -741,8 +741,8 @@ export const PORT_TRANSLATIONS: Record<
       ],
       faq: [
         {
-          q: ".wuhb（Aroma）と WUP Installer（.zip）の違いは何ですか？",
-          a: "Minecraft.WiiU.wuhb（1.41 GB）は Aroma 環境の Wii U メニューからインストール不要で直接起動できます。Minecraft_WiiU-WUP.zip（1.44 GB、Title ID 00050000101D7500 v688）は通常の Wii U メニュータイトルとして NAND/USB へインストールでき、読み込み速度とネイティブ nn::save に優れます。",
+          q: ".wuhb（Aroma）と WUP Installer のどちらでビルドすべきですか？",
+          a: "Minecraft Wii U Builder 1.5.0 および Parhelio Launcher 1.5.0 は、ご自身の正規コピー（v688）から両形式をローカル生成できます。Aroma .wuhb はインストール不要で直接起動でき、WUP Installer（Title ID 00050000101D7500 v688）は通常の Wii U メニュータイトルとして NAND/USB へインストールでき、読み込み速度とネイティブ nn::save に優れます。",
         },
         {
           q: "2画面プレイと音声分離の有効化方法は？",
@@ -769,7 +769,7 @@ export const PORT_TRANSLATIONS: Record<
       plan: "4人ローカル対戦に対応する予定です。テレビとGamePadをそれぞれ2人が交代で使います。",
       telemetry: [
         { label: "ビルド / Title ID", value: "Build 127 v55 · 000500001337B001" },
-        { label: "配布形式", value: "Aroma .wuhb (303 MB) · WUP .zip (313 MB)" },
+        { label: "出力形式", value: "Aroma .wuhb · WUP Installer（所有コピーからローカル生成）" },
         { label: "グラフィックス", value: "720p→1080p AMD CAS · 30 FPS · 28 .gsh" },
         { label: "言語 / モード", value: "17言語 · 1P + ローカル対戦（TV + GamePad）" },
       ],
@@ -783,8 +783,8 @@ export const PORT_TRANSLATIONS: Record<
       ],
       faq: [
         {
-          q: ".wuhb と WUP Installer（.zip）のどちらを選ぶべきですか？",
-          a: "BuckshotRoulette.wuhb（303 MB）は Aroma 環境でインストール不要のまま直接起動できます。BuckshotRoulette_WiiU-WUP.zip（313 MB、Title ID 000500001337B001、Region Free）は通常の Wii U メニュータイトルとして NAND/USB へインストールできます。",
+          q: ".wuhb（Aroma）と WUP Installer のどちらでビルドすべきですか？",
+          a: "Buckshot Roulette Wii U Builder 1.5.0 および Parhelio Launcher 1.5.0 は、所有する正規 PC コピーから両形式をローカル生成します。Aroma .wuhb はインストール不要で直接起動でき、WUP Installer（Title ID 000500001337B001、Region Free）は通常の Wii U メニュータイトルとして NAND/USB へインストールできます。",
         },
         {
           q: "Build 127 は PC 版とどう違いますか？",
@@ -811,7 +811,7 @@ export const PORT_TRANSLATIONS: Record<
       plan: "ゲームのベースを1.2.2から1.3.0に更新する予定です。",
       telemetry: [
         { label: "バージョン / Title ID", value: "v45 · 0005000021000002" },
-        { label: "配布形式", value: "WUP Installer .zip (918 MB)" },
+        { label: "出力形式", value: "WUP Installer（所有する PC v1.2.2 コピーからローカル生成）" },
         { label: "グラフィックス", value: "DRS 720p→576p + OnscreenTV-CAS" },
         { label: "検証", value: "22 .app · AES/TMD/H0–H3/FST PASS" },
       ],
@@ -835,7 +835,7 @@ export const PORT_TRANSLATIONS: Record<
       developerCredit: "原作：Monomi Park",
     },
     acnh: {
-      note: "Wave W.10.4-safe WUPリリース。Wii U 実機で18.7–21.8 FPS。",
+      note: "Wave W.10.4-safe リリース（BYOA）。Wii U 実機で18.7–21.8 FPS。",
       players: "1人 · TV + Off-TV GamePad",
       genre: "ライフシミュレーション · 島",
       tvRole: "576p",
@@ -843,7 +843,7 @@ export const PORT_TRANSLATIONS: Record<
       plan: "Wii U 実機で24～30 FPSを安定させ、原作の最新アップデートに対応する予定です。現在のベースはバージョン1.0.0です。",
       telemetry: [
         { label: "バージョン / Title ID", value: "Wave W.10.4-safe · 0005000021AC0001" },
-        { label: "配布形式", value: "WUP Installer .zip (3.54 GB)" },
+        { label: "出力形式", value: "WUP Installer（所有する Switch v1.0.0 コピーからローカル生成）" },
         { label: "実機での動作", value: "18.7–21.8 FPS" },
         { label: "Cafe OS / GX2", value: "13モジュール · 2,278 HLE · 7,459シェーダー" },
       ],
@@ -856,7 +856,7 @@ export const PORT_TRANSLATIONS: Record<
         "島の住民と会話",
       ],
       faq: [
-        { q: "移植の仕組みは？", a: "Switch版1.0.0のコードをPowerPC向けに静的リコンパイルし、13個のCafe OSモジュール、3コアEspresso SMP、2,278個のネイティブC HLE（Unicornで0-ULP検証済み）、7,459本のGX2シェーダーで構成しています。リコンパイルツール群は switch-wiiu-recomp に分離公開しています。" },
+        { q: "移植の仕組みとビルド方法は？", a: "Switch版1.0.0のコードをPowerPC向けに静的リコンパイルし、13個のCafe OSモジュール、3コアEspresso SMP、2,278個のネイティブC HLE（Unicornで0-ULP検証済み）、7,459本のGX2シェーダーで構成しています。ACNH Wii U Builder 1.5.0 または Parhelio Launcher 1.5.0 を使い、ご自身の正規 Switch v1.0.0 コピーから WUP パッケージをローカル生成します。リコンパイルツール群は switch-wiiu-recomp に分離公開しています。" },
       ],
       developerCredit: "原作：Nintendo EPD",
     },
@@ -873,7 +873,7 @@ export const PORT_TRANSLATIONS: Record<
         { label: "容量 / ステータス", value: "9.2 GB WUP · 最適化中" },
       ],
       notice:
-        "内部 R&D ビルド v18：公開配布はまだ行っていません。Wii U 実機向けの海洋チャンクストリーミングを最適化中です。",
+        "内部 R&D ビルド v18：公開ビルダーはまだ提供していません。Wii U 実機向けの海洋チャンクストリーミングを最適化中です。",
       galleryCaptions: [
         "サンゴ礁の上で生物をスキャンするシーモス",
         "オーロラ号残骸付近のシーモス操縦席",

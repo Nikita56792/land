@@ -14,9 +14,9 @@ export const ARTICLE_TRANSLATIONS: Record<
   en: {
     "acnh-wave-q10-5": {
       title:
-        "Animal Crossing — Wave W.10.4-safe WUP release: 18.7–21.8 FPS on retail Wii U",
+        "Animal Crossing — Wave W.10.4-safe release: 18.7–21.8 FPS on retail Wii U",
       intro:
-        "The public WUP release of Animal Crossing: New Horizons Wave W.10.4-safe (3.54 GB / 3,802,935,102 B) is out. Built on the W.9 core plus W.10.2-safe and the W.10.3-safe tent-exit UI fix, it runs at 18.7–21.8 FPS on retail Wii U hardware.",
+        "Animal Crossing: New Horizons Wave W.10.4-safe is available for local building from your own Switch v1.0.0 copy (via ACNH Wii U Builder 1.5.0 or Parhelio Launcher 1.5.0). Built on the W.9 core plus W.10.2-safe, W.10.3-safe, and W.10.4-safe opening/SaveMgr/audio stability fixes, it runs at 18.7–21.8 FPS on retail Wii U hardware.",
       sections: [
         {
           heading: "Retail Wii U performance, 13 Cafe OS modules, and 2,278 C HLEs",
@@ -28,7 +28,7 @@ export const ARTICLE_TRANSLATIONS: Record<
         },
       ],
       changelog: [
-        "Published WUP release (3.54 GB / 3,802,935,102 B): W.9 core + W.10.2-safe + W.10.3-safe tent-exit UI fix",
+        "Wave W.10.4-safe local WUP build (BYOA): W.9 core + W.10.2-safe + W.10.3-safe tent-exit UI fix + W.10.4-safe opening, SaveMgr, and audio stability fixes",
         "Retail Wii U performance: 18.70 FPS avg outdoors (up to 20.55 FPS), 21.75 FPS indoors/tent, 21.10 FPS title screen, 23 MiB free MEM2",
         "13 Cafe OS modules (149,716 functions), 3-core SMP, 2,278 unique C HLEs (0-ULP Unicorn, 5,655+ Paired-Singles SIMD); toolkit split into switch-wiiu-recomp",
         "7,459 GX2 shaders, Direct 576p HW Scanout; async save 0.33–0.43 s, 582/582 .bars IMA-ADPCM (stale=0), 66,793 files in 3 WRFX v2 paks (3,352.8 MiB)",
@@ -88,7 +88,7 @@ export const ARTICLE_TRANSLATIONS: Record<
       title:
         "Buckshot Roulette — Build 127 (v55): Wii Remote speaker, rumble, and skinning optimization",
       intro:
-        "Build 127 / title_version 55 is out in both Aroma .wuhb (303 MB / 318,170,452 B) and WUP .zip (313 MB / 328,673,320 B) packages with 472 verified files and a 3.96 MiB (4,156,605 B) game.rpx executable.",
+        "Build 127 / title_version 55 is available for local building from your PC copy into both Aroma .wuhb and WUP Installer formats, with 472 verified files and a 3.96 MiB (4,156,605 B) game.rpx executable.",
       sections: [
         {
           heading: "Wii Remote speaker, 3-tier rumble, and tighter IR tracking",
@@ -100,7 +100,7 @@ export const ARTICLE_TRANSLATIONS: Record<
         },
       ],
       changelog: [
-        "Build 127 / v55: game.rpx 4,156,605 B (3.96 MiB), .wuhb 303 MB (318,170,452 B), WUP .zip 313 MB (328,673,320 B), 472 verified files",
+        "Build 127 / v55: game.rpx 4,156,605 B (3.96 MiB), Aroma .wuhb (~303 MB) & WUP Installer (~313 MB) output formats, 472 verified files",
         "Native Wii Remote speaker (wii_remote_speaker.h, 3 kHz 4-bit Yamaha ADPCM via WENCGetEncodeData on Core 2) + 327 IMA-ADPCM streams (128.7 MB)",
         "3-tier VPAD/WPAD rumble (BlankShot / LiveShot / PlayerHit), VIBRATION toggle across all 17 .loc files (247 keys), and 1.2 px IR deadzone",
         "Node::localTransformVersion_ (0.00 ms static hands), TV→DRC VBO reuse, Magnifying Glass 1v1 privacy (inspecting_shell_fp), and planned 4-player turn-based mode",
@@ -108,9 +108,9 @@ export const ARTICLE_TRANSLATIONS: Record<
     },
     "slime-rancher-v45": {
       title:
-        "Slime Rancher — WUP build v45: Safe2ndSaveRAM, OnscreenTV-CAS, and 854×480 map",
+        "Slime Rancher — build v45: Safe2ndSaveRAM, OnscreenTV-CAS, and 854×480 map",
       intro:
-        "December WUP release v45 (918 MB / 962,475,312 B, 22 .app files, 57 FST entries, AES/TMD/H0–H3/FST PASS) ships with meta/bootSound.btsnd (2.91 MB) and major memory and rendering upgrades.",
+        "December build v45 is available for local WUP packaging from your PC v1.2.2 copy (22 .app files, 57 FST entries, AES/TMD/H0–H3/FST PASS) with meta/bootSound.btsnd (2.91 MB) and major memory and rendering upgrades.",
       sections: [
         {
           heading: "50,736 Full-AOT methods, 4,184 shaders, and level3 overhaul",
@@ -122,7 +122,7 @@ export const ARTICLE_TRANSLATIONS: Record<
         },
       ],
       changelog: [
-        "WUP release v45 (918 MB / 962,475,312 B, 22 .app, 57 FST, AES/TMD/H0–H3/FST PASS) + meta/bootSound.btsnd (2.91 MB)",
+        "Build v45 WUP output (~918 MB, 22 .app, 57 FST, AES/TMD/H0–H3/FST PASS) + meta/bootSound.btsnd (2.91 MB)",
         "50,736 / 50,736 Full-AOT Assembly-CSharp (54,343 across 4 DLLs), 4,184 GX2 shaders (3,169 PS + 1,015 VS, 704 B Luma CAS)",
         "level3 batching 26,280 → 2,988 (-23,292 draw calls, -106,570 dead objects), Ruins/Vaults LOD0 fix, 31.5% WPVS, 3-tier deferred audio (97 + 439 + 47)",
         "4-stage FastAnimAsyncLoad v45, Safe2ndSaveRAM (no artificial Boehm slab), OnscreenTV-CAS (WiiUCasPresentBlit), native 854×480 DRC MapUI (7.5–30 Hz); PC 1.2.2 → 1.3.0 upgrade planned",
@@ -132,7 +132,7 @@ export const ARTICLE_TRANSLATIONS: Record<
       title:
         "Minecraft: Wii U Edition — December v688 build: default SeparateGamePad and background DLC",
       intro:
-        "The December C++ reconstruction build v688 (Minecraft.Client.rpx: 8.95 MB / 9,380,635 B from 3,753 .cpp, 3,873 .hpp, and 143 .h via RedHills Clang 19 + LLVM 22 + WUT) is live in Aroma .wuhb (1.41 GB / 1,510,064,148 B) and WUP .zip (1.44 GB / 1,541,515,992 B).",
+        "The December C++ reconstruction build v688 (Minecraft.Client.rpx: 8.95 MB / 9,380,635 B from 3,753 .cpp, 3,873 .hpp, and 143 .h via RedHills Clang 19 + LLVM 22 + WUT) can be built locally from your game copy into Aroma .wuhb or WUP Installer format.",
       sections: [
         {
           heading: "SeparateGamePad by default and seamless P2 join from Off-TV",
@@ -145,7 +145,7 @@ export const ARTICLE_TRANSLATIONS: Record<
       ],
       changelog: [
         "Minecraft.Client.rpx (8.95 MB / 9,380,635 B, 3,753 .cpp, 3,873 .hpp, 143 .h, RedHills Clang 19 + LLVM 22 + WUT)",
-        "Two packages: .wuhb 1.41 GB (1,510,064,148 B) and WUP .zip 1.44 GB (1,541,515,992 B)",
+        "Local BYOA output formats: Aroma .wuhb and WUP Installer (built from your v688 copy)",
         "SeparateGamePad enabled by default for new profiles (GameSettings.cpp bit 17/6) and seamless P2 join from Off-TV (IsDrcPreventingSplitscreen / ShowGamePadMirrorWhileJoining)",
         "Async background DLC preloading in CStorage::MountInstalledDLC_thread() (64 KB chunks up to 16 MiB), 1080p AMD CAS (0.38), and 512 MB nn::save quota (480 MB limit, up to 99 worlds)",
       ],
@@ -155,9 +155,9 @@ export const ARTICLE_TRANSLATIONS: Record<
   de: {
     "acnh-wave-q10-5": {
       title:
-        "Animal Crossing — WUP-Release Wave W.10.4-safe: 18,7–21,8 FPS auf echter Wii U",
+        "Animal Crossing — Release Wave W.10.4-safe: 18,7–21,8 FPS auf echter Wii U",
       intro:
-        "Das öffentliche WUP-Release von Animal Crossing: New Horizons Wave W.10.4-safe (3,54 GB / 3.802.935.102 B) ist verfügbar. Der Build auf Basis von W.9-Kern + W.10.2-safe + W.10.3-safe (UI-Fix beim Verlassen des Zelts) läuft auf echter Wii U mit 18,7–21,8 FPS.",
+        "Animal Crossing: New Horizons Wave W.10.4-safe lässt sich lokal aus deiner eigenen Switch-v1.0.0-Kopie erstellen (mit ACNH Wii U Builder 1.5.0 oder Parhelio Launcher 1.5.0). Der Build auf Basis von W.9 + W.10.2-safe + W.10.3-safe + W.10.4-safe (Prolog-/SaveMgr-/Audio-Stabilitätsfixes) läuft auf echter Wii U mit 18,7–21,8 FPS.",
       sections: [
         {
           heading: "Leistung auf echter Wii U, 13 Cafe-OS-Module und 2.278 C-HLEs",
@@ -169,7 +169,7 @@ export const ARTICLE_TRANSLATIONS: Record<
         },
       ],
       changelog: [
-        "Veröffentlichtes WUP-Release (3,54 GB / 3.802.935.102 B): W.9-Kern + W.10.2-safe + W.10.3-safe (Zelt-Exit-UI-Fix)",
+        "Lokaler WUP-Build Wave W.10.4-safe (BYOA): W.9-Kern + W.10.2-safe + W.10.3-safe + W.10.4-safe (Prolog-, SaveMgr- und Audio-Fixes)",
         "Auf echter Wii U: 18,70 FPS Ø draußen (bis 20,55 FPS), 21,75 FPS im Zelt, 21,10 FPS Titelbildschirm, 23 MiB freies MEM2",
         "13 Cafe-OS-Module (149.716 Funktionen), 3-Kern-SMP, 2.278 eindeutige C-HLEs (0-ULP Unicorn, 5.655+ Paired-Singles-SIMD); Toolkit ausgelagert nach switch-wiiu-recomp",
         "7.459 GX2-Shader, Direct 576p HW Scanout; Async-Save 0,33–0,43 s, 582/582 .bars IMA-ADPCM (stale=0), 66.793 Dateien in 3 WRFX-v2-Paketen (3.352,8 MiB)",
@@ -229,7 +229,7 @@ export const ARTICLE_TRANSLATIONS: Record<
       title:
         "Buckshot Roulette — Build 127 (v55): Wii-Remote-Lautsprecher, Rumble und Skinning-Optimierung",
       intro:
-        "Build 127 / title_version 55 ist als Aroma .wuhb (303 MB / 318.170.452 B) und WUP .zip (313 MB / 328.673.320 B) mit 472 geprüften Dateien und game.rpx (4.156.605 B / 3,96 MiB) veröffentlicht.",
+        "Build 127 / title_version 55 lässt sich lokal aus deiner PC-Kopie als Aroma .wuhb oder WUP Installer erstellen — mit 472 geprüften Dateien und game.rpx (4.156.605 B / 3,96 MiB).",
       sections: [
         {
           heading: "Wii-Remote-Lautsprecher, 3-Stufen-Rumble und präziseres IR",
@@ -241,7 +241,7 @@ export const ARTICLE_TRANSLATIONS: Record<
         },
       ],
       changelog: [
-        "Build 127 / v55: game.rpx 4.156.605 B (3,96 MiB), .wuhb 303 MB (318.170.452 B), WUP .zip 313 MB (328.673.320 B), 472 geprüfte Dateien",
+        "Build 127 / v55: game.rpx 4.156.605 B (3,96 MiB), Ausgabeformate Aroma .wuhb (~303 MB) und WUP Installer (~313 MB), 472 geprüfte Dateien",
         "Nativer Wii-Remote-Lautsprecher (wii_remote_speaker.h, 3 kHz 4-Bit Yamaha ADPCM per WENCGetEncodeData auf Core 2) + 327 IMA-ADPCM-Streams (128,7 MB)",
         "3-Stufen-VPAD/WPAD-Rumble (BlankShot / LiveShot / PlayerHit), VIBRATION in allen 17 .loc (247 Schlüssel) und 1,2-px-IR-Totzone",
         "Node::localTransformVersion_ (0,00 ms statische Hände), TV→DRC-VBO-Wiederverwendung, Lupen-Privatsphäre (inspecting_shell_fp) und geplanter 4-Spieler-Rundenmodus",
@@ -249,9 +249,9 @@ export const ARTICLE_TRANSLATIONS: Record<
     },
     "slime-rancher-v45": {
       title:
-        "Slime Rancher — WUP-Build v45: Safe2ndSaveRAM, OnscreenTV-CAS und 854×480-Karte",
+        "Slime Rancher — Build v45: Safe2ndSaveRAM, OnscreenTV-CAS und 854×480-Karte",
       intro:
-        "Das Dezember-WUP v45 (918 MB / 962.475.312 B, 22 .app-Dateien, 57 FST-Einträge, AES/TMD/H0–H3/FST PASS) erscheint inklusive meta/bootSound.btsnd (2,91 MB) und tiefgreifenden Speicher- und Render-Verbesserungen.",
+        "Der Dezember-Build v45 für die lokale WUP-Erstellung aus deiner PC-Kopie v1.2.2 (22 .app-Dateien, 57 FST-Einträge, AES/TMD/H0–H3/FST PASS) erscheint inklusive meta/bootSound.btsnd (2,91 MB) und tiefgreifenden Speicher- und Render-Verbesserungen.",
       sections: [
         {
           heading: "50.736 Full-AOT-Methoden, 4.184 Shader und level3-Überarbeitung",
@@ -263,7 +263,7 @@ export const ARTICLE_TRANSLATIONS: Record<
         },
       ],
       changelog: [
-        "WUP-Release v45 (918 MB / 962.475.312 B, 22 .app, 57 FST, AES/TMD/H0–H3/FST PASS) + meta/bootSound.btsnd (2,91 MB)",
+        "Build v45 im WUP-Format (~918 MB Ausgabe, 22 .app, 57 FST, AES/TMD/H0–H3/FST PASS) + meta/bootSound.btsnd (2,91 MB)",
         "50.736 / 50.736 Full-AOT Assembly-CSharp (54.343 in 4 DLLs), 4.184 GX2-Shader (3.169 PS + 1.015 VS, 704 B Luma CAS)",
         "level3-Batching 26.280 → 2.988 (-23.292 Draw-Calls, -106.570 tote Objekte), Ruins/Vaults-LOD0-Fix, 31,5 % WPVS, 3-Tier-Deferred-Audio (97 + 439 + 47)",
         "4-stufiges FastAnimAsyncLoad v45, Safe2ndSaveRAM (ohne künstliches Boehm-Slab), OnscreenTV-CAS (WiiUCasPresentBlit), native 854×480 DRC-MapUI (7,5–30 Hz); PC 1.2.2 → 1.3.0 geplant",
@@ -273,7 +273,7 @@ export const ARTICLE_TRANSLATIONS: Record<
       title:
         "Minecraft: Wii U Edition — Dezember-Build v688: SeparateGamePad als Standard und Hintergrund-DLC",
       intro:
-        "Der Dezember-Build v688 der C++-Rekonstruktion (Minecraft.Client.rpx: 8,95 MB / 9.380.635 B aus 3.753 .cpp, 3.873 .hpp und 143 .h via RedHills Clang 19 + LLVM 22 + WUT) steht als Aroma .wuhb (1,41 GB / 1.510.064.148 B) und WUP .zip (1,44 GB / 1.541.515.992 B) bereit.",
+        "Der Dezember-Build v688 der C++-Rekonstruktion (Minecraft.Client.rpx: 8,95 MB / 9.380.635 B aus 3.753 .cpp, 3.873 .hpp und 143 .h via RedHills Clang 19 + LLVM 22 + WUT) lässt sich lokal aus deiner Spielkopie als Aroma .wuhb oder WUP Installer erstellen.",
       sections: [
         {
           heading: "SeparateGamePad standardmäßig aktiv und nahtloser P2-Beitritt aus Off-TV",
@@ -286,7 +286,7 @@ export const ARTICLE_TRANSLATIONS: Record<
       ],
       changelog: [
         "Minecraft.Client.rpx (8,95 MB / 9.380.635 B, 3.753 .cpp, 3.873 .hpp, 143 .h, RedHills Clang 19 + LLVM 22 + WUT)",
-        "Zwei Pakete: .wuhb 1,41 GB (1.510.064.148 B) und WUP .zip 1,44 GB (1.541.515.992 B)",
+        "Lokale BYOA-Ausgabeformate: Aroma .wuhb und WUP Installer (aus deiner v688-Kopie)",
         "SeparateGamePad für neue Profile standardmäßig aktiv (GameSettings.cpp Bit 17/6) und nahtloser P2-Beitritt aus Off-TV (IsDrcPreventingSplitscreen / ShowGamePadMirrorWhileJoining)",
         "Asynchrones DLC-Vorladen in CStorage::MountInstalledDLC_thread() (64-KB-Chunks bis 16 MiB), 1080p AMD CAS (0,38) und 512 MB nn::save (480 MB Limit, bis zu 99 Welten)",
       ],
@@ -296,9 +296,9 @@ export const ARTICLE_TRANSLATIONS: Record<
   fr: {
     "acnh-wave-q10-5": {
       title:
-        "Animal Crossing — version WUP Wave W.10.4-safe : 18,7–21,8 FPS sur Wii U réelle",
+        "Animal Crossing — version Wave W.10.4-safe : 18,7–21,8 FPS sur Wii U réelle",
       intro:
-        "La version WUP publique d'Animal Crossing: New Horizons Wave W.10.4-safe (3,54 Go / 3 802 935 102 o) est publiée. Fondée sur le noyau W.9 + W.10.2-safe + correctif UI de sortie de tente W.10.3-safe, elle tourne à 18,7–21,8 FPS sur Wii U réelle.",
+        "La révision Wave W.10.4-safe d'Animal Crossing: New Horizons peut être compilée localement à partir de votre copie Switch v1.0.0 (via ACNH Wii U Builder 1.5.0 ou Parhelio Launcher 1.5.0). Fondée sur W.9 + W.10.2-safe + W.10.3-safe + correctifs de stabilité prologue/SaveMgr/audio W.10.4-safe, elle tourne à 18,7–21,8 FPS sur Wii U réelle.",
       sections: [
         {
           heading: "Performances sur Wii U réelle, 13 modules Cafe OS et 2 278 HLE C",
@@ -310,7 +310,7 @@ export const ARTICLE_TRANSLATIONS: Record<
         },
       ],
       changelog: [
-        "Sortie WUP (3,54 Go / 3 802 935 102 o) : noyau W.9 + W.10.2-safe + correctif UI de sortie de tente W.10.3-safe",
+        "Compilation locale WUP Wave W.10.4-safe (BYOA) : noyau W.9 + W.10.2-safe + W.10.3-safe + correctifs prologue/SaveMgr/audio W.10.4-safe",
         "Sur Wii U réelle : 18,70 FPS moy. en extérieur (max 20,55 FPS), 21,75 FPS en intérieur/tente, 21,10 FPS titre, 23 Mio MEM2 libre",
         "13 modules Cafe OS (149 716 fonctions), SMP 3 cœurs, 2 278 HLE C uniques (0-ULP Unicorn, 5 655+ Paired-Singles SIMD) ; boîte à outils dans switch-wiiu-recomp",
         "7 459 shaders GX2, Direct 576p HW Scanout ; sauvegarde async 0,33–0,43 s, 582/582 .bars IMA-ADPCM (stale=0), 66 793 fichiers dans 3 WRFX v2 (3 352,8 Mio)",
@@ -370,7 +370,7 @@ export const ARTICLE_TRANSLATIONS: Record<
       title:
         "Buckshot Roulette — Build 127 (v55) : haut-parleur Wii Remote, vibrations et skinning optimisé",
       intro:
-        "La version Build 127 / title_version 55 est disponible en Aroma .wuhb (303 Mo / 318 170 452 o) et WUP .zip (313 Mo / 328 673 320 o) avec 472 fichiers vérifiés et un binaire game.rpx de 3,96 Mio (4 156 605 o).",
+        "La version Build 127 / title_version 55 se compile localement depuis votre copie PC en Aroma .wuhb ou WUP Installer, avec 472 fichiers vérifiés et un binaire game.rpx de 3,96 Mio (4 156 605 o).",
       sections: [
         {
           heading: "Haut-parleur Wii Remote, vibrations à 3 niveaux et IR affiné",
@@ -382,7 +382,7 @@ export const ARTICLE_TRANSLATIONS: Record<
         },
       ],
       changelog: [
-        "Build 127 / v55 : game.rpx 4 156 605 o (3,96 Mio), .wuhb 303 Mo (318 170 452 o), WUP .zip 313 Mo (328 673 320 o), 472 fichiers vérifiés",
+        "Build 127 / v55 : game.rpx 4 156 605 o (3,96 Mio), formats de sortie Aroma .wuhb (~303 Mo) et WUP Installer (~313 Mo), 472 fichiers vérifiés",
         "Haut-parleur natif Wii Remote (wii_remote_speaker.h, ADPCM Yamaha 4 bits 3 kHz via WENCGetEncodeData sur Core 2) + 327 flux IMA-ADPCM (128,7 Mo)",
         "Vibrations VPAD/WPAD à 3 niveaux (BlankShot / LiveShot / PlayerHit), option VIBRATION dans les 17 .loc (247 clés) et zone morte IR 1,2 px",
         "Node::localTransformVersion_ (0,00 ms sur mains statiques), réutilisation VBO TV→DRC, confidentialité Loupe (inspecting_shell_fp) et mode 4 joueurs au tour par tour prévu",
@@ -390,9 +390,9 @@ export const ARTICLE_TRANSLATIONS: Record<
     },
     "slime-rancher-v45": {
       title:
-        "Slime Rancher — build WUP v45 : Safe2ndSaveRAM, OnscreenTV-CAS et carte 854×480",
+        "Slime Rancher — build v45 : Safe2ndSaveRAM, OnscreenTV-CAS et carte 854×480",
       intro:
-        "La version WUP de décembre v45 (918 Mo / 962 475 312 o, 22 fichiers .app, 57 entrées FST, AES/TMD/H0–H3/FST PASS) inclut meta/bootSound.btsnd (2,91 Mo) et de nettes avancées mémoire et rendu.",
+        "La build de décembre v45 pour assemblage WUP local depuis votre copie PC v1.2.2 (22 fichiers .app, 57 entrées FST, AES/TMD/H0–H3/FST PASS) inclut meta/bootSound.btsnd (2,91 Mo) et de nettes avancées mémoire et rendu.",
       sections: [
         {
           heading: "50 736 méthodes Full-AOT, 4 184 shaders et refonte de level3",
@@ -404,7 +404,7 @@ export const ARTICLE_TRANSLATIONS: Record<
         },
       ],
       changelog: [
-        "Version WUP v45 (918 Mo / 962 475 312 o, 22 .app, 57 FST, AES/TMD/H0–H3/FST PASS) + meta/bootSound.btsnd (2,91 Mo)",
+        "Build v45 au format WUP Installer (~918 Mo en sortie, 22 .app, 57 FST, AES/TMD/H0–H3/FST PASS) + meta/bootSound.btsnd (2,91 Mo)",
         "50 736 / 50 736 Full-AOT Assembly-CSharp (54 343 sur 4 DLL), 4 184 shaders GX2 (3 169 PS + 1 015 VS, Luma CAS 704 o)",
         "Batching level3 26 280 → 2 988 (-23 292 draw calls, -106 570 objets morts), correctif LOD0 Ruins/Vaults, WPVS 31,5 %, audio différé 3 niveaux (97 + 439 + 47)",
         "FastAnimAsyncLoad v45 en 4 étapes, Safe2ndSaveRAM (sans slab Boehm artificiel), OnscreenTV-CAS (WiiUCasPresentBlit), DRC MapUI 854×480 (7,5–30 Hz) ; passage PC 1.2.2 → 1.3.0 prévu",
@@ -414,7 +414,7 @@ export const ARTICLE_TRANSLATIONS: Record<
       title:
         "Minecraft: Wii U Edition — build de décembre v688 : SeparateGamePad par défaut et DLC en arrière-plan",
       intro:
-        "La build de décembre v688 issue de la reconstruction C++ (Minecraft.Client.rpx : 8,95 Mo / 9 380 635 o compilé depuis 3 753 .cpp, 3 873 .hpp et 143 .h avec RedHills Clang 19 + LLVM 22 + WUT) est disponible en Aroma .wuhb (1,41 Go / 1 510 064 148 o) et WUP .zip (1,44 Go / 1 541 515 992 o).",
+        "La build de décembre v688 issue de la reconstruction C++ (Minecraft.Client.rpx : 8,95 Mo / 9 380 635 o compilé depuis 3 753 .cpp, 3 873 .hpp et 143 .h avec RedHills Clang 19 + LLVM 22 + WUT) s'assemble localement depuis votre copie du jeu en Aroma .wuhb ou WUP Installer.",
       sections: [
         {
           heading: "SeparateGamePad actif par défaut et arrivée fluide du J2 depuis Off-TV",
@@ -427,7 +427,7 @@ export const ARTICLE_TRANSLATIONS: Record<
       ],
       changelog: [
         "Minecraft.Client.rpx (8,95 Mo / 9 380 635 o, 3 753 .cpp, 3 873 .hpp, 143 .h, RedHills Clang 19 + LLVM 22 + WUT)",
-        "Deux paquets : .wuhb 1,41 Go (1 510 064 148 o) et WUP .zip 1,44 Go (1 541 515 992 o)",
+        "Formats de sortie BYOA locaux : Aroma .wuhb et WUP Installer (depuis votre copie v688)",
         "SeparateGamePad par défaut pour les nouveaux profils (GameSettings.cpp bit 17/6) et arrivée fluide du J2 depuis Off-TV (IsDrcPreventingSplitscreen / ShowGamePadMirrorWhileJoining)",
         "Préchargement DLC asynchrone dans CStorage::MountInstalledDLC_thread() (blocs 64 Ko jusqu'à 16 Mio), AMD CAS 1080p (0,38) et quota nn::save 512 Mo (limite 480 Mo, 99 mondes)",
       ],
@@ -437,9 +437,9 @@ export const ARTICLE_TRANSLATIONS: Record<
   es: {
     "acnh-wave-q10-5": {
       title:
-        "Animal Crossing — lanzamiento WUP Wave W.10.4-safe: 18.7–21.8 FPS en Wii U real",
+        "Animal Crossing — lanzamiento Wave W.10.4-safe: 18.7–21.8 FPS en Wii U real",
       intro:
-        "Se publica la versión WUP de Animal Crossing: New Horizons Wave W.10.4-safe (3.54 GB / 3 802 935 102 B). Construida sobre el núcleo W.9 + W.10.2-safe + corrección de interfaz al salir de la tienda W.10.3-safe, funciona a 18.7–21.8 FPS en una Wii U real.",
+        "La revisión Wave W.10.4-safe de Animal Crossing: New Horizons puede compilarse localmente desde tu propia copia Switch v1.0.0 (con ACNH Wii U Builder 1.5.0 o Parhelio Launcher 1.5.0). Construida sobre W.9 + W.10.2-safe + W.10.3-safe + correcciones de estabilidad en prólogo, SaveMgr y audio W.10.4-safe, funciona a 18.7–21.8 FPS en una Wii U real.",
       sections: [
         {
           heading: "Rendimiento en Wii U real, 13 módulos Cafe OS y 2 278 HLE en C",
@@ -451,7 +451,7 @@ export const ARTICLE_TRANSLATIONS: Record<
         },
       ],
       changelog: [
-        "Lanzamiento WUP (3.54 GB / 3 802 935 102 B): núcleo W.9 + W.10.2-safe + fix UI salida de tienda W.10.3-safe",
+        "Compilación local WUP Wave W.10.4-safe (BYOA): núcleo W.9 + W.10.2-safe + W.10.3-safe + correcciones de prólogo, SaveMgr y audio W.10.4-safe",
         "En Wii U real: 18.70 FPS prom. en exteriores (hasta 20.55 FPS), 21.75 FPS en tienda/interiores, 21.10 FPS título, 23 MiB MEM2 libre",
         "13 módulos Cafe OS (149 716 funciones), SMP 3 núcleos, 2 278 HLE C únicos (0-ULP Unicorn, 5 655+ Paired-Singles SIMD); herramientas en switch-wiiu-recomp",
         "7 459 shaders GX2, Direct 576p HW Scanout; guardado async 0.33–0.43 s, 582/582 .bars IMA-ADPCM (stale=0), 66 793 archivos en 3 WRFX v2 (3 352.8 MiB)",
@@ -511,7 +511,7 @@ export const ARTICLE_TRANSLATIONS: Record<
       title:
         "Buckshot Roulette — Build 127 (v55): altavoz de Wii Remote, vibración y skinning optimizado",
       intro:
-        "Build 127 / title_version 55 se publica en formatos Aroma .wuhb (303 MB / 318 170 452 B) y WUP .zip (313 MB / 328 673 320 B) con 472 archivos verificados y ejecutable game.rpx de 3.96 MiB (4 156 605 B).",
+        "Build 127 / title_version 55 puede compilarse localmente desde tu copia de PC en formatos Aroma .wuhb y WUP Installer, con 472 archivos verificados y ejecutable game.rpx de 3.96 MiB (4 156 605 B).",
       sections: [
         {
           heading: "Altavoz de Wii Remote, vibración de 3 niveles e IR más preciso",
@@ -523,7 +523,7 @@ export const ARTICLE_TRANSLATIONS: Record<
         },
       ],
       changelog: [
-        "Build 127 / v55: game.rpx 4 156 605 B (3.96 MiB), .wuhb 303 MB (318 170 452 B), WUP .zip 313 MB (328 673 320 B), 472 archivos verificados",
+        "Build 127 / v55: game.rpx 4 156 605 B (3.96 MiB), formatos de salida Aroma .wuhb (~303 MB) y WUP Installer (~313 MB), 472 archivos verificados",
         "Altavoz nativo Wii Remote (wii_remote_speaker.h, Yamaha ADPCM 4-bit 3 kHz vía WENCGetEncodeData en Core 2) + 327 flujos IMA-ADPCM (128.7 MB)",
         "Vibración VPAD/WPAD de 3 niveles (BlankShot / LiveShot / PlayerHit), ajuste VIBRATION en los 17 .loc (247 claves) y zona muerta IR 1.2 px",
         "Node::localTransformVersion_ (0.00 ms manos estáticas), reutilización VBO TV→DRC, privacidad de Lupa (inspecting_shell_fp) y modo por turnos de 4 jugadores previsto",
@@ -531,9 +531,9 @@ export const ARTICLE_TRANSLATIONS: Record<
     },
     "slime-rancher-v45": {
       title:
-        "Slime Rancher — compilación WUP v45: Safe2ndSaveRAM, OnscreenTV-CAS y mapa 854×480",
+        "Slime Rancher — compilación v45: Safe2ndSaveRAM, OnscreenTV-CAS y mapa 854×480",
       intro:
-        "Ya está disponible la compilación WUP v45 (918 MB / 962 475 312 B, 22 archivos .app, 57 FST, AES/TMD/H0–H3/FST PASS) con meta/bootSound.btsnd (2.91 MB) y mejoras clave de memoria y render.",
+        "Está disponible la compilación v45 para empaquetado WUP local desde tu copia PC v1.2.2 (22 archivos .app, 57 FST, AES/TMD/H0–H3/FST PASS) con meta/bootSound.btsnd (2.91 MB) y mejoras clave de memoria y render.",
       sections: [
         {
           heading: "50 736 métodos Full-AOT, 4 184 shaders y revisión de level3",
@@ -545,7 +545,7 @@ export const ARTICLE_TRANSLATIONS: Record<
         },
       ],
       changelog: [
-        "Versión WUP v45 (918 MB / 962 475 312 B, 22 .app, 57 FST, AES/TMD/H0–H3/FST PASS) + meta/bootSound.btsnd (2.91 MB)",
+        "Compilación v45 en formato WUP Installer (~918 MB de salida, 22 .app, 57 FST, AES/TMD/H0–H3/FST PASS) + meta/bootSound.btsnd (2.91 MB)",
         "50 736 / 50 736 Full-AOT Assembly-CSharp (54 343 en 4 DLL), 4 184 shaders GX2 (3 169 PS + 1 015 VS, 704 B Luma CAS)",
         "Batching level3 26 280 → 2 988 (-23 292 draw calls, -106 570 objetos muertos), fix LOD0 Ruins/Vaults, WPVS 31.5 %, audio diferido en 3 niveles (97 + 439 + 47)",
         "FastAnimAsyncLoad v45 en 4 etapas, Safe2ndSaveRAM (sin slab Boehm artificial), OnscreenTV-CAS (WiiUCasPresentBlit), DRC MapUI 854×480 (7.5–30 Hz); prevista actualización PC 1.2.2 → 1.3.0",
@@ -555,7 +555,7 @@ export const ARTICLE_TRANSLATIONS: Record<
       title:
         "Minecraft: Wii U Edition — compilación de diciembre v688: SeparateGamePad por defecto y DLC en segundo plano",
       intro:
-        "La compilación de diciembre v688 de la reconstrucción en C++ (Minecraft.Client.rpx: 8.95 MB / 9 380 635 B desde 3 753 .cpp, 3 873 .hpp y 143 .h con RedHills Clang 19 + LLVM 22 + WUT) se publica en Aroma .wuhb (1.41 GB / 1 510 064 148 B) y WUP .zip (1.44 GB / 1 541 515 992 B).",
+        "La compilación de diciembre v688 de la reconstrucción en C++ (Minecraft.Client.rpx: 8.95 MB / 9 380 635 B desde 3 753 .cpp, 3 873 .hpp y 143 .h con RedHills Clang 19 + LLVM 22 + WUT) se compila localmente desde tu copia del juego en Aroma .wuhb o WUP Installer.",
       sections: [
         {
           heading: "SeparateGamePad por defecto y entrada fluida del J2 desde Off-TV",
@@ -568,7 +568,7 @@ export const ARTICLE_TRANSLATIONS: Record<
       ],
       changelog: [
         "Minecraft.Client.rpx (8.95 MB / 9 380 635 B, 3 753 .cpp, 3 873 .hpp, 143 .h, RedHills Clang 19 + LLVM 22 + WUT)",
-        "Dos paquetes: .wuhb 1.41 GB (1 510 064 148 B) y WUP .zip 1.44 GB (1 541 515 992 B)",
+        "Formatos locales BYOA: Aroma .wuhb y WUP Installer (desde tu copia v688)",
         "SeparateGamePad activado por defecto en perfiles nuevos (GameSettings.cpp bit 17/6) y unión fluida del J2 desde Off-TV (IsDrcPreventingSplitscreen / ShowGamePadMirrorWhileJoining)",
         "Precarga asíncrona de DLC en CStorage::MountInstalledDLC_thread() (bloques de 64 KB hasta 16 MiB), 1080p AMD CAS (0.38) y cuota nn::save de 512 MB (límite 480 MB, hasta 99 mundos)",
       ],
@@ -578,9 +578,9 @@ export const ARTICLE_TRANSLATIONS: Record<
   ja: {
     "acnh-wave-q10-5": {
       title:
-        "Animal Crossing — Wave W.10.4-safe WUP リリース：Wii U 実機で 18.7–21.8 FPS",
+        "Animal Crossing — Wave W.10.4-safe リリース：Wii U 実機で 18.7–21.8 FPS",
       intro:
-        "Animal Crossing: New Horizons の WUP リリース Wave W.10.4-safe（3.54 GB / 3,802,935,102 B）を公開しました。W.9 コア + W.10.2-safe + テント退出 UI 修正の W.10.3-safe 構成で、Wii U 実機では 18.7–21.8 FPS で動作します。",
+        "Animal Crossing: New Horizons の Wave W.10.4-safe を、ご自身の正規 Switch v1.0.0 コピーからローカルビルド（ACNH Wii U Builder 1.5.0 または Parhelio Launcher 1.5.0）できるようになりました。W.9 コア + W.10.2-safe + W.10.3-safe に加え、W.10.4-safe のプロローグ・SaveMgr・音声安定化修正を統合し、Wii U 実機で 18.7–21.8 FPS で動作します。",
       sections: [
         {
           heading: "Wii U 実機での動作、13 Cafe OS モジュール、2,278 C HLE",
@@ -592,7 +592,7 @@ export const ARTICLE_TRANSLATIONS: Record<
         },
       ],
       changelog: [
-        "WUP リリース（3.54 GB / 3,802,935,102 B）公開：W.9 コア + W.10.2-safe + テント退出 UI 修正 W.10.3-safe",
+        "Wave W.10.4-safe ローカル WUP ビルド（BYOA）：W.9 コア + W.10.2-safe + W.10.3-safe + W.10.4-safe プロローグ・SaveMgr・音声安定化修正",
         "Wii U 実機計測：屋外平均 18.70 FPS（最大 20.55 FPS）、テント・屋内 21.75 FPS、タイトル 21.10 FPS、空き MEM2 23 MiB",
         "13 Cafe OS モジュール（149,716 関数）、3 コア SMP、固有 C HLE 2,278 個（0-ULP Unicorn、Paired-Singles SIMD 5,655+）；ツール群を switch-wiiu-recomp へ分離",
         "GX2 シェーダー 7,459 本、Direct 576p HW Scanout；非同期セーブ 0.33–0.43 秒、582/582 .bars IMA-ADPCM（stale=0）、66,793 ファイルを 3 WRFX v2（3,352.8 MiB）に格納",
@@ -652,7 +652,7 @@ export const ARTICLE_TRANSLATIONS: Record<
       title:
         "Buckshot Roulette — Build 127 (v55)：Wii リモコンスピーカー、振動、スキニング最適化",
       intro:
-        "Build 127 / title_version 55 を Aroma .wuhb（303 MB / 318,170,452 B）と WUP .zip（313 MB / 328,673,320 B）で公開しました（検証済み 472 ファイル、game.rpx 4,156,605 B / 3.96 MiB）。",
+        "Build 127 / title_version 55 を所有 PC コピーからのローカルビルド（Aroma .wuhb / WUP Installer 両対応、検証済み 472 ファイル、game.rpx 4,156,605 B / 3.96 MiB）向けに公開しました。",
       sections: [
         {
           heading: "Wii リモコンスピーカー、3 段階振動、高精度 IR",
@@ -664,7 +664,7 @@ export const ARTICLE_TRANSLATIONS: Record<
         },
       ],
       changelog: [
-        "Build 127 / v55：game.rpx 4,156,605 B（3.96 MiB）、.wuhb 303 MB（318,170,452 B）、WUP .zip 313 MB（328,673,320 B）、検証済み 472 ファイル",
+        "Build 127 / v55：game.rpx 4,156,605 B（3.96 MiB）、出力形式 Aroma .wuhb（約 303 MB）・WUP Installer（約 313 MB）、検証済み 472 ファイル",
         "ネイティブ Wii リモコンスピーカー（wii_remote_speaker.h、Core 2 の WENCGetEncodeData による 3 kHz 4-bit Yamaha ADPCM）+ IMA-ADPCM 327 ストリーム（128.7 MB）",
         "3 段階 VPAD/WPAD 振動（BlankShot / LiveShot / PlayerHit）、全 17 .loc（247 キー）の VIBRATION 設定、IR デッドゾーン 1.2 px",
         "Node::localTransformVersion_（静止時の手 0.00 ms）、TV→DRC VBO 再利用、1v1 虫眼鏡秘匿（inspecting_shell_fp）、4 人ターン制モード計画",
@@ -672,9 +672,9 @@ export const ARTICLE_TRANSLATIONS: Record<
     },
     "slime-rancher-v45": {
       title:
-        "Slime Rancher — WUP ビルド v45：Safe2ndSaveRAM、OnscreenTV-CAS、854×480 マップ",
+        "Slime Rancher — ビルド v45：Safe2ndSaveRAM、OnscreenTV-CAS、854×480 マップ",
       intro:
-        "12 月の WUP ビルド v45（918 MB / 962,475,312 B、.app 22 件、FST 57 件、AES/TMD/H0–H3/FST PASS）を meta/bootSound.btsnd（2.91 MB）付きで公開しました。",
+        "所有 PC v1.2.2 コピーからローカル WUP パッケージを生成できる 12 月ビルド v45（.app 22 件、FST 57 件、AES/TMD/H0–H3/FST PASS）を meta/bootSound.btsnd（2.91 MB）付きで公開しました。",
       sections: [
         {
           heading: "50,736 個の Full-AOT、4,184 シェーダー、level3 刷新",
@@ -686,7 +686,7 @@ export const ARTICLE_TRANSLATIONS: Record<
         },
       ],
       changelog: [
-        "WUP リリース v45（918 MB / 962,475,312 B、22 .app、57 FST、AES/TMD/H0–H3/FST PASS）+ meta/bootSound.btsnd（2.91 MB）",
+        "ビルド v45 WUP 出力（約 918 MB、22 .app、57 FST、AES/TMD/H0–H3/FST PASS）+ meta/bootSound.btsnd（2.91 MB）",
         "50,736 / 50,736 Full-AOT Assembly-CSharp（4 DLL 合計 54,343）、GX2 シェーダー 4,184 本（3,169 PS + 1,015 VS、704 B Luma CAS）",
         "level3 バッチ 26,280 → 2,988（-23,292 ドローコール、-106,570 不要オブジェクト）、Ruins/Vaults LOD0 修正、WPVS 31.5%、3 段階遅延オーディオ（97 + 439 + 47）",
         "4 段階 FastAnimAsyncLoad v45、Safe2ndSaveRAM（人工 Boehm スラブ廃止）、OnscreenTV-CAS（WiiUCasPresentBlit）、854×480 DRC MapUI（7.5–30 Hz）；PC 1.2.2 → 1.3.0 移行予定",
@@ -696,7 +696,7 @@ export const ARTICLE_TRANSLATIONS: Record<
       title:
         "Minecraft: Wii U Edition — 12 月ビルド v688：SeparateGamePad 既定化とバックグラウンド DLC",
       intro:
-        "C++ 再構築版 Minecraft: Wii U Edition の 12 月ビルド v688（Minecraft.Client.rpx：8.95 MB / 9,380,635 B、3,753 .cpp・3,873 .hpp・143 .h を RedHills Clang 19 + LLVM 22 + WUT でビルド）を Aroma .wuhb（1.41 GB / 1,510,064,148 B）と WUP .zip（1.44 GB / 1,541,515,992 B）で公開しました。",
+        "C++ 再構築版 Minecraft: Wii U Edition の 12 月ビルド v688（Minecraft.Client.rpx：8.95 MB / 9,380,635 B、3,753 .cpp・3,873 .hpp・143 .h を RedHills Clang 19 + LLVM 22 + WUT でビルド）を、所有コピーからのローカル生成（Aroma .wuhb / WUP Installer）向けに公開しました。",
       sections: [
         {
           heading: "SeparateGamePad の標準有効化と Off-TV からの P2 途中参加",
@@ -709,7 +709,7 @@ export const ARTICLE_TRANSLATIONS: Record<
       ],
       changelog: [
         "Minecraft.Client.rpx（8.95 MB / 9,380,635 B、3,753 .cpp、3,873 .hpp、143 .h、RedHills Clang 19 + LLVM 22 + WUT）",
-        "2 形式で公開：.wuhb 1.41 GB（1,510,064,148 B）と WUP .zip 1.44 GB（1,541,515,992 B）",
+        "ローカル BYOA 出力形式：Aroma .wuhb および WUP Installer（所有 v688 コピーから生成）",
         "新規プロフィールで SeparateGamePad 既定有効（GameSettings.cpp bit 17/6）と Off-TV からの P2 シームレス参加（IsDrcPreventingSplitscreen / ShowGamePadMirrorWhileJoining）",
         "CStorage::MountInstalledDLC_thread() による非同期 DLC 先読み（64 KB チャンク最大 16 MiB）、1080p AMD CAS（0.38）、nn::save 512 MB クォータ（480 MB 上限、最大 99 ワールド）",
       ],
