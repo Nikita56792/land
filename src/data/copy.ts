@@ -23,8 +23,8 @@ export const noteTitles: Record<string, string> = {
     "Kraken 0.4.0 Open Core и Epidaurus 0.2.0 — kext build 13 (BSD), замеры на M4 Max и 0 GPL",
   "buckshot-build127-release":
     "Buckshot Roulette — Build 127 (v55): динамик Wii Remote, вибрация и оптимизация скиннинга",
-  "slime-rancher-v45-nolog":
-    "Slime Rancher — WUP-сборка v45 NoLog: Safe2ndSaveRAM, OnscreenTV-CAS и карта 854×480",
+  "slime-rancher-v45":
+    "Slime Rancher — WUP-сборка v45: Safe2ndSaveRAM, OnscreenTV-CAS и карта 854×480",
   "minecraft-dec7-dualscreen":
     "Minecraft: Wii U Edition — декабрьская сборка v688: SeparateGamePad по умолчанию и фоновый DLC",
 };

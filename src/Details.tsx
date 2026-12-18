@@ -20,7 +20,7 @@ import {
 import { AppIcon, GameFacts } from "./Library";
 import { useI18n } from "./i18n";
 
-type FileEntry = { name: string; meta: string; file: string; path?: string };
+type FileEntry = { name: string; meta: string; file: string; subtitle?: string };
 function DownloadFile({ item }: { item: FileEntry }) {
   const { t, formatSize } = useI18n();
   const [href, setHref] = useState(
@@ -58,7 +58,7 @@ function DownloadFile({ item }: { item: FileEntry }) {
         <Download size={19} />
         <div>
           <strong>{item.name}</strong>
-          <small>{item.path || item.file}</small>
+          {item.subtitle && <small>{item.subtitle}</small>}
         </div>
         <span className="mono">{formatSize(item.meta)}</span>
       </a>
@@ -147,7 +147,6 @@ export function PortDetail({ game }: { game: GamePort }) {
                 name: p.shortTag,
                 meta: p.sizeLabel,
                 file: p.fileName,
-                path: p.installPath,
               }))}
             />
           ) : (
@@ -343,6 +342,7 @@ export function MacDetail({ app }: { app: MacApp }) {
               {
                 name: "macOS · Apple Silicon",
                 file: app.mirrors.cloudFileName || app.mirrors.serverFileName,
+                subtitle: app.mirrors.cloudFileName || app.mirrors.serverFileName,
                 meta: app.mirrors.sizeLabel,
               },
             ]}
@@ -424,11 +424,15 @@ export function LauncherPage() {
       <p className="lead">{t.launcherLead}</p>
       <h2>{t.launcherVersionHeading}</h2>
       <Downloads
-        files={launcherSystems.map(([name, arch, meta, suffix]) => ({
-          name: name + " · " + arch,
-          meta,
-          file: "Parhelio-Launcher-1.2.4-" + suffix,
-        }))}
+        files={launcherSystems.map(([name, arch, meta, suffix]) => {
+          const file = "Parhelio-Launcher-1.2.4-" + suffix;
+          return {
+            name: name + " · " + arch,
+            meta,
+            file,
+            subtitle: file,
+          };
+        })}
       />
       <a className="text-link" href={docsUrl("infrastructure/parhelio-launcher/")}>
         {t.installGuideLink}

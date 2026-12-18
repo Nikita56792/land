@@ -16,22 +16,22 @@ export const ARTICLE_TRANSLATIONS: Record<
       title:
         "Animal Crossing — Wave W.10.3-safe WUP release: 18.7–21.8 FPS on retail Wii U and 37 min without crashes",
       intro:
-        "The public WUP release of Animal Crossing: New Horizons Wave W.10.3-safe (ACNH_WiiU_NoLog-WUP.zip, 3.54 GB / 3,802,936,766 B) is out. Built on the W.9 core plus W.10.2-safe and the W.10.3-safe tent-exit UI fix, it completed a 37-minute continuous play session on retail Wii U hardware with 0 crashes.",
+        "The public WUP release of Animal Crossing: New Horizons Wave W.10.3-safe (3.54 GB / 3,802,936,766 B) is out. Built on the W.9 core plus W.10.2-safe and the W.10.3-safe tent-exit UI fix, it completed a 37-minute continuous play session on retail Wii U hardware with 0 crashes.",
       sections: [
         {
           heading: "37 minutes on retail Wii U, 13 Cafe OS modules, and 2,278 C HLEs",
           body: "On physical Wii U hardware the build averages 18.70 FPS outdoors (up to 20.55 FPS), 21.75 FPS indoors/tent, and 21.10 FPS on the title screen with 0 crashes and 23 MiB free MEM2. Switch v1.0.0 code is statically recompiled into 13 Cafe OS modules (149,716 functions) with 3-core Espresso SMP and 2,278 unique native C HLEs (0-ULP Unicorn-verified, 5,655+ Paired-Singles SIMD instructions). The reusable static recompilation toolkit has been split into the separate switch-wiiu-recomp repository.",
         },
         {
-          heading: "7,459 GX2 shaders, Luma-FXAA 3.11, audio, and 3 WRFX v2 paks",
-          body: "The Latte GPU pipeline runs 7,459 compiled GX2 shaders (0 R600 errors), 1-pass Luma-FXAA 3.11 with Direct 576p HW Scanout, and 8-step 3D DRS (324–576p) beneath a native 720p HUD. Async saves complete in 0.33–0.43 s, all 582/582 .bars audio archives run on hardware IMA-ADPCM (stale=0), and all 66,793 RomFS files are packed into 3 WRFX v2 .pak archives (3,352.8 MiB).",
+          heading: "7,459 GX2 shaders, 576p output, audio, and 3 WRFX v2 paks",
+          body: "The Latte GPU pipeline runs 7,459 compiled GX2 shaders (0 R600 errors) with Direct 576p HW Scanout. Async saves complete in 0.33–0.43 s, all 582/582 .bars audio archives run on hardware IMA-ADPCM (stale=0), and all 66,793 RomFS files are packed into 3 WRFX v2 .pak archives (3,352.8 MiB).",
         },
       ],
       changelog: [
-        "Published WUP release ACNH_WiiU_NoLog-WUP.zip (3.54 GB / 3,802,936,766 B): W.9 core + W.10.2-safe + W.10.3-safe tent-exit UI fix",
+        "Published WUP release (3.54 GB / 3,802,936,766 B): W.9 core + W.10.2-safe + W.10.3-safe tent-exit UI fix",
         "37-minute continuous retail Wii U run: 18.70 FPS avg outdoors (up to 20.55 FPS), 21.75 FPS indoors/tent, 21.10 FPS title screen, 0 crashes, 23 MiB free MEM2",
         "13 Cafe OS modules (149,716 functions), 3-core SMP, 2,278 unique C HLEs (0-ULP Unicorn, 5,655+ Paired-Singles SIMD); toolkit split into switch-wiiu-recomp",
-        "7,459 GX2 shaders (0 R600 errors), 1-pass Luma-FXAA 3.11 + Direct 576p HW Scanout + 8-step 3D DRS (324–576p) + native 720p HUD; async save 0.33–0.43 s, 582/582 .bars IMA-ADPCM (stale=0), 66,793 files in 3 WRFX v2 paks (3,352.8 MiB)",
+        "7,459 GX2 shaders (0 R600 errors), Direct 576p HW Scanout; async save 0.33–0.43 s, 582/582 .bars IMA-ADPCM (stale=0), 66,793 files in 3 WRFX v2 paks (3,352.8 MiB)",
       ],
     },
     "asiwin-m2-m4-bringup": {
@@ -106,11 +106,11 @@ export const ARTICLE_TRANSLATIONS: Record<
         "Node::localTransformVersion_ (0.00 ms static hands), TV→DRC VBO reuse, Magnifying Glass 1v1 privacy (inspecting_shell_fp), and planned 4-player turn-based mode",
       ],
     },
-    "slime-rancher-v45-nolog": {
+    "slime-rancher-v45": {
       title:
-        "Slime Rancher — WUP build v45 NoLog: Safe2ndSaveRAM, OnscreenTV-CAS, and 854×480 map",
+        "Slime Rancher — WUP build v45: Safe2ndSaveRAM, OnscreenTV-CAS, and 854×480 map",
       intro:
-        "December WUP release v45 NoLog (SlimeRancher_WiiU_NoLog-WUP.zip, 918 MB / 962,475,312 B, 22 .app files, 57 FST entries, AES/TMD/H0–H3/FST PASS) ships with meta/bootSound.btsnd (2.91 MB) and major memory and rendering upgrades.",
+        "December WUP release v45 (918 MB / 962,475,312 B, 22 .app files, 57 FST entries, AES/TMD/H0–H3/FST PASS) ships with meta/bootSound.btsnd (2.91 MB) and major memory and rendering upgrades.",
       sections: [
         {
           heading: "50,736 Full-AOT methods, 4,184 shaders, and level3 overhaul",
@@ -122,7 +122,7 @@ export const ARTICLE_TRANSLATIONS: Record<
         },
       ],
       changelog: [
-        "SlimeRancher_WiiU_NoLog-WUP.zip (918 MB / 962,475,312 B, 22 .app, 57 FST, AES/TMD/H0–H3/FST PASS) + meta/bootSound.btsnd (2.91 MB)",
+        "WUP release v45 (918 MB / 962,475,312 B, 22 .app, 57 FST, AES/TMD/H0–H3/FST PASS) + meta/bootSound.btsnd (2.91 MB)",
         "50,736 / 50,736 Full-AOT Assembly-CSharp (54,343 across 4 DLLs), 4,184 GX2 shaders (3,169 PS + 1,015 VS, 704 B Luma CAS)",
         "level3 batching 26,280 → 2,988 (-23,292 draw calls, -106,570 dead objects), Ruins/Vaults LOD0 fix, 31.5% WPVS, 3-tier deferred audio (97 + 439 + 47)",
         "4-stage FastAnimAsyncLoad v45, Safe2ndSaveRAM (no artificial Boehm slab), OnscreenTV-CAS (WiiUCasPresentBlit), native 854×480 DRC MapUI (7.5–30 Hz); PC 1.2.2 → 1.3.0 upgrade planned",
@@ -157,22 +157,22 @@ export const ARTICLE_TRANSLATIONS: Record<
       title:
         "Animal Crossing — WUP-Release Wave W.10.3-safe: 18,7–21,8 FPS auf echter Wii U und 37 Min. ohne Absturz",
       intro:
-        "Das öffentliche WUP-Release von Animal Crossing: New Horizons Wave W.10.3-safe (ACNH_WiiU_NoLog-WUP.zip, 3,54 GB / 3.802.936.766 B) ist verfügbar. Der Build auf Basis von W.9-Kern + W.10.2-safe + W.10.3-safe (UI-Fix beim Verlassen des Zelts) absolvierte 37 Minuten Dauerbetrieb auf echter Wii U ohne Absturz.",
+        "Das öffentliche WUP-Release von Animal Crossing: New Horizons Wave W.10.3-safe (3,54 GB / 3.802.936.766 B) ist verfügbar. Der Build auf Basis von W.9-Kern + W.10.2-safe + W.10.3-safe (UI-Fix beim Verlassen des Zelts) absolvierte 37 Minuten Dauerbetrieb auf echter Wii U ohne Absturz.",
       sections: [
         {
           heading: "37 Minuten auf echter Wii U, 13 Cafe-OS-Module und 2.278 C-HLEs",
           body: "Auf physischer Wii-U-Hardware erreicht der Build im Schnitt 18,70 FPS auf der Insel (bis 20,55 FPS), 21,75 FPS im Zelt/Innenraum und 21,10 FPS im Titelbildschirm bei 0 Abstürzen und 23 MiB freiem MEM2. Der Switch-v1.0.0-Code wurde statisch in 13 Cafe-OS-Module (149.716 Funktionen) mit 3-Kern-Espresso-SMP und 2.278 eindeutigen C-HLEs (0-ULP per Unicorn verifiziert, 5.655+ Paired-Singles-SIMD) rekompiliert. Das wiederverwendbare Toolkit liegt separat in switch-wiiu-recomp.",
         },
         {
-          heading: "7.459 GX2-Shader, Luma-FXAA 3.11, Audio und 3 WRFX-v2-Pakete",
-          body: "Für die Latte-GPU stehen 7.459 kompilierte GX2-Shader (0 R600-Fehler), 1-Pass-Luma-FXAA 3.11 mit Direct 576p HW Scanout und 8-stufiges 3D-DRS (324–576p) unter einem nativen 720p-HUD bereit. Asynchrones Speichern dauert 0,33–0,43 s, alle 582/582 .bars-Archive laufen per Hardware-IMA-ADPCM (stale=0), und 66.793 RomFS-Dateien liegen in 3 WRFX-v2-.pak-Archiven (3.352,8 MiB).",
+          heading: "7.459 GX2-Shader, 576p-Ausgabe, Audio und 3 WRFX-v2-Pakete",
+          body: "Für die Latte-GPU stehen 7.459 kompilierte GX2-Shader (0 R600-Fehler) mit Direct 576p HW Scanout bereit. Asynchrones Speichern dauert 0,33–0,43 s, alle 582/582 .bars-Archive laufen per Hardware-IMA-ADPCM (stale=0), und 66.793 RomFS-Dateien liegen in 3 WRFX-v2-.pak-Archiven (3.352,8 MiB).",
         },
       ],
       changelog: [
-        "Veröffentlichtes WUP-Release ACNH_WiiU_NoLog-WUP.zip (3,54 GB / 3.802.936.766 B): W.9-Kern + W.10.2-safe + W.10.3-safe (Zelt-Exit-UI-Fix)",
+        "Veröffentlichtes WUP-Release (3,54 GB / 3.802.936.766 B): W.9-Kern + W.10.2-safe + W.10.3-safe (Zelt-Exit-UI-Fix)",
         "37-Minuten-Dauerlauf auf echter Wii U: 18,70 FPS Ø draußen (bis 20,55 FPS), 21,75 FPS im Zelt, 21,10 FPS Titelbildschirm, 0 Abstürze, 23 MiB freies MEM2",
         "13 Cafe-OS-Module (149.716 Funktionen), 3-Kern-SMP, 2.278 eindeutige C-HLEs (0-ULP Unicorn, 5.655+ Paired-Singles-SIMD); Toolkit ausgelagert nach switch-wiiu-recomp",
-        "7.459 GX2-Shader (0 R600-Fehler), 1-Pass-Luma-FXAA 3.11 + Direct 576p HW Scanout + 8-Stufen-3D-DRS (324–576p) + 720p-HUD; Async-Save 0,33–0,43 s, 582/582 .bars IMA-ADPCM (stale=0), 66.793 Dateien in 3 WRFX-v2-Paketen (3.352,8 MiB)",
+        "7.459 GX2-Shader (0 R600-Fehler), Direct 576p HW Scanout; Async-Save 0,33–0,43 s, 582/582 .bars IMA-ADPCM (stale=0), 66.793 Dateien in 3 WRFX-v2-Paketen (3.352,8 MiB)",
       ],
     },
     "asiwin-m2-m4-bringup": {
@@ -247,11 +247,11 @@ export const ARTICLE_TRANSLATIONS: Record<
         "Node::localTransformVersion_ (0,00 ms statische Hände), TV→DRC-VBO-Wiederverwendung, Lupen-Privatsphäre (inspecting_shell_fp) und geplanter 4-Spieler-Rundenmodus",
       ],
     },
-    "slime-rancher-v45-nolog": {
+    "slime-rancher-v45": {
       title:
-        "Slime Rancher — WUP-Build v45 NoLog: Safe2ndSaveRAM, OnscreenTV-CAS und 854×480-Karte",
+        "Slime Rancher — WUP-Build v45: Safe2ndSaveRAM, OnscreenTV-CAS und 854×480-Karte",
       intro:
-        "Das Dezember-WUP v45 NoLog (SlimeRancher_WiiU_NoLog-WUP.zip, 918 MB / 962.475.312 B, 22 .app-Dateien, 57 FST-Einträge, AES/TMD/H0–H3/FST PASS) erscheint inklusive meta/bootSound.btsnd (2,91 MB) und tiefgreifenden Speicher- und Render-Verbesserungen.",
+        "Das Dezember-WUP v45 (918 MB / 962.475.312 B, 22 .app-Dateien, 57 FST-Einträge, AES/TMD/H0–H3/FST PASS) erscheint inklusive meta/bootSound.btsnd (2,91 MB) und tiefgreifenden Speicher- und Render-Verbesserungen.",
       sections: [
         {
           heading: "50.736 Full-AOT-Methoden, 4.184 Shader und level3-Überarbeitung",
@@ -263,7 +263,7 @@ export const ARTICLE_TRANSLATIONS: Record<
         },
       ],
       changelog: [
-        "SlimeRancher_WiiU_NoLog-WUP.zip (918 MB / 962.475.312 B, 22 .app, 57 FST, AES/TMD/H0–H3/FST PASS) + meta/bootSound.btsnd (2,91 MB)",
+        "WUP-Release v45 (918 MB / 962.475.312 B, 22 .app, 57 FST, AES/TMD/H0–H3/FST PASS) + meta/bootSound.btsnd (2,91 MB)",
         "50.736 / 50.736 Full-AOT Assembly-CSharp (54.343 in 4 DLLs), 4.184 GX2-Shader (3.169 PS + 1.015 VS, 704 B Luma CAS)",
         "level3-Batching 26.280 → 2.988 (-23.292 Draw-Calls, -106.570 tote Objekte), Ruins/Vaults-LOD0-Fix, 31,5 % WPVS, 3-Tier-Deferred-Audio (97 + 439 + 47)",
         "4-stufiges FastAnimAsyncLoad v45, Safe2ndSaveRAM (ohne künstliches Boehm-Slab), OnscreenTV-CAS (WiiUCasPresentBlit), native 854×480 DRC-MapUI (7,5–30 Hz); PC 1.2.2 → 1.3.0 geplant",
@@ -298,22 +298,22 @@ export const ARTICLE_TRANSLATIONS: Record<
       title:
         "Animal Crossing — version WUP Wave W.10.3-safe : 18,7–21,8 FPS sur Wii U réelle et 37 min sans crash",
       intro:
-        "La version WUP publique d'Animal Crossing: New Horizons Wave W.10.3-safe (ACNH_WiiU_NoLog-WUP.zip, 3,54 Go / 3 802 936 766 o) est publiée. Fondée sur le noyau W.9 + W.10.2-safe + correctif UI de sortie de tente W.10.3-safe, elle a tenu 37 minutes de jeu continu sur Wii U réelle sans aucun crash.",
+        "La version WUP publique d'Animal Crossing: New Horizons Wave W.10.3-safe (3,54 Go / 3 802 936 766 o) est publiée. Fondée sur le noyau W.9 + W.10.2-safe + correctif UI de sortie de tente W.10.3-safe, elle a tenu 37 minutes de jeu continu sur Wii U réelle sans aucun crash.",
       sections: [
         {
           heading: "37 minutes sur Wii U réelle, 13 modules Cafe OS et 2 278 HLE C",
           body: "Sur Wii U physique, la build atteint en moyenne 18,70 FPS en extérieur (jusqu'à 20,55 FPS), 21,75 FPS sous la tente/en intérieur et 21,10 FPS sur l'écran titre, avec 0 crash et 23 Mio de MEM2 libre. Le code Switch v1.0.0 est recompilé statiquement en 13 modules Cafe OS (149 716 fonctions) avec SMP Espresso 3 cœurs et 2 278 HLE C natifs uniques (vérifiés 0-ULP sous Unicorn, 5 655+ instructions Paired-Singles SIMD). La boîte à outils réutilisable est publiée séparément dans switch-wiiu-recomp.",
         },
         {
-          heading: "7 459 shaders GX2, Luma-FXAA 3.11, audio et 3 archives WRFX v2",
-          body: "Le GPU Latte exécute 7 459 shaders GX2 compilés (0 erreur R600), un Luma-FXAA 3.11 en 1 passe avec Direct 576p HW Scanout et un DRS 3D sur 8 paliers (324–576p) sous un HUD 720p natif. Les sauvegardes asynchrones prennent 0,33–0,43 s, les 582/582 archives .bars utilisent l'IMA-ADPCM matériel (stale=0) et les 66 793 fichiers RomFS tiennent dans 3 archives WRFX v2 .pak (3 352,8 Mio).",
+          heading: "7 459 shaders GX2, sortie 576p, audio et 3 archives WRFX v2",
+          body: "Le GPU Latte exécute 7 459 shaders GX2 compilés (0 erreur R600) avec Direct 576p HW Scanout. Les sauvegardes asynchrones prennent 0,33–0,43 s, les 582/582 archives .bars utilisent l'IMA-ADPCM matériel (stale=0) et les 66 793 fichiers RomFS tiennent dans 3 archives WRFX v2 .pak (3 352,8 Mio).",
         },
       ],
       changelog: [
-        "Sortie WUP ACNH_WiiU_NoLog-WUP.zip (3,54 Go / 3 802 936 766 o) : noyau W.9 + W.10.2-safe + correctif UI de sortie de tente W.10.3-safe",
+        "Sortie WUP (3,54 Go / 3 802 936 766 o) : noyau W.9 + W.10.2-safe + correctif UI de sortie de tente W.10.3-safe",
         "Session continue de 37 min sur Wii U réelle : 18,70 FPS moy. en extérieur (max 20,55 FPS), 21,75 FPS en intérieur/tente, 21,10 FPS titre, 0 crash, 23 Mio MEM2 libre",
         "13 modules Cafe OS (149 716 fonctions), SMP 3 cœurs, 2 278 HLE C uniques (0-ULP Unicorn, 5 655+ Paired-Singles SIMD) ; boîte à outils dans switch-wiiu-recomp",
-        "7 459 shaders GX2 (0 erreur R600), Luma-FXAA 3.11 1 passe + Direct 576p HW Scanout + DRS 3D 8 paliers (324–576p) + HUD 720p ; sauvegarde async 0,33–0,43 s, 582/582 .bars IMA-ADPCM (stale=0), 66 793 fichiers dans 3 WRFX v2 (3 352,8 Mio)",
+        "7 459 shaders GX2 (0 erreur R600), Direct 576p HW Scanout ; sauvegarde async 0,33–0,43 s, 582/582 .bars IMA-ADPCM (stale=0), 66 793 fichiers dans 3 WRFX v2 (3 352,8 Mio)",
       ],
     },
     "asiwin-m2-m4-bringup": {
@@ -388,11 +388,11 @@ export const ARTICLE_TRANSLATIONS: Record<
         "Node::localTransformVersion_ (0,00 ms sur mains statiques), réutilisation VBO TV→DRC, confidentialité Loupe (inspecting_shell_fp) et mode 4 joueurs au tour par tour prévu",
       ],
     },
-    "slime-rancher-v45-nolog": {
+    "slime-rancher-v45": {
       title:
-        "Slime Rancher — build WUP v45 NoLog : Safe2ndSaveRAM, OnscreenTV-CAS et carte 854×480",
+        "Slime Rancher — build WUP v45 : Safe2ndSaveRAM, OnscreenTV-CAS et carte 854×480",
       intro:
-        "La version WUP de décembre v45 NoLog (SlimeRancher_WiiU_NoLog-WUP.zip, 918 Mo / 962 475 312 o, 22 fichiers .app, 57 entrées FST, AES/TMD/H0–H3/FST PASS) inclut meta/bootSound.btsnd (2,91 Mo) et de nettes avancées mémoire et rendu.",
+        "La version WUP de décembre v45 (918 Mo / 962 475 312 o, 22 fichiers .app, 57 entrées FST, AES/TMD/H0–H3/FST PASS) inclut meta/bootSound.btsnd (2,91 Mo) et de nettes avancées mémoire et rendu.",
       sections: [
         {
           heading: "50 736 méthodes Full-AOT, 4 184 shaders et refonte de level3",
@@ -404,7 +404,7 @@ export const ARTICLE_TRANSLATIONS: Record<
         },
       ],
       changelog: [
-        "SlimeRancher_WiiU_NoLog-WUP.zip (918 Mo / 962 475 312 o, 22 .app, 57 FST, AES/TMD/H0–H3/FST PASS) + meta/bootSound.btsnd (2,91 Mo)",
+        "Version WUP v45 (918 Mo / 962 475 312 o, 22 .app, 57 FST, AES/TMD/H0–H3/FST PASS) + meta/bootSound.btsnd (2,91 Mo)",
         "50 736 / 50 736 Full-AOT Assembly-CSharp (54 343 sur 4 DLL), 4 184 shaders GX2 (3 169 PS + 1 015 VS, Luma CAS 704 o)",
         "Batching level3 26 280 → 2 988 (-23 292 draw calls, -106 570 objets morts), correctif LOD0 Ruins/Vaults, WPVS 31,5 %, audio différé 3 niveaux (97 + 439 + 47)",
         "FastAnimAsyncLoad v45 en 4 étapes, Safe2ndSaveRAM (sans slab Boehm artificiel), OnscreenTV-CAS (WiiUCasPresentBlit), DRC MapUI 854×480 (7,5–30 Hz) ; passage PC 1.2.2 → 1.3.0 prévu",
@@ -439,22 +439,22 @@ export const ARTICLE_TRANSLATIONS: Record<
       title:
         "Animal Crossing — lanzamiento WUP Wave W.10.3-safe: 18.7–21.8 FPS en Wii U real y 37 min sin cierres",
       intro:
-        "Se publica la versión WUP de Animal Crossing: New Horizons Wave W.10.3-safe (ACNH_WiiU_NoLog-WUP.zip, 3.54 GB / 3 802 936 766 B). Construida sobre el núcleo W.9 + W.10.2-safe + corrección de interfaz al salir de la tienda W.10.3-safe, completó 37 minutos de juego continuo en una Wii U real con 0 cierres.",
+        "Se publica la versión WUP de Animal Crossing: New Horizons Wave W.10.3-safe (3.54 GB / 3 802 936 766 B). Construida sobre el núcleo W.9 + W.10.2-safe + corrección de interfaz al salir de la tienda W.10.3-safe, completó 37 minutos de juego continuo en una Wii U real con 0 cierres.",
       sections: [
         {
           heading: "37 minutos en Wii U real, 13 módulos Cafe OS y 2 278 HLE en C",
           body: "En consola Wii U física promedia 18.70 FPS en exteriores (hasta 20.55 FPS), 21.75 FPS en interiores/tienda y 21.10 FPS en la pantalla de título con 0 cierres y 23 MiB libres de MEM2. El código de Switch v1.0.0 está recompilado estáticamente en 13 módulos Cafe OS (149 716 funciones) con SMP Espresso de 3 núcleos y 2 278 HLE nativos únicos en C (verificados a 0-ULP en Unicorn, 5 655+ instrucciones Paired-Singles SIMD). El conjunto de herramientas reutilizable se publicó en el repositorio independiente switch-wiiu-recomp.",
         },
         {
-          heading: "7 459 shaders GX2, Luma-FXAA 3.11, audio y 3 paquetes WRFX v2",
-          body: "La GPU Latte ejecuta 7 459 shaders GX2 compilados (0 errores R600), Luma-FXAA 3.11 de 1 pasada con Direct 576p HW Scanout y DRS 3D de 8 pasos (324–576p) bajo un HUD nativo a 720p. El guardado asíncrono tarda 0.33–0.43 s, los 582/582 archivos .bars usan IMA-ADPCM por hardware (stale=0) y los 66 793 archivos RomFS están en 3 paquetes WRFX v2 .pak (3 352.8 MiB).",
+          heading: "7 459 shaders GX2, salida 576p, audio y 3 paquetes WRFX v2",
+          body: "La GPU Latte ejecuta 7 459 shaders GX2 compilados (0 errores R600) con Direct 576p HW Scanout. El guardado asíncrono tarda 0.33–0.43 s, los 582/582 archivos .bars usan IMA-ADPCM por hardware (stale=0) y los 66 793 archivos RomFS están en 3 paquetes WRFX v2 .pak (3 352.8 MiB).",
         },
       ],
       changelog: [
-        "Lanzamiento WUP ACNH_WiiU_NoLog-WUP.zip (3.54 GB / 3 802 936 766 B): núcleo W.9 + W.10.2-safe + fix UI salida de tienda W.10.3-safe",
+        "Lanzamiento WUP (3.54 GB / 3 802 936 766 B): núcleo W.9 + W.10.2-safe + fix UI salida de tienda W.10.3-safe",
         "37 minutos continuos en Wii U real: 18.70 FPS prom. en exteriores (hasta 20.55 FPS), 21.75 FPS en tienda/interiores, 21.10 FPS título, 0 cierres, 23 MiB MEM2 libre",
         "13 módulos Cafe OS (149 716 funciones), SMP 3 núcleos, 2 278 HLE C únicos (0-ULP Unicorn, 5 655+ Paired-Singles SIMD); herramientas en switch-wiiu-recomp",
-        "7 459 shaders GX2 (0 errores R600), Luma-FXAA 3.11 1 pasada + Direct 576p HW Scanout + DRS 3D de 8 pasos (324–576p) + HUD 720p; guardado async 0.33–0.43 s, 582/582 .bars IMA-ADPCM (stale=0), 66 793 archivos en 3 WRFX v2 (3 352.8 MiB)",
+        "7 459 shaders GX2 (0 errores R600), Direct 576p HW Scanout; guardado async 0.33–0.43 s, 582/582 .bars IMA-ADPCM (stale=0), 66 793 archivos en 3 WRFX v2 (3 352.8 MiB)",
       ],
     },
     "asiwin-m2-m4-bringup": {
@@ -529,11 +529,11 @@ export const ARTICLE_TRANSLATIONS: Record<
         "Node::localTransformVersion_ (0.00 ms manos estáticas), reutilización VBO TV→DRC, privacidad de Lupa (inspecting_shell_fp) y modo por turnos de 4 jugadores previsto",
       ],
     },
-    "slime-rancher-v45-nolog": {
+    "slime-rancher-v45": {
       title:
-        "Slime Rancher — compilación WUP v45 NoLog: Safe2ndSaveRAM, OnscreenTV-CAS y mapa 854×480",
+        "Slime Rancher — compilación WUP v45: Safe2ndSaveRAM, OnscreenTV-CAS y mapa 854×480",
       intro:
-        "Ya está disponible la compilación WUP v45 NoLog (SlimeRancher_WiiU_NoLog-WUP.zip, 918 MB / 962 475 312 B, 22 archivos .app, 57 FST, AES/TMD/H0–H3/FST PASS) con meta/bootSound.btsnd (2.91 MB) y mejoras clave de memoria y render.",
+        "Ya está disponible la compilación WUP v45 (918 MB / 962 475 312 B, 22 archivos .app, 57 FST, AES/TMD/H0–H3/FST PASS) con meta/bootSound.btsnd (2.91 MB) y mejoras clave de memoria y render.",
       sections: [
         {
           heading: "50 736 métodos Full-AOT, 4 184 shaders y revisión de level3",
@@ -545,7 +545,7 @@ export const ARTICLE_TRANSLATIONS: Record<
         },
       ],
       changelog: [
-        "SlimeRancher_WiiU_NoLog-WUP.zip (918 MB / 962 475 312 B, 22 .app, 57 FST, AES/TMD/H0–H3/FST PASS) + meta/bootSound.btsnd (2.91 MB)",
+        "Versión WUP v45 (918 MB / 962 475 312 B, 22 .app, 57 FST, AES/TMD/H0–H3/FST PASS) + meta/bootSound.btsnd (2.91 MB)",
         "50 736 / 50 736 Full-AOT Assembly-CSharp (54 343 en 4 DLL), 4 184 shaders GX2 (3 169 PS + 1 015 VS, 704 B Luma CAS)",
         "Batching level3 26 280 → 2 988 (-23 292 draw calls, -106 570 objetos muertos), fix LOD0 Ruins/Vaults, WPVS 31.5 %, audio diferido en 3 niveles (97 + 439 + 47)",
         "FastAnimAsyncLoad v45 en 4 etapas, Safe2ndSaveRAM (sin slab Boehm artificial), OnscreenTV-CAS (WiiUCasPresentBlit), DRC MapUI 854×480 (7.5–30 Hz); prevista actualización PC 1.2.2 → 1.3.0",
@@ -580,22 +580,22 @@ export const ARTICLE_TRANSLATIONS: Record<
       title:
         "Animal Crossing — Wave W.10.3-safe WUP リリース：Wii U 実機で 18.7–21.8 FPS・37 分連続クラッシュ 0",
       intro:
-        "Animal Crossing: New Horizons の WUP リリース Wave W.10.3-safe（ACNH_WiiU_NoLog-WUP.zip、3.54 GB / 3,802,936,766 B）を公開しました。W.9 コア + W.10.2-safe + テント退出 UI 修正の W.10.3-safe 構成で、Wii U 実機による 37 分間の連続プレイをクラッシュ 0 で通過しています。",
+        "Animal Crossing: New Horizons の WUP リリース Wave W.10.3-safe（3.54 GB / 3,802,936,766 B）を公開しました。W.9 コア + W.10.2-safe + テント退出 UI 修正の W.10.3-safe 構成で、Wii U 実機による 37 分間の連続プレイをクラッシュ 0 で通過しています。",
       sections: [
         {
           heading: "Wii U 実機 37 分連続稼働、13 Cafe OS モジュール、2,278 C HLE",
           body: "Wii U 実機では屋外平均 18.70 FPS（最大 20.55 FPS）、テント・屋内 21.75 FPS、タイトル画面 21.10 FPS を記録し、クラッシュ 0 件・空き MEM2 23 MiB を維持しました。Switch v1.0.0 のコードは 13 個の Cafe OS モジュール（149,716 関数）へ静的リコンパイルされ、3 コア Espresso SMP と 2,278 個の固有 C HLE（Unicorn で 0-ULP 検証済み、Paired-Singles SIMD 5,655+ 命令）を搭載しています。汎用リコンパイルツール群は別リポジトリ switch-wiiu-recomp として公開しています。",
         },
         {
-          heading: "7,459 GX2 シェーダー、Luma-FXAA 3.11、音声、3 つの WRFX v2 パック",
-          body: "Latte GPU 向けに 7,459 本の GX2 シェーダー（R600 エラー 0 件）、1 パス Luma-FXAA 3.11 + Direct 576p HW Scanout、ネイティブ 720p HUD 下の 8 段階 3D DRS（324–576p）を実装しています。非同期セーブは 0.33–0.43 秒、582/582 の .bars 音声アーカイブはハードウェア IMA-ADPCM（stale=0）、66,793 個の RomFS ファイルは 3 つの WRFX v2 .pak（3,352.8 MiB）に格納しています。",
+          heading: "7,459 GX2 シェーダー、576p 出力、音声、3 つの WRFX v2 パック",
+          body: "Latte GPU 向けに 7,459 本の GX2 シェーダー（R600 エラー 0 件）と Direct 576p HW Scanout を実装しています。非同期セーブは 0.33–0.43 秒、582/582 の .bars 音声アーカイブはハードウェア IMA-ADPCM（stale=0）、66,793 個の RomFS ファイルは 3 つの WRFX v2 .pak（3,352.8 MiB）に格納しています。",
         },
       ],
       changelog: [
-        "WUP リリース ACNH_WiiU_NoLog-WUP.zip（3.54 GB / 3,802,936,766 B）公開：W.9 コア + W.10.2-safe + テント退出 UI 修正 W.10.3-safe",
+        "WUP リリース（3.54 GB / 3,802,936,766 B）公開：W.9 コア + W.10.2-safe + テント退出 UI 修正 W.10.3-safe",
         "Wii U 実機 37 分連続テスト：屋外平均 18.70 FPS（最大 20.55 FPS）、テント・屋内 21.75 FPS、タイトル 21.10 FPS、クラッシュ 0、空き MEM2 23 MiB",
         "13 Cafe OS モジュール（149,716 関数）、3 コア SMP、固有 C HLE 2,278 個（0-ULP Unicorn、Paired-Singles SIMD 5,655+）；ツール群を switch-wiiu-recomp へ分離",
-        "GX2 シェーダー 7,459 本（R600 エラー 0）、1 パス Luma-FXAA 3.11 + Direct 576p HW Scanout + 8 段階 3D DRS（324–576p）+ 720p HUD；非同期セーブ 0.33–0.43 秒、582/582 .bars IMA-ADPCM（stale=0）、66,793 ファイルを 3 WRFX v2（3,352.8 MiB）に格納",
+        "GX2 シェーダー 7,459 本（R600 エラー 0）、Direct 576p HW Scanout；非同期セーブ 0.33–0.43 秒、582/582 .bars IMA-ADPCM（stale=0）、66,793 ファイルを 3 WRFX v2（3,352.8 MiB）に格納",
       ],
     },
     "asiwin-m2-m4-bringup": {
@@ -670,11 +670,11 @@ export const ARTICLE_TRANSLATIONS: Record<
         "Node::localTransformVersion_（静止時の手 0.00 ms）、TV→DRC VBO 再利用、1v1 虫眼鏡秘匿（inspecting_shell_fp）、4 人ターン制モード計画",
       ],
     },
-    "slime-rancher-v45-nolog": {
+    "slime-rancher-v45": {
       title:
-        "Slime Rancher — WUP ビルド v45 NoLog：Safe2ndSaveRAM、OnscreenTV-CAS、854×480 マップ",
+        "Slime Rancher — WUP ビルド v45：Safe2ndSaveRAM、OnscreenTV-CAS、854×480 マップ",
       intro:
-        "12 月の WUP ビルド v45 NoLog（SlimeRancher_WiiU_NoLog-WUP.zip、918 MB / 962,475,312 B、.app 22 件、FST 57 件、AES/TMD/H0–H3/FST PASS）を meta/bootSound.btsnd（2.91 MB）付きで公開しました。",
+        "12 月の WUP ビルド v45（918 MB / 962,475,312 B、.app 22 件、FST 57 件、AES/TMD/H0–H3/FST PASS）を meta/bootSound.btsnd（2.91 MB）付きで公開しました。",
       sections: [
         {
           heading: "50,736 個の Full-AOT、4,184 シェーダー、level3 刷新",
@@ -686,7 +686,7 @@ export const ARTICLE_TRANSLATIONS: Record<
         },
       ],
       changelog: [
-        "SlimeRancher_WiiU_NoLog-WUP.zip（918 MB / 962,475,312 B、22 .app、57 FST、AES/TMD/H0–H3/FST PASS）+ meta/bootSound.btsnd（2.91 MB）",
+        "WUP リリース v45（918 MB / 962,475,312 B、22 .app、57 FST、AES/TMD/H0–H3/FST PASS）+ meta/bootSound.btsnd（2.91 MB）",
         "50,736 / 50,736 Full-AOT Assembly-CSharp（4 DLL 合計 54,343）、GX2 シェーダー 4,184 本（3,169 PS + 1,015 VS、704 B Luma CAS）",
         "level3 バッチ 26,280 → 2,988（-23,292 ドローコール、-106,570 不要オブジェクト）、Ruins/Vaults LOD0 修正、WPVS 31.5%、3 段階遅延オーディオ（97 + 439 + 47）",
         "4 段階 FastAnimAsyncLoad v45、Safe2ndSaveRAM（人工 Boehm スラブ廃止）、OnscreenTV-CAS（WiiUCasPresentBlit）、854×480 DRC MapUI（7.5–30 Hz）；PC 1.2.2 → 1.3.0 移行予定",

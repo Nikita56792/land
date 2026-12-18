@@ -65,7 +65,7 @@ export const stories: Record<string, GameStory> = {
       },
       {
         title: 'Два формата: .wuhb и WUP',
-        text: 'Запускайте напрямую с SD-карты под Aroma (.wuhb, 1.41 ГБ) или установите в системное меню NAND/USB через WUP Installer GX2 (1.44 ГБ).',
+        text: 'Запускайте напрямую под Aroma (.wuhb, 1.41 ГБ) или установите иконкой в системное меню Wii U в формате WUP (1.44 ГБ).',
         image: './media/art/cutouts/mc-creeper.webp',
       },
     ],
@@ -78,8 +78,8 @@ export const stories: Record<string, GameStory> = {
     ],
     faq: [
       {
-        q: 'Чем отличаются версии .wuhb (Aroma) и WUP Installer (.zip)?',
-        a: 'Файл Minecraft.WiiU.wuhb (1.41 ГБ) копируется в sd:/wiiu/apps/ и запускается сразу из меню Wii U под средой Aroma без установки. Архив Minecraft_WiiU-WUP.zip (1.44 ГБ, Title ID 00050000101D7500 v688) распаковывается в sd:/install/Minecraft_WiiU/ и устанавливается через WUP Installer GX2 в память NAND/USB для максимальной скорости загрузки и нативного nn::save.',
+        q: 'Чем отличаются версии .wuhb (Aroma) и WUP (.zip)?',
+        a: 'Версия .wuhb (1.41 ГБ) запускается напрямую под средой Aroma без установки. Пакет WUP (1.44 ГБ, Title ID 00050000101D7500 v688) устанавливается в память NAND/USB как полноценный канал в меню Wii U для максимальной скорости загрузки и нативного nn::save.',
       },
       {
         q: 'Как включить режим двух экранов и раздельный звук?',
@@ -129,12 +129,12 @@ export const stories: Record<string, GameStory> = {
     ],
     faq: [
       {
-        q: 'Какой формат скачать — .wuhb или WUP Installer (.zip)?',
-        a: 'Для быстрого запуска под Aroma скачайте BuckshotRoulette.wuhb (303 МБ) и положите в sd:/wiiu/apps/ (сохранения в SD:/save/openbr/). Для установки иконкой в Wii U Menu скачайте BuckshotRoulette_WiiU-WUP.zip (313 МБ, Title ID 000500001337B001, Region Free), распакуйте в sd:/install/BuckshotRoulette_WiiU/ и установите через WUP Installer GX2 или NUSspli.',
+        q: 'Какой формат скачать — .wuhb или WUP (.zip)?',
+        a: 'Версия .wuhb (303 МБ) подходит для быстрого запуска под средой Aroma без установки. Пакет WUP (313 МБ, Title ID 000500001337B001, Region Free) устанавливается в память NAND/USB отдельной иконкой прямо в Wii U Menu.',
       },
       {
         q: 'Чем порт Build 127 отличается от ПК-версии?',
-        a: 'Помимо полной одиночной кампании против Дилера и всех 17 языков добавлен эксклюзивный локальный PvP 1v1 на одной консоли (TV = P1, GamePad = P2 с раздельными ракурсами, приватным просмотром патрона Лупой, адресной вибрацией VPAD/WPAD и разведённым звуком). Через SD:/openbr_render.cfg можно переключать рендер 720p+CAS / 1080p / auto.',
+        a: 'Помимо полной одиночной кампании против Дилера и всех 17 языков добавлен эксклюзивный локальный PvP 1v1 на одной консоли (TV = P1, GamePad = P2 с раздельными ракурсами, приватным просмотром патрона Лупой, адресной вибрацией VPAD/WPAD и разведённым звуком). Доступно переключение режимов рендера: 720p+CAS, 1080p или auto.',
       },
       {
         q: 'Какие контроллеры поддерживаются?',
@@ -151,7 +151,7 @@ export const stories: Record<string, GameStory> = {
     status: 'Релиз v45 (WUP)',
     players: '1 игрок · TV + карта на GamePad',
     deck: 'Порт PC Slime Rancher v1.2.2 на консольный Unity 5.6.5p4: 100% Full-AOT (50 736 методов), 4 184 GX2-шейдера, Core 2 SIMD, WPVS-окклюзия, OnscreenTV-CAS и живая сенсорная карта 854×480 на GamePad.',
-    heroTag: 'Build v45 NoLog · Full-AOT RPX · WUP (918 МБ)',
+    heroTag: 'Build v45 · Full-AOT RPX · WUP (918 МБ)',
     dualTitle: 'Ранчо на телевизоре, интерактивная карта на GamePad',
     dualLead:
       'Пока телевизор выводит Далёкое-Далёкое Запределье с динамическим разрешением и OnscreenTV-CAS, на Wii U GamePad работает независимая нативная сенсорная карта MapUI 854×480 без паузы геймплея — касания изолированы от вакпака.',
@@ -160,7 +160,7 @@ export const stories: Record<string, GameStory> = {
     pillars: [
       {
         title: '100% Full-AOT + Core 2 SIMD',
-        text: 'Скомпилировано 50 736 / 50 736 методов C# в .rpl; нативный плагин slime_wiiu_nolog.rpl считает куллинг 512 акторов SIMD-инструкциями PowerPC на Core 2.',
+        text: 'Скомпилировано 50 736 / 50 736 методов C# в .rpl; нативный плагин slime_wiiu.rpl считает куллинг 512 акторов SIMD-инструкциями PowerPC на Core 2.',
         image: './media/art/cutouts/slime-pink.webp',
       },
       {
@@ -170,7 +170,7 @@ export const stories: Record<string, GameStory> = {
       },
       {
         title: 'Аппаратный звук + живая карта',
-        text: 'Все 583 аудиоклипа перекодированы в GCADPCM (120 МГц AX DSP, ~0% CPU) с выводом на TV и GamePad. Релиз v45 NoLog с 4-этапной загрузкой FastAnimAsyncLoad v45 и Safe2ndSaveRAM.',
+        text: 'Все 583 аудиоклипа перекодированы в GCADPCM (120 МГц AX DSP, ~0% CPU) с выводом на TV и GamePad. Релиз v45 с 4-этапной загрузкой FastAnimAsyncLoad v45 и Safe2ndSaveRAM.',
         image: './media/art/cutouts/slime-honey.webp',
       },
     ],
@@ -205,7 +205,7 @@ export const stories: Record<string, GameStory> = {
     dualTitle: 'Океан на ТВ. Живой терминал Alterra PDA на GamePad.',
     dualLead:
       'Wii U GamePad идеально подходит на роль наручного КПК Alterra: чертежи, инвентарь, сканер и сонар проектируются для сенсорного экрана, не перекрывая обзор глубин планеты 4546B на телевизоре.',
-    tvBadge: 'TV · 432p→720p AMD CAS + 720p HUD',
+    tvBadge: 'TV · 432p→720p AMD CAS + UI 720p',
     gamepadBadge: 'GamePad · Сенсорный Alterra PDA (в разработке)',
     pillars: [
       {
@@ -245,12 +245,12 @@ export const stories: Record<string, GameStory> = {
     genre: 'Симулятор жизни · Остров',
     status: 'Релиз Wave W.10.3-safe (WUP)',
     players: '1 игрок · TV + Off-TV GamePad',
-    deck: "Код версии 1.0.0 для Switch перекомпилирован под PowerPC в 13 модулей Cafe OS (3-ядерный Espresso SMP, 2 278 C HLE, 7 459 шейдеров GX2 с FXAA 3.11). Проверено на физической Wii U: 18.7–21.8 FPS, 37 мин без вылетов.",
+    deck: "Код версии 1.0.0 для Switch перекомпилирован под PowerPC в 13 модулей Cafe OS (3-ядерный Espresso SMP, 2 278 C HLE, 7 459 шейдеров GX2, 576p). Проверено на физической Wii U: 18.7–21.8 FPS, 37 мин без вылетов.",
     heroTag: 'Static Recomp · Wave W.10.3-safe · WUP (3.54 ГБ)',
     dualTitle: 'Остров на телевизоре и Off-TV Play с тачскрином на GamePad',
     dualLead:
       'В релизе Wave W.10.3-safe экран Wii U GamePad работает через аппаратный даунскейлер Latte (854×480 Off-TV Play) с калиброванной проекцией тачскрина в 1280×720 Switch, вибрацией и поддержкой Pro Controller.',
-    tvBadge: 'TV · 8 ступеней DRS 324–576p · Luma-FXAA 3.11 · HUD 720p',
+    tvBadge: 'TV · 576p',
     gamepadBadge: 'GamePad · Аппаратный Off-TV Play + тачскрин',
     pillars: [
       {
@@ -260,7 +260,7 @@ export const stories: Record<string, GameStory> = {
       },
       {
         title: 'NVN → Latte GX2 и 7 459 шейдеров',
-        text: 'Офлайн-конвертация Maxwell → R600 (0 ошибок), однопроходной Luma-FXAA 3.11 + Direct 576p HW Scanout, 8 ступеней 3D DRS (324–576p) и нативный 720p HUD.',
+        text: 'Офлайн-конвертация Maxwell → R600 (0 ошибок) и прямой аппаратный вывод Direct 576p HW Scanout на GPU Latte.',
         image: './media/art/cutouts/acnh-nookphone.webp',
       },
       {
@@ -277,7 +277,7 @@ export const stories: Record<string, GameStory> = {
       { src: "./media/art/gallery/acnh-q10-villager.webp", caption: "Разговор с жительницей острова" },
     ],
     faq: [
-      { q: "Как устроен порт?", a: "Код версии 1.0.0 для Switch статически перекомпилирован под PowerPC (13 модулей Cafe OS, 3-ядерный Espresso SMP, 2 278 нативных C HLE и 7 459 шейдеров GX2 с FXAA 3.11). Инструментарий рекомпиляции вынесен в отдельный репозиторий switch-wiiu-recomp." },
+      { q: "Как устроен порт?", a: "Код версии 1.0.0 для Switch статически перекомпилирован под PowerPC (13 модулей Cafe OS, 3-ядерный Espresso SMP, 2 278 нативных C HLE и 7 459 шейдеров GX2). Инструментарий рекомпиляции вынесен в отдельный репозиторий switch-wiiu-recomp." },
     ],
     developerCredit: 'Оригинальная игра: Nintendo EPD',
   },
@@ -312,9 +312,9 @@ export const updates: PortUpdate[] = [
     tag: 'РЕЛИЗ',
     date: '2026-12-16',
     title: 'Animal Crossing — релиз Wave W.10.3-safe (WUP): 18.7–21.8 FPS на реальной Wii U и 37 мин без вылетов',
-    summary: 'Опубликован WUP-релиз ACNH_WiiU_NoLog-WUP.zip (3.54 ГБ): 13 модулей Cafe OS, 2 278 C HLE, 7 459 шейдеров GX2 с Luma-FXAA 3.11 и 37 минут непрерывной игры на реальной Wii U (18.7–21.8 FPS, 0 вылетов).',
+    summary: 'Опубликован WUP-релиз (3.54 ГБ): 13 модулей Cafe OS, 2 278 C HLE, 7 459 шейдеров GX2 (576p) и 37 минут непрерывной игры на реальной Wii U (18.7–21.8 FPS, 0 вылетов).',
     intro:
-      'Опубликован WUP-релиз Animal Crossing: New Horizons Wave W.10.3-safe (ACNH_WiiU_NoLog-WUP.zip, 3.54 ГБ / 3 802 936 766 Б): сборка на базе ядра W.9 + W.10.2-safe + W.10.3-safe (фикс интерфейса при выходе из палатки) прошла 37 минут непрерывной игры на реальной Wii U без единого вылета.',
+      'Опубликован WUP-релиз Animal Crossing: New Horizons Wave W.10.3-safe (3.54 ГБ / 3 802 936 766 Б): сборка на базе ядра W.9 + W.10.2-safe + W.10.3-safe (фикс интерфейса при выходе из палатки) прошла 37 минут непрерывной игры на реальной Wii U без единого вылета.',
     heroImage: './media/art/gallery/acnh-q10-camp.webp',
     sections: [
       {
@@ -322,15 +322,15 @@ export const updates: PortUpdate[] = [
         body: 'На физической Wii U зафиксированы средние 18.70 FPS на открытом острове (до 20.55 FPS), 21.75 FPS в палатке и помещениях и 21.10 FPS на титульном экране при 0 вылетов и 23 MiB свободной MEM2. Код Switch v1.0.0 статически перекомпилирован в 13 модулей Cafe OS (149 716 функций) с 3-ядерным Espresso SMP и 2 278 уникальными нативными C HLE (верификация 0-ULP в Unicorn, 5 655+ инструкций Paired-Singles SIMD). Универсальный инструментарий рекомпиляции вынесен в отдельный репозиторий switch-wiiu-recomp.',
       },
       {
-        heading: '7 459 шейдеров GX2, Luma-FXAA 3.11, звук и 3 пакета WRFX v2',
-        body: 'Для GPU Latte скомпилированы 7 459 шейдеров GX2 (0 ошибок R600), внедрён однопроходной Luma-FXAA 3.11 с Direct 576p HW Scanout и 8-ступенчатый 3D DRS (324–576p) поверх нативного 720p HUD. Асинхронные сохранения занимают 0.33–0.43 с, все 582/582 аудиоархивов .bars переведены на аппаратный IMA-ADPCM (stale=0), а 66 793 файла RomFS упакованы в 3 пакета WRFX v2 (3 352.8 MiB).',
+        heading: '7 459 шейдеров GX2, 576p, звук и 3 пакета WRFX v2',
+        body: 'Для GPU Latte скомпилированы 7 459 шейдеров GX2 (0 ошибок R600) с прямым аппаратным выводом Direct 576p HW Scanout. Асинхронные сохранения занимают 0.33–0.43 с, все 582/582 аудиоархивов .bars переведены на аппаратный IMA-ADPCM (stale=0), а 66 793 файла RomFS упакованы в 3 пакета WRFX v2 (3 352.8 MiB).',
       },
     ],
     changelog: [
-      'Опубликован WUP-релиз ACNH_WiiU_NoLog-WUP.zip (3.54 ГБ / 3 802 936 766 Б): ядро W.9 + W.10.2-safe + W.10.3-safe (фикс интерфейса выхода из палатки)',
+      'Опубликован WUP-релиз (3.54 ГБ / 3 802 936 766 Б): ядро W.9 + W.10.2-safe + W.10.3-safe (фикс интерфейса выхода из палатки)',
       '37 минут непрерывной игры на реальной Wii U: 18.70 FPS на острове (до 20.55 FPS), 21.75 FPS в палатке, 21.10 FPS на титульном экране, 0 вылетов, 23 MiB свободной MEM2',
       '13 модулей Cafe OS (149 716 функций), 3-ядерный SMP, 2 278 уникальных C HLE (0-ULP Unicorn, 5 655+ Paired-Singles SIMD); инструментарий вынесен в switch-wiiu-recomp',
-      '7 459 шейдеров GX2 (0 ошибок R600), 1-pass Luma-FXAA 3.11 + Direct 576p HW Scanout + 8-step 3D DRS (324–576p) + 720p HUD; сохранения 0.33–0.43 с, 582/582 .bars IMA-ADPCM (stale=0), 66 793 файла в 3 WRFX v2 (3 352.8 MiB)',
+      '7 459 шейдеров GX2 (0 ошибок R600), Direct 576p HW Scanout; сохранения 0.33–0.43 с, 582/582 .bars IMA-ADPCM (stale=0), 66 793 файла в 3 WRFX v2 (3 352.8 MiB)',
     ],
   },
   {
@@ -426,15 +426,15 @@ export const updates: PortUpdate[] = [
     ],
   },
   {
-    slug: 'slime-rancher-v45-nolog',
+    slug: 'slime-rancher-v45',
     game: 'slime',
-    kind: 'Релиз v45 NoLog',
+    kind: 'Релиз v45',
     tag: 'РЕЛИЗ',
     date: '2026-12-07',
-    title: 'Slime Rancher — WUP-сборка v45 NoLog: Safe2ndSaveRAM, OnscreenTV-CAS и карта 854×480',
-    summary: 'WUP-релиз v45 NoLog (918 МБ, 50 736 AOT-методов, 4 184 шейдера GX2) ускорил загрузку, устранил искусственный Boehm-слаб через Safe2ndSaveRAM и перевёл карту GamePad в нативные 854×480.',
+    title: 'Slime Rancher — WUP-сборка v45: Safe2ndSaveRAM, OnscreenTV-CAS и карта 854×480',
+    summary: 'WUP-релиз v45 (918 МБ, 50 736 AOT-методов, 4 184 шейдера GX2) ускорил загрузку, устранил искусственный Boehm-слаб через Safe2ndSaveRAM и перевёл карту GamePad в нативные 854×480.',
     intro:
-      'Выложена декабрьская WUP-сборка Slime Rancher v45 NoLog (SlimeRancher_WiiU_NoLog-WUP.zip, 918 МБ / 962 475 312 Б, 22 файла .app, 57 записей FST, полная криптопроверка AES/TMD/H0–H3/FST PASS) со звуковым сопровождением меню meta/bootSound.btsnd (2.91 МБ).',
+      'Выложена декабрьская WUP-сборка Slime Rancher v45 (918 МБ / 962 475 312 Б, 22 файла .app, 57 записей FST, полная криптопроверка AES/TMD/H0–H3/FST PASS) со звуковым сопровождением меню meta/bootSound.btsnd (2.91 МБ).',
     heroImage: './media/art/slime-scene.webp',
     sections: [
       {
@@ -447,7 +447,7 @@ export const updates: PortUpdate[] = [
       },
     ],
     changelog: [
-      'SlimeRancher_WiiU_NoLog-WUP.zip (918 МБ / 962 475 312 Б, 22 .app, 57 FST, AES/TMD/H0–H3/FST PASS) + meta/bootSound.btsnd (2.91 МБ)',
+      'WUP-релиз v45 (918 МБ / 962 475 312 Б, 22 .app, 57 FST, AES/TMD/H0–H3/FST PASS) + meta/bootSound.btsnd (2.91 МБ)',
       '50 736 / 50 736 Full-AOT Assembly-CSharp (54 343 в 4 DLL), 4 184 GX2-шейдера (3 169 PS + 1 015 VS, 704 B Luma CAS)',
       'level3: 26 280 → 2 988 батчей (-23 292 draw calls, -106 570 мёртвых объектов), фикс LOD0 Ruins/Vaults, WPVS 31.5%, 3-tier deferred audio (97 + 439 + 47)',
       '4-этапный FastAnimAsyncLoad v45, Safe2ndSaveRAM (без искусственного Boehm-слаба), OnscreenTV-CAS (WiiUCasPresentBlit), DRC MapUI 854×480 (7.5–30 Гц); в планах апгрейд PC 1.2.2 → 1.3.0',

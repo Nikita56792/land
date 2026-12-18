@@ -50,7 +50,7 @@ export const PORT_TRANSLATIONS: Record<
       faq: [
         {
           q: "What is the difference between .wuhb (Aroma) and WUP Installer (.zip)?",
-          a: "Minecraft.WiiU.wuhb (1.41 GB) goes into sd:/wiiu/apps/ and launches directly from the Wii U Menu under Aroma without installation. Minecraft_WiiU-WUP.zip (1.44 GB, Title ID 00050000101D7500 v688) extracts to sd:/install/Minecraft_WiiU/ and installs to NAND/USB via WUP Installer GX2 for faster loading and native nn::save.",
+          a: "Minecraft.WiiU.wuhb (1.41 GB) launches directly from the Wii U Menu under Aroma without installation. Minecraft_WiiU-WUP.zip (1.44 GB, Title ID 00050000101D7500 v688) installs as a regular Wii U Menu title to NAND/USB for faster loading and native nn::save.",
         },
         {
           q: "How do I enable dual-screen co-op and separate audio?",
@@ -81,7 +81,7 @@ export const PORT_TRANSLATIONS: Record<
         { label: "Graphics", value: "720p→1080p AMD CAS · 30 FPS · 28 .gsh" },
         { label: "Languages / Mode", value: "17 languages · SP + local multiplayer (TV + GamePad)" },
       ],
-      notice: "Multiplayer runs locally on one Wii U. In a duel, one player uses the TV and the other uses the GamePad. WUHB saves — SD:/save/openbr/.",
+      notice: "Multiplayer runs locally on one Wii U. In a duel, one player uses the TV and the other uses the GamePad.",
       galleryCaptions: [
         "At the table facing the Dealer",
         "12-gauge shells, shotgun, and table items",
@@ -92,11 +92,11 @@ export const PORT_TRANSLATIONS: Record<
       faq: [
         {
           q: "Should I download .wuhb or WUP Installer (.zip)?",
-          a: "For instant launch under Aroma, download BuckshotRoulette.wuhb (303 MB) and place it in sd:/wiiu/apps/ (saves go to SD:/save/openbr/). To install a Wii U Menu channel icon, download BuckshotRoulette_WiiU-WUP.zip (313 MB, Title ID 000500001337B001, Region Free), extract to sd:/install/BuckshotRoulette_WiiU/, and install via WUP Installer GX2 or NUSspli.",
+          a: "BuckshotRoulette.wuhb (303 MB) launches directly under Aroma without installation. BuckshotRoulette_WiiU-WUP.zip (313 MB, Title ID 000500001337B001, Region Free) installs as a regular Wii U Menu title to NAND/USB.",
         },
         {
           q: "How does Build 127 differ from the PC release?",
-          a: "Alongside the full single-player campaign and all 17 languages, it adds an exclusive local 1v1 mode on a single console (TV = P1, GamePad = P2 with separate cameras, private Magnifying Glass shell inspection, targeted VPAD/WPAD rumble, and split audio). SD:/openbr_render.cfg lets you switch between 720p+CAS, 1080p, and auto.",
+          a: "Alongside the full single-player campaign and all 17 languages, it adds an exclusive local 1v1 mode on a single console (TV = P1, GamePad = P2 with separate cameras, private Magnifying Glass shell inspection, targeted VPAD/WPAD rumble, and split audio). Render modes can be switched between 720p+CAS, 1080p, and auto.",
         },
         {
           q: "Which controllers are supported?",
@@ -118,13 +118,11 @@ export const PORT_TRANSLATIONS: Record<
       ],
       plan: "Update the port from game version 1.2.2 to 1.3.0.",
       telemetry: [
-        { label: "Version / Title ID", value: "v45 NoLog · 0005000021000002" },
+        { label: "Version / Title ID", value: "v45 · 0005000021000002" },
         { label: "Format", value: "WUP Installer .zip (918 MB)" },
         { label: "Graphics", value: "DRS 720p→576p + OnscreenTV-CAS" },
         { label: "Verification", value: "22 .app · AES/TMD/H0–H3/FST PASS" },
       ],
-      notice:
-        "Extract to sd:/install/SlimeRancher_WiiU_NoLog/ and install via WUP Installer GX2 or NUSspli (CFW with sigpatches required).",
       galleryCaptions: [
         "Pink slimes in a corral and vacpack gameplay",
         "Helper drones and honey slimes on the ranch",
@@ -148,17 +146,15 @@ export const PORT_TRANSLATIONS: Record<
       note: "Wave W.10.3-safe WUP release. Runs at 18.7–21.8 FPS on retail Wii U (37 min, 0 crashes).",
       players: "1 player · TV + Off-TV GamePad",
       genre: "Life simulation · Island",
-      tvRole: "3D DRS 324–576p · FXAA 3.11 · HUD 720p",
+      tvRole: "576p",
       gamepadRole: "Hardware Off-TV mirror (854×480) + 1280×720 touchscreen",
       plan: "Reach a stable 24–30 FPS on Wii U and bring the latest New Horizons update to the port. The current base is version 1.0.0.",
       telemetry: [
-        { label: "Version / Title ID", value: "Wave W.10.3-safe NoLog · 0005000021AC0001" },
+        { label: "Version / Title ID", value: "Wave W.10.3-safe · 0005000021AC0001" },
         { label: "Format", value: "WUP Installer .zip (3.54 GB)" },
         { label: "On console", value: "18.7–21.8 FPS (37 min, 0 crashes)" },
         { label: "Cafe OS / GX2", value: "13 modules · 2,278 HLEs · 7,459 shaders" },
       ],
-      notice:
-        "Extract to sd:/install/ACNH_WiiU_WUP_NoLog/ and install via WUP Installer GX2 or NUSspli (CFW with sigpatches required).",
       galleryCaptions: [
         "Celebration outside Resident Services · Official Nintendo screenshot",
         "Checking in at the Nook Inc. counter",
@@ -168,7 +164,7 @@ export const PORT_TRANSLATIONS: Record<
         "Talking to an island resident",
       ],
       faq: [
-        { q: "How does the port work?", a: "Switch 1.0.0 code is statically recompiled to PowerPC across 13 Cafe OS modules with 3-core Espresso SMP, 2,278 native C HLEs (0-ULP Unicorn-verified), and 7,459 GX2 shaders with 1-pass Luma-FXAA 3.11. Wave W.10.3-safe ran for 37 min with 0 crashes on retail Wii U. The static recompilation toolkit lives in switch-wiiu-recomp." },
+        { q: "How does the port work?", a: "Switch 1.0.0 code is statically recompiled to PowerPC across 13 Cafe OS modules with 3-core Espresso SMP, 2,278 native C HLEs (0-ULP Unicorn-verified), and 7,459 GX2 shaders. Wave W.10.3-safe ran for 37 min with 0 crashes on retail Wii U. The static recompilation toolkit lives in switch-wiiu-recomp." },
       ],
       developerCredit: "Original game: Nintendo EPD",
     },
@@ -227,7 +223,7 @@ export const PORT_TRANSLATIONS: Record<
       faq: [
         {
           q: "Worin unterscheiden sich .wuhb (Aroma) und WUP Installer (.zip)?",
-          a: "Minecraft.WiiU.wuhb (1.41 GB) wird nach sd:/wiiu/apps/ kopiert und startet unter Aroma direkt aus dem Wii U-Menü ohne Installation. Minecraft_WiiU-WUP.zip (1.44 GB, Title ID 00050000101D7500 v688) wird nach sd:/install/Minecraft_WiiU/ entpackt und per WUP Installer GX2 auf NAND/USB installiert — mit schnelleren Ladezeiten und nativem nn::save.",
+          a: "Minecraft.WiiU.wuhb (1.41 GB) startet unter Aroma direkt aus dem Wii U-Menü ohne Installation. Minecraft_WiiU-WUP.zip (1.44 GB, Title ID 00050000101D7500 v688) wird als regulärer Titel im Wii U-Menü auf NAND/USB installiert — mit schnelleren Ladezeiten und nativem nn::save.",
         },
         {
           q: "Wie aktiviere ich den Zweibildschirm-Modus und getrenntes Audio?",
@@ -258,7 +254,7 @@ export const PORT_TRANSLATIONS: Record<
         { label: "Grafik", value: "720p→1080p AMD CAS · 30 FPS · 28 .gsh" },
         { label: "Sprachen / Modus", value: "17 Sprachen · SP + lokaler Mehrspieler (TV + GamePad)" },
       ],
-      notice: "Der Mehrspielermodus läuft lokal auf einer Wii U. Beim Duell spielt eine Person am Fernseher und die andere am GamePad. WUHB-Spielstände — SD:/save/openbr/.",
+      notice: "Der Mehrspielermodus läuft lokal auf einer Wii U. Beim Duell spielt eine Person am Fernseher und die andere am GamePad.",
       galleryCaptions: [
         "Am Spieltisch gegenüber dem Dealer",
         "Schrotpatronen Kaliber 12, Flinte und Gegenstände auf dem Tisch",
@@ -269,11 +265,11 @@ export const PORT_TRANSLATIONS: Record<
       faq: [
         {
           q: "Welches Format sollte ich laden — .wuhb oder WUP Installer (.zip)?",
-          a: "Für den Direktstart unter Aroma lade BuckshotRoulette.wuhb (303 MB) nach sd:/wiiu/apps/ (Spielstände in SD:/save/openbr/). Für ein Icon im Wii U-Menü lade BuckshotRoulette_WiiU-WUP.zip (313 MB, Title ID 000500001337B001, Region Free), entpacke nach sd:/install/BuckshotRoulette_WiiU/ und installiere per WUP Installer GX2 oder NUSspli.",
+          a: "BuckshotRoulette.wuhb (303 MB) startet unter Aroma direkt ohne Installation. BuckshotRoulette_WiiU-WUP.zip (313 MB, Title ID 000500001337B001, Region Free) wird als regulärer Titel im Wii U-Menü auf NAND/USB installiert.",
         },
         {
           q: "Wie unterscheidet sich Build 127 von der PC-Version?",
-          a: "Zusätzlich zur vollständigen Einzelspieler-Kampagne und allen 17 Sprachen gibt es einen lokalen 1v1-Modus auf einer Konsole (TV = P1, GamePad = P2 mit getrennten Kameras, privater Patronenprüfung per Lupe, gezielter VPAD/WPAD-Vibration und getrenntem Audio). Über SD:/openbr_render.cfg lässt sich 720p+CAS / 1080p / auto wählen.",
+          a: "Zusätzlich zur vollständigen Einzelspieler-Kampagne und allen 17 Sprachen gibt es einen lokalen 1v1-Modus auf einer Konsole (TV = P1, GamePad = P2 mit getrennten Kameras, privater Patronenprüfung per Lupe, gezielter VPAD/WPAD-Vibration und getrenntem Audio). Als Rendermodus lässt sich zwischen 720p+CAS, 1080p und auto wechseln.",
         },
         {
           q: "Welche Controller werden unterstützt?",
@@ -295,13 +291,11 @@ export const PORT_TRANSLATIONS: Record<
       ],
       plan: "Den Port von Spielversion 1.2.2 auf 1.3.0 aktualisieren.",
       telemetry: [
-        { label: "Version / Title ID", value: "v45 NoLog · 0005000021000002" },
+        { label: "Version / Title ID", value: "v45 · 0005000021000002" },
         { label: "Format", value: "WUP Installer .zip (918 MB)" },
         { label: "Grafik", value: "DRS 720p→576p + OnscreenTV-CAS" },
         { label: "Prüfung", value: "22 .app · AES/TMD/H0–H3/FST PASS" },
       ],
-      notice:
-        "Nach sd:/install/SlimeRancher_WiiU_NoLog/ entpacken und mit WUP Installer GX2 oder NUSspli installieren (CFW mit Sigpatches erforderlich).",
       galleryCaptions: [
         "Pink-Slimes im Gehege und Vacpack im Einsatz",
         "Helferdrohnen und Honig-Slimes auf der Ranch",
@@ -325,17 +319,15 @@ export const PORT_TRANSLATIONS: Record<
       note: "WUP-Release Wave W.10.3-safe. Läuft auf echter Wii U mit 18,7–21,8 FPS (37 Min., 0 Abstürze).",
       players: "1 Spieler · TV + Off-TV GamePad",
       genre: "Lebenssimulation · Insel",
-      tvRole: "3D DRS 324–576p · FXAA 3.11 · HUD 720p",
+      tvRole: "576p",
       gamepadRole: "Hardware-Off-TV-Spiegel (854×480) + 1280×720-Touchscreen",
       plan: "Stabile 24–30 FPS auf der Wii U erreichen und das neueste New-Horizons-Update übernehmen. Der Port basiert derzeit auf Version 1.0.0.",
       telemetry: [
-        { label: "Version / Title ID", value: "Wave W.10.3-safe NoLog · 0005000021AC0001" },
+        { label: "Version / Title ID", value: "Wave W.10.3-safe · 0005000021AC0001" },
         { label: "Format", value: "WUP Installer .zip (3.54 GB)" },
         { label: "Auf der Konsole", value: "18,7–21,8 FPS (37 Min., 0 Abstürze)" },
         { label: "Cafe OS / GX2", value: "13 Module · 2.278 HLEs · 7.459 Shader" },
       ],
-      notice:
-        "Nach sd:/install/ACNH_WiiU_WUP_NoLog/ entpacken und mit WUP Installer GX2 oder NUSspli installieren (CFW mit Sigpatches erforderlich).",
       galleryCaptions: [
         "Feier vor dem Servicecenter · Offizieller Nintendo-Screenshot",
         "Anmeldung am Schalter von Nook Inc.",
@@ -345,7 +337,7 @@ export const PORT_TRANSLATIONS: Record<
         "Gespräch mit einer Inselbewohnerin",
       ],
       faq: [
-        { q: "Wie ist der Port aufgebaut?", a: "Der Switch-1.0.0-Code wurde statisch für PowerPC in 13 Cafe-OS-Module mit 3-Kern-Espresso-SMP, 2.278 nativen C-HLEs (0-ULP per Unicorn verifiziert) und 7.459 GX2-Shadern mit Luma-FXAA 3.11 rekompiliert. Wave W.10.3-safe lief 37 Min. ohne Absturz auf echter Wii U; das Toolkit liegt im Repository switch-wiiu-recomp." },
+        { q: "Wie ist der Port aufgebaut?", a: "Der Switch-1.0.0-Code wurde statisch für PowerPC in 13 Cafe-OS-Module mit 3-Kern-Espresso-SMP, 2.278 nativen C-HLEs (0-ULP per Unicorn verifiziert) und 7.459 GX2-Shadern rekompiliert. Wave W.10.3-safe lief 37 Min. ohne Absturz auf echter Wii U; das Toolkit liegt im Repository switch-wiiu-recomp." },
       ],
       developerCredit: "Originalspiel: Nintendo EPD",
     },
@@ -404,7 +396,7 @@ export const PORT_TRANSLATIONS: Record<
       faq: [
         {
           q: "Quelle est la différence entre .wuhb (Aroma) et WUP Installer (.zip) ?",
-          a: "Minecraft.WiiU.wuhb (1,41 Go) se copie dans sd:/wiiu/apps/ et se lance directement depuis le menu Wii U sous Aroma sans installation. Minecraft_WiiU-WUP.zip (1,44 Go, Title ID 00050000101D7500 v688) s'extrait dans sd:/install/Minecraft_WiiU/ et s'installe sur NAND/USB via WUP Installer GX2 pour des chargements rapides et nn::save natif.",
+          a: "Minecraft.WiiU.wuhb (1,41 Go) se lance directement depuis le menu Wii U sous Aroma sans installation. Minecraft_WiiU-WUP.zip (1,44 Go, Title ID 00050000101D7500 v688) s'installe comme un titre classique du menu Wii U sur NAND/USB pour des chargements rapides et nn::save natif.",
         },
         {
           q: "Comment activer le double écran et l'audio séparé ?",
@@ -435,7 +427,7 @@ export const PORT_TRANSLATIONS: Record<
         { label: "Graphismes", value: "720p→1080p AMD CAS · 30 FPS · 28 .gsh" },
         { label: "Langues / Mode", value: "17 langues · Solo + multijoueur local (TV + GamePad)" },
       ],
-      notice: "Le multijoueur se joue sur une seule Wii U. En duel, une personne utilise le téléviseur et l’autre le GamePad. Sauvegardes WUHB — SD:/save/openbr/.",
+      notice: "Le multijoueur se joue sur une seule Wii U. En duel, une personne utilise le téléviseur et l’autre le GamePad.",
       galleryCaptions: [
         "À la table de jeu face au Dealer",
         "Cartouches calibre 12, fusil et objets sur la table",
@@ -446,11 +438,11 @@ export const PORT_TRANSLATIONS: Record<
       faq: [
         {
           q: "Quel format télécharger — .wuhb ou WUP Installer (.zip) ?",
-          a: "Pour un lancement direct sous Aroma, placez BuckshotRoulette.wuhb (303 Mo) dans sd:/wiiu/apps/ (sauvegardes dans SD:/save/openbr/). Pour une icône dans le menu Wii U, extrayez BuckshotRoulette_WiiU-WUP.zip (313 Mo, Title ID 000500001337B001, Region Free) dans sd:/install/BuckshotRoulette_WiiU/ et installez via WUP Installer GX2 ou NUSspli.",
+          a: "BuckshotRoulette.wuhb (303 Mo) se lance directement sous Aroma sans installation. BuckshotRoulette_WiiU-WUP.zip (313 Mo, Title ID 000500001337B001, Region Free) s'installe comme un titre classique du menu Wii U sur NAND/USB.",
         },
         {
           q: "En quoi Build 127 diffère-t-il de la version PC ?",
-          a: "En plus de la campagne solo complète et des 17 langues, il ajoute un mode PvP local 1v1 exclusif sur une seule console (TV = P1, GamePad = P2 avec caméras séparées, inspection privée de la cartouche à la Loupe, vibrations ciblées VPAD/WPAD et audio séparé). SD:/openbr_render.cfg permet de basculer entre 720p+CAS, 1080p et auto.",
+          a: "En plus de la campagne solo complète et des 17 langues, il ajoute un mode PvP local 1v1 exclusif sur une seule console (TV = P1, GamePad = P2 avec caméras séparées, inspection privée de la cartouche à la Loupe, vibrations ciblées VPAD/WPAD et audio séparé). Le mode de rendu peut basculer entre 720p+CAS, 1080p et auto.",
         },
         {
           q: "Quelles manettes sont prises en charge ?",
@@ -472,13 +464,11 @@ export const PORT_TRANSLATIONS: Record<
       ],
       plan: "Faire passer le port de la version 1.2.2 du jeu à la version 1.3.0.",
       telemetry: [
-        { label: "Version / Title ID", value: "v45 NoLog · 0005000021000002" },
+        { label: "Version / Title ID", value: "v45 · 0005000021000002" },
         { label: "Format", value: "WUP Installer .zip (918 MB)" },
         { label: "Graphismes", value: "DRS 720p→576p + OnscreenTV-CAS" },
         { label: "Vérification", value: "22 .app · AES/TMD/H0–H3/FST PASS" },
       ],
-      notice:
-        "Extrayez dans sd:/install/SlimeRancher_WiiU_NoLog/ et installez via WUP Installer GX2 ou NUSspli (CFW avec sigpatches requis).",
       galleryCaptions: [
         "Slimes roses dans un enclos et utilisation du Vacpack",
         "Drones assistants et slimes miel au ranch",
@@ -502,17 +492,15 @@ export const PORT_TRANSLATIONS: Record<
       note: "Version WUP Wave W.10.3-safe. Tourne à 18,7–21,8 FPS sur Wii U réelle (37 min, 0 crash).",
       players: "1 joueur · TV + GamePad Off-TV",
       genre: "Simulation de vie · Île",
-      tvRole: "3D DRS 324–576p · FXAA 3.11 · HUD 720p",
+      tvRole: "576p",
       gamepadRole: "Miroir matériel Off-TV (854×480) + tactile 1280×720",
       plan: "Stabiliser le jeu entre 24 et 30 images/s sur Wii U et intégrer la dernière mise à jour de New Horizons. Le port repose actuellement sur la version 1.0.0.",
       telemetry: [
-        { label: "Version / Title ID", value: "Wave W.10.3-safe NoLog · 0005000021AC0001" },
+        { label: "Version / Title ID", value: "Wave W.10.3-safe · 0005000021AC0001" },
         { label: "Format", value: "WUP Installer .zip (3.54 GB)" },
         { label: "Sur console", value: "18,7–21,8 FPS (37 min, 0 crash)" },
         { label: "Cafe OS / GX2", value: "13 modules · 2 278 HLE · 7 459 shaders" },
       ],
-      notice:
-        "Extrayez dans sd:/install/ACNH_WiiU_WUP_NoLog/ et installez via WUP Installer GX2 ou NUSspli (CFW avec sigpatches requis).",
       galleryCaptions: [
         "Fête devant le bureau des résidents · Capture officielle Nintendo",
         "Enregistrement au comptoir de Nook Inc.",
@@ -522,7 +510,7 @@ export const PORT_TRANSLATIONS: Record<
         "Conversation avec une habitante de l’île",
       ],
       faq: [
-        { q: "Comment le port est-il conçu ?", a: "Le code Switch 1.0.0 est recompilé statiquement pour PowerPC en 13 modules Cafe OS avec SMP Espresso 3 cœurs, 2 278 HLE C natifs (vérifiés 0-ULP sous Unicorn) et 7 459 shaders GX2 avec Luma-FXAA 3.11. Wave W.10.3-safe a tenu 37 min sans crash sur Wii U réelle ; la boîte à outils est publiée dans switch-wiiu-recomp." },
+        { q: "Comment le port est-il conçu ?", a: "Le code Switch 1.0.0 est recompilé statiquement pour PowerPC en 13 modules Cafe OS avec SMP Espresso 3 cœurs, 2 278 HLE C natifs (vérifiés 0-ULP sous Unicorn) et 7 459 shaders GX2. Wave W.10.3-safe a tenu 37 min sans crash sur Wii U réelle ; la boîte à outils est publiée dans switch-wiiu-recomp." },
       ],
       developerCredit: "Jeu original : Nintendo EPD",
     },
@@ -581,7 +569,7 @@ export const PORT_TRANSLATIONS: Record<
       faq: [
         {
           q: "¿En qué se diferencian .wuhb (Aroma) y WUP Installer (.zip)?",
-          a: "Minecraft.WiiU.wuhb (1.41 GB) se copia en sd:/wiiu/apps/ y se ejecuta directamente desde el menú de Wii U bajo Aroma sin instalación. Minecraft_WiiU-WUP.zip (1.44 GB, Title ID 00050000101D7500 v688) se extrae en sd:/install/Minecraft_WiiU/ y se instala en NAND/USB mediante WUP Installer GX2 para cargas más rápidas y nn::save nativo.",
+          a: "Minecraft.WiiU.wuhb (1.41 GB) se ejecuta directamente desde el menú de Wii U bajo Aroma sin instalación. Minecraft_WiiU-WUP.zip (1.44 GB, Title ID 00050000101D7500 v688) se instala como un título normal del menú de Wii U en NAND/USB para cargas más rápidas y nn::save nativo.",
         },
         {
           q: "¿Cómo activar el modo de doble pantalla y audio separado?",
@@ -612,7 +600,7 @@ export const PORT_TRANSLATIONS: Record<
         { label: "Gráficos", value: "720p→1080p AMD CAS · 30 FPS · 28 .gsh" },
         { label: "Idiomas / Modo", value: "17 idiomas · 1P + multijugador local (TV + GamePad)" },
       ],
-      notice: "El multijugador es local en una sola Wii U. En un duelo, una persona usa el televisor y la otra el GamePad. Partidas WUHB — SD:/save/openbr/.",
+      notice: "El multijugador es local en una sola Wii U. En un duelo, una persona usa el televisor y la otra el GamePad.",
       galleryCaptions: [
         "En la mesa frente al Crupier",
         "Cartuchos calibre 12, escopeta y objetos sobre la mesa",
@@ -623,11 +611,11 @@ export const PORT_TRANSLATIONS: Record<
       faq: [
         {
           q: "¿Qué formato descargar — .wuhb o WUP Installer (.zip)?",
-          a: "Para iniciar rápido bajo Aroma, descarga BuckshotRoulette.wuhb (303 MB) y colócalo en sd:/wiiu/apps/ (guardado en SD:/save/openbr/). Para instalar icono en el menú de Wii U, descarga BuckshotRoulette_WiiU-WUP.zip (313 MB, Title ID 000500001337B001, Region Free), extráelo en sd:/install/BuckshotRoulette_WiiU/ e instálalo con WUP Installer GX2 o NUSspli.",
+          a: "BuckshotRoulette.wuhb (303 MB) se ejecuta directamente bajo Aroma sin instalación. BuckshotRoulette_WiiU-WUP.zip (313 MB, Title ID 000500001337B001, Region Free) se instala como un título normal del menú de Wii U en NAND/USB.",
         },
         {
           q: "¿En qué se diferencia Build 127 de la versión de PC?",
-          a: "Además de la campaña individual completa y los 17 idiomas, añade un modo local 1v1 exclusivo en una sola consola (TV = P1, GamePad = P2 con cámaras separadas, inspección privada del cartucho con la Lupa, vibración dirigida VPAD/WPAD y audio separado). SD:/openbr_render.cfg permite elegir 720p+CAS, 1080p o auto.",
+          a: "Además de la campaña individual completa y los 17 idiomas, añade un modo local 1v1 exclusivo en una sola consola (TV = P1, GamePad = P2 con cámaras separadas, inspección privada del cartucho con la Lupa, vibración dirigida VPAD/WPAD y audio separado). El modo de renderizado permite elegir entre 720p+CAS, 1080p y auto.",
         },
         {
           q: "¿Qué mandos son compatibles?",
@@ -649,13 +637,11 @@ export const PORT_TRANSLATIONS: Record<
       ],
       plan: "Actualizar el port de la versión 1.2.2 del juego a la 1.3.0.",
       telemetry: [
-        { label: "Versión / Title ID", value: "v45 NoLog · 0005000021000002" },
+        { label: "Versión / Title ID", value: "v45 · 0005000021000002" },
         { label: "Formato", value: "WUP Installer .zip (918 MB)" },
         { label: "Gráficos", value: "DRS 720p→576p + OnscreenTV-CAS" },
         { label: "Verificación", value: "22 .app · AES/TMD/H0–H3/FST PASS" },
       ],
-      notice:
-        "Extrae en sd:/install/SlimeRancher_WiiU_NoLog/ e instala mediante WUP Installer GX2 o NUSspli (requiere CFW con sigpatches).",
       galleryCaptions: [
         "Slimes rosas en el corral y uso del vacpack",
         "Drones ayudantes y slimes miel en el rancho",
@@ -679,17 +665,15 @@ export const PORT_TRANSLATIONS: Record<
       note: "Lanzamiento WUP Wave W.10.3-safe. Funciona a 18,7–21,8 FPS en Wii U real (37 min, 0 cierres).",
       players: "1 jugador · TV + GamePad Off-TV",
       genre: "Simulación de vida · Isla",
-      tvRole: "3D DRS 324–576p · FXAA 3.11 · HUD 720p",
+      tvRole: "576p",
       gamepadRole: "Espejo por hardware Off-TV (854×480) + táctil 1280×720",
       plan: "Estabilizar el juego en 24–30 FPS en Wii U e incorporar la última actualización de New Horizons. La base actual es la versión 1.0.0.",
       telemetry: [
-        { label: "Versión / Title ID", value: "Wave W.10.3-safe NoLog · 0005000021AC0001" },
+        { label: "Versión / Title ID", value: "Wave W.10.3-safe · 0005000021AC0001" },
         { label: "Formato", value: "WUP Installer .zip (3.54 GB)" },
         { label: "En consola", value: "18,7–21,8 FPS (37 min, 0 cierres)" },
         { label: "Cafe OS / GX2", value: "13 módulos · 2 278 HLE · 7 459 shaders" },
       ],
-      notice:
-        "Extrae en sd:/install/ACNH_WiiU_WUP_NoLog/ e instala mediante WUP Installer GX2 o NUSspli (requiere CFW con sigpatches).",
       galleryCaptions: [
         "Celebración frente a la oficina de gestión vecinal · Captura oficial de Nintendo",
         "Registro en el mostrador de Nook Inc.",
@@ -699,7 +683,7 @@ export const PORT_TRANSLATIONS: Record<
         "Conversación con una vecina de la isla",
       ],
       faq: [
-        { q: "¿Cómo está construido el port?", a: "El código de Switch 1.0.0 se recompiló estáticamente para PowerPC en 13 módulos de Cafe OS con SMP Espresso de 3 núcleos, 2 278 HLE nativos en C (verificados a 0-ULP con Unicorn) y 7 459 shaders GX2 con Luma-FXAA 3.11. Wave W.10.3-safe superó 37 min sin cierres en Wii U real; las herramientas están en switch-wiiu-recomp." },
+        { q: "¿Cómo está construido el port?", a: "El código de Switch 1.0.0 se recompiló estáticamente para PowerPC en 13 módulos de Cafe OS con SMP Espresso de 3 núcleos, 2 278 HLE nativos en C (verificados a 0-ULP con Unicorn) y 7 459 shaders GX2. Wave W.10.3-safe superó 37 min sin cierres en Wii U real; las herramientas están en switch-wiiu-recomp." },
       ],
       developerCredit: "Juego original: Nintendo EPD",
     },
@@ -758,7 +742,7 @@ export const PORT_TRANSLATIONS: Record<
       faq: [
         {
           q: ".wuhb（Aroma）と WUP Installer（.zip）の違いは何ですか？",
-          a: "Minecraft.WiiU.wuhb（1.41 GB）は sd:/wiiu/apps/ に配置するだけで Aroma 環境の Wii U メニューからインストール不要で起動できます。Minecraft_WiiU-WUP.zip（1.44 GB、Title ID 00050000101D7500 v688）は sd:/install/Minecraft_WiiU/ に展開して WUP Installer GX2 で NAND/USB へインストールでき、読み込み速度とネイティブ nn::save に優れます。",
+          a: "Minecraft.WiiU.wuhb（1.41 GB）は Aroma 環境の Wii U メニューからインストール不要で直接起動できます。Minecraft_WiiU-WUP.zip（1.44 GB、Title ID 00050000101D7500 v688）は通常の Wii U メニュータイトルとして NAND/USB へインストールでき、読み込み速度とネイティブ nn::save に優れます。",
         },
         {
           q: "2画面プレイと音声分離の有効化方法は？",
@@ -789,7 +773,7 @@ export const PORT_TRANSLATIONS: Record<
         { label: "グラフィックス", value: "720p→1080p AMD CAS · 30 FPS · 28 .gsh" },
         { label: "言語 / モード", value: "17言語 · 1P + ローカル対戦（TV + GamePad）" },
       ],
-      notice: "対戦はWii U 1台で遊べます。一人はテレビ、もう一人はGamePadを使います。WUHBセーブ先 — SD:/save/openbr/",
+      notice: "対戦はWii U 1台で遊べます。一人はテレビ、もう一人はGamePadを使います。",
       galleryCaptions: [
         "ディーラーと向かい合うゲームテーブル",
         "12ゲージ弾、ショットガン、テーブル上のアイテム",
@@ -800,11 +784,11 @@ export const PORT_TRANSLATIONS: Record<
       faq: [
         {
           q: ".wuhb と WUP Installer（.zip）のどちらを選ぶべきですか？",
-          a: "Aroma で手軽に起動するなら BuckshotRoulette.wuhb（303 MB）を sd:/wiiu/apps/ に入れてください（セーブ先：SD:/save/openbr/）。Wii U メニューにアイコンを追加する場合は BuckshotRoulette_WiiU-WUP.zip（313 MB、Title ID 000500001337B001、Region Free）を sd:/install/BuckshotRoulette_WiiU/ に展開し、WUP Installer GX2 または NUSspli でインストールします。",
+          a: "BuckshotRoulette.wuhb（303 MB）は Aroma 環境でインストール不要のまま直接起動できます。BuckshotRoulette_WiiU-WUP.zip（313 MB、Title ID 000500001337B001、Region Free）は通常の Wii U メニュータイトルとして NAND/USB へインストールできます。",
         },
         {
           q: "Build 127 は PC 版とどう違いますか？",
-          a: "シングルプレイ全編と全17言語に加え、1台の Wii U で遊ぶローカル 1v1 対戦（TV = P1、GamePad = P2、カメラ分離・虫眼鏡の非公開確認・VPAD/WPAD 個別振動・音声分離）を追加しています。SD:/openbr_render.cfg から 720p+CAS / 1080p / auto を切り替え可能です。",
+          a: "シングルプレイ全編と全17言語に加え、1台の Wii U で遊ぶローカル 1v1 対戦（TV = P1、GamePad = P2、カメラ分離・虫眼鏡の非公開確認・VPAD/WPAD 個別振動・音声分離）を追加しています。描画モードは 720p+CAS / 1080p / auto から切り替え可能です。",
         },
         {
           q: "どのコントローラーに対応していますか？",
@@ -826,13 +810,11 @@ export const PORT_TRANSLATIONS: Record<
       ],
       plan: "ゲームのベースを1.2.2から1.3.0に更新する予定です。",
       telemetry: [
-        { label: "バージョン / Title ID", value: "v45 NoLog · 0005000021000002" },
+        { label: "バージョン / Title ID", value: "v45 · 0005000021000002" },
         { label: "配布形式", value: "WUP Installer .zip (918 MB)" },
         { label: "グラフィックス", value: "DRS 720p→576p + OnscreenTV-CAS" },
         { label: "検証", value: "22 .app · AES/TMD/H0–H3/FST PASS" },
       ],
-      notice:
-        "sd:/install/SlimeRancher_WiiU_NoLog/ に展開し、WUP Installer GX2 または NUSspli で導入してください（sigpatches 対応 CFW が必要）。",
       galleryCaptions: [
         "囲いの中のピンクスライムとバキュームパック",
         "牧場のヘルパードローンとハニースライム",
@@ -856,17 +838,15 @@ export const PORT_TRANSLATIONS: Record<
       note: "Wave W.10.3-safe WUPリリース。Wii U 実機で18.7–21.8 FPS（37分連続・クラッシュ0）。",
       players: "1人 · TV + Off-TV GamePad",
       genre: "ライフシミュレーション · 島",
-      tvRole: "3D DRS 324–576p · FXAA 3.11 · HUD 720p",
+      tvRole: "576p",
       gamepadRole: "ハードウェア Off-TV ミラー（854×480）+ 1280×720 タッチ",
       plan: "Wii U 実機で24～30 FPSを安定させ、原作の最新アップデートに対応する予定です。現在のベースはバージョン1.0.0です。",
       telemetry: [
-        { label: "バージョン / Title ID", value: "Wave W.10.3-safe NoLog · 0005000021AC0001" },
+        { label: "バージョン / Title ID", value: "Wave W.10.3-safe · 0005000021AC0001" },
         { label: "配布形式", value: "WUP Installer .zip (3.54 GB)" },
         { label: "実機での動作", value: "18.7–21.8 FPS（37分連続・クラッシュ0）" },
         { label: "Cafe OS / GX2", value: "13モジュール · 2,278 HLE · 7,459シェーダー" },
       ],
-      notice:
-        "sd:/install/ACNH_WiiU_WUP_NoLog/ に展開し、WUP Installer GX2 または NUSspli で導入してください（sigpatches 対応 CFW が必要）。",
       galleryCaptions: [
         "案内所前のお祝い · 任天堂公式スクリーンショット",
         "たぬき開発のカウンターで受付",
@@ -876,7 +856,7 @@ export const PORT_TRANSLATIONS: Record<
         "島の住民と会話",
       ],
       faq: [
-        { q: "移植の仕組みは？", a: "Switch版1.0.0のコードをPowerPC向けに静的リコンパイルし、13個のCafe OSモジュール、3コアEspresso SMP、2,278個のネイティブC HLE（Unicornで0-ULP検証済み）、Luma-FXAA 3.11付き7,459本のGX2シェーダーで構成しています。Wave W.10.3-safeはWii U実機で37分連続クラッシュ0を確認済みで、リコンパイルツール群は switch-wiiu-recomp に分離公開しています。" },
+        { q: "移植の仕組みは？", a: "Switch版1.0.0のコードをPowerPC向けに静的リコンパイルし、13個のCafe OSモジュール、3コアEspresso SMP、2,278個のネイティブC HLE（Unicornで0-ULP検証済み）、7,459本のGX2シェーダーで構成しています。Wave W.10.3-safeはWii U実機で37分連続クラッシュ0を確認済みで、リコンパイルツール群は switch-wiiu-recomp に分離公開しています。" },
       ],
       developerCredit: "原作：Nintendo EPD",
     },
