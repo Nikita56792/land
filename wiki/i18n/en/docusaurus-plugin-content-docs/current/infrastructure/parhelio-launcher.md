@@ -3,12 +3,12 @@ id: parhelio-launcher
 title: "Parhelio Launcher: Native Rust + Tauri v2 Core, HTTP Range, and SD Writing"
 sidebar_label: "Parhelio Launcher"
 sidebar_position: 1
-description: "Architecture of the cross-platform Parhelio Launcher v1.2.4: 8-stream downloader with failover, SD/USB auto-detection, streaming WUP extraction and decryption, macOS signing, and CI matrix."
+description: "Architecture of the cross-platform Parhelio Launcher v1.2.5: 8-stream downloader with bidirectional failover, SD/USB auto-detection, streaming WUP extraction and decryption, macOS signing, and CI matrix."
 ---
 
 # Parhelio Launcher: Native Rust + Tauri v2 Core, HTTP Range, and SD Writing
 
-**Parhelio Launcher** (`v1.2.4`, bundle identifier `ru.parhelio.launcher`) is a native cross-platform desktop application for downloading Nintendo Wii U ports from Parhelio mirrors, laying them out cleanly onto an SD card, or optionally decrypting WUP packages into a local directory.
+**Parhelio Launcher** (`v1.2.5`, bundle identifier `ru.parhelio.launcher`) is a native cross-platform desktop application for downloading Nintendo Wii U ports from Parhelio mirrors, laying them out cleanly onto an SD card, or optionally decrypting WUP packages into a local directory.
 
 The launcher eliminates common manual installation mistakes (picking the wrong directory `wiiu/apps` vs. `install`, nested `install/install/` paths, unflushed SD write caches, macOS junk metadata files) and replaces single-stream browser downloads with an 8-stream HTTP Range client featuring automatic mirror failover.
 
@@ -27,15 +27,15 @@ The application is split between a thin user interface rendered in the OS WebVie
 | **Window & Bundle** | `launcher/src-tauri/tauri.conf.json` | `productName: "Parhelio Launcher"`, `identifier: "ru.parhelio.launcher"`, `1180×760` (`minWidth: 940`, `minHeight: 620`) |
 | **Build Profile** | `launcher/src-tauri/Cargo.toml` | `[profile.release]`: `opt-level = 3`, `lto = "thin"`, `codegen-units = 1`, `strip = true` |
 
-### Release Artifact Sizes (`v1.2.4`)
+### Release Artifact Sizes (`v1.2.5`)
 
 Using the system WebView (WKWebView on macOS, WebView2 on Windows) instead of bundling Chromium keeps native installers in the single-digit megabyte range:
 
 | Platform | Architecture & Format | Filename in `/releases/` | Exact Size | SHA-256 | Notes |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **macOS** | `aarch64` `.dmg` (UDZO) | `Parhelio-Launcher-1.2.4-macos-arm64.dmg` | `4.67 MB` (`4,900,505 B`) | `f4812a79e25bd7ea6f4e1b844f94439a231abdb435ffc361d9a2738e27d34c67` | System WKWebView, ad-hoc `codesign --deep` |
-| **Windows** | `x86_64` NSIS `.exe` | `Parhelio-Launcher-1.2.4-windows-x64.exe` | `3.71 MB` (`3,894,791 B`) | `074f0e3d7009d844d47184b8f12eecba364f8c30bdfbb185617cd27ad7980272` | System WebView2 |
-| **Linux** | `x86_64` `.AppImage` | `Parhelio-Launcher-1.2.4-linux-x64.AppImage` | `84.7 MB` (`88,787,448 B`) | `08675fc802101093110ffaf573bdf1c8e0c45b435860580be4f4eda26e8ea043` | Self-contained bundle with embedded WebKitGTK / GTK libraries |
+| **macOS** | `aarch64` `.dmg` (UDZO) | `Parhelio-Launcher-1.2.5-macos-arm64.dmg` | `4.65 MB` (`4,876,958 B`) | `f08759e2ef7c208384aaad70e674675c6300bf5e8be83ab7521d8e3735fd545d` | System WKWebView, ad-hoc `codesign --deep` |
+| **Windows** | `x86_64` NSIS `.exe` | `Parhelio-Launcher-1.2.5-windows-x64.exe` | `3.72 MB` (`3,902,105 B`) | `9d6ed355e6fb37003442d1036bf77b90dc691f018bd2a777ed22a8389b97362b` | System WebView2 |
+| **Linux** | `x86_64` `.AppImage` | `Parhelio-Launcher-1.2.5-linux-x64.AppImage` | `79.8 MB` (`83,716,600 B`) | `3476a028f31fc63083ab8a24d52c4577018e369764c5726e83cf473e112493ff` | Self-contained bundle with embedded WebKitGTK / GTK libraries |
 
 ### Module Layout and IPC Interface
 
@@ -113,29 +113,32 @@ Before transfer starts, `probe_remote_file` determines file size and byte-range 
 | `CHUNK_SIZE` | `8 MiB` | Segment size in the shared `VecDeque<ChunkTask>` queue |
 | `MIN_MULTISTREAM_SIZE` | `16 MiB` | Threshold for enabling 8-stream mode (smaller files use 1 stream) |
 | `WRITE_BUFFER_THRESHOLD` | `512 KiB` | Batch buffer size flushed via `spawn_blocking` to reduce context switches |
-| `MAX_RETRIES_PER_CHUNK` | `6` | Retry budget per 8 MiB segment with linear backoff (`250 ms × attempt`) |
-| `FAILOVER_AFTER_FAILURES` | `2` | Failure threshold that switches all workers to the backup mirror |
-| `PROGRESS_INTERVAL` / `SPEED_WINDOW` | `120 ms` / `2500 ms` | Progress event interval and sliding window for speed and ETA calculation |
+| `MAX_RETRIES_PER_CHUNK` | `8` | Retry budget per 8 MiB segment with linear backoff (`250 ms × attempt`) |
+| `FAILOVER_AFTER_CONSECUTIVE_FAILURES` / `LOCAL_FAILURES_BEFORE_SWITCH` | `3` / `2` | Consecutive failure thresholds for bidirectional mirror rotation (reset on every completed chunk) |
+| `PROGRESS_INTERVAL` / `SPEED_WINDOW` | `120 ms` / `2500 ms` | Progress event interval (clamped `<= 99%` until all chunks finish) and sliding window for speed and ETA |
 
 In multi-stream mode, the temporary file is pre-allocated with `file.set_len(total_bytes)`. Writes go through the `PositionedFile` wrapper:
 
 - On **Unix (macOS / Linux)**, `std::os::unix::fs::FileExt::write_all_at` (`pwrite` syscall) lets all 8 workers write non-overlapping byte ranges without a user-space mutex.
 - On **Windows**, an `Arc<std::sync::Mutex<File>>` serializes `seek` + `write_all`.
 
-### Live Failover Without Progress Loss
+### Bidirectional Failover Without Progress Loss
 
-If a segment on the primary mirror (`mirror_idx == 0`) hits a stream drop, read timeout (`20 s`), or HTTP error, any bytes already buffered in `write_buf` are flushed to disk and `written_in_chunk` is preserved. Once failures reach `FAILOVER_AFTER_FAILURES = 2` (either locally or across workers via `primary_failures`), the downloader atomically switches mirrors:
+If a segment on the active mirror hits a stream drop, read timeout (`12 s`), or HTTP error, any bytes already buffered in `write_buf` are flushed to disk with `Content-Range` validation and `written_in_chunk` is preserved. All requests explicitly send `Accept-Encoding: identity` with `.no_gzip()` disabled so truncated streams never fail in a gzip decoder.
+
+Consecutive failure counts are tracked per mirror and **reset to `0` after every completed 8 MiB chunk**. Once a mirror hits `LOCAL_FAILURES_BEFORE_SWITCH = 2` consecutive errors on a segment (or `FAILOVER_AFTER_CONSECUTIVE_FAILURES = 3` consecutively across workers), the downloader **bidirectionally** rotates `active_mirror_idx` via `(mirror_idx + 1) % mirrors.len()` — allowing workers to recover back to the healthier mirror if the secondary mirror stalls:
 
 ```rust
+let next_idx = (mirror_idx + 1) % mirrors.len();
 let _ = active_mirror_idx.compare_exchange(
-    0,
-    1,
+    mirror_idx,
+    next_idx,
     Ordering::SeqCst,
     Ordering::Relaxed,
 );
 ```
 
-The retry for that segment — and every subsequent segment across all 8 workers — targets the backup mirror, resuming at exact offset `chunk.start + written_in_chunk`. If the server does not advertise `Accept-Ranges`, the downloader transparently falls back to `download_single_stream`, cycling through mirrors in order.
+The retry for that segment — and every subsequent segment across all 8 workers — targets the next mirror, resuming at exact offset `chunk.start + written_in_chunk`, while active download progress stays clamped at `<= 99%` until every chunk is flushed to disk. If the server does not advertise `Accept-Ranges`, the downloader transparently falls back to `download_single_stream`, cycling through mirrors in order.
 
 ---
 
@@ -179,8 +182,9 @@ Because SD cards (especially under FAT32) suffer severe throughput degradation u
   - **Bare-file wrapping:** if an archive places WUP files directly at the root without a title folder, they are automatically wrapped in the catalog's `wup_folder_name` subdirectory.
   - On pass 2, files are extracted using a `4 MiB` buffer, calling `out_file.sync_all()` after each file.
 
-### Built-In WUP Decryption and `v1.2.2–1.2.4` Updates
+### Built-In WUP Decryption and `v1.2.2–1.2.5` Updates
 
+- **Bidirectional failover & large-download resilience (`v1.2.5`, `downloader.rs`):** fixes `Stream interrupted: error decoding response body` near the end of multi-gigabyte archives (such as the 3.54 GB Animal Crossing WUP). Adds per-mirror consecutive failure reset on every completed chunk, bidirectional `(idx + 1) % len` mirror rotation, `.no_gzip()` + `Accept-Encoding: identity`, `12 s` read timeout, `Content-Range` offset validation, and `<= 99%` progress clamping until all chunks complete.
 - **WUP decryption (`v1.2.4`, `decrypt.rs`):** under **Choose path**, users can enable **Decrypt contents** — the launcher downloads the standard WUP archive from the catalog, verifies Title ID and checksums, and outputs `<Name>-Decrypted/{code,content,meta}` (ready for Cemu). Console `otp.bin` and `seeprom.bin` dumps are not needed; existing output folders are protected against overwrite, and temporary folders are cleaned up on cancellation or error.
 - **Updated brand mark (`v1.2.3`):** the header adopts the 03 Fold brand mark (`mark.svg`), theme-adaptive `favicon.svg`, and updated desktop icons (`app-icon.svg` → `icon.icns` / `icon.ico`).
 - **Queue UX and SD detection (`v1.2.2`):** on macOS, physical SD cards (including built-in card readers) are detected via `diskutil list -plist physical`; completed items include a direct open-folder action, and active downloads collapse settings and auto-scroll to the active item across all 6 UI languages.
@@ -204,9 +208,9 @@ The build pipeline is defined in `.github/workflows/build-launcher.yml` (trigger
 
 | GitHub Actions Runner | Rust Target | Tauri Bundle | Normalized Artifact |
 | :--- | :--- | :--- | :--- |
-| `macos-latest` | `aarch64-apple-darwin` | `app` → `hdiutil create -format UDZO` | `Parhelio-Launcher-1.2.4-macos-arm64.dmg` + `.sha256` |
-| `windows-latest` | `x86_64-pc-windows-msvc` | `nsis` | `Parhelio-Launcher-1.2.4-windows-x64.exe` + `.sha256` |
-| `ubuntu-latest` | `x86_64-unknown-linux-gnu` | `appimage` (`APPIMAGE_EXTRACT_AND_RUN=1`, `NO_STRIP=true`) | `Parhelio-Launcher-1.2.4-linux-x64.AppImage` + `.sha256` |
+| `macos-latest` | `aarch64-apple-darwin` | `app` → `hdiutil create -format UDZO` | `Parhelio-Launcher-1.2.5-macos-arm64.dmg` + `.sha256` |
+| `windows-latest` | `x86_64-pc-windows-msvc` | `nsis` | `Parhelio-Launcher-1.2.5-windows-x64.exe` + `.sha256` |
+| `ubuntu-22.04` | `x86_64-unknown-linux-gnu` | `appimage` (`APPIMAGE_EXTRACT_AND_RUN=1`, `NO_STRIP=true`) | `Parhelio-Launcher-1.2.5-linux-x64.AppImage` + `.sha256` |
 
 :::info Role of GitHub Actions
 GitHub Actions is used **solely as a build farm** (artifacts are retained for 30 days for maintainer retrieval). After compilation, installers are uploaded to Cloud.ru and Cloudflare R2 mirrors via `rclone`; all download links on the website point exclusively to Parhelio mirrors.

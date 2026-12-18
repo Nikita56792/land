@@ -3,12 +3,12 @@ id: parhelio-launcher
 title: "Parhelio Launcher: нативное ядро Rust + Tauri v2, HTTP Range и запись на SD"
 sidebar_label: "Parhelio Launcher"
 sidebar_position: 1
-description: "Архитектура кроссплатформенного лаунчера Parhelio v1.2.4: 8-поточный загрузчик с failover, автодетектор SD/USB, потоковая распаковка и расшифровка WUP, подпись macOS и CI-матрица."
+description: "Архитектура кроссплатформенного лаунчера Parhelio v1.2.5: 8-поточный загрузчик с двунаправленным failover, автодетектор SD/USB, потоковая распаковка и расшифровка WUP, подпись macOS и CI-матрица."
 ---
 
 # Parhelio Launcher: нативное ядро Rust + Tauri v2, HTTP Range и запись на SD
 
-**Parhelio Launcher** (`v1.2.4`, идентификатор пакета `ru.parhelio.launcher`) — нативное кроссплатформенное настольное приложение для автоматизированной загрузки портов Nintendo Wii U с зеркал Parhelio, их раскладки на SD-карту и опциональной расшифровки WUP в локальную папку.
+**Parhelio Launcher** (`v1.2.5`, идентификатор пакета `ru.parhelio.launcher`) — нативное кроссплатформенное настольное приложение для автоматизированной загрузки портов Nintendo Wii U с зеркал Parhelio, их раскладки на SD-карту и опциональной расшифровки WUP в локальную папку.
 
 Лаунчер устраняет типовые ошибки ручной установки (выбор неверного каталога `wiiu/apps` vs `install`, двойную вложенность `install/install/`, недозаписанные кэши SD-карты, мусорные метафайлы macOS) и заменяет однопоточную загрузку браузера на 8-поточный HTTP Range клиент с автоматическим переключением зеркал.
 
@@ -27,15 +27,15 @@ description: "Архитектура кроссплатформенного ла
 | **Окно и бандл** | `launcher/src-tauri/tauri.conf.json` | `productName: "Parhelio Launcher"`, `identifier: "ru.parhelio.launcher"`, `1180×760` (`minWidth: 940`, `minHeight: 620`) |
 | **Профиль сборки** | `launcher/src-tauri/Cargo.toml` | `[profile.release]`: `opt-level = 3`, `lto = "thin"`, `codegen-units = 1`, `strip = true` |
 
-### Размеры релизных сборок (`v1.2.4`)
+### Размеры релизных сборок (`v1.2.5`)
 
 Использование системного WebView (WKWebView на macOS, WebView2 на Windows) вместо встроенного Chromium позволило удержать размер нативных установщиков в единицах мегабайт:
 
 | Платформа | Архитектура и формат | Имя файла в `/releases/` | Точный размер | SHA-256 | Примечание |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **macOS** | `aarch64` `.dmg` (UDZO) | `Parhelio-Launcher-1.2.4-macos-arm64.dmg` | `4.67 МБ` (`4 900 505 Б`) | `f4812a79e25bd7ea6f4e1b844f94439a231abdb435ffc361d9a2738e27d34c67` | Системный WKWebView, ad-hoc `codesign --deep` |
-| **Windows** | `x86_64` NSIS `.exe` | `Parhelio-Launcher-1.2.4-windows-x64.exe` | `3.71 МБ` (`3 894 791 Б`) | `074f0e3d7009d844d47184b8f12eecba364f8c30bdfbb185617cd27ad7980272` | Системный WebView2 |
-| **Linux** | `x86_64` `.AppImage` | `Parhelio-Launcher-1.2.4-linux-x64.AppImage` | `84.7 МБ` (`88 787 448 Б`) | `08675fc802101093110ffaf573bdf1c8e0c45b435860580be4f4eda26e8ea043` | Автономный контейнер со вложенными библиотеками WebKitGTK / GTK |
+| **macOS** | `aarch64` `.dmg` (UDZO) | `Parhelio-Launcher-1.2.5-macos-arm64.dmg` | `4.65 МБ` (`4 876 958 Б`) | `f08759e2ef7c208384aaad70e674675c6300bf5e8be83ab7521d8e3735fd545d` | Системный WKWebView, ad-hoc `codesign --deep` |
+| **Windows** | `x86_64` NSIS `.exe` | `Parhelio-Launcher-1.2.5-windows-x64.exe` | `3.72 МБ` (`3 902 105 Б`) | `9d6ed355e6fb37003442d1036bf77b90dc691f018bd2a777ed22a8389b97362b` | Системный WebView2 |
+| **Linux** | `x86_64` `.AppImage` | `Parhelio-Launcher-1.2.5-linux-x64.AppImage` | `79.8 МБ` (`83 716 600 Б`) | `3476a028f31fc63083ab8a24d52c4577018e369764c5726e83cf473e112493ff` | Автономный контейнер со вложенными библиотеками WebKitGTK / GTK |
 
 ### Структура модулей и IPC-интерфейс
 
@@ -113,29 +113,32 @@ flowchart TD
 | `CHUNK_SIZE` | `8 МиБ` | Размер одного сегмента очереди `VecDeque<ChunkTask>` |
 | `MIN_MULTISTREAM_SIZE` | `16 МиБ` | Порог включения 8-поточного режима (мелкие файлы качаются в 1 поток) |
 | `WRITE_BUFFER_THRESHOLD` | `512 КиБ` | Размер буфера батч-записи в `spawn_blocking` для снижения числа переключений контекста |
-| `MAX_RETRIES_PER_CHUNK` | `6` | Число попыток на один 8 МиБ сегмент с линейным backoff (`250 мс × attempt`) |
-| `FAILOVER_AFTER_FAILURES` | `2` | Порог сбоев для переключения всех воркеров на резервное зеркало |
-| `PROGRESS_INTERVAL` / `SPEED_WINDOW` | `120 мс` / `2500 мс` | Период событий прогресса и скользящее окно расчёта скорости и ETA |
+| `MAX_RETRIES_PER_CHUNK` | `8` | Число попыток на один 8 МиБ сегмент с линейным backoff (`250 мс × attempt`) |
+| `FAILOVER_AFTER_CONSECUTIVE_FAILURES` / `LOCAL_FAILURES_BEFORE_SWITCH` | `3` / `2` | Порог подряд идущих сбоев для двунаправленного переключения зеркал (сбрасывается при каждом успешном чанке) |
+| `PROGRESS_INTERVAL` / `SPEED_WINDOW` | `120 мс` / `2500 мс` | Период событий прогресса (ограничен `<= 99%` до завершения всех чанков) и скользящее окно расчёта скорости и ETA |
 
 В многопоточном режиме временный файл предварительно выделяется вызовом `file.set_len(total_bytes)`. Запись выполняется через обёртку `PositionedFile`:
 
 - На **Unix (macOS / Linux)** используется `std::os::unix::fs::FileExt::write_all_at` (системный вызов `pwrite`), что позволяет всем 8 воркерам писать непересекающиеся диапазоны без пользовательского мьютекса.
 - На **Windows** используется `Arc<std::sync::Mutex<File>>` с парой `seek` + `write_all`.
 
-### Живой failover без потери прогресса
+### Двунаправленный failover без потери прогресса
 
-Если при скачивании сегмента на основном зеркале (`mirror_idx == 0`) происходит обрыв потока, таймаут чтения (`20 с`) или HTTP-ошибка, уже полученные байты в `write_buf` сбрасываются на диск, а счётчик `written_in_chunk` сохраняется. Когда число сбоев достигает `FAILOVER_AFTER_FAILURES = 2` (локально или суммарно по воркерам `primary_failures`), выполняется атомарное переключение:
+Если при скачивании сегмента на активном зеркале происходит обрыв потока, таймаут чтения (`12 с`) или HTTP-ошибка, уже полученные байты в `write_buf` сбрасываются на диск с проверкой `Content-Range`, а счётчик `written_in_chunk` сохраняется. Все запросы отправляются с явным `Accept-Encoding: identity` и отключённой распаковкой `.no_gzip()`, чтобы избежать ошибок декодирования потока при обрыве TCP.
+
+Счётчик подряд идущих сбоев ведётся отдельно по каждому зеркалу и **сбрасывается в `0` после каждого успешно догруженного 8 МиБ чанка**. Если зеркало выдаёт `LOCAL_FAILURES_BEFORE_SWITCH = 2` ошибки подряд на сегменте (или `FAILOVER_AFTER_CONSECUTIVE_FAILURES = 3` подряд суммарно по воркерам), загрузчик **двунаправленно** переключает `active_mirror_idx` по кругу `(mirror_idx + 1) % mirrors.len()` — в том числе возвращаясь с тормозящего/блокируемого зеркала обратно на стабильное:
 
 ```rust
+let next_idx = (mirror_idx + 1) % mirrors.len();
 let _ = active_mirror_idx.compare_exchange(
-    0,
-    1,
+    mirror_idx,
+    next_idx,
     Ordering::SeqCst,
     Ordering::Relaxed,
 );
 ```
 
-Последующий повторный запрос этого сегмента (и все новые сегменты у всех 8 воркеров) уходит на резервное зеркало с продолжением строго от `chunk.start + written_in_chunk`. Если сервер не поддерживает `Accept-Ranges`, загрузчик прозрачно переходит в `download_single_stream` с обходом всех зеркал по кругу.
+Последующий повторный запрос этого сегмента (и все новые сегменты у всех 8 воркеров) уходит на следующее зеркало с продолжением строго от `chunk.start + written_in_chunk`, а индикатор прогресса загрузки не показывает `100%` (ограничивается `99%`), пока все сегменты не будут дописаны и сброшены на диск. Если сервер не поддерживает `Accept-Ranges`, загрузчик прозрачно переходит в `download_single_stream` с обходом всех зеркал по кругу.
 
 ---
 
@@ -179,8 +182,9 @@ let _ = active_mirror_idx.compare_exchange(
   - **Оборачивание «голых» файлов:** если архив содержит файлы WUP прямо в корне без папки тайтла, они автоматически помещаются в подпапку `wup_folder_name` из каталога.
   - На втором проходе файлы извлекаются буфером `4 МиБ`, и после каждого файла вызывается `out_file.sync_all()`.
 
-### Расшифровка содержимого и улучшения `v1.2.2–1.2.4`
+### Расшифровка содержимого и улучшения `v1.2.2–1.2.5`
 
+- **Двунаправленный failover и стабильность крупных загрузок (`v1.2.5`, `downloader.rs`):** исправлена ошибка `Stream interrupted: error decoding response body` в конце многогигабайтных архивов (например, 3.54 ГБ WUP Animal Crossing). Добавлены сброс счётчика сбоев при каждом успешном чанке, двунаправленное переключение зеркал `(idx + 1) % len`, `.no_gzip()` + `Accept-Encoding: identity`, таймаут чтения `12 с`, проверка `Content-Range` и ограничение прогресса `<= 99%` до завершения всех потоков.
 - **Расшифровка WUP (`v1.2.4`, `decrypt.rs`):** во вкладке **Выбрать путь** можно включить **Расшифровать содержимое** — лаунчер скачивает стандартный WUP-архив из каталога, проверяет Title ID и контрольные суммы и раскладывает расшифрованный контент в `<название>-Decrypted/{code,content,meta}` (удобно для Cemu). Файлы консоли `otp.bin` и `seeprom.bin` не требуются; готовые папки защищены от перезаписи, а при отмене временный каталог удаляется.
 - **Новый фирменный знак (`v1.2.3`):** в шапке лаунчера используется знак 03 «Складка» (`mark.svg`), адаптивный `favicon.svg` и обновлённый набор иконок приложения (`app-icon.svg` → `icon.icns` / `icon.ico`).
 - **Очередь загрузок и SD-детект (`v1.2.2`):** на macOS физические SD-карты (включая встроенный кардридер) определяются через `diskutil list -plist physical`; у готовых строк появилась кнопка открытия папки, а при запуске очереди настройки сворачиваются с автопрокруткой к активному пакету (6 языков).
@@ -204,9 +208,9 @@ let _ = active_mirror_idx.compare_exchange(
 
 | Раннер GitHub Actions | Таргет Rust | Бандл Tauri | Нормализованный артефакт |
 | :--- | :--- | :--- | :--- |
-| `macos-latest` | `aarch64-apple-darwin` | `app` → `hdiutil create -format UDZO` | `Parhelio-Launcher-1.2.4-macos-arm64.dmg` + `.sha256` |
-| `windows-latest` | `x86_64-pc-windows-msvc` | `nsis` | `Parhelio-Launcher-1.2.4-windows-x64.exe` + `.sha256` |
-| `ubuntu-latest` | `x86_64-unknown-linux-gnu` | `appimage` (`APPIMAGE_EXTRACT_AND_RUN=1`, `NO_STRIP=true`) | `Parhelio-Launcher-1.2.4-linux-x64.AppImage` + `.sha256` |
+| `macos-latest` | `aarch64-apple-darwin` | `app` → `hdiutil create -format UDZO` | `Parhelio-Launcher-1.2.5-macos-arm64.dmg` + `.sha256` |
+| `windows-latest` | `x86_64-pc-windows-msvc` | `nsis` | `Parhelio-Launcher-1.2.5-windows-x64.exe` + `.sha256` |
+| `ubuntu-22.04` | `x86_64-unknown-linux-gnu` | `appimage` (`APPIMAGE_EXTRACT_AND_RUN=1`, `NO_STRIP=true`) | `Parhelio-Launcher-1.2.5-linux-x64.AppImage` + `.sha256` |
 
 :::info Роль GitHub Actions
 GitHub Actions используется **только как сборочная ферма** (артефакты хранятся 30 дней для разработчика). После сборки установщики загружаются на облачные зеркала Cloud.ru и Cloudflare R2 через `rclone`; ссылки на скачивание на сайте ведут исключительно на зеркала Parhelio.

@@ -9,7 +9,7 @@ description: "Техническая документация статическ
 # Animal Crossing: New Horizons (Wii U) — статическая рекомпиляция AArch64 → PPC32
 
 :::info Опубликованный релиз · Wave W.10.3-safe
-Опубликована финальная WUP-сборка **`ACNH_WiiU_NoLog-WUP.zip`** (`3,54 ГБ` / `3 802 936 766 Б`, путь установки `sd:/install/ACNH_WiiU_WUP_NoLog/`, Title ID `0005000021AC0001`, 31 файл: `22 .app` + `6 .h3` + `title.tmd`/`title.tik`/`title.cert`). Установка выполняется через **WUP Installer GX2**, **NUSspli** или **Parhelio Launcher 1.2.4** на Wii U с CFW и sigpatches.
+Опубликована финальная WUP-сборка **`ACNH_WiiU_NoLog-WUP.zip`** (`3,54 ГБ` / `3 802 936 766 Б`, путь установки `sd:/install/ACNH_WiiU_WUP_NoLog/`, Title ID `0005000021AC0001`, 31 файл: `22 .app` + `6 .h3` + `title.tmd`/`title.tik`/`title.cert`). Установка выполняется через **WUP Installer GX2**, **NUSspli** или **Parhelio Launcher 1.2.5** на Wii U с CFW и sigpatches.
 
 Сборка основана на ядре **Wave W.9**, дополнена 4 пользовательскими исправлениями **W.10.2-safe** и исправлением UI Draw/Worker1 при выходе из палатки (**W.10.3-safe**). В 37-минутном непрерывном прогоне на физической Wii U зафиксированы: `18,70 FPS` в среднем на открытом острове `MainField` (до `20,55 FPS`), `21,75 FPS` в помещениях/палатке, `21,10 FPS` на титульном экране, `0` вылетов и `23 МиБ` свободной MEM2 (`0 ORANGE`).
 :::
@@ -28,7 +28,7 @@ description: "Техническая документация статическ
 | **Исполняемые модули (`code/`)** | `13` модулей Cafe OS (`acnh.rpx` + 12 `.rpl`); `149 716` поднятых функций; удалено `5 648 639` мёртвых релокаций `R_PPC_NONE` (`92,03 %`, `-64,64 МиБ` boot zlib); `100 %` покрытие vtable (`76 042 / 76 042`) |
 | **Нативные HLE и шейдеры** | `2 278` уникальных нативных C HLE (`0-ULP` Unicorn, `5 655+` Paired-Singles SIMD); `7 459` транслированных шейдеров GX2 (`0` ошибок R600-аудита) |
 | **Объём RomFS / релиза WUP** | `66 793` файла в 3 паках `WRFX v2` (`3 352,8 МиБ`) → **`ACNH_WiiU_NoLog-WUP.zip`** (`3,54 ГБ` / `3 802 936 766 Б`) |
-| **Структура и установка WUP** | `31` файл (`22 .app` + `6 .h3` + `title.tmd`/`title.tik`/`title.cert`), путь `sd:/install/ACNH_WiiU_WUP_NoLog/`, WUP Installer GX2 / NUSspli / Parhelio Launcher 1.2.4 (CFW + sigpatches) |
+| **Структура и установка WUP** | `31` файл (`22 .app` + `6 .h3` + `title.tmd`/`title.tik`/`title.cert`), путь `sd:/install/ACNH_WiiU_WUP_NoLog/`, WUP Installer GX2 / NUSspli / Parhelio Launcher 1.2.5 (CFW + sigpatches) |
 | **Репозиторий порта** | [Nikita56792/acnh-wiiu-recomp](https://github.com/Nikita56792/acnh-wiiu-recomp) (исходники порта ACNH, рантайм, HLE, NVN→GX2, WLZ4, без дампов Switch) |
 | **Инструментарий рекомпиляции** | [Nikita56792/switch-wiiu-recomp](https://github.com/Nikita56792/switch-wiiu-recomp) (переиспользуемый тулкит Switch AArch64/NVN → Wii U PPC32/GX2, ~165 файлов / ~183K LOC, GPL-3.0) |
 
@@ -237,7 +237,7 @@ __asm__ volatile (
 1. **Предиктивная модель Hardware-Twin (`RMSE = 0,611 FPS`)**: поскольку профилирование каждой итерации на физической консоли требует переупаковки и установки WUP, для инженерного цикла построена калиброванная модель Hardware-Twin с погрешностью **`RMSE = 0,611 FPS`** относительно замеров на розничной Wii U. Это позволяет оценивать влияние оптимизаций HLE, кэша L2 и DRS до выкладки на консоль.
 2. **Установка опубликованной сборки `ACNH_WiiU_NoLog-WUP.zip`**:
    - распаковать архив (`3,54 ГБ` / `3 802 936 766 Б`) на SD-карту в каталог `sd:/install/ACNH_WiiU_WUP_NoLog/`;
-   - установить титул (`Title ID: 0005000021AC0001`, 31 файл: `22 .app` + `6 .h3` + `title.tmd`/`title.tik`/`title.cert`) через **WUP Installer GX2**, **NUSspli** или **Parhelio Launcher 1.2.4**;
+   - установить титул (`Title ID: 0005000021AC0001`, 31 файл: `22 .app` + `6 .h3` + `title.tmd`/`title.tik`/`title.cert`) через **WUP Installer GX2**, **NUSspli** или **Parhelio Launcher 1.2.5**;
    - для запуска требуется Wii U с активной CFW и включёнными sigpatches.
 3. **Переиспользуемый инструментарий**: универсальная часть статического рекомпилятора Switch AArch64/NVN → Wii U PPC32/GX2 вынесена в отдельный репозиторий [Nikita56792/switch-wiiu-recomp](https://github.com/Nikita56792/switch-wiiu-recomp) (~165 файлов / ~183K LOC, GPL-3.0), отдельно от игрового репозитория [Nikita56792/acnh-wiiu-recomp](https://github.com/Nikita56792/acnh-wiiu-recomp).
 

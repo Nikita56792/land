@@ -413,21 +413,21 @@ export function LauncherPage() {
   const launcherSystems = [
     {
       label: "macOS · arm64",
-      meta: "4.67 МБ",
-      file: "Parhelio-Launcher-1.2.4-macos-arm64.dmg",
-      sha256: "f4812a79e25bd7ea6f4e1b844f94439a231abdb435ffc361d9a2738e27d34c67",
+      meta: "4.65 МБ",
+      file: "Parhelio-Launcher-1.2.5-macos-arm64.dmg",
+      sha256: "f08759e2ef7c208384aaad70e674675c6300bf5e8be83ab7521d8e3735fd545d",
     },
     {
       label: "Windows · x64",
-      meta: "3.71 МБ",
-      file: "Parhelio-Launcher-1.2.4-windows-x64.exe",
-      sha256: "074f0e3d7009d844d47184b8f12eecba364f8c30bdfbb185617cd27ad7980272",
+      meta: "3.72 МБ",
+      file: "Parhelio-Launcher-1.2.5-windows-x64.exe",
+      sha256: "9d6ed355e6fb37003442d1036bf77b90dc691f018bd2a777ed22a8389b97362b",
     },
     {
       label: "Linux · x64",
-      meta: "84.7 МБ",
-      file: "Parhelio-Launcher-1.2.4-linux-x64.AppImage",
-      sha256: "08675fc802101093110ffaf573bdf1c8e0c45b435860580be4f4eda26e8ea043",
+      meta: "79.8 МБ",
+      file: "Parhelio-Launcher-1.2.5-linux-x64.AppImage",
+      sha256: "3476a028f31fc63083ab8a24d52c4577018e369764c5726e83cf473e112493ff",
     },
   ];
   return (

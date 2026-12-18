@@ -22,8 +22,8 @@ The web application (including the built Docusaurus documentation under `/docs/`
 
 | Circuit | Web Static & Wiki | File Mirror (`/releases/`) | Budget / Free Tier | Current Usage |
 | :--- | :--- | :--- | :--- | :--- |
-| **RU / CIS** | `https://parhelio.ru` — Yandex Object Storage (bucket `parhelio.ru`, `213.180.193.247`) | `https://parhelio-dl.s3.cloud.ru` — Cloud.ru Evolution (bucket `parhelio-ru-storage`, domain `parhelio-dl`) | Yandex: ~2–5 RUB/month; Cloud.ru: `15 GB` storage, `10 TB/month` traffic | Static `~15 MB`, 11 releases `8.02 GiB` (`8.61 GB` / `8,613,001,939 B`, `~57%`, `~6.39 GB` free) |
-| **Global** | `https://global.parhelio.ru` — Cloudflare Workers Static Assets (`parhelio`, `wrangler.jsonc`) | `https://dl.parhelio.ru` — Cloudflare R2 (bucket `parhelio-wstorage`, region EEUR) | Workers: Free Plan (`100k` requests/day); R2: `10 GB` storage, unlimited egress (`0` egress fees) | Static `~15 MB`, 11 releases `8.02 GiB` (`8.61 GB` / `8,613,001,939 B`, `~86%`, `~1.39 GB` free) |
+| **RU / CIS** | `https://parhelio.ru` — Yandex Object Storage (bucket `parhelio.ru`, `213.180.193.247`) | `https://parhelio-dl.s3.cloud.ru` — Cloud.ru Evolution (bucket `parhelio-ru-storage`, domain `parhelio-dl`) | Yandex: ~2–5 RUB/month; Cloud.ru: `15 GB` storage, `10 TB/month` traffic | Static `~15 MB`, 11 releases `8.01 GiB` (`8.60 GB` / `8,595,311,797 B`, `~57%`, `~6.40 GB` free) |
+| **Global** | `https://global.parhelio.ru` — Cloudflare Workers Static Assets (`parhelio`, `wrangler.jsonc`) | `https://dl.parhelio.ru` — Cloudflare R2 (bucket `parhelio-wstorage`, region EEUR) | Workers: Free Plan (`100k` requests/day); R2: `10 GB` storage, unlimited egress (`0` egress fees) | Static `~15 MB`, 11 releases `8.01 GiB` (`8.60 GB` / `8,595,311,797 B`, `~86%`, `~1.40 GB` free) |
 
 ### DNS and TLS Map for `parhelio.ru`
 
@@ -160,7 +160,7 @@ The `.github/workflows/deploy-pages.yml` workflow is kept only as a secondary mi
 
 ## 5. Published Release Registry (`/releases/`)
 
-All 11 published release objects below are replicated with identical names across both mirrors (`https://parhelio-dl.s3.cloud.ru/releases/<file>` and `https://dl.parhelio.ru/releases/<file>`), totaling **`8.02 GiB`** (`8.61 GB` / `8,613,001,939 B`).
+All 11 published release objects below are replicated with identical names across both mirrors (`https://parhelio-dl.s3.cloud.ru/releases/<file>` and `https://dl.parhelio.ru/releases/<file>`), totaling **`8.01 GiB`** (`8.60 GB` / `8,595,311,797 B`).
 
 ### Nintendo Wii U Ports
 
@@ -181,12 +181,12 @@ All 11 published release objects below are replicated with identical names acros
 | **Epidaurus** | `v0.2.0` | `Epidaurus-0.2.0.dmg` | `26.9 MB` (`28,236,673 B`) | `.dmg` disk image (SHA-256 `1056c304...`) |
 | **Kraken** | `v0.4.0` | `Kraken-0.4.0.pkg` | `10.2 MB` (`10,743,471 B`) | `.pkg` installer (SHA-256 `d2982975...`) |
 
-### Parhelio Launcher (`v1.2.4`)
+### Parhelio Launcher (`v1.2.5`)
 
 Source code: [Nikita56792/parhelio-launcher](https://github.com/Nikita56792/parhelio-launcher) (MIT).
 
 | Platform | File in `/releases/` | Size | SHA-256 | Format & Architecture |
 | :--- | :--- | :--- | :--- | :--- |
-| **macOS** | `Parhelio-Launcher-1.2.4-macos-arm64.dmg` | `4.67 MB` (`4,900,505 B`) | `f4812a79e25bd7ea6f4e1b844f94439a231abdb435ffc361d9a2738e27d34c67` | `arm64` `.dmg` (ad-hoc `codesign --deep`) |
-| **Windows** | `Parhelio-Launcher-1.2.4-windows-x64.exe` | `3.71 MB` (`3,894,791 B`) | `074f0e3d7009d844d47184b8f12eecba364f8c30bdfbb185617cd27ad7980272` | `x86_64` NSIS Installer `.exe` |
-| **Linux** | `Parhelio-Launcher-1.2.4-linux-x64.AppImage` | `84.7 MB` (`88,787,448 B`) | `08675fc802101093110ffaf573bdf1c8e0c45b435860580be4f4eda26e8ea043` | `x86_64` portable `.AppImage` |
+| **macOS** | `Parhelio-Launcher-1.2.5-macos-arm64.dmg` | `4.65 MB` (`4,876,958 B`) | `f08759e2ef7c208384aaad70e674675c6300bf5e8be83ab7521d8e3735fd545d` | `arm64` `.dmg` (ad-hoc `codesign --deep`) |
+| **Windows** | `Parhelio-Launcher-1.2.5-windows-x64.exe` | `3.72 MB` (`3,902,105 B`) | `9d6ed355e6fb37003442d1036bf77b90dc691f018bd2a777ed22a8389b97362b` | `x86_64` NSIS Installer `.exe` |
+| **Linux** | `Parhelio-Launcher-1.2.5-linux-x64.AppImage` | `79.8 MB` (`83,716,600 B`) | `3476a028f31fc63083ab8a24d52c4577018e369764c5726e83cf473e112493ff` | `x86_64` portable `.AppImage` |

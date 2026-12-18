@@ -203,7 +203,7 @@ const UI_STRINGS: Record<Locale, UiStrings> = {
     portPageLink: "Страница порта",
     launcherLead:
       "Выберите игру и формат пакета. Лаунчер скачает файлы и разложит их по папкам на SD-карте или в выбранной папке (включая расшифровку WUP).",
-    launcherVersionHeading: "Опубликованная версия 1.2.4",
+    launcherVersionHeading: "Опубликованная версия 1.2.5",
     portLauncherLink: "Скачать через Parhelio Launcher",
     installGuideLink: "Инструкция по установке",
     mediaSectionAria: "Снимки и видео",
@@ -274,7 +274,7 @@ const UI_STRINGS: Record<Locale, UiStrings> = {
     portPageLink: "Port page",
     launcherLead:
       "Pick a game and package format. The launcher downloads the files and places them on your SD card or a chosen folder (including WUP decryption).",
-    launcherVersionHeading: "Published version 1.2.4",
+    launcherVersionHeading: "Published version 1.2.5",
     portLauncherLink: "Download with Parhelio Launcher",
     installGuideLink: "Installation guide",
     mediaSectionAria: "Screenshots and video",
@@ -345,7 +345,7 @@ const UI_STRINGS: Record<Locale, UiStrings> = {
     portPageLink: "Port-Seite",
     launcherLead:
       "Wähle ein Spiel und ein Paketformat. Der Launcher lädt die Dateien herunter und legt sie auf der SD-Karte oder in einem gewählten Ordner ab (inkl. WUP-Entschlüsselung).",
-    launcherVersionHeading: "Veröffentlichte Version 1.2.4",
+    launcherVersionHeading: "Veröffentlichte Version 1.2.5",
     portLauncherLink: "Mit Parhelio Launcher herunterladen",
     installGuideLink: "Installationsanleitung",
     mediaSectionAria: "Screenshots und Video",
@@ -417,7 +417,7 @@ const UI_STRINGS: Record<Locale, UiStrings> = {
     portPageLink: "Page du port",
     launcherLead:
       "Choisissez un jeu et un format de paquet. Le lanceur télécharge les fichiers et les place sur la carte SD ou dans un dossier choisi (avec déchiffrement WUP).",
-    launcherVersionHeading: "Version publiée 1.2.4",
+    launcherVersionHeading: "Version publiée 1.2.5",
     portLauncherLink: "Télécharger avec Parhelio Launcher",
     installGuideLink: "Guide d'installation",
     mediaSectionAria: "Captures et vidéo",
@@ -489,7 +489,7 @@ const UI_STRINGS: Record<Locale, UiStrings> = {
     portPageLink: "Página del port",
     launcherLead:
       "Elige un juego y un formato de paquete. El launcher descarga los archivos y los coloca en la tarjeta SD o en una carpeta elegida (incluido descifrado WUP).",
-    launcherVersionHeading: "Versión publicada 1.2.4",
+    launcherVersionHeading: "Versión publicada 1.2.5",
     portLauncherLink: "Descargar con Parhelio Launcher",
     installGuideLink: "Guía de instalación",
     mediaSectionAria: "Capturas y vídeo",
@@ -560,7 +560,7 @@ const UI_STRINGS: Record<Locale, UiStrings> = {
     portPageLink: "ポートページ",
     launcherLead:
       "ゲームとパッケージ形式を選ぶと、SD カードまたは指定フォルダへ自動配置します（WUP 復号にも対応）。",
-    launcherVersionHeading: "公開バージョン 1.2.4",
+    launcherVersionHeading: "公開バージョン 1.2.5",
     portLauncherLink: "Parhelio Launcher でダウンロード",
     installGuideLink: "インストール手順",
     mediaSectionAria: "スクリーンショットと動画",
