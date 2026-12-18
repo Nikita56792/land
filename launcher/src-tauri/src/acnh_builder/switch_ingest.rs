@@ -3705,12 +3705,51 @@ fn find_unpacked_dump_in_dir(root: &Path, search_parent: bool) -> Option<Unpacke
     if !is_dir_long(root) {
         return None;
     }
+    // On case-sensitive filesystems (Linux ext4), archives or folders with mixed-case wrapper
+    // directories (e.g. `ACNH/exefs/` + `acnh/ROMFS/`) extract into separate sibling directories.
+    // Track per-lowercased-parent candidates so we can pair them if no single directory holds both.
+    let mut ci_exefs: HashMap<(u8, String), (PathBuf, PathBuf, PathBuf, PathBuf)> = HashMap::new();
+    let mut ci_romfs: HashMap<(u8, String), PathBuf> = HashMap::new();
+
     let mut queue: VecDeque<(PathBuf, usize)> = VecDeque::new();
     queue.push_back((root.to_path_buf(), 0));
     while let Some((dir, depth)) = queue.pop_front() {
         if let Some(layout) = check_unpacked_at_dir(&dir, root, search_parent) {
             return Some(layout);
         }
+        let parent_ci_key = dir
+            .strip_prefix(root)
+            .ok()
+            .map(|rel| rel.to_string_lossy().replace('\\', "/").to_ascii_lowercase())
+            .unwrap_or_default();
+
+        if let Some(exefs_dir) = find_child_ci(&dir, "exefs", true) {
+            if let (Some(main_path), Some(sdk_path)) = (
+                find_child_ci(&exefs_dir, "main", false),
+                find_child_ci(&exefs_dir, "sdk", false),
+            ) {
+                ci_exefs
+                    .entry((1, parent_ci_key.clone()))
+                    .or_insert((dir.clone(), exefs_dir, main_path, sdk_path));
+            }
+        }
+        if let Some(romfs_dir) = find_child_ci(&dir, "romfs", true) {
+            ci_romfs.entry((1, parent_ci_key.clone())).or_insert(romfs_dir);
+        }
+        if let Some(dir0) = find_child_ci(&dir, "0", true) {
+            if let (Some(main_path), Some(sdk_path)) = (
+                find_child_ci(&dir0, "main", false),
+                find_child_ci(&dir0, "sdk", false),
+            ) {
+                ci_exefs
+                    .entry((2, parent_ci_key.clone()))
+                    .or_insert((dir.clone(), dir0, main_path, sdk_path));
+            }
+        }
+        if let Some(dir1) = find_child_ci(&dir, "1", true) {
+            ci_romfs.entry((2, parent_ci_key)).or_insert(dir1);
+        }
+
         if depth >= MAX_DIR_SEARCH_DEPTH {
             continue;
         }
@@ -3731,6 +3770,31 @@ fn find_unpacked_dump_in_dir(root: &Path, search_parent: bool) -> Option<Unpacke
         subdirs.sort();
         for sd in subdirs {
             queue.push_back((sd, depth + 1));
+        }
+    }
+
+    for pattern in [1u8, 2u8] {
+        let mut keys: Vec<String> = ci_exefs
+            .keys()
+            .filter(|(p, _)| *p == pattern)
+            .map(|(_, k)| k.clone())
+            .collect();
+        keys.sort();
+        for key in keys {
+            if let (Some((dir, exefs_dir, main_path, sdk_path)), Some(romfs_dir)) = (
+                ci_exefs.get(&(pattern, key.clone())),
+                ci_romfs.get(&(pattern, key)),
+            ) {
+                let control_icon_path =
+                    find_control_icon_near_folder(dir, root, exefs_dir, search_parent);
+                return Some(UnpackedFolderLayout {
+                    exefs_dir: exefs_dir.clone(),
+                    romfs_dir: romfs_dir.clone(),
+                    main_path: main_path.clone(),
+                    sdk_path: sdk_path.clone(),
+                    control_icon_path,
+                });
+            }
         }
     }
     None
