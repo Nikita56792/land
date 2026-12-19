@@ -4,6 +4,7 @@ import AcnhBuilderPanel, {
   acnhStageLabel,
   createEmptyAcnhDraft,
   createInitialAcnhBuildState,
+  formatAcnhProgressDetail,
   sanitizeUserPaths,
   type AcnhExternalBuildMeta,
 } from "./AcnhBuilderPanel";
@@ -11,6 +12,7 @@ import ByoaModal, {
   buildByoaDestinationPreview,
   byoaPhaseLabel,
   createEmptyByoaDraft,
+  formatByoaCurrentFile,
   formatByoaMetric,
   isDownloadPhase,
   isKeylessByoaGame,
@@ -684,6 +686,7 @@ export default function App() {
       game: GameEntry,
       byoaInfo: ByoaGameInfo,
       outputFormat: ByoaOutputFormat,
+      overrideTargetMode?: TargetMode,
     ) => {
       if (!inTauri) {
         showToast(tRef.current.byoaDesktopOnly, "info");
@@ -693,7 +696,13 @@ export default function App() {
         showToast(tRef.current.activityOtherBuildBusy, "warning");
         return;
       }
-      if (!resolvedTargetPath.trim()) {
+      const buildTargetMode = overrideTargetMode ?? targetMode;
+      const buildTargetPath = (
+        buildTargetMode === "sd_auto"
+          ? selectedDrive?.mountPath ?? ""
+          : folderPath
+      ).trim();
+      if (!buildTargetPath) {
         showToast(tRef.current.toastSelectTargetFirst, "warning");
         return;
       }
@@ -716,8 +725,6 @@ export default function App() {
       }
 
       buildLockRef.current = true;
-      const buildTargetMode = targetMode;
-      const buildTargetPath = resolvedTargetPath.trim();
       const writtenDriveMount =
         buildTargetMode === "sd_auto" ? buildTargetPath : null;
       const canEjectAfter =
@@ -862,7 +869,7 @@ export default function App() {
       inTauri,
       activeBuild,
       acnhBuildBusy,
-      resolvedTargetPath,
+      folderPath,
       draftsByGame,
       targetMode,
       selectedDrive,
@@ -1330,6 +1337,7 @@ export default function App() {
                                       buildProgress.phase,
                                       t,
                                       activeBuild?.targetMode,
+                                      buildProgress.currentFile,
                                     )}
                                   </span>
                                 </span>
@@ -1364,6 +1372,7 @@ export default function App() {
                                       acnhBuild.activeTargetMode ??
                                         acnhDraft.targetMode,
                                       t,
+                                      acnhBuild.progress.detail,
                                     )}
                                   </span>
                                 </span>
@@ -1714,19 +1723,20 @@ export default function App() {
                     <span
                       className="truncate"
                       title={
-                        buildProgress.currentFile
-                          ? sanitizeUserPaths(buildProgress.currentFile)
-                          : byoaPhaseLabel(
-                              buildProgress.phase,
-                              t,
-                              activeBuild.targetMode,
-                            )
+                        formatByoaCurrentFile(buildProgress.currentFile) ||
+                        byoaPhaseLabel(
+                          buildProgress.phase,
+                          t,
+                          activeBuild.targetMode,
+                          buildProgress.currentFile,
+                        )
                       }
                     >
                       {byoaPhaseLabel(
                         buildProgress.phase,
                         t,
                         activeBuild.targetMode,
+                        buildProgress.currentFile,
                       )}
                     </span>
                     {activeByoaMetric && (
@@ -1781,19 +1791,20 @@ export default function App() {
                     <span
                       className="truncate"
                       title={
-                        acnhBuild.progress.detail
-                          ? sanitizeUserPaths(acnhBuild.progress.detail)
-                          : acnhStageLabel(
-                              acnhBuild.progress.stage,
-                              acnhBuild.activeTargetMode ?? acnhDraft.targetMode,
-                              t,
-                            )
+                        formatAcnhProgressDetail(acnhBuild.progress.detail) ||
+                        acnhStageLabel(
+                          acnhBuild.progress.stage,
+                          acnhBuild.activeTargetMode ?? acnhDraft.targetMode,
+                          t,
+                          acnhBuild.progress.detail,
+                        )
                       }
                     >
                       {acnhStageLabel(
                         acnhBuild.progress.stage,
                         acnhBuild.activeTargetMode ?? acnhDraft.targetMode,
                         t,
+                        acnhBuild.progress.detail,
                       )}
                     </span>
                   </div>
@@ -2002,13 +2013,12 @@ export default function App() {
                 loadingDrives={loadingDrives}
                 onRefreshDrives={refreshDrives}
                 targetMode={targetMode}
-                onTargetModeChange={setTargetMode}
                 selectedDriveId={selectedDriveId}
                 onSelectDrive={setSelectedDriveId}
                 folderPath={folderPath}
                 resolvedTargetPath={resolvedTargetPath}
                 selectedDrive={selectedDrive}
-                onPickTargetFolder={() => void handlePickFolder(true)}
+                onPickTargetFolder={() => void handlePickFolder(false)}
                 draft={draft}
                 onUpdateDraft={(updater) =>
                   updateDraftForGame(activeModalGame.id, updater)
@@ -2025,8 +2035,8 @@ export default function App() {
                 donations={catalog.donations}
                 ejectingDrive={ejectingDrive}
                 escapeDisabled={Boolean(completionModal)}
-                onStartBuild={(g, info, fmt) =>
-                  void handleStartBuild(g, info, fmt)
+                onStartBuild={(g, info, fmt, mode) =>
+                  void handleStartBuild(g, info, fmt, mode)
                 }
                 onCancelBuild={() => void handleCancelBuild()}
                 onClose={() => setOpenModalGameId(null)}

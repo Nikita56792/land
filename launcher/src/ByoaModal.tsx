@@ -217,13 +217,82 @@ export function resolveByoaKeyPayload(
   return { wiiuCommonKeyHex: null, keysPath: cleanKeysPath };
 }
 
+type ByoaCopyPassKind = "prepare" | "write" | "verify" | null;
+
+function detectByoaCopyPass(
+  phase: string,
+  currentFile?: string | null,
+): ByoaCopyPassKind {
+  const lower = (currentFile ?? "").trim().toLowerCase();
+  if (phase === "verifying") return "verify";
+  if (phase === "packing_wup") {
+    if (lower.startsWith("подготовка wup") || lower.startsWith("hash:")) {
+      return "prepare";
+    }
+    if (lower.startsWith("запись wup") || lower.startsWith("pack:")) {
+      return "write";
+    }
+    return null;
+  }
+  if (phase !== "copying") return null;
+  if (
+    lower === "verified" ||
+    lower.startsWith("verify:") ||
+    lower.startsWith("verifying:") ||
+    lower.startsWith("verifying on sd") ||
+    lower.startsWith("verifying files") ||
+    lower.startsWith("проверка на sd") ||
+    lower.startsWith("проверка файлов") ||
+    lower.startsWith("проверка:")
+  ) {
+    return "verify";
+  }
+  if (
+    lower.startsWith("copy:") ||
+    lower.startsWith("writing:") ||
+    lower.startsWith("writing to sd") ||
+    lower.startsWith("writing files") ||
+    lower.startsWith("запись на sd") ||
+    lower.startsWith("запись файлов") ||
+    lower.startsWith("запись:")
+  ) {
+    return "write";
+  }
+  return null;
+}
+
+export function formatByoaCurrentFile(rawFile?: string | null): string {
+  const sanitized = sanitizeUserPaths((rawFile ?? "").trim());
+  if (!sanitized) return "";
+  const lower = sanitized.toLowerCase();
+  if (
+    lower === "verified" ||
+    /^(?:запись на sd|запись файлов|проверка на sd|проверка файлов|writing to sd|writing files|verifying on sd|verifying files)(?:\.\.\.|…)?$/i.test(
+      lower,
+    )
+  ) {
+    return "";
+  }
+  return sanitized
+    .replace(
+      /^(?:copy|verify|writing(?:\s+(?:to\s+sd|files))?|verifying(?:\s+(?:on\s+sd|files))?|запись(?:\s+(?:на\s+sd|файлов))?|проверка(?:\s+(?:на\s+sd|файлов))?)\s*:\s*/i,
+      "",
+    )
+    .trim();
+}
+
 export function byoaPhaseLabel(
   phase: string,
   t: LauncherStrings,
   targetMode?: TargetMode,
+  currentFile?: string | null,
 ): string {
   const isSd = targetMode === "sd_auto";
-  switch (phase) {
+  const effectivePhase =
+    phase === "copying" && detectByoaCopyPass(phase, currentFile) === "verify"
+      ? "verifying"
+      : phase;
+  switch (effectivePhase) {
     case "inspecting":
       return t.byoaPhaseInspecting;
     case "downloading_patch":
@@ -257,9 +326,14 @@ export function byoaPhaseDescription(
   phase: string,
   targetMode: TargetMode | undefined,
   t: LauncherStrings,
+  currentFile?: string | null,
 ): string | null {
   const isSd = targetMode === "sd_auto";
-  switch (phase) {
+  const effectivePhase =
+    phase === "copying" && detectByoaCopyPass(phase, currentFile) === "verify"
+      ? "verifying"
+      : phase;
+  switch (effectivePhase) {
     case "inspecting":
       return t.byoaPhaseDescInspecting;
     case "downloading_patch":
@@ -497,7 +571,7 @@ export interface ByoaModalProps {
   loadingDrives: boolean;
   onRefreshDrives: (silent?: boolean) => Promise<void> | void;
   targetMode: TargetMode;
-  onTargetModeChange: (mode: TargetMode) => void;
+  onTargetModeChange?: (mode: TargetMode) => void;
   selectedDriveId: string;
   onSelectDrive: (driveId: string) => void;
   folderPath: string;
@@ -517,6 +591,7 @@ export interface ByoaModalProps {
     game: GameEntry,
     byoaInfo: ByoaGameInfo,
     format: ByoaOutputFormat,
+    targetMode: TargetMode,
   ) => void;
   onCancelBuild: () => void;
   onClose: () => void;
@@ -566,6 +641,18 @@ export default function ByoaModal({
   onOpenExternalUrl,
   onShowToast,
 }: ByoaModalProps) {
+  const [localTargetMode, setLocalTargetMode] = useState<TargetMode>(() => {
+    const initialOutputs =
+      draft.inspection && draft.inspection.supportedOutputs.length > 0
+        ? draft.inspection.supportedOutputs
+        : byoaInfo && byoaInfo.supportedOutputs.length > 0
+          ? byoaInfo.supportedOutputs
+          : (["wuhb", "wup", "decrypted"] as ByoaOutputFormat[]);
+    const initialFmt = initialOutputs.includes(draft.selectedOutput)
+      ? draft.selectedOutput
+      : initialOutputs[0];
+    return initialFmt === "decrypted" ? "folder" : targetMode;
+  });
   const [isDragging, setIsDragging] = useState(false);
   const [inspecting, setInspecting] = useState(false);
   const [otpCandidates, setOtpCandidates] = useState<string[]>([]);
@@ -583,9 +670,11 @@ export default function ByoaModal({
   const copiedTimerRef = useRef<number | null>(null);
   const speedWindowRef = useRef<{
     phase: string;
+    pass: ByoaCopyPassKind;
+    bytesTotal: number;
     samples: Array<{ bytes: number; time: number }>;
     lastBytes: number;
-  }>({ phase: "", samples: [], lastBytes: 0 });
+  }>({ phase: "", pass: null, bytesTotal: 0, samples: [], lastBytes: 0 });
 
   const onUpdateDraftRef = useRef(onUpdateDraft);
   onUpdateDraftRef.current = onUpdateDraft;
@@ -595,6 +684,31 @@ export default function ByoaModal({
   tRef.current = t;
 
   const isStandalone = mode === "standalone";
+  const effectiveTargetMode: TargetMode = isStandalone
+    ? targetMode
+    : localTargetMode;
+  const setEffectiveTargetMode = useCallback(
+    (nextMode: TargetMode) => {
+      if (isStandalone) {
+        onTargetModeChange?.(nextMode);
+      } else {
+        setLocalTargetMode(nextMode);
+      }
+    },
+    [isStandalone, onTargetModeChange],
+  );
+  const effectiveResolvedTargetPath = useMemo(() => {
+    if (isStandalone) return resolvedTargetPath;
+    return effectiveTargetMode === "sd_auto"
+      ? (selectedDrive?.mountPath ?? "")
+      : folderPath;
+  }, [
+    isStandalone,
+    resolvedTargetPath,
+    effectiveTargetMode,
+    selectedDrive,
+    folderPath,
+  ]);
   const isKeylessGame = isKeylessByoaGame(game.id);
   const isThisGameBuilding = activeBuild?.gameId === game.id;
   const isOtherGameBuilding = Boolean(
@@ -686,6 +800,11 @@ export default function ByoaModal({
   }, [isThisGameBuilding, activeBuild?.startedAt]);
 
   // Moving-window live transfer speed during byte-progress phases
+  const progressCopyPass =
+    isThisGameBuilding && buildProgress
+      ? detectByoaCopyPass(buildProgress.phase, buildProgress.currentFile)
+      : null;
+
   useEffect(() => {
     if (
       !isThisGameBuilding ||
@@ -694,18 +813,31 @@ export default function ByoaModal({
       !Number.isFinite(buildProgress.bytesTotal) ||
       buildProgress.bytesTotal < 4096
     ) {
-      speedWindowRef.current = { phase: "", samples: [], lastBytes: 0 };
+      speedWindowRef.current = {
+        phase: "",
+        pass: null,
+        bytesTotal: 0,
+        samples: [],
+        lastBytes: 0,
+      };
       setLiveSpeedBps(0);
       return;
     }
 
-    const { phase, bytesDone } = buildProgress;
+    const { phase, bytesDone, bytesTotal } = buildProgress;
     const now = Date.now();
     const win = speedWindowRef.current;
 
-    if (phase !== win.phase || bytesDone < win.lastBytes) {
+    if (
+      phase !== win.phase ||
+      progressCopyPass !== win.pass ||
+      bytesTotal !== win.bytesTotal ||
+      bytesDone < win.lastBytes
+    ) {
       speedWindowRef.current = {
         phase,
+        pass: progressCopyPass,
+        bytesTotal,
         samples: [{ bytes: bytesDone, time: now }],
         lastBytes: bytesDone,
       };
@@ -732,6 +864,7 @@ export default function ByoaModal({
     }
   }, [
     isThisGameBuilding,
+    progressCopyPass,
     buildProgress?.phase,
     buildProgress?.bytesDone,
     buildProgress?.bytesTotal,
@@ -1135,7 +1268,9 @@ export default function ByoaModal({
         directory: false,
         multiple: false,
         title: dialogTitle(t.byoaPickPatchPack),
-        filters: [{ name: "Parhelio Patch Pack", extensions: ["ppack", "zip"] }],
+        filters: [
+          { name: "Parhelio Patch Pack", extensions: ["ppack", "zip", "wuhb"] },
+        ],
       });
       if (typeof picked === "string" && picked.trim()) {
         onUpdateDraft((prev) => ({ ...prev, patchPackPath: picked }));
@@ -1267,12 +1402,17 @@ export default function ByoaModal({
     (fmt: ByoaOutputFormat) => {
       onDismissCompleted();
       onUpdateDraft((prev) => ({ ...prev, selectedOutput: fmt }));
-      // Auto-switch to Folder mode if unpacked package is chosen while SD Card is active
-      if (fmt === "decrypted" && targetMode === "sd_auto") {
-        onTargetModeChange("folder");
+      // Auto-switch to Folder mode locally if unpacked package is chosen while SD Card is active
+      if (fmt === "decrypted" && effectiveTargetMode === "sd_auto") {
+        setEffectiveTargetMode("folder");
       }
     },
-    [onDismissCompleted, onUpdateDraft, targetMode, onTargetModeChange],
+    [
+      onDismissCompleted,
+      onUpdateDraft,
+      effectiveTargetMode,
+      setEffectiveTargetMode,
+    ],
   );
 
   const handleSelectDestinationTab = useCallback(
@@ -1288,12 +1428,12 @@ export default function ByoaModal({
             onUpdateDraft((prev) => ({ ...prev, selectedOutput: sdFmt }));
           }
         }
-        onTargetModeChange("sd_auto");
+        setEffectiveTargetMode("sd_auto");
         if (inTauri && !isThisGameBuilding) {
           void onRefreshDrives(true);
         }
       } else {
-        onTargetModeChange("folder");
+        setEffectiveTargetMode("folder");
       }
     },
     [
@@ -1301,7 +1441,7 @@ export default function ByoaModal({
       effectiveFormat,
       supportedOutputs,
       onUpdateDraft,
-      onTargetModeChange,
+      setEffectiveTargetMode,
       inTauri,
       isThisGameBuilding,
       onRefreshDrives,
@@ -1309,7 +1449,7 @@ export default function ByoaModal({
   );
 
   // Derived target, key & progressive 3-step readiness
-  const hasTarget = resolvedTargetPath.trim().length > 0;
+  const hasTarget = effectiveResolvedTargetPath.trim().length > 0;
   const needsWupKey = Boolean(
     byoaInfo?.buildAvailable && effectiveFormat === "wup" && !isKeylessGame,
   );
@@ -1323,15 +1463,32 @@ export default function ByoaModal({
       ? isCommonKeyValid
       : Boolean(draft.keysPath.trim());
 
-  const estimatedBytes = inspection?.estimatedOutputBytes ?? 0;
+  const estimatedBytes = useMemo(() => {
+    const byFormat = inspection?.extraDetails?.estimatedOutputBytesByFormat as
+      | Partial<Record<ByoaOutputFormat, unknown>>
+      | undefined;
+    const formatSpecific = byFormat?.[effectiveFormat];
+    if (
+      typeof formatSpecific === "number" &&
+      Number.isFinite(formatSpecific) &&
+      formatSpecific > 0
+    ) {
+      return formatSpecific;
+    }
+    return inspection?.estimatedOutputBytes ?? 0;
+  }, [inspection, effectiveFormat]);
   const sdSpaceInsufficient = useMemo(() => {
-    if (targetMode !== "sd_auto" || !selectedDrive || estimatedBytes <= 0) {
+    if (
+      effectiveTargetMode !== "sd_auto" ||
+      !selectedDrive ||
+      estimatedBytes <= 0
+    ) {
       return false;
     }
     return (
       selectedDrive.totalBytes > 0 && selectedDrive.freeBytes < estimatedBytes
     );
-  }, [targetMode, selectedDrive, estimatedBytes]);
+  }, [effectiveTargetMode, selectedDrive, estimatedBytes]);
 
   const step1Complete =
     Boolean(draft.inputPath.trim()) &&
@@ -1348,7 +1505,7 @@ export default function ByoaModal({
     if (
       !step2Unlocked ||
       effectiveFormat !== "decrypted" ||
-      targetMode !== "sd_auto"
+      effectiveTargetMode !== "sd_auto"
     ) {
       return;
     }
@@ -1360,14 +1517,14 @@ export default function ByoaModal({
           : { ...prev, selectedOutput: sdFormat },
       );
     } else {
-      onTargetModeChange("folder");
+      setEffectiveTargetMode("folder");
     }
   }, [
     step2Unlocked,
     effectiveFormat,
-    targetMode,
+    effectiveTargetMode,
     supportedOutputs,
-    onTargetModeChange,
+    setEffectiveTargetMode,
   ]);
   const step2Complete =
     step2Unlocked &&
@@ -1390,10 +1547,16 @@ export default function ByoaModal({
         game.slug,
         byoaInfo,
         effectiveFormat,
-        targetMode,
-        resolvedTargetPath,
+        effectiveTargetMode,
+        effectiveResolvedTargetPath,
       ),
-    [game.slug, byoaInfo, effectiveFormat, targetMode, resolvedTargetPath],
+    [
+      game.slug,
+      byoaInfo,
+      effectiveFormat,
+      effectiveTargetMode,
+      effectiveResolvedTargetPath,
+    ],
   );
 
   const destinationShortHint = useMemo(() => {
@@ -1402,7 +1565,7 @@ export default function ByoaModal({
     if (effectiveFormat === "decrypted") {
       return isKeylessGame ? t.byoaUnpackedFolderHint : t.acnhTargetUnpackedHint;
     }
-    if (targetMode === "sd_auto") {
+    if (effectiveTargetMode === "sd_auto") {
       return effectiveFormat === "wuhb"
         ? t.byoaTargetSdWuhbHint(cleanWuhb)
         : t.acnhTargetSdHint(cleanWup);
@@ -1410,7 +1573,7 @@ export default function ByoaModal({
     return effectiveFormat === "wuhb"
       ? t.byoaTargetFolderFileHint(cleanWuhb)
       : t.acnhTargetFolderHint(cleanWup);
-  }, [byoaInfo, game.slug, effectiveFormat, targetMode, isKeylessGame, t]);
+  }, [byoaInfo, game.slug, effectiveFormat, effectiveTargetMode, isKeylessGame, t]);
 
   // Safe Eject drive strictly bound to the recorded writtenDriveMount!
   const writtenDrive = useMemo(() => {
@@ -1481,11 +1644,20 @@ export default function ByoaModal({
     isThisGameBuilding && buildProgress
       ? formatByoaMetric(buildProgress, t)
       : null;
-  const activeTargetMode = activeBuild?.targetMode ?? targetMode;
+  const activeTargetMode = activeBuild?.targetMode ?? effectiveTargetMode;
   const phaseDesc =
     isThisGameBuilding && buildProgress
-      ? byoaPhaseDescription(buildProgress.phase, activeTargetMode, t)
+      ? byoaPhaseDescription(
+          buildProgress.phase,
+          activeTargetMode,
+          t,
+          buildProgress.currentFile,
+        )
       : null;
+  const displayCurrentFile =
+    isThisGameBuilding && buildProgress
+      ? formatByoaCurrentFile(buildProgress.currentFile)
+      : "";
 
   const keySummaryLabel =
     draft.otpMode === "file" && draft.keysPath
@@ -1774,7 +1946,12 @@ export default function ByoaModal({
           )}
 
           <div className="acnh-focus-stage">
-            {byoaPhaseLabel(buildProgress.phase, t, activeTargetMode)}
+            {byoaPhaseLabel(
+              buildProgress.phase,
+              t,
+              activeTargetMode,
+              buildProgress.currentFile,
+            )}
           </div>
 
           {phaseDesc && <p className="acnh-focus-desc">{phaseDesc}</p>}
@@ -1809,12 +1986,12 @@ export default function ByoaModal({
             </div>
           </div>
 
-          {buildProgress.currentFile && (
+          {displayCurrentFile && (
             <div
               className="acnh-progress-detail mono truncate"
-              title={sanitizeUserPaths(buildProgress.currentFile)}
+              title={displayCurrentFile}
             >
-              {sanitizeUserPaths(buildProgress.currentFile)}
+              {displayCurrentFile}
             </div>
           )}
 
@@ -2268,7 +2445,7 @@ export default function ByoaModal({
                   {step2Complete ? <Check size={13} /> : "2"}
                 </span>
                 <span className="acnh-step-title">{t.acnhStep2Title}</span>
-                {step2Unlocked && targetMode === "sd_auto" && (
+                {step2Unlocked && effectiveTargetMode === "sd_auto" && (
                   <button
                     type="button"
                     className="ghost-mini-btn acnh-head-action"
@@ -2310,8 +2487,8 @@ export default function ByoaModal({
                     <button
                       type="button"
                       role="tab"
-                      aria-selected={targetMode === "sd_auto"}
-                      className={`seg-tab ${targetMode === "sd_auto" ? "is-active" : ""}`}
+                      aria-selected={effectiveTargetMode === "sd_auto"}
+                      className={`seg-tab ${effectiveTargetMode === "sd_auto" ? "is-active" : ""}`}
                       onClick={() => handleSelectDestinationTab("sd_auto")}
                     >
                       {t.acnhTargetTabSd}
@@ -2319,8 +2496,8 @@ export default function ByoaModal({
                     <button
                       type="button"
                       role="tab"
-                      aria-selected={targetMode !== "sd_auto"}
-                      className={`seg-tab ${targetMode !== "sd_auto" ? "is-active" : ""}`}
+                      aria-selected={effectiveTargetMode !== "sd_auto"}
+                      className={`seg-tab ${effectiveTargetMode !== "sd_auto" ? "is-active" : ""}`}
                       onClick={() => handleSelectDestinationTab("folder")}
                     >
                       {t.acnhTargetTabFolder}
@@ -2328,7 +2505,7 @@ export default function ByoaModal({
                   </div>
 
                   {/* Inline SD Drive Picker OR Folder Picker */}
-                  {targetMode === "sd_auto" ? (
+                  {effectiveTargetMode === "sd_auto" ? (
                     <div className="sd-section">
                       {drives.length === 0 ? (
                         <div className="empty-drives acnh-compact-empty">
@@ -2554,12 +2731,19 @@ export default function ByoaModal({
                   <button
                     type="button"
                     className="primary-action-btn acnh-primary-btn acnh-step-btn"
-                    onClick={() => onStartBuild(game, byoaInfo, effectiveFormat)}
+                    onClick={() =>
+                      onStartBuild(
+                        game,
+                        byoaInfo,
+                        effectiveFormat,
+                        effectiveTargetMode,
+                      )
+                    }
                     disabled={!canStartBuild}
                   >
                     <Hammer size={15} />
                     <span>
-                      {targetMode === "sd_auto" && selectedDrive
+                      {effectiveTargetMode === "sd_auto" && selectedDrive
                         ? t.byoaBuildToSd
                         : t.byoaBuildToFolder}
                     </span>
@@ -2608,7 +2792,14 @@ export default function ByoaModal({
                 <button
                   type="button"
                   className="secondary-btn"
-                  onClick={() => onStartBuild(game, byoaInfo, effectiveFormat)}
+                  onClick={() =>
+                    onStartBuild(
+                      game,
+                      byoaInfo,
+                      effectiveFormat,
+                      effectiveTargetMode,
+                    )
+                  }
                   disabled={!canStartBuild}
                 >
                   <RotateCcw size={13} />

@@ -17,6 +17,10 @@ pub struct DriveInfo {
     pub has_wiiu_apps: bool,
     pub has_install_dir: bool,
     pub is_likely_wiiu_sd: bool,
+    #[serde(default)]
+    pub has_existing_acnh_install: bool,
+    #[serde(default)]
+    pub existing_acnh_bytes: u64,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -692,6 +696,11 @@ fn finalize_candidates(candidates: Vec<ParsedDriveCandidate>) -> Vec<DriveInfo> 
         let mount = Path::new(&cand.mount_path);
         let has_wiiu_apps = mount.join("wiiu").join("apps").is_dir() || mount.join("wiiu").is_dir();
         let has_install_dir = mount.join("install").is_dir();
+        let (has_existing_acnh_install, existing_acnh_bytes) = if has_install_dir {
+            probe_existing_acnh_install(mount)
+        } else {
+            (false, 0)
+        };
         let is_likely_wiiu_sd =
             is_likely_wiiu_sd_drive(&fs_type, has_wiiu_apps, has_install_dir, cand.is_sd_bus);
 
@@ -706,6 +715,8 @@ fn finalize_candidates(candidates: Vec<ParsedDriveCandidate>) -> Vec<DriveInfo> 
             has_wiiu_apps,
             has_install_dir,
             is_likely_wiiu_sd,
+            has_existing_acnh_install,
+            existing_acnh_bytes,
         });
     }
 
@@ -720,6 +731,24 @@ fn finalize_candidates(candidates: Vec<ParsedDriveCandidate>) -> Vec<DriveInfo> 
     });
 
     result
+}
+
+pub(crate) fn probe_existing_acnh_install(mount: &Path) -> (bool, u64) {
+    let dir = mount.join("install").join("ACNH_WiiU_WUP_NoLog");
+    if !dir.is_dir() {
+        return (false, 0);
+    }
+    let mut total: u64 = 0;
+    if let Ok(entries) = std::fs::read_dir(&dir) {
+        for entry in entries.flatten() {
+            if let Ok(meta) = entry.metadata() {
+                if meta.is_file() {
+                    total = total.saturating_add(meta.len());
+                }
+            }
+        }
+    }
+    (total > 0, total)
 }
 
 pub(crate) fn is_likely_wiiu_sd_drive(

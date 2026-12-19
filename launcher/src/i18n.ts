@@ -335,6 +335,10 @@ export interface LauncherStrings {
   acnhStageVerifyingWup: string;
   acnhStageCopyingSd: string;
   acnhStageCopyingFiles: string;
+  acnhCopyPassWritingSd: string;
+  acnhCopyPassWritingFiles: string;
+  acnhCopyPassVerifyingSd: string;
+  acnhCopyPassVerifyingFiles: string;
   acnhStageDescPackingWup: string;
   acnhStageDescVerifyingWup: string;
   acnhStageDescCopyingSd: string;
@@ -761,6 +765,10 @@ export const TRANSLATIONS: Record<Locale, LauncherStrings> = {
     acnhStageVerifyingWup: "Проверка целостности",
     acnhStageCopyingSd: "Копирование на SD-карту",
     acnhStageCopyingFiles: "Копирование файлов",
+    acnhCopyPassWritingSd: "Запись на SD",
+    acnhCopyPassWritingFiles: "Запись файлов",
+    acnhCopyPassVerifyingSd: "Проверка на SD",
+    acnhCopyPassVerifyingFiles: "Проверка файлов",
     acnhStageDescPackingWup:
       "Шифруем и упаковываем файлы игры в установочный пакет WUP.",
     acnhStageDescVerifyingWup:
@@ -1196,6 +1204,10 @@ export const TRANSLATIONS: Record<Locale, LauncherStrings> = {
     acnhStageVerifyingWup: "Verifying integrity",
     acnhStageCopyingSd: "Copying to SD card",
     acnhStageCopyingFiles: "Copying files",
+    acnhCopyPassWritingSd: "Writing to SD",
+    acnhCopyPassWritingFiles: "Writing files",
+    acnhCopyPassVerifyingSd: "Verifying on SD",
+    acnhCopyPassVerifyingFiles: "Verifying files",
     acnhStageDescPackingWup:
       "Encrypting and packing game files into an installable WUP package.",
     acnhStageDescVerifyingWup:
@@ -1634,6 +1646,10 @@ export const TRANSLATIONS: Record<Locale, LauncherStrings> = {
     acnhStageVerifyingWup: "Integrität wird geprüft",
     acnhStageCopyingSd: "Kopiere auf SD-Karte",
     acnhStageCopyingFiles: "Dateien werden kopiert",
+    acnhCopyPassWritingSd: "Schreiben auf SD",
+    acnhCopyPassWritingFiles: "Dateien schreiben",
+    acnhCopyPassVerifyingSd: "Prüfung auf SD",
+    acnhCopyPassVerifyingFiles: "Dateien prüfen",
     acnhStageDescPackingWup:
       "Spieldateien werden verschlüsselt und in ein installierbares WUP-Paket gepackt.",
     acnhStageDescVerifyingWup:
@@ -2073,6 +2089,10 @@ export const TRANSLATIONS: Record<Locale, LauncherStrings> = {
     acnhStageVerifyingWup: "Vérification de l’intégrité",
     acnhStageCopyingSd: "Copie sur la carte SD",
     acnhStageCopyingFiles: "Copie des fichiers",
+    acnhCopyPassWritingSd: "Écriture sur SD",
+    acnhCopyPassWritingFiles: "Écriture des fichiers",
+    acnhCopyPassVerifyingSd: "Vérification sur SD",
+    acnhCopyPassVerifyingFiles: "Vérification des fichiers",
     acnhStageDescPackingWup:
       "Chiffrement et empaquetage des fichiers du jeu dans un paquet WUP installable.",
     acnhStageDescVerifyingWup:
@@ -2512,6 +2532,10 @@ export const TRANSLATIONS: Record<Locale, LauncherStrings> = {
     acnhStageVerifyingWup: "Verificando integridad",
     acnhStageCopyingSd: "Copiando a la tarjeta SD",
     acnhStageCopyingFiles: "Copiando archivos",
+    acnhCopyPassWritingSd: "Escribiendo en SD",
+    acnhCopyPassWritingFiles: "Escribiendo archivos",
+    acnhCopyPassVerifyingSd: "Verificando en SD",
+    acnhCopyPassVerifyingFiles: "Verificando archivos",
     acnhStageDescPackingWup:
       "Cifrando y empaquetando los archivos del juego en un paquete instalable WUP.",
     acnhStageDescVerifyingWup:
@@ -2948,6 +2972,10 @@ export const TRANSLATIONS: Record<Locale, LauncherStrings> = {
     acnhStageVerifyingWup: "整合性を検証中",
     acnhStageCopyingSd: "SDカードへコピー中",
     acnhStageCopyingFiles: "ファイルをコピー中",
+    acnhCopyPassWritingSd: "SD へ書き込み",
+    acnhCopyPassWritingFiles: "ファイル書き込み",
+    acnhCopyPassVerifyingSd: "SD を検証",
+    acnhCopyPassVerifyingFiles: "ファイル検証",
     acnhStageDescPackingWup:
       "ゲームファイルを暗号化し、インストール用 WUP パッケージにまとめています。",
     acnhStageDescVerifyingWup:

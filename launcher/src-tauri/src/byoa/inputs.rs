@@ -471,6 +471,124 @@ pub fn parse_user_keys(opts: &OpenOptions) -> Result<UserKeys> {
     Ok(out)
 }
 
+const OTP_FILE_SIZE: u64 = 1024;
+
+/// Probe `otp_dirs` for valid non-sentinel 1024-byte `otp.bin`/`OTP.BIN` files and
+/// `keytxt_dirs` for valid `keys.txt`/`KEYS.TXT` files containing a Wii U Common Key.
+/// Preserves search priority order (`otp.bin` candidates first, then `keys.txt`) and deduplicates.
+pub fn discover_wiiu_key_candidates_in_dirs(
+    otp_dirs: &[PathBuf],
+    keytxt_dirs: &[PathBuf],
+) -> Vec<PathBuf> {
+    let mut seen: HashSet<PathBuf> = HashSet::new();
+    let mut found: Vec<PathBuf> = Vec::new();
+
+    for dir in otp_dirs {
+        for name in ["otp.bin", "OTP.BIN"] {
+            let cand = dir.join(name);
+            let Ok(meta) = metadata_long(&cand) else {
+                continue;
+            };
+            if !meta.is_file() || meta.len() != OTP_FILE_SIZE {
+                continue;
+            }
+            let opts = OpenOptions {
+                keys_path: Some(cand.clone()),
+                ..Default::default()
+            };
+            if !parse_user_keys(&opts).is_ok_and(|k| k.wiiu_common_key.is_some()) {
+                continue;
+            }
+            let dedup_key = fs::canonicalize(&cand).unwrap_or_else(|_| cand.clone());
+            if seen.insert(dedup_key) {
+                found.push(cand);
+            }
+        }
+    }
+
+    for dir in keytxt_dirs {
+        for name in ["keys.txt", "KEYS.TXT"] {
+            let cand = dir.join(name);
+            let Ok(meta) = metadata_long(&cand) else {
+                continue;
+            };
+            if !meta.is_file() || meta.len() == 0 || meta.len() > MAX_KEYS_FILE_BYTES {
+                continue;
+            }
+            let opts = OpenOptions {
+                keys_path: Some(cand.clone()),
+                ..Default::default()
+            };
+            if !parse_user_keys(&opts).is_ok_and(|k| k.wiiu_common_key.is_some()) {
+                continue;
+            }
+            let dedup_key = fs::canonicalize(&cand).unwrap_or_else(|_| cand.clone());
+            if seen.insert(dedup_key) {
+                found.push(cand);
+            }
+        }
+    }
+
+    found
+}
+
+/// Auto-discover valid Wii U Common Key files (`otp.bin` / `keys.txt`) across priority target
+/// directories, mounted removable drives, and standard user / Parhelio / Cemu directories
+/// (matching `acnh-wiiu-builder` discovery order). Never errors if none exist.
+pub fn discover_wiiu_key_candidates(priority_dirs: &[PathBuf]) -> Vec<PathBuf> {
+    let mut otp_dirs: Vec<PathBuf> = Vec::new();
+    let mut keytxt_dirs: Vec<PathBuf> = Vec::new();
+
+    for dir in priority_dirs {
+        if dir.as_os_str().is_empty() {
+            continue;
+        }
+        otp_dirs.push(dir.clone());
+        otp_dirs.push(dir.join("wiiu"));
+        keytxt_dirs.push(dir.clone());
+        keytxt_dirs.push(dir.join("wiiu"));
+    }
+
+    for drive in crate::drives::list_drives() {
+        let mount = PathBuf::from(&drive.mount_path);
+        otp_dirs.push(mount.clone());
+        otp_dirs.push(mount.join("wiiu"));
+        keytxt_dirs.push(mount.join("wiiu"));
+        keytxt_dirs.push(mount);
+    }
+
+    if let Some(dl) = dirs::download_dir() {
+        otp_dirs.push(dl);
+    }
+    if let Some(home) = dirs::home_dir() {
+        otp_dirs.push(home.join("Downloads"));
+        otp_dirs.push(home.join(".parhelio"));
+        otp_dirs.push(home.join("Desktop"));
+        keytxt_dirs.push(home.join(".parhelio"));
+        let cemu_local = home.join(".local").join("share").join("Cemu");
+        let cemu_mac = home.join("Library").join("Application Support").join("Cemu");
+        otp_dirs.push(cemu_local.clone());
+        otp_dirs.push(cemu_mac.clone());
+        keytxt_dirs.push(cemu_local);
+        keytxt_dirs.push(cemu_mac);
+    }
+    if let Some(desktop) = dirs::desktop_dir() {
+        otp_dirs.push(desktop);
+    }
+    if let Some(data_dir) = dirs::data_dir() {
+        let cemu_data = data_dir.join("Cemu");
+        otp_dirs.push(cemu_data.clone());
+        keytxt_dirs.push(cemu_data);
+    }
+    if let Some(config_dir) = dirs::config_dir() {
+        let cemu_cfg = config_dir.join("Cemu");
+        otp_dirs.push(cemu_cfg.clone());
+        keytxt_dirs.push(cemu_cfg);
+    }
+
+    discover_wiiu_key_candidates_in_dirs(&otp_dirs, &keytxt_dirs)
+}
+
 // ============================================================================
 // Path Normalization & Zip-Slip Protection
 // ============================================================================
@@ -5129,6 +5247,57 @@ mod tests {
         assert!(wux_msg.contains("Unsupported"));
         assert!(wux_msg.contains(".wua"));
 
+        Ok(())
+    }
+
+    #[test]
+    fn discover_wiiu_key_candidates_prioritizes_valid_otp_and_rejects_sentinels() -> Result<()> {
+        let tmp = tempfile::tempdir()?;
+        let target_dir = tmp.path().join("sd");
+        let wiiu_dir = target_dir.join("wiiu");
+        let cemu_dir = tmp.path().join("cemu");
+        fs::create_dir_all(&wiiu_dir)?;
+        fs::create_dir_all(&cemu_dir)?;
+
+        // Sentinel all-zero and all-0xFF otp.bin must be ignored
+        fs::write(target_dir.join("otp.bin"), vec![0u8; 1024])?;
+        fs::write(wiiu_dir.join("otp.bin"), vec![0xFFu8; 1024])?;
+        // Non-key keys.txt must be ignored
+        fs::write(cemu_dir.join("keys.txt"), "# empty comments only\n")?;
+        assert!(discover_wiiu_key_candidates_in_dirs(
+            &[target_dir.clone(), wiiu_dir.clone()],
+            &[cemu_dir.clone()],
+        )
+        .is_empty());
+
+        // Valid keys.txt in cemu_dir is discovered
+        fs::write(
+            cemu_dir.join("keys.txt"),
+            "112233445566778899AABBCCDDEEFF00 # Wii U Common Key\n",
+        )?;
+        let found_txt = discover_wiiu_key_candidates_in_dirs(
+            &[target_dir.clone(), wiiu_dir.clone()],
+            &[cemu_dir.clone()],
+        );
+        assert_eq!(found_txt, vec![cemu_dir.join("keys.txt")]);
+
+        // Valid otp.bin in <target>/wiiu/otp.bin takes priority over keys.txt
+        let mut valid_otp = vec![0u8; 1024];
+        valid_otp[0xE0..0xF0].copy_from_slice(&[0x42u8; 16]);
+        fs::write(wiiu_dir.join("otp.bin"), &valid_otp)?;
+        let found_wiiu = discover_wiiu_key_candidates_in_dirs(
+            &[target_dir.clone(), wiiu_dir.clone()],
+            &[cemu_dir.clone()],
+        );
+        assert_eq!(found_wiiu[0], wiiu_dir.join("otp.bin"));
+
+        // Valid otp.bin in <target>/otp.bin takes priority over <target>/wiiu/otp.bin
+        fs::write(target_dir.join("otp.bin"), &valid_otp)?;
+        let found_root = discover_wiiu_key_candidates_in_dirs(
+            &[target_dir.clone(), wiiu_dir.clone()],
+            &[cemu_dir.clone()],
+        );
+        assert_eq!(found_root[0], target_dir.join("otp.bin"));
         Ok(())
     }
 }

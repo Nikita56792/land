@@ -813,6 +813,8 @@ pub struct InspectRequest {
     pub wiiu_common_key_hex: Option<String>,
     #[serde(default)]
     pub keys_path: Option<String>,
+    #[serde(default)]
+    pub output_format: Option<OutputFormat>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -832,6 +834,10 @@ pub struct BuildRequest {
     pub wiiu_common_key_hex: Option<String>,
     #[serde(default)]
     pub keys_path: Option<String>,
+    /// Explicit opt-in to build a zero-key test WUP when no Wii U Common Key is supplied.
+    /// Defaults to `false` so WUP builds never silently produce uninstallable zero-key tickets.
+    #[serde(default)]
+    pub allow_zero_common_key: bool,
 }
 
 /// Live progress payload emitted via callback (and forwarded to Tauri `"byoa-progress"` in GUI mode).
@@ -881,6 +887,7 @@ pub struct InspectContext<'a> {
     pub extra_sources: &'a [Arc<dyn VirtualSource>],
     pub extra_paths: &'a [PathBuf],
     pub user_keys: &'a UserKeys,
+    pub output_format: Option<OutputFormat>,
 }
 
 pub struct BuildContext<'a> {
@@ -895,6 +902,7 @@ pub struct BuildContext<'a> {
     pub extra_paths: &'a [PathBuf],
     pub patch_pack_override: Option<&'a Path>,
     pub user_keys: &'a UserKeys,
+    pub allow_zero_common_key: bool,
     pub cancel: Arc<AtomicBool>,
     pub progress: &'a (dyn Fn(BuildProgress) + Send + Sync),
 }
@@ -961,6 +969,23 @@ pub trait ByoaBuilder: Send + Sync {
         format: OutputFormat,
         ctx: &BuildContext<'_>,
     ) -> Result<BuiltArtifact>;
+
+    /// Optional format-specific output size estimate in bytes (used for accurate preflight disk checks).
+    fn estimated_output_bytes_for_format(&self, _format: OutputFormat) -> Option<u64> {
+        None
+    }
+
+    /// Optional format-specific patch pack spec (used to check whether the pack is already cached on disk
+    /// before preflight disk-space validation).
+    fn patch_pack_for_format(&self, _format: OutputFormat) -> Option<patch::PatchPackRef> {
+        None
+    }
+
+    /// Returns `true` when building `format` requires a user-supplied Wii U Common Key
+    /// (`otp.bin`, `keys.txt`, or 32-hex key) for real-console installation.
+    fn requires_wiiu_common_key(&self, _format: OutputFormat) -> bool {
+        false
+    }
 }
 
 static REGISTRY: OnceLock<RwLock<Vec<Arc<dyn ByoaBuilder>>>> = OnceLock::new();
@@ -1061,6 +1086,24 @@ fn build_open_options(
         disc_key: None,
         keys_path,
     })
+}
+
+/// Validates user-supplied key options and returns `Ok(true)` iff they yield a valid non-sentinel
+/// Wii U Common Key (from 32-hex key, 1024-byte `otp.bin`, or `keys.txt`).
+pub fn resolve_has_wiiu_common_key(
+    wiiu_common_key_hex: Option<&str>,
+    keys_path: Option<&str>,
+) -> Result<bool> {
+    let open_opts = build_open_options(wiiu_common_key_hex, keys_path)?;
+    let keys = parse_user_keys(&open_opts)?;
+    validate_user_keys(&keys)?;
+    Ok(keys.wiiu_common_key.is_some())
+}
+
+/// Auto-discover valid Wii U Common Key files (`otp.bin` / `keys.txt`) across priority target
+/// directories, mounted removable drives, and standard user / Parhelio / Cemu directories.
+pub fn discover_wiiu_key_candidates(priority_dirs: &[PathBuf]) -> Vec<PathBuf> {
+    inputs::discover_wiiu_key_candidates(priority_dirs)
 }
 
 fn validate_destination_name(raw: &str, label: &str) -> Result<String> {
@@ -1280,6 +1323,7 @@ pub fn inspect_input(req: &InspectRequest) -> Result<InputInspection> {
         extra_sources: &extra_sources,
         extra_paths: &extra_paths,
         user_keys: &user_keys,
+        output_format: req.output_format,
     };
 
     let pref_trimmed = req
@@ -1406,43 +1450,195 @@ fn emit_terminal_error(
     });
 }
 
-fn check_build_disk_space(target_root: &Path, work_root: &Path, estimated_bytes: u64) -> Result<()> {
-    let target_needed = estimated_bytes.saturating_add(32 * 1024 * 1024);
-    let work_needed = estimated_bytes.saturating_add(32 * 1024 * 1024);
+const DISK_SPACE_MARGIN_BYTES: u64 = 32 * 1024 * 1024;
+const MAX_EXISTING_SCAN_ENTRIES: usize = 50_000;
 
-    if paths_on_same_volume(target_root, work_root) {
-        let combined = target_needed.saturating_add(work_needed);
-        if let Some(free) = available_space_for_path(target_root) {
-            if free < combined {
+fn existing_path_bytes(path: &Path) -> u64 {
+    let Ok(meta) = fs::symlink_metadata(path) else {
+        return 0;
+    };
+    if meta.file_type().is_symlink() {
+        return 0;
+    }
+    if meta.file_type().is_file() {
+        return meta.len();
+    }
+    if !meta.file_type().is_dir() {
+        return 0;
+    }
+    let mut total = 0u64;
+    let mut scanned = 0usize;
+    let mut stack = vec![path.to_path_buf()];
+    while let Some(dir) = stack.pop() {
+        let Ok(rd) = fs::read_dir(&dir) else {
+            continue;
+        };
+        for entry in rd.flatten() {
+            scanned += 1;
+            if scanned > MAX_EXISTING_SCAN_ENTRIES {
+                return total;
+            }
+            let Ok(ft) = entry.file_type() else {
+                continue;
+            };
+            if ft.is_symlink() {
+                continue;
+            }
+            if ft.is_dir() {
+                stack.push(entry.path());
+            } else if ft.is_file() {
+                if let Ok(m) = entry.metadata() {
+                    total = total.saturating_add(m.len());
+                }
+            }
+        }
+    }
+    total
+}
+
+fn check_disk_space_budget(
+    destination: &Path,
+    output_bytes: u64,
+    free_dest: Option<u64>,
+    existing_dest_bytes: u64,
+    cache_root: Option<&Path>,
+    pack_download_bytes: u64,
+    free_cache: Option<u64>,
+    dest_and_cache_same_volume: bool,
+) -> Result<()> {
+    let dest_label = destination
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .filter(|s| !s.is_empty())
+        .unwrap_or_else(|| destination.display().to_string());
+
+    if dest_and_cache_same_volume && output_bytes > 0 && pack_download_bytes > 0 {
+        let combined_needed = output_bytes
+            .saturating_add(pack_download_bytes)
+            .saturating_add(DISK_SPACE_MARGIN_BYTES);
+        if let Some(free) = free_dest {
+            if free < combined_needed {
+                let need_mib = combined_needed.div_ceil(1024 * 1024);
+                let avail_mib = free / (1024 * 1024);
+                let out_mib = output_bytes.div_ceil(1024 * 1024);
+                let pack_mib = pack_download_bytes.div_ceil(1024 * 1024);
+                if existing_dest_bytes > 0 && free.saturating_add(existing_dest_bytes) >= combined_needed {
+                    let existing_mib = existing_dest_bytes.div_ceil(1024 * 1024);
+                    let short_mib = combined_needed.saturating_sub(free).div_ceil(1024 * 1024);
+                    bail!(
+                        "Insufficient free space on shared destination/cache drive for atomic update: need {need_mib} MiB free ({out_mib} MiB output + {pack_mib} MiB patch pack + 32 MiB margin) alongside existing '{dest_label}' ({existing_mib} MiB), available {avail_mib} MiB. Delete the existing output first or free {short_mib} MiB."
+                    );
+                }
                 bail!(
-                    "Not enough free space on shared destination/temp drive: need {} MiB, available {} MiB",
-                    combined.div_ceil(1024 * 1024),
-                    free / (1024 * 1024)
+                    "Insufficient free space on shared destination/cache drive: need {need_mib} MiB ({out_mib} MiB output + {pack_mib} MiB patch pack + 32 MiB margin), available {avail_mib} MiB"
                 );
             }
         }
-    } else {
-        if let Some(free_target) = available_space_for_path(target_root) {
-            if free_target < target_needed {
+        return Ok(());
+    }
+
+    if output_bytes > 0 {
+        let dest_needed = output_bytes.saturating_add(DISK_SPACE_MARGIN_BYTES);
+        if let Some(free) = free_dest {
+            if free < dest_needed {
+                let need_mib = dest_needed.div_ceil(1024 * 1024);
+                let avail_mib = free / (1024 * 1024);
+                if existing_dest_bytes > 0 && free.saturating_add(existing_dest_bytes) >= dest_needed {
+                    let existing_mib = existing_dest_bytes.div_ceil(1024 * 1024);
+                    let short_mib = dest_needed.saturating_sub(free).div_ceil(1024 * 1024);
+                    bail!(
+                        "Insufficient free space on destination drive for atomic update: need {need_mib} MiB free for sibling staging alongside existing '{dest_label}' ({existing_mib} MiB), available {avail_mib} MiB. Delete the existing output first or free {short_mib} MiB."
+                    );
+                }
                 bail!(
-                    "Not enough free space on destination drive: need {} MiB, available {} MiB",
-                    target_needed.div_ceil(1024 * 1024),
-                    free_target / (1024 * 1024)
-                );
-            }
-        }
-        if let Some(free_work) = available_space_for_path(work_root) {
-            if free_work < work_needed {
-                bail!(
-                    "Not enough free space in temporary workspace drive ({}): need {} MiB, available {} MiB",
-                    work_root.display(),
-                    work_needed.div_ceil(1024 * 1024),
-                    free_work / (1024 * 1024)
+                    "Insufficient free space on destination drive: need {need_mib} MiB, available {avail_mib} MiB"
                 );
             }
         }
     }
+
+    if pack_download_bytes > 0 {
+        let cache_needed = pack_download_bytes.saturating_add(DISK_SPACE_MARGIN_BYTES);
+        if let Some(free) = free_cache {
+            if free < cache_needed {
+                let cache_disp = cache_root
+                    .map(|p| p.display().to_string())
+                    .unwrap_or_else(|| "cache".to_string());
+                bail!(
+                    "Insufficient free space on cache drive ({cache_disp}): need {} MiB for patch pack download, available {} MiB",
+                    cache_needed.div_ceil(1024 * 1024),
+                    free / (1024 * 1024)
+                );
+            }
+        }
+    }
+
     Ok(())
+}
+
+/// Preflight disk space check tailored to actual BYOA I/O:
+/// - Builders stage outputs atomically in `destination.parent()` (NOT `std::env::temp_dir()`),
+///   so `destination`'s volume needs `output_bytes + 32 MiB` free (including alongside any
+///   existing `destination` during atomic sibling replacement).
+/// - Patch packs download into `dirs::cache_dir()` (`cache_root`) ONLY when not already cached
+///   or provided offline; if `cache_root` shares a volume with `destination`, their actual needed
+///   bytes are summed once without double-counting `temp_dir`.
+fn check_build_disk_space(
+    destination: &Path,
+    output_bytes: Option<u64>,
+    cache_root: Option<&Path>,
+    pack_download_bytes: u64,
+) -> Result<()> {
+    let dest_bytes = output_bytes.unwrap_or(0);
+    let pack_bytes = if cache_root.is_some() {
+        pack_download_bytes
+    } else {
+        0
+    };
+    if dest_bytes == 0 && pack_bytes == 0 {
+        return Ok(());
+    }
+
+    let dest_probe = destination.parent().unwrap_or(destination);
+    let same_volume =
+        pack_bytes > 0 && cache_root.is_some_and(|cr| paths_on_same_volume(dest_probe, cr));
+    let free_dest = if dest_bytes > 0 || same_volume {
+        available_space_for_path(dest_probe)
+    } else {
+        None
+    };
+    let free_cache = if pack_bytes > 0 && !same_volume {
+        cache_root.and_then(available_space_for_path)
+    } else {
+        None
+    };
+
+    // Only scan existing destination bytes if free space on the destination volume is actually tight.
+    let dest_threshold = if same_volume {
+        dest_bytes
+            .saturating_add(pack_bytes)
+            .saturating_add(DISK_SPACE_MARGIN_BYTES)
+    } else {
+        dest_bytes.saturating_add(DISK_SPACE_MARGIN_BYTES)
+    };
+    let existing_dest_bytes = if dest_bytes > 0
+        && free_dest.is_some_and(|free| free < dest_threshold)
+    {
+        existing_path_bytes(destination)
+    } else {
+        0
+    };
+
+    check_disk_space_budget(
+        destination,
+        dest_bytes,
+        free_dest,
+        existing_dest_bytes,
+        cache_root,
+        pack_bytes,
+        free_cache,
+        same_volume,
+    )
 }
 
 /// Orchestrates a complete local game build + install onto SD card or folder.
@@ -1563,6 +1759,7 @@ pub fn build_and_install(
             extra_sources: &extra_sources,
             extra_paths: &extra_paths,
             user_keys: &user_keys,
+            output_format: Some(req.output_format),
         };
 
         let insp = builder
@@ -1625,10 +1822,56 @@ pub fn build_and_install(
             }
         }
 
-        let work_root = std::env::temp_dir();
-        if let Some(est) = insp.estimated_output_bytes {
-            check_build_disk_space(&target_root, &work_root, est)?;
-        }
+        let patch_pack_override = req
+            .patch_pack_path
+            .as_deref()
+            .map(strip_outer_quotes)
+            .filter(|s| !s.is_empty())
+            .map(PathBuf::from);
+
+        let est_output_bytes = builder
+            .estimated_output_bytes_for_format(req.output_format)
+            .or(insp.estimated_output_bytes);
+        let (cache_root, pack_download_bytes) =
+            if let Some(pack_ref) = builder.patch_pack_for_format(req.output_format) {
+                if patch::is_patch_pack_already_local(&pack_ref, patch_pack_override.as_deref()) {
+                    (None, 0u64)
+                } else {
+                    let sz = pack_ref
+                        .expected_size
+                        .or(insp.patch_pack_size_bytes)
+                        .unwrap_or(0);
+                    if sz > 0 {
+                        (Some(patch::pack_cache_volume_root()), sz)
+                    } else {
+                        (None, 0u64)
+                    }
+                }
+            } else if insp.needs_patch_pack && patch_pack_override.is_none() {
+                let sz = insp.patch_pack_size_bytes.unwrap_or(0);
+                let already_local = insp.patch_pack_name.as_deref().is_some_and(|name| {
+                    let spec = patch::PatchPackRef {
+                        file_name: name.to_string(),
+                        expected_sha256: None,
+                        expected_size: insp.patch_pack_size_bytes,
+                    };
+                    patch::is_patch_pack_already_local(&spec, None)
+                });
+                if sz > 0 && !already_local {
+                    (Some(patch::pack_cache_volume_root()), sz)
+                } else {
+                    (None, 0u64)
+                }
+            } else {
+                (None, 0u64)
+            };
+
+        check_build_disk_space(
+            &destination,
+            est_output_bytes,
+            cache_root.as_deref(),
+            pack_download_bytes,
+        )?;
 
         check_build_cancelled(&cancel)?;
         if let Some(parent) = destination.parent() {
@@ -1638,18 +1881,8 @@ pub fn build_and_install(
         }
 
         let work_temp = ResilientTempDir::new("parhelio-byoa-")?;
-        if let Some(est) = insp.estimated_output_bytes {
-            check_build_disk_space(&target_root, work_temp.path(), est)?;
-        }
 
         check_build_cancelled(&cancel)?;
-        let patch_pack_override = req
-            .patch_pack_path
-            .as_deref()
-            .map(strip_outer_quotes)
-            .filter(|s| !s.is_empty())
-            .map(PathBuf::from);
-
         let build_ctx = BuildContext {
             work_dir: work_temp.path(),
             destination_path: &destination,
@@ -1657,6 +1890,7 @@ pub fn build_and_install(
             extra_paths: &extra_paths,
             patch_pack_override: patch_pack_override.as_deref(),
             user_keys: &user_keys,
+            allow_zero_common_key: req.allow_zero_common_key,
             cancel: Arc::clone(&cancel),
             progress: on_progress,
         };
@@ -1804,6 +2038,7 @@ mod tests {
             strict_game_id: false,
             wiiu_common_key_hex: None,
             keys_path: None,
+            output_format: None,
         })?;
         assert_eq!(insp.matched_game_id.as_deref(), Some("test-external-game"));
         assert_eq!(insp.status, InspectionStatus::Ready);
@@ -1816,6 +2051,7 @@ mod tests {
             strict_game_id: true,
             wiiu_common_key_hex: None,
             keys_path: None,
+            output_format: None,
         })?;
         assert_eq!(strict_miss.status, InspectionStatus::Unsupported);
         assert_eq!(strict_miss.matched_game_id, None);
@@ -1828,6 +2064,7 @@ mod tests {
             strict_game_id: false,
             wiiu_common_key_hex: None,
             keys_path: None,
+            output_format: None,
         })
         .is_err());
 
@@ -1845,6 +2082,7 @@ mod tests {
                 patch_pack_path: None,
                 wiiu_common_key_hex: None,
                 keys_path: None,
+                allow_zero_common_key: false,
             },
             Arc::new(AtomicBool::new(true)),
             &move |p| {
@@ -1866,6 +2104,7 @@ mod tests {
                 patch_pack_path: None,
                 wiiu_common_key_hex: None,
                 keys_path: None,
+                allow_zero_common_key: false,
             },
             Arc::new(AtomicBool::new(false)),
             &|_| {},
@@ -1883,6 +2122,7 @@ mod tests {
                 patch_pack_path: None,
                 wiiu_common_key_hex: None,
                 keys_path: None,
+                allow_zero_common_key: false,
             },
             Arc::new(AtomicBool::new(false)),
             &|_| {},
@@ -1953,6 +2193,7 @@ mod tests {
             strict_game_id: false,
             wiiu_common_key_hex: None,
             keys_path: None,
+            output_format: None,
         })?;
         assert_eq!(insp.status, InspectionStatus::NeedsCommonKey);
         assert!(!insp.message.starts_with("NEEDS_WIIU_COMMON_KEY:"));
@@ -2044,5 +2285,108 @@ mod tests {
         // Fallback drive comparison when mount list is empty
         assert!(windows_paths_on_same_volume(r"C:\foo", r"\\?\c:\bar", &[]));
         assert!(!windows_paths_on_same_volume(r"C:\foo", r"D:\bar", &[]));
+    }
+
+    #[test]
+    fn disk_space_budget_avoids_temp_double_count_and_checks_cache_only_when_uncached() {
+        const MIB: u64 = 1024 * 1024;
+        let dest = Path::new("/Volumes/WIIU/install/Minecraft_WiiU");
+        let cache = Path::new("/Users/test/Library/Caches/parhelio-byoa");
+        let out_bytes = 1500 * MIB;
+        let pack_bytes = 10 * MIB;
+
+        // 1. Same volume, pack ALREADY cached (pack_download_bytes = 0):
+        //    Only 1× output + 32 MiB margin is required (1532 MiB), NOT 2× (~3064 MiB)!
+        assert!(check_disk_space_budget(
+            dest,
+            out_bytes,
+            Some(1600 * MIB),
+            0,
+            None,
+            0,
+            None,
+            false,
+        )
+        .is_ok());
+
+        // 2. Same volume, pack NOT cached: sums output + pack + 32 MiB ONCE (1542 MiB)
+        assert!(check_disk_space_budget(
+            dest,
+            out_bytes,
+            Some(1542 * MIB),
+            0,
+            Some(cache),
+            pack_bytes,
+            None,
+            true,
+        )
+        .is_ok());
+        let err_same = check_disk_space_budget(
+            dest,
+            out_bytes,
+            Some(1541 * MIB),
+            0,
+            Some(cache),
+            pack_bytes,
+            None,
+            true,
+        )
+        .unwrap_err()
+        .to_string();
+        assert!(
+            err_same.contains("Insufficient free space"),
+            "unexpected error: {err_same}"
+        );
+
+        // 3. Separate volumes (SD card + local cache):
+        //    When pack is NOT cached, cache volume is checked for pack + 32 MiB.
+        let err_cache = check_disk_space_budget(
+            dest,
+            out_bytes,
+            Some(2000 * MIB),
+            0,
+            Some(cache),
+            330 * MIB,
+            Some(300 * MIB),
+            false,
+        )
+        .unwrap_err()
+        .to_string();
+        assert!(
+            err_cache.contains("Insufficient free space on cache drive"),
+            "unexpected error: {err_cache}"
+        );
+
+        //    When pack IS cached (pack_download_bytes == 0), tiny free space on cache does NOT block SD write!
+        assert!(check_disk_space_budget(
+            dest,
+            out_bytes,
+            Some(1600 * MIB),
+            0,
+            Some(cache),
+            0,
+            Some(1 * MIB),
+            false,
+        )
+        .is_ok());
+
+        // 4. Overwriting existing installation on tight SD card explains atomic sibling staging cleanly
+        let err_overwrite = check_disk_space_budget(
+            dest,
+            out_bytes,
+            Some(1000 * MIB),
+            1500 * MIB,
+            None,
+            0,
+            None,
+            false,
+        )
+        .unwrap_err()
+        .to_string();
+        assert!(
+            err_overwrite.contains("Insufficient free space on destination drive for atomic update"),
+            "unexpected error: {err_overwrite}"
+        );
+        assert!(err_overwrite.contains("Minecraft_WiiU"));
     }
 }

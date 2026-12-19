@@ -524,13 +524,20 @@ export default function StandaloneGameApp() {
       targetGame: GameEntry,
       info: ByoaGameInfo,
       outputFormat: ByoaOutputFormat,
+      overrideTargetMode?: TargetMode,
     ) => {
       if (!inTauri) {
         showToast(tRef.current.byoaDesktopOnly, "info");
         return;
       }
       if (buildLockRef.current || isBuildingRef.current) return;
-      if (!resolvedTargetPath.trim()) {
+      const buildTargetMode = overrideTargetMode ?? targetMode;
+      const buildTargetPath = (
+        buildTargetMode === "sd_auto"
+          ? selectedDrive?.mountPath ?? ""
+          : folderPath
+      ).trim();
+      if (!buildTargetPath) {
         showToast(tRef.current.toastSelectTargetFirst, "warning");
         return;
       }
@@ -548,8 +555,6 @@ export default function StandaloneGameApp() {
       }
 
       buildLockRef.current = true;
-      const buildTargetMode = targetMode;
-      const buildTargetPath = resolvedTargetPath.trim();
       const writtenDriveMount =
         buildTargetMode === "sd_auto" ? buildTargetPath : null;
       const previewDest =
@@ -669,7 +674,15 @@ export default function StandaloneGameApp() {
         setBuildProgress(null);
       }
     },
-    [inTauri, resolvedTargetPath, draft, targetMode, showToast, refreshDrives],
+    [
+      inTauri,
+      selectedDrive,
+      folderPath,
+      draft,
+      targetMode,
+      showToast,
+      refreshDrives,
+    ],
   );
 
   const handleCancelBuild = useCallback(async () => {
@@ -796,7 +809,9 @@ export default function StandaloneGameApp() {
           onDismissCompleted={() => setLatestCompleted(null)}
           donations={catalog.donations}
           ejectingDrive={ejectingDrive}
-          onStartBuild={(g, info, fmt) => void handleStartBuild(g, info, fmt)}
+          onStartBuild={(g, info, fmt, mode) =>
+            void handleStartBuild(g, info, fmt, mode)
+          }
           onCancelBuild={() => void handleCancelBuild()}
           onClose={() => {}}
           onOpenFolder={(p) => void handleOpenFolder(p)}

@@ -327,56 +327,89 @@ pub fn pack_title_to_wup(
 
     assign_file_offsets_and_lists(&mut root, &mut contents)?;
 
-    // Compute exact streaming work budget across all contents 1..N-1.
-    let mut total_work: u64 = 0;
+    // Compute exact 1x streaming byte total across all contents 1..N-1 (never 2x!).
+    let mut total_bytes: u64 = 0;
     for content in contents.iter().skip(1) {
         let raw_len = content.raw_stream_len();
         if content.hashed {
             let blocks = raw_len.div_ceil(HASH_DATA_SIZE as u64).max(1);
-            total_work = total_work.saturating_add(blocks.saturating_mul(HASH_DATA_SIZE as u64).saturating_mul(2));
+            total_bytes = total_bytes.saturating_add(blocks.saturating_mul(HASH_DATA_SIZE as u64));
         } else {
             let padded = align_up_u64(raw_len, CONTENT_SECTOR).max(CONTENT_SECTOR);
-            total_work = total_work.saturating_add(padded);
+            total_bytes = total_bytes.saturating_add(padded);
         }
     }
-    let total_work = total_work.max(1);
-    let mut done_work: u64 = 0;
-    let mut last_reported: u64 = 0;
+    let total_bytes = total_bytes.max(1);
 
     prepare_clean_output_dir(out_wup_dir, Some(cancel))?;
 
     let mut written_paths: Vec<PathBuf> = Vec::new();
     let pack_res = (|| -> Result<WupPackResult, String> {
-        // Pack contents 1..N-1 first so their exact encrypted sizes are known for FST section headers.
+        // Pass 1 (0..50%): Compute SHA-1 H0..H3 hash trees and write `.h3` files for all
+        // hashed contents so progress reports 1x real bytes (`0..total_bytes`).
+        let mut pass1_done: u64 = 0;
+        let mut pass1_last_reported: u64 = 0;
+        let mut hashed_states: Vec<Option<HashedContentPass1>> =
+            (0..contents.len()).map(|_| None).collect();
+
+        for (cid, content) in contents.iter().enumerate().skip(1) {
+            check_cancel(cancel)?;
+            if content.hashed {
+                let h3_name = format!("{cid:08x}.h3");
+                let h3_path = out_wup_dir.join(&h3_name);
+                written_paths.push(h3_path.clone());
+                let state = pack_hashed_content_pass1(
+                    content,
+                    &h3_path,
+                    cancel,
+                    &mut pass1_done,
+                    &mut pass1_last_reported,
+                    total_bytes,
+                    on_progress,
+                )?;
+                hashed_states[cid] = Some(state);
+            } else {
+                let padded =
+                    align_up_u64(content.raw_stream_len(), CONTENT_SECTOR).max(CONTENT_SECTOR);
+                pass1_done = pass1_done.saturating_add(padded);
+            }
+        }
+        if pass1_last_reported < total_bytes {
+            on_progress(total_bytes, total_bytes, "hash:done");
+        }
+
+        // Pass 2 (50..100%): Encrypt and write all `.app` contents 1..N-1 so their exact
+        // encrypted sizes are known for FST section headers.
+        let mut pass2_done: u64 = 0;
+        let mut pass2_last_reported: u64 = 0;
         for (cid, content) in contents.iter_mut().enumerate().skip(1) {
             check_cancel(cancel)?;
             let app_name = format!("{cid:08x}.app");
             let app_path = out_wup_dir.join(&app_name);
-            let h3_name = format!("{cid:08x}.h3");
-            let h3_path = out_wup_dir.join(&h3_name);
+            written_paths.push(app_path.clone());
 
             let (enc_size, tmd_hash) = if content.hashed {
-                written_paths.push(h3_path.clone());
-                written_paths.push(app_path.clone());
-                pack_hashed_content(
+                let state = hashed_states[cid].take().ok_or_else(|| {
+                    format!("Internal error: missing Pass 1 hash state for {app_name}")
+                })?;
+                pack_hashed_content_pass2(
                     content,
                     &app_path,
-                    &h3_path,
+                    state,
                     cancel,
-                    &mut done_work,
-                    &mut last_reported,
-                    total_work,
+                    &mut pass2_done,
+                    &mut pass2_last_reported,
+                    total_bytes,
                     on_progress,
                 )?
             } else {
-                written_paths.push(app_path.clone());
                 pack_unhashed_content(
                     content,
                     &app_path,
                     cancel,
-                    &mut done_work,
-                    &mut last_reported,
-                    total_work,
+                    &mut pass2_done,
+                    &mut pass2_last_reported,
+                    total_bytes,
                     on_progress,
                 )?
             };
@@ -439,7 +472,7 @@ pub fn pack_title_to_wup(
             total_wup_bytes = total_wup_bytes.saturating_add(meta.len());
         }
 
-        on_progress(total_work, total_work, "title.tmd");
+        on_progress(total_bytes, total_bytes, "pack:title.tmd");
 
         Ok(WupPackResult {
             output_dir: out_wup_dir.to_path_buf(),
@@ -706,128 +739,149 @@ pub fn copy_dir_verified(
 
     prepare_clean_output_dir(dst_dir, Some(cancel))?;
 
+    // Report exact 1x `total_bytes` in both passes (never `total_bytes * 2`!).
+    // Pass 1 writes all files sequentially (`copy:...`, 0..50% overall);
+    // Pass 2 reads back all files uncached to verify SHA-256 (`verify:...`, 50..100% overall).
     let total_bytes: u64 = files.iter().map(|f| f.2).sum();
-    let total_work: u64 = total_bytes.saturating_mul(2).max(1);
-    let mut done_work: u64 = 0;
-    let mut last_reported: u64 = 0;
+    let mut pass1_done: u64 = 0;
+    let mut pass1_last_reported: u64 = 0;
+    let mut pass1_digests: Vec<[u8; 32]> = Vec::with_capacity(files.len());
+    let mut written_dst_files: Vec<PathBuf> = Vec::with_capacity(files.len());
 
     let mut buf = vec![0u8; COPY_BUF_SIZE];
 
-    for (rel_path, abs_src, expected_len) in &files {
-        check_cancel(cancel)?;
-        let rel_display = rel_path.to_string_lossy().replace('\\', "/");
-        let abs_dst = dst_dir.join(rel_path);
-        if let Some(parent) = abs_dst.parent() {
-            fs::create_dir_all(parent)
-                .map_err(|e| format!("Failed to create directory {}: {e}", parent.display()))?;
-        }
-        match fs::symlink_metadata(&abs_dst) {
-            Ok(meta) => remove_existing_entry(&abs_dst, &meta, Some(cancel))?,
-            Err(e) if e.kind() == ErrorKind::NotFound => {}
-            Err(e) => {
-                return Err(format!(
-                    "Failed inspecting destination path {}: {e}",
-                    abs_dst.display()
-                ));
+    let copy_res: Result<(), String> = (|| {
+        // Pass 1: Sequential write + streaming source SHA-256 + sync_all() across all files.
+        for (rel_path, abs_src, expected_len) in &files {
+            check_cancel(cancel)?;
+            let rel_display = rel_path.to_string_lossy().replace('\\', "/");
+            let abs_dst = dst_dir.join(rel_path);
+            if let Some(parent) = abs_dst.parent() {
+                fs::create_dir_all(parent)
+                    .map_err(|e| format!("Failed to create directory {}: {e}", parent.display()))?;
             }
-        }
-
-        // Pass 1: Sequential write + streaming source SHA-256.
-        // Scoped in a closure so `reader` and `writer` are unconditionally dropped
-        // BEFORE removing `abs_dst` on error or cancellation (required on Windows).
-        let pass1_res: Result<[u8; 32], String> = (|| {
-            let mut reader = retry_transient_io(Some(cancel), || File::open(abs_src))
-                .map_err(|e| format!("Failed to open source file {rel_display}: {e}"))?;
-            let mut writer = retry_transient_io(Some(cancel), || File::create(&abs_dst))
-                .map_err(|e| format!("Failed to create destination file {rel_display}: {e}"))?;
-            let mut hasher = Sha256::new();
-            let mut copied: u64 = 0;
-            let write_label = format!("copy:{rel_display}");
-
-            loop {
-                check_cancel(cancel)?;
-                let n = read_retry_interrupted(&mut reader, &mut buf)
-                    .map_err(|e| format!("Failed reading {rel_display}: {e}"))?;
-                if n == 0 {
-                    break;
+            match fs::symlink_metadata(&abs_dst) {
+                Ok(meta) => remove_existing_entry(&abs_dst, &meta, Some(cancel))?,
+                Err(e) if e.kind() == ErrorKind::NotFound => {}
+                Err(e) => {
+                    return Err(format!(
+                        "Failed inspecting destination path {}: {e}",
+                        abs_dst.display()
+                    ));
                 }
-                hasher.update(&buf[..n]);
+            }
+
+            written_dst_files.push(abs_dst.clone());
+
+            // Scoped in a closure so `reader` and `writer` are unconditionally dropped
+            // BEFORE removing `abs_dst` on error or cancellation (required on Windows).
+            let src_digest: [u8; 32] = (|| {
+                let mut reader = retry_transient_io(Some(cancel), || File::open(abs_src))
+                    .map_err(|e| format!("Failed to open source file {rel_display}: {e}"))?;
+                let mut writer = retry_transient_io(Some(cancel), || File::create(&abs_dst))
+                    .map_err(|e| format!("Failed to create destination file {rel_display}: {e}"))?;
+                let mut hasher = Sha256::new();
+                let mut copied: u64 = 0;
+                let write_label = format!("copy:{rel_display}");
+
+                loop {
+                    check_cancel(cancel)?;
+                    let n = read_retry_interrupted(&mut reader, &mut buf)
+                        .map_err(|e| format!("Failed reading {rel_display}: {e}"))?;
+                    if n == 0 {
+                        break;
+                    }
+                    hasher.update(&buf[..n]);
+                    writer
+                        .write_all(&buf[..n])
+                        .map_err(|e| format!("Failed writing {rel_display} to destination: {e}"))?;
+                    copied = copied.saturating_add(n as u64);
+                    pass1_done = pass1_done.saturating_add(n as u64);
+                    if pass1_done.saturating_sub(pass1_last_reported) >= PROGRESS_STEP_BYTES {
+                        pass1_last_reported = pass1_done;
+                        on_progress(pass1_done.min(total_bytes), total_bytes, &write_label);
+                    }
+                }
+
+                if copied != *expected_len {
+                    return Err(format!(
+                        "Size changed while copying {rel_display} (copied {copied}, expected {expected_len})"
+                    ));
+                }
+
                 writer
-                    .write_all(&buf[..n])
-                    .map_err(|e| format!("Failed writing {rel_display} to destination: {e}"))?;
-                copied = copied.saturating_add(n as u64);
-                done_work = done_work.saturating_add(n as u64);
-                if done_work.saturating_sub(last_reported) >= PROGRESS_STEP_BYTES {
-                    last_reported = done_work;
-                    on_progress(done_work.min(total_work), total_work, &write_label);
-                }
-            }
+                    .sync_all()
+                    .map_err(|e| format!("Failed syncing {rel_display} to drive: {e}"))?;
+                Ok(hasher.finalize().into())
+            })()?;
 
-            if copied != *expected_len {
-                return Err(format!(
-                    "Size changed while copying {rel_display} (copied {copied}, expected {expected_len})"
-                ));
-            }
-
-            writer
-                .sync_all()
-                .map_err(|e| format!("Failed syncing {rel_display} to drive: {e}"))?;
-            Ok(hasher.finalize().into())
-        })();
-        let src_digest = match pass1_res {
-            Ok(digest) => digest,
-            Err(err) => {
-                clear_readonly_tree(&abs_dst);
-                let _ = retry_transient_io(None, || fs::remove_file(&abs_dst));
-                return Err(err);
-            }
-        };
-
-        // Pass 2: Uncached read-back SHA-256 verification from destination media.
-        // Scoped in a closure so `verify_reader` is unconditionally dropped
-        // BEFORE removing `abs_dst` on error or cancellation (required on Windows).
-        let pass2_res: Result<(), String> = (|| {
-            let mut verify_reader = retry_transient_io(Some(cancel), || File::open(&abs_dst))
-                .map_err(|e| format!("Failed reopening {rel_display} for verification: {e}"))?;
-            disable_os_read_cache(&verify_reader);
-
-            let mut hasher = Sha256::new();
-            let mut verified_bytes: u64 = 0;
-            let verify_label = format!("verify:{rel_display}");
-
-            loop {
-                check_cancel(cancel)?;
-                let n = read_retry_interrupted(&mut verify_reader, &mut buf).map_err(|e| {
-                    format!("Failed reading back {rel_display} for verification: {e}")
-                })?;
-                if n == 0 {
-                    break;
-                }
-                hasher.update(&buf[..n]);
-                verified_bytes = verified_bytes.saturating_add(n as u64);
-                done_work = done_work.saturating_add(n as u64);
-                if done_work.saturating_sub(last_reported) >= PROGRESS_STEP_BYTES {
-                    last_reported = done_work;
-                    on_progress(done_work.min(total_work), total_work, &verify_label);
-                }
-            }
-
-            let dst_digest: [u8; 32] = hasher.finalize().into();
-            if verified_bytes != *expected_len || dst_digest != src_digest {
-                return Err(format!(
-                    "Destination read-back SHA-256 verification FAILED for {rel_display} (possible SD/USB write error)"
-                ));
-            }
-            Ok(())
-        })();
-        if let Err(err) = pass2_res {
-            clear_readonly_tree(&abs_dst);
-            let _ = retry_transient_io(None, || fs::remove_file(&abs_dst));
-            return Err(err);
+            pass1_digests.push(src_digest);
         }
+
+        if total_bytes > 0 && pass1_last_reported < total_bytes {
+            on_progress(total_bytes, total_bytes, "copy:done");
+        }
+
+        // Pass 2: Uncached read-back SHA-256 verification across all destination files.
+        let mut pass2_done: u64 = 0;
+        let mut pass2_last_reported: u64 = 0;
+        for ((rel_path, _abs_src, expected_len), src_digest) in
+            files.iter().zip(pass1_digests.iter())
+        {
+            check_cancel(cancel)?;
+            let rel_display = rel_path.to_string_lossy().replace('\\', "/");
+            let abs_dst = dst_dir.join(rel_path);
+
+            // Scoped in a closure so `verify_reader` is unconditionally dropped
+            // BEFORE removing `abs_dst` on error or cancellation (required on Windows).
+            (|| {
+                let mut verify_reader = retry_transient_io(Some(cancel), || File::open(&abs_dst))
+                    .map_err(|e| format!("Failed reopening {rel_display} for verification: {e}"))?;
+                disable_os_read_cache(&verify_reader);
+
+                let mut hasher = Sha256::new();
+                let mut verified_bytes: u64 = 0;
+                let verify_label = format!("verify:{rel_display}");
+
+                loop {
+                    check_cancel(cancel)?;
+                    let n = read_retry_interrupted(&mut verify_reader, &mut buf).map_err(|e| {
+                        format!("Failed reading back {rel_display} for verification: {e}")
+                    })?;
+                    if n == 0 {
+                        break;
+                    }
+                    hasher.update(&buf[..n]);
+                    verified_bytes = verified_bytes.saturating_add(n as u64);
+                    pass2_done = pass2_done.saturating_add(n as u64);
+                    if pass2_done.saturating_sub(pass2_last_reported) >= PROGRESS_STEP_BYTES {
+                        pass2_last_reported = pass2_done;
+                        on_progress(pass2_done.min(total_bytes), total_bytes, &verify_label);
+                    }
+                }
+
+                let dst_digest: [u8; 32] = hasher.finalize().into();
+                if verified_bytes != *expected_len || dst_digest != *src_digest {
+                    return Err(format!(
+                        "Destination read-back SHA-256 verification FAILED for {rel_display} (possible SD/USB write error)"
+                    ));
+                }
+                Ok(())
+            })()?;
+        }
+
+        Ok(())
+    })();
+
+    if let Err(err) = copy_res {
+        for p in &written_dst_files {
+            clear_readonly_tree(p);
+            let _ = retry_transient_io(None, || fs::remove_file(p));
+        }
+        return Err(err);
     }
 
-    on_progress(total_work, total_work, "verified");
+    on_progress(total_bytes, total_bytes, "verified");
     Ok((total_bytes, files.len()))
 }
 
@@ -2339,6 +2393,7 @@ fn pack_unhashed_content(
     }
 
     let label = format!("{:08x}.app", content.id);
+    let progress_label = format!("pack:{label}");
     let mut reader = ConcatFileReader::new(&content.files, Some(cancel));
     let out_file = retry_transient_io(Some(cancel), || File::create(app_path))
         .map_err(|e| format!("Failed creating {}: {e}", app_path.display()))?;
@@ -2363,7 +2418,7 @@ fn pack_unhashed_content(
         *done_work = done_work.saturating_add(CONTENT_SECTOR);
         if done_work.saturating_sub(*last_reported) >= PROGRESS_STEP_BYTES {
             *last_reported = *done_work;
-            on_progress((*done_work).min(total_work), total_work, &label);
+            on_progress((*done_work).min(total_work), total_work, &progress_label);
         }
     }
 
@@ -2401,17 +2456,25 @@ fn build_parent_hash_level(children: &[[u8; 20]]) -> Vec<[u8; 20]> {
     parents
 }
 
+struct HashedContentPass1 {
+    block_count: usize,
+    enc_size: u64,
+    tmd_hash: [u8; 20],
+    h0: Vec<[u8; 20]>,
+    h1: Vec<[u8; 20]>,
+    h2: Vec<[u8; 20]>,
+}
+
 #[allow(clippy::too_many_arguments)]
-fn pack_hashed_content(
+fn pack_hashed_content_pass1(
     content: &ContentPlan,
-    app_path: &Path,
     h3_path: &Path,
     cancel: &AtomicBool,
     done_work: &mut u64,
     last_reported: &mut u64,
-    total_work: u64,
+    total_bytes: u64,
     on_progress: &mut dyn FnMut(u64, u64, &str),
-) -> Result<(u64, [u8; 20]), String> {
+) -> Result<HashedContentPass1, String> {
     let raw_len = content.raw_stream_len();
     let block_count = raw_len.div_ceil(HASH_DATA_SIZE as u64).max(1);
     let enc_size = block_count
@@ -2424,7 +2487,7 @@ fn pack_hashed_content(
         ));
     }
     let block_count_usize = block_count as usize;
-    let label_hash = format!("{:08x}.h3", content.id);
+    let label_hash = format!("hash:{:08x}.h3", content.id);
     let label_app = format!("{:08x}.app", content.id);
 
     // Pass 1: Stream source files in 0xFC00 blocks to compute all H0 hashes.
@@ -2439,7 +2502,7 @@ fn pack_hashed_content(
             *done_work = done_work.saturating_add(HASH_DATA_SIZE as u64);
             if done_work.saturating_sub(*last_reported) >= PROGRESS_STEP_BYTES {
                 *last_reported = *done_work;
-                on_progress((*done_work).min(total_work), total_work, &label_hash);
+                on_progress((*done_work).min(total_bytes), total_bytes, &label_hash);
             }
         }
         if !reader.is_eof() {
@@ -2461,6 +2524,38 @@ fn pack_hashed_content(
     }
     write_all_synced(h3_path, &h3_bytes, Some(cancel))?;
     let tmd_hash: [u8; 20] = Sha1::digest(&h3_bytes).into();
+
+    Ok(HashedContentPass1 {
+        block_count: block_count_usize,
+        enc_size,
+        tmd_hash,
+        h0,
+        h1,
+        h2,
+    })
+}
+
+#[allow(clippy::too_many_arguments)]
+fn pack_hashed_content_pass2(
+    content: &ContentPlan,
+    app_path: &Path,
+    pass1: HashedContentPass1,
+    cancel: &AtomicBool,
+    done_work: &mut u64,
+    last_reported: &mut u64,
+    total_bytes: u64,
+    on_progress: &mut dyn FnMut(u64, u64, &str),
+) -> Result<(u64, [u8; 20]), String> {
+    let HashedContentPass1 {
+        block_count: block_count_usize,
+        enc_size,
+        tmd_hash,
+        h0,
+        h1,
+        h2,
+    } = pass1;
+    let label_app = format!("{:08x}.app", content.id);
+    let progress_label = format!("pack:{label_app}");
 
     // Pass 2: Re-stream source files in 0xFC00 blocks, encrypt 0x400 hash header + 0xFC00 data.
     let out_file = retry_transient_io(Some(cancel), || File::create(app_path))
@@ -2509,7 +2604,7 @@ fn pack_hashed_content(
         *done_work = done_work.saturating_add(HASH_DATA_SIZE as u64);
         if done_work.saturating_sub(*last_reported) >= PROGRESS_STEP_BYTES {
             *last_reported = *done_work;
-            on_progress((*done_work).min(total_work), total_work, &label_app);
+            on_progress((*done_work).min(total_bytes), total_bytes, &progress_label);
         }
     }
 
@@ -3444,22 +3539,46 @@ mod tests {
 
         let cancel = AtomicBool::new(false);
         let mut progress_calls = 0usize;
-        let mut last_done = 0u64;
+        let mut last_overall_pct = 0.0f64;
+        let mut last_pass = 0u8;
+        let mut last_pass_done = 0u64;
+        let mut reported_total = 0u64;
         let result = pack_title_to_wup(
             &title_dir,
             &wup_dir,
             &TEST_COMMON_KEY,
             &cancel,
-            &mut |done, total, _label| {
+            &mut |done, total, label| {
                 assert!(done <= total);
-                assert!(done >= last_done);
-                last_done = done;
+                reported_total = total;
+                let (pass, overall_pct) = if label.starts_with("hash:") {
+                    (1u8, (done as f64 / total.max(1) as f64) * 50.0)
+                } else {
+                    (2u8, 50.0 + (done as f64 / total.max(1) as f64) * 50.0)
+                };
+                assert!(pass >= last_pass, "pass went backwards: {last_pass} -> {pass}");
+                if pass == last_pass {
+                    assert!(done >= last_pass_done, "done went backwards within pass {pass}");
+                }
+                assert!(
+                    overall_pct + 1e-9 >= last_overall_pct,
+                    "overall pct went backwards: {last_overall_pct} -> {overall_pct}"
+                );
+                last_pass = pass;
+                last_pass_done = done;
+                last_overall_pct = overall_pct;
                 progress_calls += 1;
             },
         )
         .expect("pack_title_to_wup must succeed");
 
-        assert!(progress_calls > 0);
+        assert!(progress_calls >= 2);
+        // 1x accurate total bytes must never be doubled (~2x total_wup_bytes).
+        assert!(
+            reported_total <= result.total_wup_bytes,
+            "pack_title_to_wup reported_total={reported_total} exceeded total_wup_bytes={}",
+            result.total_wup_bytes
+        );
         assert_eq!(result.title_id, TEST_TITLE_ID);
         assert_eq!(result.staged_files, 13);
         // Expected contents:
@@ -4335,5 +4454,59 @@ mod tests {
         // Missing RPL is rejected.
         fs::remove_file(code.join("acnh_main_8.rpl")).unwrap();
         assert!(validate_title_dir(&title_dir).is_err());
+    }
+
+    #[test]
+    fn copy_dir_verified_reports_exact_1x_bytes_and_two_monotonic_passes() {
+        let tmp = tempfile::tempdir().unwrap();
+        let src = tmp.path().join("src");
+        let dst = tmp.path().join("dst");
+        fs::create_dir_all(&src).unwrap();
+
+        // Two multi-MiB files (> PROGRESS_STEP_BYTES each) totaling 5 MiB.
+        let size_a = 2_500_000usize;
+        let size_b = 2_500_000usize;
+        let expected_total = (size_a + size_b) as u64;
+        fs::write(src.join("a.app"), make_pattern_bytes(size_a, 11)).unwrap();
+        fs::write(src.join("b.app"), make_pattern_bytes(size_b, 22)).unwrap();
+
+        let cancel = AtomicBool::new(false);
+        let mut saw_pass1 = false;
+        let mut saw_pass2 = false;
+        let mut saw_verified = false;
+        let mut last_pass = 0u8;
+        let mut last_pct = 0.0f64;
+
+        let (copied_bytes, copied_files) =
+            copy_dir_verified(&src, &dst, &cancel, &mut |cur, total, label| {
+                assert_eq!(total, expected_total, "total must be exact 1x bytes, never 2x");
+                assert!(cur <= expected_total);
+                let (pass, pct) = if label.starts_with("copy:") {
+                    saw_pass1 = true;
+                    (1u8, (cur as f64 / total as f64) * 50.0)
+                } else if label.starts_with("verify:") {
+                    saw_pass2 = true;
+                    (2u8, 50.0 + (cur as f64 / total as f64) * 50.0)
+                } else {
+                    assert_eq!(label, "verified");
+                    saw_verified = true;
+                    (3u8, 100.0)
+                };
+                assert!(pass >= last_pass, "pass regressed: {last_pass} -> {pass}");
+                assert!(
+                    pct + 1e-9 >= last_pct,
+                    "overall pct regressed: {last_pct} -> {pct}"
+                );
+                last_pass = pass;
+                last_pct = pct;
+            })
+            .expect("copy_dir_verified must succeed");
+
+        assert_eq!(copied_bytes, expected_total);
+        assert_eq!(copied_files, 2);
+        assert!(saw_pass1);
+        assert!(saw_pass2);
+        assert!(saw_verified);
+        assert!((last_pct - 100.0).abs() < 1e-6);
     }
 }

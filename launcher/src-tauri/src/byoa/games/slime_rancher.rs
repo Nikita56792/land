@@ -3662,6 +3662,27 @@ impl ByoaBuilder for SlimeRancherBuilder {
             OutputFormat::Wuhb => unreachable!(),
         }
     }
+
+    fn estimated_output_bytes_for_format(&self, format: OutputFormat) -> Option<u64> {
+        match format {
+            OutputFormat::Wup | OutputFormat::Decrypted => Some(SLIME_WUP_ARCHIVE_SIZE),
+            OutputFormat::Wuhb => None,
+        }
+    }
+
+    fn patch_pack_for_format(
+        &self,
+        format: OutputFormat,
+    ) -> Option<crate::byoa::patch::PatchPackRef> {
+        match format {
+            OutputFormat::Wup | OutputFormat::Decrypted => Some(crate::byoa::patch::PatchPackRef {
+                file_name: SLIME_WUP_ARCHIVE_NAME.to_string(),
+                expected_sha256: Some(SLIME_WUP_ARCHIVE_SHA256.to_string()),
+                expected_size: Some(SLIME_WUP_ARCHIVE_SIZE),
+            }),
+            OutputFormat::Wuhb => None,
+        }
+    }
 }
 
 fn extract_wup_from_archive(
@@ -4725,6 +4746,7 @@ mod tests {
             extra_sources: &[],
             extra_paths: &[],
             user_keys: &keys,
+            output_format: None,
         };
 
         // 1. Directory inspection (v1.2.2 Steam)
@@ -4778,6 +4800,7 @@ mod tests {
             extra_sources: &[],
             extra_paths: &[],
             user_keys: &keys,
+            output_format: None,
         };
         let dummy_mvid = [0x11u8; 16];
 
@@ -4931,6 +4954,7 @@ mod tests {
             extra_sources: &[],
             extra_paths: &[],
             user_keys: &keys,
+            output_format: None,
         };
         let dummy_mvid = [0x22u8; 16];
         let ggm = build_synthetic_ggm("2019.4.29f1", 21, "1.4.4");
@@ -5108,6 +5132,7 @@ mod tests {
             extra_paths: &[],
             patch_pack_override: None,
             user_keys: &keys,
+            allow_zero_common_key: false,
             cancel: Arc::clone(&cancel),
             progress: &on_prog,
         };
@@ -5184,6 +5209,7 @@ mod tests {
             extra_paths: &[],
             patch_pack_override: None,
             user_keys: &keys,
+            allow_zero_common_key: false,
             cancel: Arc::clone(&cancel),
             progress: &on_dec_prog,
         };
@@ -5251,6 +5277,7 @@ mod tests {
             extra_paths: &[],
             patch_pack_override: None,
             user_keys: &keys,
+            allow_zero_common_key: false,
             cancel: Arc::clone(&cancelled),
             progress: &noop,
         };
@@ -5279,6 +5306,7 @@ mod tests {
             extra_paths: &[],
             patch_pack_override: None,
             user_keys: &keys,
+            allow_zero_common_key: false,
             cancel: Arc::new(AtomicBool::new(false)),
             progress: &noop,
         };
@@ -5408,6 +5436,7 @@ mod tests {
             extra_sources: &[],
             extra_paths: &[],
             user_keys: &keys,
+            output_format: None,
         };
         let insp = builder
             .inspect(src, &ctx)
@@ -5531,6 +5560,7 @@ mod tests {
             extra_paths: &[],
             patch_pack_override: None,
             user_keys: &keys,
+            allow_zero_common_key: false,
             cancel: Arc::clone(&cancel),
             progress: &noop,
         };
@@ -5552,6 +5582,7 @@ mod tests {
                 extra_paths: &[],
                 patch_pack_override: Some(&local_wup_zip),
                 user_keys: &keys,
+                allow_zero_common_key: false,
                 cancel: Arc::clone(&cancel),
                 progress: &noop,
             };
@@ -5571,6 +5602,7 @@ mod tests {
                 extra_paths: &[],
                 patch_pack_override: Some(&local_wup_zip),
                 user_keys: &keys,
+                allow_zero_common_key: false,
                 cancel,
                 progress: &noop,
             };

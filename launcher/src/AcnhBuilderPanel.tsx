@@ -105,13 +105,19 @@ export interface AcnhBuilderPanelProps {
 const DEFAULT_WUP_FOLDER = "ACNH_WiiU_WUP_NoLog";
 const DEFAULT_UNPACKED_FOLDER = "ACNH_WiiU";
 const SD_TARGET_MIN_FREE_BYTES = 8 * 1024 * 1024 * 1024;
+// 1 GiB overwrite floor is ONLY used when the chosen SD card is known to hold an existing ACNH install.
 const SD_FAST_UPDATE_MIN_FREE_BYTES = 1024 * 1024 * 1024;
+// Full ACNH WUP size (~3.85 GiB) required upfront on a fresh SD card (or when existing install status is unknown).
+const SD_FAST_UPDATE_FRESH_MIN_FREE_BYTES = Math.round(
+  3.85 * 1024 * 1024 * 1024,
+);
 const BYTE_PROGRESS_STAGES = new Set([
   "downloading_kit",
   "extracting_switch",
   "packing_wup",
   "verifying_wup",
   "copying_sd",
+  "verifying_sd",
 ]);
 const SPEED_WINDOW_MS = 5000;
 const SPEED_MIN_WINDOW_MS = 200;
@@ -304,6 +310,61 @@ function formatOtpChipLabel(path: string, disambiguate: boolean): string {
   return `${parts[parts.length - 2]}/${base}`;
 }
 
+type AcnhCopyPassKind = "write" | "verify" | null;
+
+function detectAcnhCopyPass(
+  stage?: string | null,
+  detail?: string | null,
+): AcnhCopyPassKind {
+  if (stage === "verifying_sd") return "verify";
+  if (stage !== "copying_sd") return null;
+  const lower = (detail ?? "").trim().toLowerCase();
+  if (
+    lower === "verified" ||
+    lower.startsWith("verify:") ||
+    lower.startsWith("verifying:") ||
+    lower.startsWith("verifying on sd") ||
+    lower.startsWith("verifying files") ||
+    lower.startsWith("проверка на sd") ||
+    lower.startsWith("проверка файлов") ||
+    lower.startsWith("проверка:")
+  ) {
+    return "verify";
+  }
+  if (
+    lower.startsWith("copy:") ||
+    lower.startsWith("writing:") ||
+    lower.startsWith("writing to sd") ||
+    lower.startsWith("writing files") ||
+    lower.startsWith("запись на sd") ||
+    lower.startsWith("запись файлов") ||
+    lower.startsWith("запись:")
+  ) {
+    return "write";
+  }
+  return null;
+}
+
+export function formatAcnhProgressDetail(rawDetail?: string | null): string {
+  const sanitized = sanitizeUserPaths((rawDetail ?? "").trim());
+  if (!sanitized) return "";
+  const lower = sanitized.toLowerCase();
+  if (
+    lower === "verified" ||
+    /^(?:запись на sd|запись файлов|проверка на sd|проверка файлов|writing to sd|writing files|verifying on sd|verifying files)(?:\.\.\.|…)?$/i.test(
+      lower,
+    )
+  ) {
+    return "";
+  }
+  return sanitized
+    .replace(
+      /^(?:copy|verify|writing(?:\s+(?:to\s+sd|files))?|verifying(?:\s+(?:on\s+sd|files))?|запись(?:\s+(?:на\s+sd|файлов))?|проверка(?:\s+(?:на\s+sd|файлов))?)\s*:\s*/i,
+      "",
+    )
+    .trim();
+}
+
 function isByteProgressMetrics(
   stage: string,
   stageTotal: number,
@@ -311,7 +372,11 @@ function isByteProgressMetrics(
 ): boolean {
   if (!BYTE_PROGRESS_STAGES.has(stage)) return false;
   if (!Number.isFinite(stageTotal) || stageTotal <= 0) return false;
-  if (stage === "copying_sd" || stage === "packing_wup") {
+  if (
+    stage === "copying_sd" ||
+    stage === "verifying_sd" ||
+    stage === "packing_wup"
+  ) {
     return stageTotal >= 1024;
   }
   return (
@@ -326,6 +391,7 @@ export function formatStageMetric(
   progress: AcnhBuildProgress,
   t: LauncherStrings,
   fallbackSpeedBps = 0,
+  targetMode?: TargetMode,
 ): string | null {
   const safeTotal =
     Number.isFinite(progress.stageTotal) && progress.stageTotal > 0
@@ -356,7 +422,20 @@ export function formatStageMetric(
       0,
       Math.min(maxStagePct, Math.round((clampedCurrent / safeTotal) * 100)),
     );
-    const bytesPart = `${formatBytes(clampedCurrent, t)} / ${formatBytes(safeTotal, t)} (${stagePct}%)`;
+    const copyPass = detectAcnhCopyPass(progress.stage, progress.detail);
+    const isSd = targetMode === "sd_auto";
+    const passLabel =
+      copyPass === "write"
+        ? isSd
+          ? t.acnhCopyPassWritingSd
+          : t.acnhCopyPassWritingFiles
+        : copyPass === "verify"
+          ? isSd
+            ? t.acnhCopyPassVerifyingSd
+            : t.acnhCopyPassVerifyingFiles
+          : null;
+    const rawBytesPart = `${formatBytes(clampedCurrent, t)} / ${formatBytes(safeTotal, t)} (${stagePct}%)`;
+    const bytesPart = passLabel ? `${passLabel}: ${rawBytesPart}` : rawBytesPart;
     if (effectiveSpeed > 0) {
       return `${bytesPart} · ${formatSpeed(effectiveSpeed, t)}`;
     }
@@ -382,6 +461,7 @@ function getStageStepInfo(
   targetMode: TargetMode,
   runtimeOnly: boolean,
 ): { current: number; total: number } | null {
+  const normalizedStage = stage === "verifying_sd" ? "copying_sd" : stage;
   const list: readonly string[] = runtimeOnly
     ? targetMode === "decrypt"
       ? FAST_UNPACKED_STAGES
@@ -389,11 +469,13 @@ function getStageStepInfo(
     : targetMode === "decrypt"
       ? FULL_UNPACKED_STAGES
       : FULL_WUP_STAGES;
-  const idx = list.indexOf(stage);
+  const idx = list.indexOf(normalizedStage);
   if (idx >= 0) {
     return { current: idx + 1, total: list.length };
   }
-  const fallbackIdx = (FULL_WUP_STAGES as readonly string[]).indexOf(stage);
+  const fallbackIdx = (FULL_WUP_STAGES as readonly string[]).indexOf(
+    normalizedStage,
+  );
   if (fallbackIdx >= 0) {
     return { current: fallbackIdx + 1, total: FULL_WUP_STAGES.length };
   }
@@ -410,7 +492,9 @@ export function acnhStageLabel(
   stage: string,
   targetMode: TargetMode,
   t: LauncherStrings,
+  detail?: string | null,
 ): string {
+  const copyPass = detectAcnhCopyPass(stage, detail);
   switch (stage) {
     case "inspecting":
       return t.acnhStageInspecting;
@@ -432,7 +516,16 @@ export function acnhStageLabel(
       return t.acnhStagePackingWup;
     case "verifying_wup":
       return t.acnhStageVerifyingWup;
+    case "verifying_sd":
+      return targetMode === "sd_auto"
+        ? t.acnhCopyPassVerifyingSd
+        : t.acnhCopyPassVerifyingFiles;
     case "copying_sd":
+      if (copyPass === "verify") {
+        return targetMode === "sd_auto"
+          ? t.acnhCopyPassVerifyingSd
+          : t.acnhCopyPassVerifyingFiles;
+      }
       return targetMode === "sd_auto"
         ? t.acnhStageCopyingSd
         : t.acnhStageCopyingFiles;
@@ -454,6 +547,7 @@ export function acnhStageDescription(
 ): string | null {
   switch (stage) {
     case "copying_sd":
+    case "verifying_sd":
       return targetMode === "sd_auto"
         ? t.acnhStageDescCopyingSd
         : t.acnhStageDescCopyingFiles;
@@ -606,19 +700,22 @@ export default function AcnhBuilderPanel({
   const [localElapsedSec, setLocalElapsedSec] = useState<number>(0);
   const [fallbackSpeed, setFallbackSpeed] = useState<{
     stage: string | null;
+    pass: AcnhCopyPassKind;
     stageTotal: number;
     minBytes: number;
     bps: number;
-  }>({ stage: null, stageTotal: 0, minBytes: 0, bps: 0 });
+  }>({ stage: null, pass: null, stageTotal: 0, minBytes: 0, bps: 0 });
 
   const mountedRef = useRef<boolean>(true);
   const speedTrackerRef = useRef<{
     stage: string | null;
+    pass: AcnhCopyPassKind;
     stageTotal: number;
     lastBytes: number;
     samples: Array<{ tsMs: number; bytes: number }>;
   }>({
     stage: null,
+    pass: null,
     stageTotal: 0,
     lastBytes: 0,
     samples: [],
@@ -835,31 +932,46 @@ export default function AcnhBuilderPanel({
   }, [isBuilding, startedAt]);
 
   const progressStage = buildProgress?.stage ?? null;
+  const progressCopyPass = detectAcnhCopyPass(
+    buildProgress?.stage,
+    buildProgress?.detail,
+  );
   const progressStageCurrent = buildProgress?.stageCurrent ?? 0;
   const progressStageTotal = buildProgress?.stageTotal ?? 0;
   const progressSpeedBps = buildProgress?.speedBytesPerSec ?? 0;
 
   // Moving-window live transfer speed fallback when backend reports speedBytesPerSec = 0
   useEffect(() => {
-    const resetTracker = (nextStage: string | null = null) => {
+    const resetTracker = (
+      nextStage: string | null = null,
+      nextPass: AcnhCopyPassKind = null,
+    ) => {
       speedTrackerRef.current = {
         stage: nextStage,
+        pass: nextPass,
         stageTotal: 0,
         lastBytes: 0,
         samples: [],
       };
       setFallbackSpeed((prev) =>
         prev.stage === nextStage &&
+        prev.pass === nextPass &&
         prev.stageTotal === 0 &&
         prev.minBytes === 0 &&
         prev.bps === 0
           ? prev
-          : { stage: nextStage, stageTotal: 0, minBytes: 0, bps: 0 },
+          : {
+              stage: nextStage,
+              pass: nextPass,
+              stageTotal: 0,
+              minBytes: 0,
+              bps: 0,
+            },
       );
     };
 
     if (!isBuilding || !progressStage) {
-      resetTracker(null);
+      resetTracker(null, null);
       return;
     }
 
@@ -872,7 +984,7 @@ export default function AcnhBuilderPanel({
       ) ||
       (Number.isFinite(progressSpeedBps) && progressSpeedBps > 0)
     ) {
-      resetTracker(progressStage);
+      resetTracker(progressStage, progressCopyPass);
       return;
     }
 
@@ -890,6 +1002,7 @@ export default function AcnhBuilderPanel({
 
     const needsReset =
       tracker.stage !== progressStage ||
+      tracker.pass !== progressCopyPass ||
       tracker.stageTotal !== safeTotal ||
       safeBytes < tracker.lastBytes ||
       tracker.samples.length === 0;
@@ -897,18 +1010,21 @@ export default function AcnhBuilderPanel({
     if (needsReset) {
       speedTrackerRef.current = {
         stage: progressStage,
+        pass: progressCopyPass,
         stageTotal: safeTotal,
         lastBytes: safeBytes,
         samples: [{ tsMs: now, bytes: safeBytes }],
       };
       setFallbackSpeed((prev) =>
         prev.stage === progressStage &&
+        prev.pass === progressCopyPass &&
         prev.stageTotal === safeTotal &&
         prev.minBytes === safeBytes &&
         prev.bps === 0
           ? prev
           : {
               stage: progressStage,
+              pass: progressCopyPass,
               stageTotal: safeTotal,
               minBytes: safeBytes,
               bps: 0,
@@ -943,12 +1059,14 @@ export default function AcnhBuilderPanel({
       const nextBps = Math.round((dBytes * 1000) / dtMs);
       setFallbackSpeed((prev) =>
         prev.stage === progressStage &&
+        prev.pass === progressCopyPass &&
         prev.stageTotal === safeTotal &&
         prev.minBytes === safeBytes &&
         prev.bps === nextBps
           ? prev
           : {
               stage: progressStage,
+              pass: progressCopyPass,
               stageTotal: safeTotal,
               minBytes: safeBytes,
               bps: nextBps,
@@ -958,6 +1076,7 @@ export default function AcnhBuilderPanel({
   }, [
     isBuilding,
     progressStage,
+    progressCopyPass,
     progressStageCurrent,
     progressStageTotal,
     progressSpeedBps,
@@ -1368,13 +1487,31 @@ export default function AcnhBuilderPanel({
     );
   }, [targetMode, selectedDrive, sdRequiredFreeBytes]);
 
+  const sdFastUpdateRequiredFreeBytes = useMemo(() => {
+    if (!selectedDrive) return SD_FAST_UPDATE_FRESH_MIN_FREE_BYTES;
+    if (
+      typeof selectedDrive.existingAcnhBytes === "number" &&
+      Number.isFinite(selectedDrive.existingAcnhBytes) &&
+      selectedDrive.existingAcnhBytes > 0
+    ) {
+      return Math.max(
+        SD_FAST_UPDATE_MIN_FREE_BYTES,
+        SD_FAST_UPDATE_FRESH_MIN_FREE_BYTES - selectedDrive.existingAcnhBytes,
+      );
+    }
+    if (selectedDrive.hasExistingAcnhInstall === true) {
+      return SD_FAST_UPDATE_MIN_FREE_BYTES;
+    }
+    return SD_FAST_UPDATE_FRESH_MIN_FREE_BYTES;
+  }, [selectedDrive]);
+
   const sdFastUpdateSpaceInsufficient = useMemo(() => {
     if (targetMode !== "sd_auto" || !selectedDrive) return false;
     return (
       selectedDrive.totalBytes > 0 &&
-      selectedDrive.freeBytes < SD_FAST_UPDATE_MIN_FREE_BYTES
+      selectedDrive.freeBytes < sdFastUpdateRequiredFreeBytes
     );
-  }, [targetMode, selectedDrive]);
+  }, [targetMode, selectedDrive, sdFastUpdateRequiredFreeBytes]);
 
   const activeSpaceInsufficient = useCachedFastUpdate
     ? sdFastUpdateSpaceInsufficient
@@ -1481,7 +1618,7 @@ export default function AcnhBuilderPanel({
           t.acnhInsufficientSdSpace(
             formatBytes(
               runtimeOnlyUpdate
-                ? SD_FAST_UPDATE_MIN_FREE_BYTES
+                ? sdFastUpdateRequiredFreeBytes
                 : sdRequiredFreeBytes,
               t,
             ),
@@ -1627,6 +1764,7 @@ export default function AcnhBuilderPanel({
       hasTarget,
       sdSpaceInsufficient,
       sdFastUpdateSpaceInsufficient,
+      sdFastUpdateRequiredFreeBytes,
       sdRequiredFreeBytes,
       selectedDrive?.freeBytes,
       needsWiiuKey,
@@ -1733,12 +1871,18 @@ export default function AcnhBuilderPanel({
   const activeFallbackSpeedBps =
     buildProgress &&
     fallbackSpeed.stage === buildProgress.stage &&
+    fallbackSpeed.pass === progressCopyPass &&
     fallbackSpeed.stageTotal === buildProgress.stageTotal &&
     buildProgress.stageCurrent >= fallbackSpeed.minBytes
       ? fallbackSpeed.bps
       : 0;
   const stageMetric = buildProgress
-    ? formatStageMetric(buildProgress, t, activeFallbackSpeedBps)
+    ? formatStageMetric(
+        buildProgress,
+        t,
+        activeFallbackSpeedBps,
+        activeTargetMode,
+      )
     : null;
   const stageDesc = buildProgress
     ? acnhStageDescription(buildProgress.stage, activeTargetMode, t)
@@ -1747,7 +1891,7 @@ export default function AcnhBuilderPanel({
     ? getStageStepInfo(buildProgress.stage, activeTargetMode, activeRuntimeOnly)
     : null;
   const progressDetail = buildProgress?.detail
-    ? sanitizeUserPaths(buildProgress.detail.trim())
+    ? formatAcnhProgressDetail(buildProgress.detail)
     : "";
   const activeDestPath =
     buildProgress?.destinationPath ||
@@ -1919,7 +2063,12 @@ export default function AcnhBuilderPanel({
             </div>
           )}
           <div className="acnh-focus-stage">
-            {acnhStageLabel(buildProgress.stage, activeTargetMode, t)}
+            {acnhStageLabel(
+              buildProgress.stage,
+              activeTargetMode,
+              t,
+              buildProgress.detail,
+            )}
           </div>
           {stageDesc && <p className="acnh-focus-desc">{stageDesc}</p>}
           <div className="acnh-focus-pct mono">{displayPercent}%</div>
@@ -2449,7 +2598,7 @@ export default function AcnhBuilderPanel({
                       {t.acnhInsufficientSdSpace(
                         formatBytes(
                           useCachedFastUpdate
-                            ? SD_FAST_UPDATE_MIN_FREE_BYTES
+                            ? sdFastUpdateRequiredFreeBytes
                             : sdRequiredFreeBytes,
                           t,
                         ),

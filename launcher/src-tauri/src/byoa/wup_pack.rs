@@ -192,6 +192,30 @@ pub struct WupPackStats {
     pub used_real_common_key: bool,
 }
 
+/// Distinct passes during WUP directory packing so callers can report true 1× byte totals
+/// per pass while keeping overall progress strictly monotonic (`Hashing`: `0.0..=0.5`,
+/// `Writing`: `0.5..=1.0`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WupPackPhase {
+    /// Pass 1: computing SHA-1 Merkle hash trees (H0/H1/H2/H3) for hashed `.app` contents.
+    Hashing,
+    /// Pass 2: AES-128-CBC encrypting and streaming `.app` / `.h3` / FST / metadata files to disk.
+    Writing,
+}
+
+/// Structured per-pass WUP packing progress update with true 1× byte totals.
+#[derive(Debug, Clone, Copy)]
+pub struct WupPackProgress<'a> {
+    pub phase: WupPackPhase,
+    /// Bytes processed within the current pass (1×, never `2×`).
+    pub pass_bytes_done: u64,
+    /// Total 1× bytes for the current pass (never `2×`).
+    pub pass_bytes_total: u64,
+    /// Strictly monotonic overall fraction across both passes (`0.0..=1.0`).
+    pub overall_fraction: f64,
+    pub current_file: &'a str,
+}
+
 fn check_cancel(cancel: &AtomicBool) -> Result<()> {
     if cancel.load(Ordering::Relaxed) {
         bail!("WUP packing cancelled (cancelled)");
@@ -798,16 +822,26 @@ impl<'a> StreamChunker<'a> {
     }
 }
 
+struct HashedMerkleTables {
+    num_blocks: usize,
+    h0_hashes: Vec<[u8; 20]>,
+    h1_hashes: Vec<[u8; 20]>,
+    h2_hashes: Vec<[u8; 20]>,
+    h3_bytes: Vec<u8>,
+    encrypted_size: u64,
+}
+
 #[allow(clippy::too_many_arguments)]
 fn write_unhashed_content(
     content: &mut PlannedContent,
     content_key: &[u8; 16],
     output_dir: &Path,
     cancel: &AtomicBool,
-    bytes_done: &mut u64,
+    pass_bytes_done: &mut u64,
     last_reported: &mut u64,
-    total_work: u64,
-    on_progress: &(dyn Fn(u64, u64, &str) + Send + Sync),
+    total_output_bytes: u64,
+    pass2_start_fraction: f64,
+    on_progress: &(dyn Fn(WupPackProgress<'_>) + Send + Sync),
 ) -> Result<u64> {
     let app_name = format!("{:08x}.app", content.id);
     let app_path = output_dir.join(&app_name);
@@ -840,10 +874,24 @@ fn write_unhashed_content(
         encrypt_in_place(&mut cipher, slice);
         writer.write_all(slice)?;
         written += want as u64;
-        *bytes_done = bytes_done.saturating_add(want as u64);
-        if bytes_done.saturating_sub(*last_reported) >= PROGRESS_STEP_BYTES {
-            *last_reported = *bytes_done;
-            on_progress((*bytes_done).min(total_work), total_work, &app_name);
+        *pass_bytes_done = pass_bytes_done.saturating_add(want as u64);
+        if pass_bytes_done.saturating_sub(*last_reported) >= PROGRESS_STEP_BYTES {
+            *last_reported = *pass_bytes_done;
+            let clamped = (*pass_bytes_done).min(total_output_bytes);
+            let frac = if total_output_bytes > 0 {
+                pass2_start_fraction
+                    + (1.0 - pass2_start_fraction)
+                        * (clamped as f64 / total_output_bytes as f64).clamp(0.0, 1.0)
+            } else {
+                1.0
+            };
+            on_progress(WupPackProgress {
+                phase: WupPackPhase::Writing,
+                pass_bytes_done: clamped,
+                pass_bytes_total: total_output_bytes,
+                overall_fraction: frac,
+                current_file: &app_name,
+            });
         }
     }
     writer.flush()?;
@@ -860,19 +908,15 @@ fn write_unhashed_content(
 }
 
 #[allow(clippy::too_many_arguments)]
-fn write_hashed_content(
+fn hash_hashed_content_pass1(
     content: &mut PlannedContent,
-    content_key: &[u8; 16],
-    output_dir: &Path,
     cancel: &AtomicBool,
-    bytes_done: &mut u64,
+    pass_bytes_done: &mut u64,
     last_reported: &mut u64,
-    total_work: u64,
-    on_progress: &(dyn Fn(u64, u64, &str) + Send + Sync),
-) -> Result<u64> {
-    let stem = format!("{:08x}", content.id);
-    let app_name = format!("{stem}.app");
-    let h3_name = format!("{stem}.h3");
+    total_hashed_bytes: u64,
+    on_progress: &(dyn Fn(WupPackProgress<'_>) + Send + Sync),
+) -> Result<HashedMerkleTables> {
+    let app_name = format!("{:08x}.app", content.id);
 
     let num_blocks_u64 = content.logical_len.max(1).div_ceil(HASHED_DATA_SIZE as u64);
     let encrypted_size = num_blocks_u64
@@ -898,10 +942,22 @@ fn write_hashed_content(
         for slot in active_plain.as_chunks_mut::<HASHED_DATA_SIZE>().0 {
             check_cancel(cancel)?;
             let _ = chunker1.next_chunk(slot)?;
-            *bytes_done = bytes_done.saturating_add(HASHED_BLOCK_SIZE as u64);
-            if bytes_done.saturating_sub(*last_reported) >= PROGRESS_STEP_BYTES {
-                *last_reported = *bytes_done;
-                on_progress((*bytes_done).min(total_work), total_work, &app_name);
+            *pass_bytes_done = pass_bytes_done.saturating_add(HASHED_BLOCK_SIZE as u64);
+            if pass_bytes_done.saturating_sub(*last_reported) >= PROGRESS_STEP_BYTES {
+                *last_reported = *pass_bytes_done;
+                let clamped = (*pass_bytes_done).min(total_hashed_bytes);
+                let frac = if total_hashed_bytes > 0 {
+                    0.5 * (clamped as f64 / total_hashed_bytes as f64).clamp(0.0, 1.0)
+                } else {
+                    0.5
+                };
+                on_progress(WupPackProgress {
+                    phase: WupPackPhase::Hashing,
+                    pass_bytes_done: clamped,
+                    pass_bytes_total: total_hashed_bytes,
+                    overall_fraction: frac,
+                    current_file: &app_name,
+                });
             }
         }
         let batch_h0: Vec<[u8; 20]> = active_plain
@@ -956,8 +1012,48 @@ fn write_hashed_content(
         h3_bytes.extend_from_slice(&h3_entry);
     }
 
-    write_bytes_synced(&output_dir.join(&h3_name), &h3_bytes, cancel)?;
     content.sha1 = Sha1::digest(&h3_bytes).into();
+
+    Ok(HashedMerkleTables {
+        num_blocks,
+        h0_hashes,
+        h1_hashes,
+        h2_hashes,
+        h3_bytes,
+        encrypted_size,
+    })
+}
+
+#[allow(clippy::too_many_arguments)]
+fn write_hashed_content_pass2(
+    content: &PlannedContent,
+    tables: HashedMerkleTables,
+    content_key: &[u8; 16],
+    output_dir: &Path,
+    cancel: &AtomicBool,
+    pass_bytes_done: &mut u64,
+    last_reported: &mut u64,
+    total_output_bytes: u64,
+    pass2_start_fraction: f64,
+    on_progress: &(dyn Fn(WupPackProgress<'_>) + Send + Sync),
+) -> Result<u64> {
+    const BATCH_BLOCKS: usize = 256;
+    let stem = format!("{:08x}", content.id);
+    let app_name = format!("{stem}.app");
+    let h3_name = format!("{stem}.h3");
+
+    let HashedMerkleTables {
+        num_blocks,
+        h0_hashes,
+        h1_hashes,
+        h2_hashes,
+        h3_bytes,
+        encrypted_size,
+    } = tables;
+    let num_h0_groups = h1_hashes.len();
+    let num_h1_groups = h2_hashes.len();
+
+    write_bytes_synced(&output_dir.join(&h3_name), &h3_bytes, cancel)?;
 
     // Pass 2: batched parallel AES-128-CBC encryption of 0x400 header + 0xFC00 data -> 0x10000 blocks
     let app_path = output_dir.join(&app_name);
@@ -1024,10 +1120,24 @@ fn write_hashed_content(
 
         writer.write_all(active_enc)?;
         base_n += batch_n;
-        *bytes_done = bytes_done.saturating_add((batch_n * HASHED_BLOCK_SIZE) as u64);
-        if bytes_done.saturating_sub(*last_reported) >= PROGRESS_STEP_BYTES {
-            *last_reported = *bytes_done;
-            on_progress((*bytes_done).min(total_work), total_work, &app_name);
+        *pass_bytes_done = pass_bytes_done.saturating_add((batch_n * HASHED_BLOCK_SIZE) as u64);
+        if pass_bytes_done.saturating_sub(*last_reported) >= PROGRESS_STEP_BYTES {
+            *last_reported = *pass_bytes_done;
+            let clamped = (*pass_bytes_done).min(total_output_bytes);
+            let frac = if total_output_bytes > 0 {
+                pass2_start_fraction
+                    + (1.0 - pass2_start_fraction)
+                        * (clamped as f64 / total_output_bytes as f64).clamp(0.0, 1.0)
+            } else {
+                1.0
+            };
+            on_progress(WupPackProgress {
+                phase: WupPackPhase::Writing,
+                pass_bytes_done: clamped,
+                pass_bytes_total: total_output_bytes,
+                overall_fraction: frac,
+                current_file: &app_name,
+            });
         }
     }
 
@@ -1326,12 +1436,28 @@ fn build_tmd_bytes(meta: &WupTitleMetadata, contents: &[PlannedContent]) -> Vec<
 }
 
 /// Stream-write a complete NUSPacker-compatible WUP Installer directory directly to `output_dir`.
+/// Reports true 1× byte totals per pass (never `2×`) via `on_progress`.
 pub fn pack_wup_dir(
     entries: Vec<WupEntry>,
     options: &WupPackOptions,
     output_dir: &Path,
     cancel: &AtomicBool,
     on_progress: &(dyn Fn(u64, u64, &str) + Send + Sync),
+) -> Result<WupPackStats> {
+    pack_wup_dir_with_progress(entries, options, output_dir, cancel, &|p| {
+        on_progress(p.pass_bytes_done, p.pass_bytes_total, p.current_file);
+    })
+}
+
+/// Stream-write a complete NUSPacker-compatible WUP Installer directory directly to `output_dir`,
+/// emitting structured per-pass `WupPackProgress` updates (Pass 1 SHA-1 hashing -> `0.0..=0.5`,
+/// Pass 2 AES-128-CBC writing -> `0.5..=1.0`) with true 1× byte totals per pass.
+pub fn pack_wup_dir_with_progress(
+    entries: Vec<WupEntry>,
+    options: &WupPackOptions,
+    output_dir: &Path,
+    cancel: &AtomicBool,
+    on_progress: &(dyn Fn(WupPackProgress<'_>) + Send + Sync),
 ) -> Result<WupPackStats> {
     check_cancel(cancel)?;
     validate_common_key(options.wiiu_common_key.as_ref())?;
@@ -1549,9 +1675,17 @@ pub fn pack_wup_dir(
         MAX_CONTENT_COUNT
     );
 
-    // Upfront FAT32 4 GiB validation & smooth work budget (Pass 1 + Pass 2 for hashed, 1 pass for unhashed)
-    let mut est_total_work: u64 = 0;
+    // Upfront FAT32 4 GiB validation & exact 1× per-pass byte totals (NEVER 2×!).
+    let mut total_hashed_bytes: u64 = 0;
+    let mut total_output_bytes: u64 = 0;
+    let mut first_hashed_app: Option<String> = None;
+    let mut last_hashed_app: Option<String> = None;
+    let mut first_app: Option<String> = None;
     for c in contents.iter().skip(1) {
+        let app_name = format!("{:08x}.app", c.id);
+        if first_app.is_none() {
+            first_app = Some(app_name.clone());
+        }
         if c.hashed {
             let blocks = c.logical_len.max(1).div_ceil(HASHED_DATA_SIZE as u64);
             let enc = blocks
@@ -1562,7 +1696,12 @@ pub fn pack_wup_dir(
                 "Hashed content {:08x}.app ({enc} bytes) exceeds FAT32 4 GiB limit",
                 c.id
             );
-            est_total_work = est_total_work.saturating_add(enc.saturating_mul(2));
+            total_hashed_bytes = total_hashed_bytes.saturating_add(enc);
+            total_output_bytes = total_output_bytes.saturating_add(enc);
+            if first_hashed_app.is_none() {
+                first_hashed_app = Some(app_name.clone());
+            }
+            last_hashed_app = Some(app_name);
         } else {
             let padded = checked_align_up(c.logical_len.max(1), UNHASHED_ALIGN)?;
             ensure!(
@@ -1570,29 +1709,84 @@ pub fn pack_wup_dir(
                 "Unhashed content {:08x}.app ({padded} bytes) exceeds FAT32 4 GiB limit",
                 c.id
             );
-            est_total_work = est_total_work.saturating_add(padded);
+            total_output_bytes = total_output_bytes.saturating_add(padded);
         }
     }
 
     let stage = StagingDirGuard::create_for(output_dir, cancel)?;
     let stage_dir = stage.path().to_path_buf();
 
-    let mut bytes_done = 0u64;
-    let mut last_reported = 0u64;
+    // Pass 1: SHA-1 Merkle hashing across all hashed contents (0.0..=0.5, 1× bytes)
+    let mut merkle_tables: Vec<Option<HashedMerkleTables>> = Vec::with_capacity(contents.len());
+    merkle_tables.push(None); // c[0] = FST
+    if total_hashed_bytes > 0 {
+        let mut pass1_done = 0u64;
+        let mut pass1_last_reported = 0u64;
+        on_progress(WupPackProgress {
+            phase: WupPackPhase::Hashing,
+            pass_bytes_done: 0,
+            pass_bytes_total: total_hashed_bytes,
+            overall_fraction: 0.0,
+            current_file: first_hashed_app.as_deref().unwrap_or("00000001.app"),
+        });
+        for c in contents.iter_mut().skip(1) {
+            if c.hashed {
+                let tables = hash_hashed_content_pass1(
+                    c,
+                    cancel,
+                    &mut pass1_done,
+                    &mut pass1_last_reported,
+                    total_hashed_bytes,
+                    on_progress,
+                )?;
+                merkle_tables.push(Some(tables));
+            } else {
+                merkle_tables.push(None);
+            }
+        }
+        on_progress(WupPackProgress {
+            phase: WupPackPhase::Hashing,
+            pass_bytes_done: total_hashed_bytes,
+            pass_bytes_total: total_hashed_bytes,
+            overall_fraction: 0.5,
+            current_file: last_hashed_app.as_deref().unwrap_or("00000001.app"),
+        });
+    } else {
+        for _ in contents.iter().skip(1) {
+            merkle_tables.push(None);
+        }
+    }
+
+    // Pass 2: AES-128-CBC encryption & writing all contents 1..N into staging dir (0.5..=1.0, 1× bytes)
+    let pass2_start_fraction = if total_hashed_bytes > 0 { 0.5 } else { 0.0 };
+    let mut pass2_done = 0u64;
+    let mut pass2_last_reported = 0u64;
     let mut total_written = 0u64;
     let mut files_written = 0usize;
 
-    // Encode contents 1..N into staging dir (auto-cleaned with retries/readonly clear on cancel/error)
-    for c in contents.iter_mut().skip(1) {
+    on_progress(WupPackProgress {
+        phase: WupPackPhase::Writing,
+        pass_bytes_done: 0,
+        pass_bytes_total: total_output_bytes,
+        overall_fraction: pass2_start_fraction,
+        current_file: first_app.as_deref().unwrap_or("00000001.app"),
+    });
+
+    for (idx, c) in contents.iter_mut().enumerate().skip(1) {
         if c.hashed {
-            total_written += write_hashed_content(
+            let tables = merkle_tables[idx]
+                .take()
+                .context("Internal error: missing Pass 1 Merkle tables for hashed content")?;
+            total_written += write_hashed_content_pass2(
                 c,
+                tables,
                 &options.content_key,
                 &stage_dir,
                 cancel,
-                &mut bytes_done,
-                &mut last_reported,
-                est_total_work,
+                &mut pass2_done,
+                &mut pass2_last_reported,
+                total_output_bytes,
+                pass2_start_fraction,
                 on_progress,
             )?;
             files_written += 2; // .app + .h3
@@ -1602,9 +1796,10 @@ pub fn pack_wup_dir(
                 &options.content_key,
                 &stage_dir,
                 cancel,
-                &mut bytes_done,
-                &mut last_reported,
-                est_total_work,
+                &mut pass2_done,
+                &mut pass2_last_reported,
+                total_output_bytes,
+                pass2_start_fraction,
                 on_progress,
             )?;
             files_written += 1;
@@ -1657,7 +1852,13 @@ pub fn pack_wup_dir(
 
     check_cancel(cancel)?;
     promote_staging_dir(stage, output_dir, cancel)?;
-    on_progress(est_total_work, est_total_work, "title.tmd");
+    on_progress(WupPackProgress {
+        phase: WupPackPhase::Writing,
+        pass_bytes_done: total_output_bytes,
+        pass_bytes_total: total_output_bytes,
+        overall_fraction: 1.0,
+        current_file: "title.tmd",
+    });
 
     Ok(WupPackStats {
         output_dir: output_dir.to_path_buf(),
@@ -2412,6 +2613,123 @@ mod tests {
             .map(|e| e.file_name().to_string_lossy().to_string())
             .collect();
         assert_eq!(remaining, vec!["DecryptedGame".to_string()]);
+        Ok(())
+    }
+
+    #[test]
+    fn pack_wup_dir_reports_true_1x_bytes_per_pass_and_monotonic_fraction() -> Result<()> {
+        let tmp = tempfile::tempdir()?;
+        let wup_dir = tmp.path().join("OneXProgressWUP");
+        let cancel = AtomicBool::new(false);
+
+        let app_xml = br#"<app>
+  <os_version type="hexBinary" length="8">000500101000400A</os_version>
+  <title_id type="hexBinary" length="8">00050000101D7500</title_id>
+  <title_version type="hexBinary" length="2">0000</title_version>
+  <group_id type="hexBinary" length="4">00001D75</group_id>
+  <app_type type="hexBinary" length="4">80000000</app_type>
+</app>"#;
+        let meta = WupTitleMetadata::from_app_xml(app_xml)?;
+        let opts = WupPackOptions::new(meta);
+
+        // ~2.5 MiB hashed content + ~128 KiB unhashed code so multiple 1 MiB ticks fire in BOTH passes
+        let content_blob = vec![0x5Au8; 2_600_000];
+        let rpx_blob = vec![0xA5u8; 131_072];
+        let entries = vec![
+            WupEntry {
+                path: "code/app.xml".into(),
+                payload: EntryPayload::from_bytes(app_xml.to_vec()),
+            },
+            WupEntry {
+                path: "code/game.rpx".into(),
+                payload: EntryPayload::from_bytes(rpx_blob),
+            },
+            WupEntry {
+                path: "meta/meta.xml".into(),
+                payload: EntryPayload::from_bytes(b"<menu/>".to_vec()),
+            },
+            WupEntry {
+                path: "content/big.bin".into(),
+                payload: EntryPayload::from_bytes(content_blob.clone()),
+            },
+        ];
+
+        let events = std::sync::Mutex::new(Vec::<(WupPackPhase, u64, u64, f64, String)>::new());
+        let stats = pack_wup_dir_with_progress(entries, &opts, &wup_dir, &cancel, &|p| {
+            events.lock().unwrap().push((
+                p.phase,
+                p.pass_bytes_done,
+                p.pass_bytes_total,
+                p.overall_fraction,
+                p.current_file.to_string(),
+            ));
+        })?;
+
+        let log = events.lock().unwrap();
+        let hashing: Vec<_> = log
+            .iter()
+            .filter(|e| e.0 == WupPackPhase::Hashing)
+            .collect();
+        let writing: Vec<_> = log
+            .iter()
+            .filter(|e| e.0 == WupPackPhase::Writing)
+            .collect();
+        assert!(
+            hashing.len() >= 3,
+            "expected multiple Hashing progress ticks, got {}",
+            hashing.len()
+        );
+        assert!(
+            writing.len() >= 3,
+            "expected multiple Writing progress ticks, got {}",
+            writing.len()
+        );
+
+        // Exact 1× encrypted hashed total: meta/meta.xml (1 block = 64 KiB) + content/big.bin
+        let big_blocks = (content_blob.len() as u64).div_ceil(HASHED_DATA_SIZE as u64);
+        let expected_hashed_1x = (1 + big_blocks) * HASHED_BLOCK_SIZE as u64;
+        // Unhashed: code/app.xml (32 KiB) + code/game.rpx (128 KiB)
+        let expected_unhashed_1x = UNHASHED_ALIGN + 131_072;
+        let expected_output_1x = expected_hashed_1x + expected_unhashed_1x;
+
+        // Pass 1 must NEVER report 2× bytes and must stay within 0.0..=0.5
+        for &(_, done, total, frac, _) in hashing.iter().copied() {
+            assert_eq!(total, expected_hashed_1x, "Pass 1 total must be exact 1× hashed bytes");
+            assert!(done <= total);
+            assert!((0.0..=0.5 + 1e-9).contains(&frac), "Pass 1 frac out of range: {frac}");
+        }
+        assert_eq!(hashing.first().unwrap().1, 0);
+        assert_eq!(hashing.last().unwrap().1, expected_hashed_1x);
+        assert!((hashing.last().unwrap().3 - 0.5).abs() < 1e-9);
+
+        // Pass 2 must NEVER report 2× bytes and must stay within 0.5..=1.0
+        for &(_, done, total, frac, _) in writing.iter().copied() {
+            assert_eq!(total, expected_output_1x, "Pass 2 total must be exact 1× output bytes");
+            assert!(done <= total);
+            assert!((0.5 - 1e-9..=1.0 + 1e-9).contains(&frac), "Pass 2 frac out of range: {frac}");
+        }
+        assert_eq!(writing.first().unwrap().1, 0);
+        assert_eq!(writing.last().unwrap().1, expected_output_1x);
+        assert!((writing.last().unwrap().3 - 1.0).abs() < 1e-9);
+
+        // Overall fraction across both passes must be strictly non-decreasing
+        for w in log.windows(2) {
+            assert!(
+                w[1].3 + 1e-12 >= w[0].3,
+                "overall_fraction regressed: {:?} -> {:?}",
+                w[0],
+                w[1]
+            );
+        }
+
+        // Verify actual packed output decrypts cleanly and matches 1× written size
+        assert!(stats.bytes_written >= expected_output_1x);
+        assert!(stats.bytes_written < expected_output_1x + 512 * 1024);
+        let vsrc = crate::byoa::inputs::open_virtual_source(
+            &wup_dir,
+            &crate::byoa::inputs::OpenOptions::default(),
+        )?;
+        assert_eq!(vsrc.read_file("content/big.bin")?, content_blob);
         Ok(())
     }
 }

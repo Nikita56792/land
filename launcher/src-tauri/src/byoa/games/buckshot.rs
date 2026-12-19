@@ -5061,7 +5061,7 @@ impl ByoaBuilder for BuckshotBuilder {
     fn inspect(
         &self,
         source: Arc<dyn VirtualSource>,
-        _ctx: &InspectContext<'_>,
+        ctx: &InspectContext<'_>,
     ) -> Result<Option<InputInspection>> {
         let Some(resolved) = resolve_buckshot_source(source.clone())? else {
             return Ok(None);
@@ -5114,6 +5114,20 @@ impl ByoaBuilder for BuckshotBuilder {
             resolved.audio_count, resolved.texture_count, resolved.scene_count
         );
 
+        let selected_format = ctx.output_format.unwrap_or(OutputFormat::Wuhb);
+        let (est_output_bytes, pack_name, pack_size_bytes) = match selected_format {
+            OutputFormat::Wuhb => (
+                BUCKSHOT_WUHB_ARCHIVE_SIZE,
+                BUCKSHOT_WUHB_ARCHIVE_NAME,
+                BUCKSHOT_WUHB_ARCHIVE_SIZE,
+            ),
+            OutputFormat::Wup | OutputFormat::Decrypted => (
+                BUCKSHOT_WUP_ARCHIVE_SIZE,
+                BUCKSHOT_WUP_ARCHIVE_NAME,
+                BUCKSHOT_WUP_ARCHIVE_SIZE,
+            ),
+        };
+
         Ok(Some(InputInspection {
             input_path: source.root_path().display().to_string(),
             input_kind: source.kind(),
@@ -5134,10 +5148,10 @@ impl ByoaBuilder for BuckshotBuilder {
                 OutputFormat::Wup,
                 OutputFormat::Decrypted,
             ],
-            estimated_output_bytes: Some(BUCKSHOT_WUP_ARCHIVE_SIZE),
+            estimated_output_bytes: Some(est_output_bytes),
             needs_patch_pack: true,
-            patch_pack_name: Some(BUCKSHOT_WUHB_ARCHIVE_NAME.to_string()),
-            patch_pack_size_bytes: Some(BUCKSHOT_WUHB_ARCHIVE_SIZE),
+            patch_pack_name: Some(pack_name.to_string()),
+            patch_pack_size_bytes: Some(pack_size_bytes),
             extra_details: serde_json::json!({
                 "layout": resolved.layout,
                 "hasMultiplayer": resolved.has_multiplayer,
@@ -5149,6 +5163,26 @@ impl ByoaBuilder for BuckshotBuilder {
                 "sceneCount": resolved.scene_count,
                 "totalAssetBytes": total_asset_bytes,
                 "containerNote": resolved.pck_container_note,
+                "outputFormat": selected_format.as_str(),
+                "estimatedOutputBytesByFormat": {
+                    "wuhb": BUCKSHOT_WUHB_ARCHIVE_SIZE,
+                    "wup": BUCKSHOT_WUP_ARCHIVE_SIZE,
+                    "decrypted": BUCKSHOT_WUP_ARCHIVE_SIZE,
+                },
+                "patchPacksByFormat": {
+                    "wuhb": {
+                        "name": BUCKSHOT_WUHB_ARCHIVE_NAME,
+                        "sizeBytes": BUCKSHOT_WUHB_ARCHIVE_SIZE,
+                    },
+                    "wup": {
+                        "name": BUCKSHOT_WUP_ARCHIVE_NAME,
+                        "sizeBytes": BUCKSHOT_WUP_ARCHIVE_SIZE,
+                    },
+                    "decrypted": {
+                        "name": BUCKSHOT_WUP_ARCHIVE_NAME,
+                        "sizeBytes": BUCKSHOT_WUP_ARCHIVE_SIZE,
+                    },
+                },
             }),
         }))
     }
@@ -5261,6 +5295,33 @@ impl ByoaBuilder for BuckshotBuilder {
                 &progress,
             ),
         }
+    }
+
+    fn estimated_output_bytes_for_format(&self, format: OutputFormat) -> Option<u64> {
+        match format {
+            OutputFormat::Wuhb => Some(BUCKSHOT_WUHB_ARCHIVE_SIZE),
+            OutputFormat::Wup | OutputFormat::Decrypted => Some(BUCKSHOT_WUP_ARCHIVE_SIZE),
+        }
+    }
+
+    fn patch_pack_for_format(&self, format: OutputFormat) -> Option<PatchPackRef> {
+        let (file_name, expected_size, expected_sha256) = match format {
+            OutputFormat::Wuhb => (
+                BUCKSHOT_WUHB_ARCHIVE_NAME,
+                BUCKSHOT_WUHB_ARCHIVE_SIZE,
+                BUCKSHOT_WUHB_ARCHIVE_SHA256,
+            ),
+            OutputFormat::Wup | OutputFormat::Decrypted => (
+                BUCKSHOT_WUP_ARCHIVE_NAME,
+                BUCKSHOT_WUP_ARCHIVE_SIZE,
+                BUCKSHOT_WUP_ARCHIVE_SHA256,
+            ),
+        };
+        Some(PatchPackRef {
+            file_name: file_name.to_string(),
+            expected_sha256: Some(expected_sha256.to_string()),
+            expected_size: Some(expected_size),
+        })
     }
 }
 
@@ -6319,6 +6380,7 @@ mod tests {
             extra_sources: &[],
             extra_paths: &[],
             user_keys: &Default::default(),
+            output_format: None,
         };
         let insp = builder
             .inspect(src.clone(), &ctx)
@@ -6496,6 +6558,7 @@ mod tests {
             extra_sources: &[],
             extra_paths: &[],
             user_keys: &Default::default(),
+            output_format: None,
         };
         let insp = builder
             .inspect(src.clone(), &ictx)
@@ -6532,6 +6595,7 @@ mod tests {
                 extra_paths: &[],
                 patch_pack_override: Some(live_wuhb),
                 user_keys: &Default::default(),
+                allow_zero_common_key: false,
                 cancel,
                 progress: &progress_fn,
             };
@@ -6582,6 +6646,7 @@ mod tests {
                 extra_paths: &[],
                 patch_pack_override: Some(&live_wup_zip),
                 user_keys: &Default::default(),
+                allow_zero_common_key: false,
                 cancel: cancel.clone(),
                 progress: &progress_fn,
             };
@@ -6628,6 +6693,7 @@ mod tests {
                 extra_paths: &[],
                 patch_pack_override: Some(&live_wup_zip),
                 user_keys: &Default::default(),
+                allow_zero_common_key: false,
                 cancel,
                 progress: &progress_fn,
             };
@@ -6658,6 +6724,7 @@ mod tests {
             extra_sources: &[],
             extra_paths: &[],
             user_keys: &Default::default(),
+            output_format: None,
         };
         let tmp = tempfile::tempdir().unwrap();
         let work_dir = tmp.path().join("work");
@@ -6673,6 +6740,7 @@ mod tests {
                 extra_paths: &[],
                 patch_pack_override: None,
                 user_keys: &Default::default(),
+                allow_zero_common_key: false,
                 cancel: Arc::new(AtomicBool::new(false)),
                 progress: &progress_fn,
             };
@@ -6837,6 +6905,7 @@ mod tests {
                 extra_paths: &[],
                 patch_pack_override: None,
                 user_keys: &Default::default(),
+                allow_zero_common_key: false,
                 cancel,
                 progress: &progress_fn,
             };
@@ -6949,6 +7018,7 @@ mod tests {
             extra_paths: &[],
             patch_pack_override: Some(&live_wup_zip),
             user_keys: &Default::default(),
+            allow_zero_common_key: false,
             cancel,
             progress: &progress_fn,
         };
@@ -7298,5 +7368,100 @@ mod tests {
             .err()
             .expect("Mid-stream cancelled hash must fail");
         assert!(format!("{mid_err:#}").contains("cancelled"));
+    }
+
+    #[test]
+    fn inspect_reports_format_matched_output_and_pack_sizes() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path().join("BuckshotPC");
+        fs::create_dir_all(root.join("audio")).unwrap();
+        fs::create_dir_all(root.join("textures")).unwrap();
+        fs::create_dir_all(root.join("scenes")).unwrap();
+        fs::create_dir_all(root.join("scripts")).unwrap();
+
+        fs::write(
+            root.join("project.godot"),
+            "[application]\nconfig/name=\"Buckshot Roulette\"\n",
+        )
+        .unwrap();
+        fs::write(root.join("scripts/DealerIntelligence.gd"), "extends Node\n").unwrap();
+        fs::write(root.join("scripts/ShotgunShooting.gd"), "extends Node\n").unwrap();
+
+        let mut big_audio = b"OggS".to_vec();
+        big_audio.resize(256 * 1024, 0x11);
+        for i in 0..5 {
+            fs::write(root.join(format!("audio/sfx_{i}.ogg")), &big_audio).unwrap();
+        }
+        let mut png = b"\x89PNG\r\n\x1a\n".to_vec();
+        png.resize(64 * 1024, 0x22);
+        for i in 0..5 {
+            fs::write(root.join(format!("textures/tex_{i}.png")), &png).unwrap();
+        }
+        fs::write(
+            root.join("scenes/main.tscn"),
+            "[gd_scene format=3]\n[node name=\"Root\" type=\"Node3D\"]\n",
+        )
+        .unwrap();
+
+        let src = open_virtual_source(&root, &OpenOptions::default()).unwrap();
+        let builder = BuckshotBuilder::new();
+        let keys = Default::default();
+
+        // Default (None -> Wuhb) must consistently report WUHB output & pack size (318.2 MB)
+        let insp_default = builder
+            .inspect(
+                src.clone(),
+                &InspectContext {
+                    extra_sources: &[],
+                    extra_paths: &[],
+                    user_keys: &keys,
+                    output_format: None,
+                },
+            )
+            .unwrap()
+            .expect("recognized Buckshot PC copy");
+        assert_eq!(insp_default.status, InspectionStatus::Ready);
+        assert_eq!(
+            insp_default.estimated_output_bytes,
+            Some(BUCKSHOT_WUHB_ARCHIVE_SIZE)
+        );
+        assert_eq!(
+            insp_default.patch_pack_name.as_deref(),
+            Some(BUCKSHOT_WUHB_ARCHIVE_NAME)
+        );
+        assert_eq!(
+            insp_default.patch_pack_size_bytes,
+            Some(BUCKSHOT_WUHB_ARCHIVE_SIZE)
+        );
+        assert_eq!(
+            insp_default.extra_details["estimatedOutputBytesByFormat"]["wuhb"].as_u64(),
+            Some(BUCKSHOT_WUHB_ARCHIVE_SIZE)
+        );
+        assert_eq!(
+            insp_default.extra_details["estimatedOutputBytesByFormat"]["wup"].as_u64(),
+            Some(BUCKSHOT_WUP_ARCHIVE_SIZE)
+        );
+
+        // Explicit WUP & Decrypted must consistently report WUP archive size & name (328.7 MB)
+        for fmt in [OutputFormat::Wup, OutputFormat::Decrypted] {
+            let insp = builder
+                .inspect(
+                    src.clone(),
+                    &InspectContext {
+                        extra_sources: &[],
+                        extra_paths: &[],
+                        user_keys: &keys,
+                        output_format: Some(fmt),
+                    },
+                )
+                .unwrap()
+                .expect("recognized Buckshot PC copy");
+            assert_eq!(insp.estimated_output_bytes, Some(BUCKSHOT_WUP_ARCHIVE_SIZE));
+            assert_eq!(
+                insp.patch_pack_name.as_deref(),
+                Some(BUCKSHOT_WUP_ARCHIVE_NAME)
+            );
+            assert_eq!(insp.patch_pack_size_bytes, Some(BUCKSHOT_WUP_ARCHIVE_SIZE));
+        }
     }
 }

@@ -43,6 +43,7 @@ struct ParsedOptions {
     patch_pack_path: Option<String>,
     common_key_hex: Option<String>,
     keys_path: Option<String>,
+    allow_zero_key: bool,
     inspect_only: bool,
 }
 
@@ -241,6 +242,7 @@ fn is_known_option(arg: &str) -> bool {
             | "--patch-pack"
             | "--common-key"
             | "--keys"
+            | "--allow-zero-key"
             | "--inspect-only"
     )
 }
@@ -323,6 +325,7 @@ fn parse_args(
     let mut patch_pack_path: Option<String> = None;
     let mut common_key_hex: Option<String> = None;
     let mut keys_path: Option<String> = None;
+    let mut allow_zero_key = false;
     let mut inspect_only = false;
     let mut subcommand: Option<Subcommand> = None;
 
@@ -454,6 +457,10 @@ fn parse_args(
                 let val = take_value(flag, inline, args, &mut i)?;
                 keys_path = Some(val);
             }
+            "--allow-zero-key" => {
+                reject_inline(flag, inline)?;
+                allow_zero_key = true;
+            }
             "--inspect-only" => {
                 reject_inline(flag, inline)?;
                 if subcommand == Some(Subcommand::Build) {
@@ -492,6 +499,7 @@ fn parse_args(
         patch_pack_path,
         common_key_hex,
         keys_path,
+        allow_zero_key,
         inspect_only,
     }))
 }
@@ -546,6 +554,7 @@ fn format_usage(bin_name: &str, app_title: &str, locked_game_id: Option<&str>) -
         _ => {
             out.push_str("  --common-key <hex>      Optional user-supplied Wii U Common Key (32 hex chars, for WUP ticket/decrypt)\n");
             out.push_str("  --keys <path>           Optional user-supplied keys.txt or console otp.bin\n");
+            out.push_str("  --allow-zero-key        Allow zero-key test WUP output when no Wii U Common Key is supplied (not installable on console)\n");
         }
     }
     out.push_str("  --inspect-only          Only inspect/verify input and print JSON result (same as 'inspect' subcommand)\n");
@@ -927,6 +936,99 @@ fn resolve_default_format(resolved_game_id: &str, insp_outputs: &[OutputFormat])
         .unwrap_or(OutputFormat::Wuhb)
 }
 
+#[allow(clippy::too_many_arguments)]
+fn resolve_wup_common_key_guard<F, P>(
+    resolved_game_id: &str,
+    game_title: &str,
+    resolved_format: OutputFormat,
+    common_key_hex: &mut Option<String>,
+    keys_path: &mut Option<String>,
+    allow_zero_key: bool,
+    interactive: bool,
+    discover_fn: F,
+    mut prompt_fn: P,
+) -> anyhow::Result<Option<String>>
+where
+    F: FnOnce() -> Option<PathBuf>,
+    P: FnMut(usize) -> io::Result<String>,
+{
+    let needs_key = byoa::find_builder(resolved_game_id)
+        .is_some_and(|b| b.requires_wiiu_common_key(resolved_format));
+    if !needs_key {
+        return Ok(None);
+    }
+
+    let mut has_key =
+        byoa::resolve_has_wiiu_common_key(common_key_hex.as_deref(), keys_path.as_deref())?;
+    let mut auto_detected_notice: Option<String> = None;
+
+    if !has_key {
+        if let Some(found) = discover_fn() {
+            let found_str = found.to_string_lossy().into_owned();
+            if byoa::resolve_has_wiiu_common_key(None, Some(&found_str)).unwrap_or(false) {
+                *keys_path = Some(found_str.clone());
+                has_key = true;
+                auto_detected_notice = Some(format!("Auto-detected Wii U key: {found_str}"));
+            }
+        }
+    }
+
+    if !has_key && !allow_zero_key && interactive {
+        eprintln!(
+            "NeedsCommonKey: Building {game_title} as WUP requires your Wii U Common Key (keys.txt or console otp.bin) for WUP Installer GX2."
+        );
+        let mut attempts = 0usize;
+        while !has_key && attempts < MAX_INTERACTIVE_RETRIES {
+            attempts += 1;
+            let answer = prompt_fn(attempts)?;
+            if answer.is_empty() {
+                break;
+            }
+            if Path::new(&answer).is_file() {
+                match byoa::resolve_has_wiiu_common_key(None, Some(&answer)) {
+                    Ok(true) => {
+                        *keys_path = Some(answer);
+                        has_key = true;
+                    }
+                    Ok(false) => {
+                        eprintln!(
+                            "File '{answer}' does not contain a Wii U Common Key (expected 1024-byte console otp.bin or keys.txt with Common Key)."
+                        );
+                    }
+                    Err(err) => {
+                        eprintln!("Failed to load supplied key: {err:#}");
+                    }
+                }
+            } else if is_hex_common_key(&answer) {
+                match byoa::resolve_has_wiiu_common_key(Some(&answer), None) {
+                    Ok(true) => {
+                        *common_key_hex = Some(answer);
+                        has_key = true;
+                    }
+                    Ok(false) => {
+                        eprintln!("Invalid Wii U Common Key: {answer}");
+                    }
+                    Err(err) => {
+                        eprintln!("Failed to validate supplied key: {err:#}");
+                    }
+                }
+            } else {
+                eprintln!(
+                    "Not an existing file or valid 32-hex Wii U Common Key: {answer}"
+                );
+            }
+        }
+    }
+
+    if !has_key && !allow_zero_key {
+        anyhow::bail!(
+            "NeedsCommonKey: Building {game_title} as WUP requires your Wii U Common Key (console otp.bin or keys.txt) for WUP Installer GX2.\nPass --keys <otp.bin|keys.txt> or --common-key <32-hex>, use --format wuhb (no key needed), or pass --allow-zero-key for test output."
+        );
+    }
+
+    Ok(auto_detected_notice)
+}
+
 fn run_inner(
     locked_game_id: Option<&str>,
     bin_name: &str,
@@ -974,6 +1076,7 @@ fn run_inner(
         patch_pack_path,
         mut common_key_hex,
         mut keys_path,
+        allow_zero_key,
         inspect_only,
     } = opts;
 
@@ -1006,7 +1109,34 @@ fn run_inner(
         strict_game_id: game_id.is_some(),
         wiiu_common_key_hex: common_key_hex.clone(),
         keys_path: keys_path.clone(),
+        output_format: format,
     })?;
+
+    if !inspect_only
+        && insp.status == InspectionStatus::NeedsCommonKey
+        && common_key_hex.is_none()
+        && keys_path.is_none()
+    {
+        let priority_dirs: Vec<PathBuf> = output_dir.iter().map(PathBuf::from).collect();
+        if let Some(found) = byoa::discover_wiiu_key_candidates(&priority_dirs).into_iter().next() {
+            let found_str = found.to_string_lossy().into_owned();
+            if let Ok(next) = byoa::inspect_input(&InspectRequest {
+                input_path: input_path.clone(),
+                extra_input_paths: extra_inputs.clone(),
+                preferred_game_id: game_id.clone(),
+                strict_game_id: game_id.is_some(),
+                wiiu_common_key_hex: None,
+                keys_path: Some(found_str.clone()),
+                output_format: format,
+            }) {
+                if next.status != InspectionStatus::NeedsCommonKey {
+                    eprintln!("Auto-detected Wii U key: {found_str}");
+                    keys_path = Some(found_str);
+                    insp = next;
+                }
+            }
+        }
+    }
 
     if let Some(expected) = game_id.as_deref() {
         validate_game_match(expected, &insp)?;
@@ -1055,6 +1185,7 @@ fn run_inner(
                     strict_game_id: game_id.is_some(),
                     wiiu_common_key_hex: common_key_hex.clone(),
                     keys_path: keys_path.clone(),
+                    output_format: format,
                 }) {
                     Ok(next) => {
                         insp = next;
@@ -1104,6 +1235,7 @@ fn run_inner(
                     strict_game_id: game_id.is_some(),
                     wiiu_common_key_hex: common_key_hex.clone(),
                     keys_path: keys_path.clone(),
+                    output_format: format,
                 }) {
                     Ok(next) => {
                         insp = next;
@@ -1173,6 +1305,43 @@ fn run_inner(
         println!("{banner}");
     }
 
+    let game_title = insp
+        .matched_game_title
+        .as_deref()
+        .unwrap_or(&resolved_game_id);
+    if let Some(notice) = resolve_wup_common_key_guard(
+        &resolved_game_id,
+        game_title,
+        resolved_format,
+        &mut common_key_hex,
+        &mut keys_path,
+        allow_zero_key,
+        stdin_is_tty,
+        || {
+            byoa::discover_wiiu_key_candidates(&[PathBuf::from(&target_path)])
+                .into_iter()
+                .next()
+        },
+        |attempt| {
+            let prompt = format!(
+                "Enter path to keys.txt / console otp.bin, or 32-hex Wii U Common Key (attempt {attempt}/{MAX_INTERACTIVE_RETRIES}, or press Enter to cancel): "
+            );
+            prompt_line_on(&prompt, false)
+        },
+    )? {
+        eprintln!("{notice}");
+    }
+    if allow_zero_key
+        && byoa::find_builder(&resolved_game_id)
+            .is_some_and(|b| b.requires_wiiu_common_key(resolved_format))
+        && !byoa::resolve_has_wiiu_common_key(common_key_hex.as_deref(), keys_path.as_deref())
+            .unwrap_or(false)
+    {
+        eprintln!(
+            "Warning: --allow-zero-key enabled; generating a zero-key test WUP (not installable via WUP Installer GX2 on a real console)."
+        );
+    }
+
     let cancel = Arc::new(AtomicBool::new(false));
     let _ctrlc_guard = install_ctrlc_handler(Arc::clone(&cancel));
     let renderer = Arc::new(Mutex::new(ProgressRenderer::new(io::stderr().is_terminal())));
@@ -1189,6 +1358,7 @@ fn run_inner(
             patch_pack_path,
             wiiu_common_key_hex: common_key_hex,
             keys_path,
+            allow_zero_common_key: allow_zero_key,
         },
         Arc::clone(&cancel),
         &move |p| {
@@ -1260,6 +1430,8 @@ mod tests {
             has_wiiu_apps: has_wiiu,
             has_install_dir: false,
             is_likely_wiiu_sd: likely_sd,
+            has_existing_acnh_install: false,
+            existing_acnh_bytes: 0,
         }
     }
 
@@ -1314,6 +1486,7 @@ mod tests {
                 patch_pack_path: None,
                 common_key_hex: None,
                 keys_path: Some("/tmp/otp.bin".to_string()),
+                allow_zero_key: false,
                 inspect_only: true,
             })
         );
@@ -1344,6 +1517,7 @@ mod tests {
                 patch_pack_path: None,
                 common_key_hex: None,
                 keys_path: None,
+                allow_zero_key: false,
                 inspect_only: false,
             })
         );
@@ -1777,5 +1951,136 @@ mod tests {
         let pipe_str = String::from_utf8(pipe_buf).unwrap();
         assert!(!pipe_str.contains('\r'));
         assert_eq!(pipe_str.lines().count(), 2);
+    }
+
+    #[test]
+    fn minecraft_wup_common_key_guard_auto_discovers_prompts_and_fails_fast() {
+        // 1. --allow-zero-key parses cleanly and rejects inline values
+        let parsed = parse_args(
+            &sv(&["--format=wup", "--allow-zero-key", "/tmp/Minecraft.wua"]),
+            Some("minecraft-wiiu"),
+            "parhelio-minecraft-builder",
+        )
+        .unwrap();
+        match parsed {
+            CliAction::Run(o) => {
+                assert!(o.allow_zero_key);
+                assert_eq!(o.format, Some(OutputFormat::Wup));
+            }
+            other => panic!("unexpected action: {other:?}"),
+        }
+        assert!(parse_args(
+            &sv(&["--allow-zero-key=true", "/tmp/Minecraft.wua"]),
+            Some("minecraft-wiiu"),
+            "parhelio-minecraft-builder",
+        )
+        .is_err());
+
+        // 2. Non-interactive Minecraft WUP with no key & no discovered otp.bin fails fast with NeedsCommonKey
+        let mut hex_key = None;
+        let mut keys_file = None;
+        let err = resolve_wup_common_key_guard(
+            "minecraft-wiiu",
+            "Minecraft: Wii U Edition",
+            OutputFormat::Wup,
+            &mut hex_key,
+            &mut keys_file,
+            false,
+            false,
+            || None,
+            |_| unreachable!("non-interactive must not prompt"),
+        )
+        .unwrap_err()
+        .to_string();
+        assert!(err.contains("NeedsCommonKey"), "unexpected error: {err}");
+        assert!(err.contains("--allow-zero-key"), "unexpected error: {err}");
+
+        // 3. Auto-discovered valid otp.bin populates keys_path and succeeds
+        let tmp = tempfile::tempdir().unwrap();
+        let otp_path = tmp.path().join("otp.bin");
+        let mut otp_bytes = vec![0u8; 1024];
+        otp_bytes[0xE0..0xF0].copy_from_slice(&[0xABu8; 16]);
+        std::fs::write(&otp_path, &otp_bytes).unwrap();
+
+        let mut hex_key = None;
+        let mut keys_file = None;
+        let notice = resolve_wup_common_key_guard(
+            "minecraft-wiiu",
+            "Minecraft: Wii U Edition",
+            OutputFormat::Wup,
+            &mut hex_key,
+            &mut keys_file,
+            false,
+            false,
+            || Some(otp_path.clone()),
+            |_| unreachable!("auto-detected key should skip prompt"),
+        )
+        .unwrap();
+        assert!(notice.as_deref().is_some_and(|n| n.contains("Auto-detected")));
+        assert_eq!(keys_file.as_deref(), Some(otp_path.to_str().unwrap()));
+
+        // 4. Interactive prompt accepts valid 32-hex key after rejecting invalid attempt
+        let mut hex_key = None;
+        let mut keys_file = None;
+        let mut answers = vec![
+            "not-a-key".to_string(),
+            "0123456789ABCDEFFEDCBA9876543210".to_string(),
+        ]
+        .into_iter();
+        resolve_wup_common_key_guard(
+            "minecraft-wiiu",
+            "Minecraft: Wii U Edition",
+            OutputFormat::Wup,
+            &mut hex_key,
+            &mut keys_file,
+            false,
+            true,
+            || None,
+            |_| Ok(answers.next().unwrap_or_default()),
+        )
+        .unwrap();
+        assert_eq!(
+            hex_key.as_deref(),
+            Some("0123456789ABCDEFFEDCBA9876543210")
+        );
+
+        // 5. Explicit --allow-zero-key permits test WUP output without a key
+        let mut hex_key = None;
+        let mut keys_file = None;
+        resolve_wup_common_key_guard(
+            "minecraft-wiiu",
+            "Minecraft: Wii U Edition",
+            OutputFormat::Wup,
+            &mut hex_key,
+            &mut keys_file,
+            true,
+            false,
+            || None,
+            |_| unreachable!(),
+        )
+        .unwrap();
+
+        // 6. Keyless formats/games (Minecraft WUHB, Buckshot WUP, Slime WUP) never require a key
+        for (gid, fmt) in [
+            ("minecraft-wiiu", OutputFormat::Wuhb),
+            ("minecraft-wiiu", OutputFormat::Decrypted),
+            ("buckshot-roulette", OutputFormat::Wup),
+            ("slime-rancher", OutputFormat::Wup),
+        ] {
+            let mut hk = None;
+            let mut kp = None;
+            resolve_wup_common_key_guard(
+                gid,
+                gid,
+                fmt,
+                &mut hk,
+                &mut kp,
+                false,
+                false,
+                || unreachable!("keyless build must not scan for otp.bin"),
+                |_| unreachable!("keyless build must not prompt"),
+            )
+            .unwrap();
+        }
     }
 }

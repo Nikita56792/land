@@ -28,8 +28,8 @@ use crate::byoa::patch::sha256_file;
 use crate::byoa::patch::{resolve_or_fetch_patch_pack, sha256_hex, PatchPack, PatchPackRef};
 use crate::byoa::wuhb::{pack_wuhb, EntryPayload, WuhbBundleSpec, WuhbEntry, WuhbMeta};
 use crate::byoa::wup_pack::{
-    pack_wup_dir, write_decrypted_title, WupEntry, WupPackOptions, WupTitleMetadata,
-    HOMEBREW_CONTENT_KEY,
+    pack_wup_dir_with_progress, write_decrypted_title, WupEntry, WupPackOptions, WupPackPhase,
+    WupTitleMetadata, HOMEBREW_CONTENT_KEY,
 };
 use crate::byoa::{
     BuildContext, BuiltArtifact, ByoaBuilder, ByoaGameInfo, InputInspection, InspectContext,
@@ -44,7 +44,7 @@ use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::io::{Read, Write};
 use std::path::Path;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -2317,6 +2317,15 @@ impl ByoaBuilder for MinecraftBuilder {
     ) -> Result<BuiltArtifact> {
         ctx.check_cancelled()?;
 
+        if format == OutputFormat::Wup
+            && ctx.user_keys.wiiu_common_key.is_none()
+            && !ctx.allow_zero_common_key
+        {
+            bail!(
+                "NeedsCommonKey: Building Minecraft: Wii U Edition as a WUP Installer package requires your Wii U Common Key (console otp.bin, keys.txt, or 32-character hex key). Provide your key, use Aroma .wuhb (no key required), or pass --allow-zero-key for test output."
+            );
+        }
+
         // Step 1: Resolve Base + Update v688 inputs
         ctx.emit(
             GAME_ID,
@@ -2685,10 +2694,16 @@ impl ByoaBuilder for MinecraftBuilder {
 
                     if opts.wiiu_common_key.is_none() {
                         warnings.push(
-                            "No Wii U Common Key supplied: for WUP Installer installation on a real console, supply your own keys.txt / otp.bin."
+                            "Built with --allow-zero-key (zero Wii U Common Key): for WUP Installer installation on a real console, supply your own keys.txt / otp.bin."
                                 .to_string(),
                         );
                     }
+
+                    let is_sd_install = ctx
+                        .destination_path
+                        .parent()
+                        .and_then(|p| p.file_name())
+                        .is_some_and(|n| n.eq_ignore_ascii_case("install"));
 
                     ctx.emit(
                         GAME_ID,
@@ -2698,20 +2713,42 @@ impl ByoaBuilder for MinecraftBuilder {
                         4,
                         0,
                         0,
-                        "Minecraft_WiiU",
-                        "Encrypting & hashing WUP Installer package…",
+                        "Подготовка WUP — Minecraft_WiiU",
+                        "Подготовка WUP...",
                     );
 
-                    let stats = pack_wup_dir(
+                    let max_pct_bits = AtomicU64::new(35.0_f64.to_bits());
+                    let stats = pack_wup_dir_with_progress(
                         wup_entries,
                         &opts,
                         ctx.destination_path,
                         &ctx.cancel,
-                        &|done, total, f| {
-                            let pct = if total > 0 {
-                                35.0 + (done as f64 / total as f64).clamp(0.0, 1.0) * 64.0
-                            } else {
-                                35.0
+                        &|p| {
+                            let raw_pct = (35.0 + p.overall_fraction.clamp(0.0, 1.0) * 64.0)
+                                .clamp(35.0, 99.0);
+                            let pct = loop {
+                                let prev_bits = max_pct_bits.load(Ordering::Relaxed);
+                                let prev = f64::from_bits(prev_bits);
+                                let next = raw_pct.max(prev);
+                                if next.to_bits() == prev_bits
+                                    || max_pct_bits
+                                        .compare_exchange_weak(
+                                            prev_bits,
+                                            next.to_bits(),
+                                            Ordering::Relaxed,
+                                            Ordering::Relaxed,
+                                        )
+                                        .is_ok()
+                                {
+                                    break next;
+                                }
+                            };
+                            let (label_prefix, message) = match p.phase {
+                                WupPackPhase::Hashing => ("Подготовка WUP", "Подготовка WUP..."),
+                                WupPackPhase::Writing if is_sd_install => {
+                                    ("Запись WUP на SD", "Запись WUP на SD...")
+                                }
+                                WupPackPhase::Writing => ("Запись WUP", "Запись WUP..."),
                             };
                             ctx.emit(
                                 GAME_ID,
@@ -2719,10 +2756,10 @@ impl ByoaBuilder for MinecraftBuilder {
                                 pct,
                                 4,
                                 4,
-                                done,
-                                total,
-                                f,
-                                "Encrypting & writing WUP package…",
+                                p.pass_bytes_done,
+                                p.pass_bytes_total,
+                                format!("{label_prefix} — {}", p.current_file),
+                                message,
                             );
                         },
                     )?;
@@ -2794,6 +2831,22 @@ impl ByoaBuilder for MinecraftBuilder {
                 }
             }
         }
+    }
+
+    fn estimated_output_bytes_for_format(&self, _format: OutputFormat) -> Option<u64> {
+        Some(ESTIMATED_WUP_BYTES)
+    }
+
+    fn patch_pack_for_format(&self, _format: OutputFormat) -> Option<PatchPackRef> {
+        Some(PatchPackRef {
+            file_name: PPACK_REMOTE_NAME.to_string(),
+            expected_sha256: Some(PPACK_EXPECTED_SHA256.to_string()),
+            expected_size: Some(PPACK_EXPECTED_SIZE),
+        })
+    }
+
+    fn requires_wiiu_common_key(&self, format: OutputFormat) -> bool {
+        format == OutputFormat::Wup
     }
 }
 
@@ -2925,6 +2978,7 @@ mod tests {
                     extra_sources: &[],
                     extra_paths: &[],
                     user_keys: &keys,
+                    output_format: None,
                 },
             )?
             .expect("AUMEDU should be recognized as Minecraft");
@@ -2941,6 +2995,7 @@ mod tests {
                     extra_sources: &[],
                     extra_paths: &[],
                     user_keys: &keys,
+                    output_format: None,
                 },
             )?
             .expect("Update v688 should be recognized");
@@ -2954,6 +3009,7 @@ mod tests {
                     extra_sources: &[Arc::clone(&src_upd)],
                     extra_paths: &[upd_aump.to_path_buf()],
                     user_keys: &keys,
+                    output_format: None,
                 },
             )?
             .expect("Cross-region pair should be ready");
@@ -2969,6 +3025,7 @@ mod tests {
                     extra_sources: &[Arc::clone(&src_upd)],
                     extra_paths: &[upd_aump.to_path_buf()],
                     user_keys: &keys,
+                    output_format: None,
                 },
             )?
             .expect("EUR pair should be ready");
@@ -3025,6 +3082,7 @@ mod tests {
                 extra_paths: &[upd_aump.to_path_buf()],
                 patch_pack_override: Some(ppack_path),
                 user_keys: &keys,
+                allow_zero_common_key: true,
                 cancel: Arc::new(AtomicBool::new(false)),
                 progress: &|_| {},
             },
@@ -3055,6 +3113,7 @@ mod tests {
                 extra_paths: &[upd_aump.to_path_buf()],
                 patch_pack_override: Some(ppack_path),
                 user_keys: &keys,
+                allow_zero_common_key: true,
                 cancel: Arc::new(AtomicBool::new(false)),
                 progress: &|_| {},
             },
@@ -3081,6 +3140,7 @@ mod tests {
                 extra_paths: &[upd_aump.to_path_buf()],
                 patch_pack_override: Some(ppack_path),
                 user_keys: &keys,
+                allow_zero_common_key: true,
                 cancel: Arc::new(AtomicBool::new(false)),
                 progress: &|_| {},
             },
@@ -3229,6 +3289,7 @@ mod tests {
                     extra_sources: &[],
                     extra_paths: &[],
                     user_keys: &keys,
+                    output_format: None,
                 },
             )?
             .expect("DLC should be recognized as Minecraft");
@@ -3276,6 +3337,7 @@ mod tests {
                     extra_sources: &[Arc::clone(&src_dlc)],
                     extra_paths: &[dlc_dir.clone()],
                     user_keys: &keys,
+                    output_format: None,
                 },
             )?
             .expect("Base + DLC should be recognized");
@@ -3368,6 +3430,7 @@ mod tests {
                     extra_sources: &[],
                     extra_paths: &[],
                     user_keys: &keys,
+                    output_format: None,
                 },
             )?
             .expect("Old update should be recognized");
@@ -3497,6 +3560,7 @@ mod tests {
                     extra_sources: &[],
                     extra_paths: &[],
                     user_keys: &UserKeys::default(),
+                    output_format: None,
                 },
             )?
             .expect("Standalone JPN RPX should be recognized");
@@ -3647,6 +3711,7 @@ mod tests {
                     extra_sources: &[open_virtual_source(&upd_dir, &opts)?],
                     extra_paths: &[upd_dir.clone()],
                     user_keys: &keys,
+                    output_format: None,
                 },
             )?
             .expect("Incomplete pair should be recognized");
@@ -3769,6 +3834,44 @@ mod tests {
             .err()
             .expect("Mid-stream cancelled hash must fail");
         assert!(format!("{mid_err:#}").contains("cancelled"));
+        Ok(())
+    }
+
+    #[test]
+    fn wup_build_fails_fast_without_common_key_unless_allow_zero_key() -> Result<()> {
+        let tmp = tempfile::tempdir()?;
+        let dummy_src = tmp.path().join("dummy");
+        std::fs::create_dir_all(&dummy_src)?;
+        let src = open_virtual_source(&dummy_src, &OpenOptions::default())?;
+        let out_wup = tmp.path().join("Minecraft_WiiU");
+        let builder = MinecraftBuilder::new();
+        let keys = UserKeys::default();
+
+        assert!(builder.requires_wiiu_common_key(OutputFormat::Wup));
+        assert!(!builder.requires_wiiu_common_key(OutputFormat::Wuhb));
+        assert!(!builder.requires_wiiu_common_key(OutputFormat::Decrypted));
+
+        let err = builder
+            .build(
+                src,
+                OutputFormat::Wup,
+                &BuildContext {
+                    work_dir: tmp.path(),
+                    destination_path: &out_wup,
+                    extra_sources: &[],
+                    extra_paths: &[],
+                    patch_pack_override: None,
+                    user_keys: &keys,
+                    allow_zero_common_key: false,
+                    cancel: Arc::new(AtomicBool::new(false)),
+                    progress: &|_| {},
+                },
+            )
+            .expect_err("WUP build without Wii U Common Key must fail fast");
+        let msg = format!("{err:#}");
+        assert!(msg.contains("NeedsCommonKey"), "unexpected error: {msg}");
+        assert!(msg.contains("--allow-zero-key"), "unexpected error: {msg}");
+        assert!(!out_wup.exists(), "must not create output dir when failing fast");
         Ok(())
     }
 }

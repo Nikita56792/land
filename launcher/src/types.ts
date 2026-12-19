@@ -71,6 +71,8 @@ export interface DriveInfo {
   hasWiiuApps: boolean;
   hasInstallDir: boolean;
   isLikelyWiiuSd: boolean;
+  hasExistingAcnhInstall?: boolean;
+  existingAcnhBytes?: number;
 }
 
 export function isTauriRuntime(): boolean {

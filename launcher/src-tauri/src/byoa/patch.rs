@@ -1174,6 +1174,53 @@ fn verify_pack_usable(
     Ok(true)
 }
 
+pub(crate) fn pack_cache_volume_root() -> PathBuf {
+    byoa_state_dir().unwrap_or_else(|_| {
+        dirs::cache_dir().unwrap_or_else(std::env::temp_dir)
+    })
+}
+
+/// Fast O(1) preflight check: returns `true` when the patch pack will NOT need to be
+/// downloaded into `byoa_pack_cache_dir()` (local override, bundled offline pack, or
+/// appropriately sized file already present in the local cache).
+pub(crate) fn is_patch_pack_already_local(
+    spec: &PatchPackRef,
+    local_override: Option<&Path>,
+) -> bool {
+    if let Some(local) = local_override {
+        if local.is_file() {
+            return true;
+        }
+    }
+    let Ok(clean_file_name) = validate_patch_file_name(&spec.file_name) else {
+        return false;
+    };
+    let size_matches = |path: &Path| -> bool {
+        let Ok(meta) = fs::metadata(path) else {
+            return false;
+        };
+        if !meta.is_file() {
+            return false;
+        }
+        match spec.expected_size {
+            Some(expected) => meta.len() == expected,
+            None => meta.len() > 0,
+        }
+    };
+    for cand in offline_pack_candidates(clean_file_name) {
+        if size_matches(&cand) {
+            return true;
+        }
+    }
+    let Ok(cache_dir) = byoa_pack_cache_dir() else {
+        return false;
+    };
+    let Ok(cache_name) = safe_cache_filename(clean_file_name) else {
+        return false;
+    };
+    size_matches(&cache_dir.join(cache_name))
+}
+
 /// Resolves a `.ppack` from:
 /// 1. `local_override` (if provided — verifies SHA-256, size & archive structure),
 /// 2. Bundled offline sibling packs (`<exe_dir>/byoa-packs/` & macOS `Contents/Resources/byoa-packs/`),
@@ -1807,7 +1854,9 @@ async fn fetch_patch_pack_async(
         let mut stream = resp.bytes_stream();
         let mut stream_err: Option<anyhow::Error> = None;
         let mut size_overflow = false;
-        let mut last_emit = Instant::now() - PROGRESS_THROTTLE;
+        let mut last_emit = Instant::now()
+            .checked_sub(PROGRESS_THROTTLE)
+            .unwrap_or_else(Instant::now);
 
         let flush_write_buf = |out_file: &mut File,
                                write_buf: &mut Vec<u8>,

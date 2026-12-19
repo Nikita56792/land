@@ -1,7 +1,8 @@
 use crate::acnh_builder::wup_pack;
 use crate::catalog::MirrorConfig;
 use crate::mirrors::{
-    build_release_url, default_mirrors, resolve_mirror_order, LAUNCHER_USER_AGENT,
+    build_release_url, default_mirrors, demote_mirror, resolve_mirror_order_cancellable,
+    LAUNCHER_USER_AGENT,
 };
 use flate2::read::GzDecoder;
 use futures_util::StreamExt;
@@ -26,6 +27,7 @@ const HTTP_CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
 const HTTP_MANIFEST_TIMEOUT: Duration = Duration::from_secs(15);
 const HTTP_READ_TIMEOUT: Duration = Duration::from_secs(12);
 const PROGRESS_INTERVAL: Duration = Duration::from_millis(120);
+const CANCEL_POLL_INTERVAL: Duration = Duration::from_millis(50);
 const SPEED_WINDOW: Duration = Duration::from_millis(2500);
 const DOWNLOAD_RETRIES_PER_MIRROR: usize = 2;
 
@@ -50,6 +52,12 @@ const REQUIRED_KIT_NATIVE_TOOLS: [&str; 4] = [
     "bin/bars_ima_baker",
     "bin/glslcompiler",
 ];
+
+#[cfg(target_os = "windows")]
+const REQUIRED_KIT_FFMPEG_TOOLS: [&str; 2] = ["bin/ffmpeg.exe", "bin/ffprobe.exe"];
+
+#[cfg(not(target_os = "windows"))]
+const REQUIRED_KIT_FFMPEG_TOOLS: [&str; 2] = ["bin/ffmpeg", "bin/ffprobe"];
 
 fn default_schema_version() -> u32 {
     1
@@ -114,21 +122,58 @@ pub struct ResolvedKit {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(try_from = "RawCachedKitInfo")]
 pub(crate) struct CachedKitInfo {
-    #[serde(alias = "kitVersion", alias = "version")]
     pub kit_version: String,
     #[allow(dead_code)]
-    #[serde(default)]
     pub platform: String,
-    #[serde(default, alias = "archiveSha256", alias = "archive_sha256")]
     pub sha256: String,
     #[allow(dead_code)]
-    #[serde(default, alias = "fileName")]
     pub file_name: String,
-    #[serde(default, alias = "pipelineScript")]
     pub pipeline_script: Option<String>,
-    #[serde(default)]
     pub includes: KitIncludes,
+}
+
+#[derive(Deserialize)]
+struct RawCachedKitInfo {
+    #[serde(default)]
+    kit_version: Option<String>,
+    #[serde(default, rename = "kitVersion")]
+    kit_version_camel: Option<String>,
+    #[serde(default)]
+    version: Option<String>,
+    #[serde(default)]
+    platform: String,
+    #[serde(default, alias = "archiveSha256", alias = "archive_sha256")]
+    sha256: String,
+    #[serde(default, alias = "fileName")]
+    file_name: String,
+    #[serde(default, alias = "pipelineScript")]
+    pipeline_script: Option<String>,
+    #[serde(default)]
+    includes: KitIncludes,
+}
+
+impl TryFrom<RawCachedKitInfo> for CachedKitInfo {
+    type Error = String;
+
+    fn try_from(raw: RawCachedKitInfo) -> Result<Self, Self::Error> {
+        let kit_version = raw
+            .kit_version
+            .or(raw.kit_version_camel)
+            .or(raw.version)
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty())
+            .ok_or_else(|| "missing kit_version / kitVersion".to_string())?;
+        Ok(Self {
+            kit_version,
+            platform: raw.platform,
+            sha256: raw.sha256,
+            file_name: raw.file_name,
+            pipeline_script: raw.pipeline_script,
+            includes: raw.includes,
+        })
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -443,8 +488,47 @@ fn build_http_client(read_timeout: Duration) -> Result<reqwest::Client, String> 
         .map_err(|e| format!("Не удалось инициализировать HTTP-клиент: {e}"))
 }
 
-async fn ordered_mirrors() -> Vec<MirrorConfig> {
-    let mirrors = resolve_mirror_order().await;
+async fn wait_cancelled(cancel: &AtomicBool) {
+    while !cancel.load(Ordering::Relaxed) {
+        tokio::time::sleep(CANCEL_POLL_INTERVAL).await;
+    }
+}
+
+async fn sleep_cancellable(duration: Duration, cancel: &AtomicBool) -> Result<(), String> {
+    if cancel.load(Ordering::Relaxed) {
+        return Err("Сборка отменена пользователем (cancelled)".to_string());
+    }
+    tokio::select! {
+        biased;
+        _ = wait_cancelled(cancel) => Err("Сборка отменена пользователем (cancelled)".to_string()),
+        _ = tokio::time::sleep(duration) => Ok(()),
+    }
+}
+
+fn should_demote_status(status: reqwest::StatusCode) -> bool {
+    status == reqwest::StatusCode::NOT_FOUND
+        || status == reqwest::StatusCode::GONE
+        || status.is_server_error()
+}
+
+fn is_timeout_error(err: &reqwest::Error) -> bool {
+    if err.is_timeout() {
+        return true;
+    }
+    let mut source = std::error::Error::source(err);
+    while let Some(s) = source {
+        if let Some(io_err) = s.downcast_ref::<io::Error>() {
+            if io_err.kind() == io::ErrorKind::TimedOut {
+                return true;
+            }
+        }
+        source = s.source();
+    }
+    false
+}
+
+async fn ordered_mirrors(cancel: &AtomicBool) -> Vec<MirrorConfig> {
+    let mirrors = resolve_mirror_order_cancellable(cancel).await;
     if mirrors.is_empty() {
         default_mirrors()
     } else {
@@ -452,15 +536,75 @@ async fn ordered_mirrors() -> Vec<MirrorConfig> {
     }
 }
 
+fn is_stale_staging_or_old_entry(name: &str) -> bool {
+    name.starts_with(".staging-") || (name.starts_with('.') && name.contains(".old-"))
+}
+
+fn sweep_stale_dirs_in(dir: &Path) {
+    let Ok(entries) = fs::read_dir(dir) else {
+        return;
+    };
+    for entry in entries.filter_map(Result::ok) {
+        let name = entry.file_name();
+        let name_str = name.to_string_lossy();
+        if !is_stale_staging_or_old_entry(&name_str) {
+            continue;
+        }
+        let path = entry.path();
+        let Ok(meta) = fs::symlink_metadata(&path) else {
+            continue;
+        };
+        if meta.file_type().is_symlink() {
+            let _ = wup_pack::retry_transient_io(None, || fs::remove_file(&path));
+        } else if meta.is_dir() {
+            wup_pack::clear_readonly_tree(&path);
+            let _ = wup_pack::retry_transient_io(None, || {
+                wup_pack::clear_readonly_tree(&path);
+                fs::remove_dir_all(&path)
+            });
+        } else {
+            wup_pack::clear_readonly_tree(&path);
+            let _ = wup_pack::retry_transient_io(None, || fs::remove_file(&path));
+        }
+    }
+}
+
+/// Best-effort cleanup of stale `.kit.old-*`, `.staging-*`, `runtime/.staging-*`,
+/// and `runtime/.*.old-*` directories left behind by earlier AV-locked or interrupted runs.
+pub(crate) fn sweep_stale_workspace_staging_dirs(workspace_root: &Path) {
+    sweep_stale_dirs_in(workspace_root);
+    let runtime_root = workspace_root.join("runtime");
+    if runtime_root.is_dir() {
+        sweep_stale_dirs_in(&runtime_root);
+    }
+}
+
 /// Probes Parhelio mirrors via `resolve_mirror_order()` and fetches
 /// `<mirror>/releases/<manifest_file>` over HTTPS.
 pub async fn fetch_kit_manifest(manifest_file: &str) -> Result<(KitManifest, String), String> {
+    let never_cancel = AtomicBool::new(false);
+    fetch_kit_manifest_cancellable(manifest_file, &never_cancel).await
+}
+
+/// Cancellable variant of `fetch_kit_manifest()` that polls `cancel` promptly during
+/// mirror probing, HTTP connect/headers, and body streaming, and demotes failing mirrors.
+pub async fn fetch_kit_manifest_cancellable(
+    manifest_file: &str,
+    cancel: &AtomicBool,
+) -> Result<(KitManifest, String), String> {
+    if cancel.load(Ordering::Relaxed) {
+        return Err("Сборка отменена пользователем (cancelled)".to_string());
+    }
+
     let clean_manifest = manifest_file.trim();
     if clean_manifest.is_empty() || clean_manifest.contains("..") || clean_manifest.contains('\\') {
         return Err(format!("Некорректное имя файла манифеста: {manifest_file}"));
     }
 
-    let mirrors = ordered_mirrors().await;
+    let mirrors = ordered_mirrors(cancel).await;
+    if cancel.load(Ordering::Relaxed) {
+        return Err("Сборка отменена пользователем (cancelled)".to_string());
+    }
     if mirrors.is_empty() {
         return Err("Список зеркал Parhelio пуст — невозможно загрузить манифест комплекта.".into());
     }
@@ -474,24 +618,40 @@ pub async fn fetch_kit_manifest(manifest_file: &str) -> Result<(KitManifest, Str
         .to_string();
 
     for mirror in &mirrors {
+        if cancel.load(Ordering::Relaxed) {
+            return Err("Сборка отменена пользователем (cancelled)".to_string());
+        }
+
         let url = build_release_url(&mirror.base_url, clean_manifest);
-        let resp = match client
+        let send_fut = client
             .get(&url)
             .query(&[("_", &cache_bust_ms)])
             .header(reqwest::header::CACHE_CONTROL, "no-cache")
             .header(reqwest::header::ACCEPT_ENCODING, "identity")
             .timeout(HTTP_MANIFEST_TIMEOUT)
-            .send()
-            .await
-        {
+            .send();
+        let send_res = tokio::select! {
+            biased;
+            _ = wait_cancelled(cancel) => {
+                return Err("Сборка отменена пользователем (cancelled)".to_string());
+            }
+            res = send_fut => res,
+        };
+        let resp = match send_res {
             Ok(r) => r,
             Err(e) => {
+                if is_timeout_error(&e) {
+                    demote_mirror(&mirror.id).await;
+                }
                 last_error = format!("{} ({url}): {e}", mirror.id);
                 continue;
             }
         };
 
         if !resp.status().is_success() {
+            if should_demote_status(resp.status()) {
+                demote_mirror(&mirror.id).await;
+            }
             last_error = format!("{} ({url}): HTTP {}", mirror.id, resp.status());
             continue;
         }
@@ -507,7 +667,17 @@ pub async fn fetch_kit_manifest(manifest_file: &str) -> Result<(KitManifest, Str
         let mut body = Vec::new();
         let mut stream = resp.bytes_stream();
         let mut read_failed = false;
-        while let Some(chunk_res) = stream.next().await {
+        loop {
+            let next_chunk = tokio::select! {
+                biased;
+                _ = wait_cancelled(cancel) => {
+                    return Err("Сборка отменена пользователем (cancelled)".to_string());
+                }
+                item = stream.next() => item,
+            };
+            let Some(chunk_res) = next_chunk else {
+                break;
+            };
             match chunk_res {
                 Ok(chunk) => {
                     if body.len().saturating_add(chunk.len()) > MAX_MANIFEST_BYTES {
@@ -518,6 +688,9 @@ pub async fn fetch_kit_manifest(manifest_file: &str) -> Result<(KitManifest, Str
                     body.extend_from_slice(&chunk);
                 }
                 Err(e) => {
+                    if is_timeout_error(&e) {
+                        demote_mirror(&mirror.id).await;
+                    }
                     last_error = format!("{} ({url}): ошибка чтения ответа: {e}", mirror.id);
                     read_failed = true;
                     break;
@@ -600,6 +773,18 @@ where
 
     ensure_workspace_dir(workspace_root)?;
 
+    // Best-effort cleanup of stale .kit.old-* / .staging-* / runtime/.staging-* / runtime/.*.old-*
+    // directories left behind by earlier Windows AV-locked or interrupted runs.
+    let ws_for_sweep = workspace_root.to_path_buf();
+    let _ = tokio::task::spawn_blocking(move || {
+        sweep_stale_workspace_staging_dirs(&ws_for_sweep);
+    })
+    .await;
+
+    if cancel.load(Ordering::Relaxed) {
+        return Err("Сборка отменена пользователем (cancelled)".to_string());
+    }
+
     let manifest_name = manifest_file
         .map(str::trim)
         .filter(|s| !s.is_empty())
@@ -607,32 +792,36 @@ where
 
     on_progress(0, 0, 0, "Получение манифеста компонентов сборки...");
 
-    let (manifest, _mirror_used) = match fetch_kit_manifest(manifest_name).await {
-        Ok(res) => res,
-        Err(net_err) => {
-            // Graceful offline fallback if both kit & runtime are already cached locally
-            // and pass both native tool and Python preflight integrity checks.
-            let ws_clone = workspace_root.to_path_buf();
-            let cached_res = tokio::task::spawn_blocking(move || {
-                let cached = resolve_cached_workspace_kit(&ws_clone)?;
-                verify_python_runtime(&cached.python_bin)?;
-                Ok::<_, String>(cached)
-            })
-            .await
-            .ok()
-            .and_then(Result::ok);
-            if let Some(cached) = cached_res {
-                on_progress(
-                    1,
-                    1,
-                    0,
-                    "Офлайн-режим: используются кэшированные компоненты сборки.",
-                );
-                return Ok(cached);
+    let (manifest, _mirror_used) =
+        match fetch_kit_manifest_cancellable(manifest_name, &cancel).await {
+            Ok(res) => res,
+            Err(net_err) => {
+                if cancel.load(Ordering::Relaxed) {
+                    return Err("Сборка отменена пользователем (cancelled)".to_string());
+                }
+                // Graceful offline fallback if both kit & runtime are already cached locally
+                // and pass native tool, ffmpeg (when included), and Python preflight checks.
+                let ws_clone = workspace_root.to_path_buf();
+                let cached_res = tokio::task::spawn_blocking(move || {
+                    let cached = resolve_cached_workspace_kit(&ws_clone)?;
+                    verify_python_runtime(&cached.python_bin)?;
+                    Ok::<_, String>(cached)
+                })
+                .await
+                .ok()
+                .and_then(Result::ok);
+                if let Some(cached) = cached_res {
+                    on_progress(
+                        1,
+                        1,
+                        0,
+                        "Офлайн-режим: используются кэшированные компоненты сборки.",
+                    );
+                    return Ok(cached);
+                }
+                return Err(net_err);
             }
-            return Err(net_err);
-        }
-    };
+        };
 
     if cancel.load(Ordering::Relaxed) {
         return Err("Сборка отменена пользователем (cancelled)".to_string());
@@ -648,7 +837,10 @@ where
         &manifest.runtime_pack.file_name,
     )?;
 
-    let mirrors = ordered_mirrors().await;
+    let mirrors = ordered_mirrors(&cancel).await;
+    if cancel.load(Ordering::Relaxed) {
+        return Err("Сборка отменена пользователем (cancelled)".to_string());
+    }
     let kit_dir = workspace_root.join("kit");
     let runtime_root = workspace_root.join("runtime");
     let safe_rt_ver = sanitize_version_component(&manifest.runtime_version)?;
@@ -658,7 +850,7 @@ where
         .map_err(|e| format!("Не удалось создать папку загрузок: {e}"))?;
 
     // Determine what needs to be downloaded. If a cached workspace kit fails the real
-    // Python preflight probe (or is missing native tools / bundled python), invalidate
+    // Python preflight probe (or is missing native tools / ffmpeg / bundled python), invalidate
     // the cache and re-download fresh from CDN.
     let mut kit_cached = is_kit_cache_valid(&kit_dir, &manifest.kit_version, kit_artifact);
     if kit_cached {
@@ -721,6 +913,12 @@ where
         fs::create_dir_all(&runtime_root)
             .map_err(|e| format!("Не удалось создать папку runtime: {e}"))?;
 
+        // Re-read mirror order in case a mirror was demoted while downloading the kit.
+        let runtime_mirrors = ordered_mirrors(&cancel).await;
+        if cancel.load(Ordering::Relaxed) {
+            return Err("Сборка отменена пользователем (cancelled)".to_string());
+        }
+
         let runtime_label = format_runtime_ui_label(&manifest.runtime_version);
         let rt_ver_for_meta = manifest.runtime_version.clone();
         let rt_art_for_meta = manifest.runtime_pack.clone();
@@ -728,7 +926,7 @@ where
             &runtime_root,
             &downloads_dir,
             &runtime_dir,
-            &mirrors,
+            &runtime_mirrors,
             &manifest.runtime_pack,
             "runtime",
             &runtime_label,
@@ -756,6 +954,12 @@ where
 
     let pipeline_script = locate_pipeline_script(&kit_dir)?;
     verify_kit_native_tools(&kit_dir)?;
+    let installed_kit_info = read_cached_kit_info(&kit_dir);
+    if kit_artifact.includes.ffmpeg
+        || installed_kit_info.as_ref().is_some_and(|i| i.includes.ffmpeg)
+    {
+        verify_kit_ffmpeg_tools(&kit_dir)?;
+    }
     if kit_artifact.includes.python && locate_bundled_python_bin(&kit_dir).is_none() {
         return Err(format!(
             "Комплект v{} должен содержать встроенный Python, но бинарный файл Python не найден в '{}'. Очистите кэш и повторите сборку (проверьте карантин антивируса).",
@@ -987,28 +1191,43 @@ where
             let detail_connect = format!("Загрузка {label} ({mirror_id})...");
             on_progress(0, artifact.size_bytes, 0, &detail_connect);
 
-            let resp = match client
+            let send_fut = client
                 .get(&req_url)
                 .header(reqwest::header::CACHE_CONTROL, "no-cache")
                 .header(reqwest::header::ACCEPT_ENCODING, "identity")
-                .send()
-                .await
-            {
+                .send();
+            let send_res = tokio::select! {
+                biased;
+                _ = wait_cancelled(cancel) => {
+                    return Err("Сборка отменена пользователем (cancelled)".to_string());
+                }
+                res = send_fut => res,
+            };
+
+            let resp = match send_res {
                 Ok(r) if r.status().is_success() => r,
                 Ok(r) => {
                     let status = r.status();
                     last_error = format!("{mirror_id}: HTTP {status}");
+                    if should_demote_status(status) && mirror_id != "direct" {
+                        demote_mirror(mirror_id).await;
+                    }
                     if status == reqwest::StatusCode::NOT_FOUND
                         || status == reqwest::StatusCode::GONE
                     {
                         break; // Do not retry HTTP 404/410; try next mirror immediately
                     }
-                    tokio::time::sleep(Duration::from_millis(300 * (attempt as u64 + 1))).await;
+                    sleep_cancellable(Duration::from_millis(300 * (attempt as u64 + 1)), cancel)
+                        .await?;
                     continue;
                 }
                 Err(e) => {
+                    if is_timeout_error(&e) && mirror_id != "direct" {
+                        demote_mirror(mirror_id).await;
+                    }
                     last_error = format!("{mirror_id}: ошибка сети: {e}");
-                    tokio::time::sleep(Duration::from_millis(300 * (attempt as u64 + 1))).await;
+                    sleep_cancellable(Duration::from_millis(300 * (attempt as u64 + 1)), cancel)
+                        .await?;
                     continue;
                 }
             };
@@ -1023,13 +1242,27 @@ where
             let mut hasher = Sha256::new();
             let mut downloaded: u64 = 0;
             let mut stream = resp.bytes_stream();
-            let mut last_emit = Instant::now() - PROGRESS_INTERVAL;
+            let mut last_emit = Instant::now()
+                .checked_sub(PROGRESS_INTERVAL)
+                .unwrap_or_else(Instant::now);
             let mut samples: VecDeque<(Instant, u64)> = VecDeque::with_capacity(32);
             samples.push_back((Instant::now(), 0));
-            let mut stream_err: Option<String> = None;
+            let mut stream_err: Option<(String, bool)> = None;
 
-            while let Some(item) = stream.next().await {
+            loop {
+                let next_item = tokio::select! {
+                    biased;
+                    _ = wait_cancelled(cancel) => {
+                        drop(file);
+                        return Err("Сборка отменена пользователем (cancelled)".to_string());
+                    }
+                    item = stream.next() => item,
+                };
+                let Some(item) = next_item else {
+                    break;
+                };
                 if cancel.load(Ordering::Relaxed) {
+                    drop(file);
                     return Err("Сборка отменена пользователем (cancelled)".to_string());
                 }
                 match item {
@@ -1038,17 +1271,18 @@ where
                             continue;
                         }
                         if let Err(e) = file.write_all(&chunk) {
+                            drop(file);
                             return Err(format!("Ошибка записи загружаемого архива: {e}"));
                         }
                         hasher.update(&chunk);
                         downloaded += chunk.len() as u64;
 
                         let now = Instant::now();
-                        if now.duration_since(last_emit) >= PROGRESS_INTERVAL {
+                        if now.saturating_duration_since(last_emit) >= PROGRESS_INTERVAL {
                             samples.push_back((now, downloaded));
                             while samples.len() > 2 {
                                 if let Some(&(ts, _)) = samples.front() {
-                                    if now.duration_since(ts) > SPEED_WINDOW {
+                                    if now.saturating_duration_since(ts) > SPEED_WINDOW {
                                         samples.pop_front();
                                     } else {
                                         break;
@@ -1059,7 +1293,7 @@ where
                             }
                             let speed_bps = if let Some(&(oldest_ts, oldest_bytes)) = samples.front()
                             {
-                                let dt = now.duration_since(oldest_ts).as_secs_f64();
+                                let dt = now.saturating_duration_since(oldest_ts).as_secs_f64();
                                 if dt >= 0.05 && downloaded >= oldest_bytes {
                                     ((downloaded - oldest_bytes) as f64 / dt) as u64
                                 } else {
@@ -1079,16 +1313,22 @@ where
                         }
                     }
                     Err(e) => {
-                        stream_err = Some(format!("{mirror_id}: обрыв потока: {e}"));
+                        let timed_out = is_timeout_error(&e);
+                        stream_err = Some((format!("{mirror_id}: обрыв потока: {e}"), timed_out));
                         break;
                     }
                 }
             }
 
-            if let Some(err) = stream_err {
+            if let Some((err, timed_out)) = stream_err {
+                drop(file);
+                if timed_out && mirror_id != "direct" {
+                    demote_mirror(mirror_id).await;
+                }
                 last_error = err;
-                let _ = wup_pack::retry_transient_io(None, || fs::remove_file(dest_file));
-                tokio::time::sleep(Duration::from_millis(300 * (attempt as u64 + 1))).await;
+                let _ = wup_pack::retry_transient_io(Some(cancel), || fs::remove_file(dest_file));
+                sleep_cancellable(Duration::from_millis(300 * (attempt as u64 + 1)), cancel)
+                    .await?;
                 continue;
             }
 
@@ -1100,6 +1340,9 @@ where
 
             let actual_sha = hex::encode(hasher.finalize());
             if actual_sha != expected_sha256 {
+                if mirror_id != "direct" {
+                    demote_mirror(mirror_id).await;
+                }
                 last_error = format!(
                     "{mirror_id}: несовпадение SHA-256 для {label} (ожидалось {expected_sha256}, получено {actual_sha})"
                 );
@@ -1704,7 +1947,6 @@ fn write_kit_metadata(
     merge_json_metadata(
         &kit_dir.join(KIT_INFO_FILE),
         &[
-            "kitVersion",
             "version",
             "runtimeVersion",
             "archiveSha256",
@@ -1713,6 +1955,7 @@ fn write_kit_metadata(
         ],
         serde_json::json!({
             "kit_version": kit_version,
+            "kitVersion": kit_version,
             "platform": platform,
             "sha256": artifact.sha256.trim().to_ascii_lowercase(),
             "file_name": artifact.file_name,
@@ -1878,6 +2121,20 @@ fn verify_kit_native_tools(kit_dir: &Path) -> Result<(), String> {
     Ok(())
 }
 
+fn verify_kit_ffmpeg_tools(kit_dir: &Path) -> Result<(), String> {
+    for rel in REQUIRED_KIT_FFMPEG_TOOLS {
+        let p = kit_dir.join(rel);
+        let len_ok = fs::metadata(&p).map(|m| m.is_file() && m.len() > 0).unwrap_or(false);
+        if !len_ok || !is_executable_file(&p) {
+            return Err(format!(
+                "В комплекте сборки отсутствует или заблокирован обязательный инструмент '{rel}' (путь: '{}'). Возможно, антивирус поместил файл в карантин — очистите кэш и повторите сборку.",
+                p.display()
+            ));
+        }
+    }
+    Ok(())
+}
+
 fn is_kit_cache_valid(kit_dir: &Path, expected_version: &str, artifact: &KitArtifact) -> bool {
     if !kit_dir.is_dir() || locate_pipeline_script(kit_dir).is_err() {
         return false;
@@ -1896,6 +2153,11 @@ fn is_kit_cache_valid(kit_dir: &Path, expected_version: &str, artifact: &KitArti
         return false;
     }
     if artifact.includes.python && locate_bundled_python_bin(kit_dir).is_none() {
+        return false;
+    }
+    if (artifact.includes.ffmpeg || info.includes.ffmpeg)
+        && verify_kit_ffmpeg_tools(kit_dir).is_err()
+    {
         return false;
     }
     true
@@ -2099,6 +2361,9 @@ fn resolve_cached_workspace_kit(workspace_root: &Path) -> Result<ResolvedKit, St
     let pipeline_script = locate_pipeline_script(&kit_dir)?;
     verify_kit_native_tools(&kit_dir)?;
     let cached_info = read_cached_kit_info(&kit_dir);
+    if cached_info.as_ref().is_some_and(|i| i.includes.ffmpeg) {
+        verify_kit_ffmpeg_tools(&kit_dir)?;
+    }
     if cached_info.as_ref().is_some_and(|i| i.includes.python)
         && locate_bundled_python_bin(&kit_dir).is_none()
     {
@@ -2889,11 +3154,19 @@ mod tests {
         };
         write_kit_metadata(&kit_dir, "1.3.0", "macos-arm64", &kit_art).unwrap();
 
-        // Colliding alias keys must be removed so even strict serde struct parsing succeeds
+        // Both `kitVersion` (for acnh_build_pipeline.py) and `kit_version` (canonical Rust)
+        // must be preserved in sync, while colliding legacy alias keys are stripped.
         let merged_kit_raw = fs::read_to_string(kit_dir.join(KIT_INFO_FILE)).unwrap();
         let merged_kit_val: serde_json::Value = serde_json::from_str(&merged_kit_raw).unwrap();
         let merged_kit_obj = merged_kit_val.as_object().unwrap();
-        assert!(!merged_kit_obj.contains_key("kitVersion"));
+        assert_eq!(
+            merged_kit_obj.get("kitVersion").and_then(|v| v.as_str()),
+            Some("1.3.0")
+        );
+        assert_eq!(
+            merged_kit_obj.get("kit_version").and_then(|v| v.as_str()),
+            Some("1.3.0")
+        );
         assert!(!merged_kit_obj.contains_key("version"));
         assert!(!merged_kit_obj.contains_key("archiveSha256"));
         assert!(!merged_kit_obj.contains_key("fileName"));
@@ -3219,6 +3492,74 @@ mod tests {
         art.includes.python = false;
         assert!(!art.includes.python);
 
+        // Re-create the deleted native tool and verify ffmpeg/ffprobe cache validation.
+        {
+            let restored = kit_dir.join(REQUIRED_KIT_NATIVE_TOOLS[0]);
+            fs::write(&restored, b"#!/bin/sh\n").unwrap();
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                fs::set_permissions(&restored, fs::Permissions::from_mode(0o755)).unwrap();
+            }
+            assert!(is_kit_cache_valid(&kit_dir, "2.0.0", &art));
+
+            // Enabling includes.ffmpeg requires non-empty executable bin/ffmpeg & bin/ffprobe.
+            art.includes.ffmpeg = true;
+            assert!(!is_kit_cache_valid(&kit_dir, "2.0.0", &art));
+
+            for rel in REQUIRED_KIT_FFMPEG_TOOLS {
+                let p = kit_dir.join(rel);
+                fs::write(&p, b"#!/bin/sh\n").unwrap();
+                #[cfg(unix)]
+                {
+                    use std::os::unix::fs::PermissionsExt;
+                    // Non-executable ffmpeg/ffprobe must be rejected on Unix.
+                    fs::set_permissions(&p, fs::Permissions::from_mode(0o644)).unwrap();
+                }
+            }
+            #[cfg(unix)]
+            assert!(!is_kit_cache_valid(&kit_dir, "2.0.0", &art));
+
+            #[cfg(unix)]
+            for rel in REQUIRED_KIT_FFMPEG_TOOLS {
+                use std::os::unix::fs::PermissionsExt;
+                fs::set_permissions(kit_dir.join(rel), fs::Permissions::from_mode(0o755)).unwrap();
+            }
+            assert!(is_kit_cache_valid(&kit_dir, "2.0.0", &art));
+
+            // 0-byte ffprobe (simulating truncated/quarantined stub) invalidates cache.
+            fs::write(kit_dir.join(REQUIRED_KIT_FFMPEG_TOOLS[1]), b"").unwrap();
+            assert!(!is_kit_cache_valid(&kit_dir, "2.0.0", &art));
+
+            // Restore ffprobe and verify kit_info.json includes.ffmpeg=true also enforces check
+            // even when artifact.includes.ffmpeg is false.
+            fs::write(kit_dir.join(REQUIRED_KIT_FFMPEG_TOOLS[1]), b"#!/bin/sh\n").unwrap();
+            write_kit_metadata(&kit_dir, "2.0.0", "macos-arm64", &art).unwrap();
+            art.includes.ffmpeg = false;
+            assert!(is_kit_cache_valid(&kit_dir, "2.0.0", &art));
+            fs::remove_file(kit_dir.join(REQUIRED_KIT_FFMPEG_TOOLS[0])).unwrap();
+            assert!(!is_kit_cache_valid(&kit_dir, "2.0.0", &art));
+        }
+
+        // Sweep stale .kit.old-*, .staging-*, runtime/.staging-*, and runtime/.*.old-* dirs.
+        {
+            let ws_sweep = tmp.path().join("sweep_ws");
+            fs::create_dir_all(ws_sweep.join(".kit.old-1234")).unwrap();
+            fs::create_dir_all(ws_sweep.join(".staging-kit-5678")).unwrap();
+            fs::create_dir_all(ws_sweep.join("kit")).unwrap();
+            fs::create_dir_all(ws_sweep.join("runtime/.staging-runtime-9999")).unwrap();
+            fs::create_dir_all(ws_sweep.join("runtime/.1.5.0.old-8888")).unwrap();
+            fs::create_dir_all(ws_sweep.join("runtime/1.5.1")).unwrap();
+
+            sweep_stale_workspace_staging_dirs(&ws_sweep);
+            assert!(!ws_sweep.join(".kit.old-1234").exists());
+            assert!(!ws_sweep.join(".staging-kit-5678").exists());
+            assert!(ws_sweep.join("kit").is_dir());
+            assert!(!ws_sweep.join("runtime/.staging-runtime-9999").exists());
+            assert!(!ws_sweep.join("runtime/.1.5.0.old-8888").exists());
+            assert!(ws_sweep.join("runtime/1.5.1").is_dir());
+        }
+
         // Verify real verify_python_runtime preflight probe behavior on executable scripts.
         #[cfg(unix)]
         {
@@ -3239,5 +3580,41 @@ mod tests {
             let err = verify_python_runtime(&bad_py).unwrap_err();
             assert!(err.contains("unicorn"), "unexpected preflight err: {err}");
         }
+    }
+
+    #[tokio::test]
+    async fn manifest_fetch_and_retry_sleep_honor_cancellation_promptly() {
+        assert!(should_demote_status(reqwest::StatusCode::NOT_FOUND));
+        assert!(should_demote_status(reqwest::StatusCode::GONE));
+        assert!(should_demote_status(reqwest::StatusCode::INTERNAL_SERVER_ERROR));
+        assert!(should_demote_status(reqwest::StatusCode::BAD_GATEWAY));
+        assert!(should_demote_status(reqwest::StatusCode::SERVICE_UNAVAILABLE));
+        assert!(!should_demote_status(reqwest::StatusCode::OK));
+        assert!(!should_demote_status(reqwest::StatusCode::TOO_MANY_REQUESTS));
+
+        let pre_cancelled = AtomicBool::new(true);
+        let t0 = Instant::now();
+        let err = fetch_kit_manifest_cancellable(DEFAULT_KIT_MANIFEST_FILE, &pre_cancelled)
+            .await
+            .unwrap_err();
+        assert!(err.contains("(cancelled)"), "err={err}");
+        assert!(t0.elapsed() < Duration::from_millis(200));
+
+        let mid_cancel = Arc::new(AtomicBool::new(false));
+        let trigger = Arc::clone(&mid_cancel);
+        tokio::spawn(async move {
+            tokio::time::sleep(Duration::from_millis(60)).await;
+            trigger.store(true, Ordering::SeqCst);
+        });
+        let t1 = Instant::now();
+        let sleep_err = sleep_cancellable(Duration::from_secs(10), &mid_cancel)
+            .await
+            .unwrap_err();
+        assert!(sleep_err.contains("(cancelled)"), "sleep_err={sleep_err}");
+        assert!(
+            t1.elapsed() < Duration::from_secs(1),
+            "cancellable sleep took too long: {:?}",
+            t1.elapsed()
+        );
     }
 }

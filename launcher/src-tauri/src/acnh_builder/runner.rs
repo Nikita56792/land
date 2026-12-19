@@ -44,6 +44,7 @@ const REQUIRED_META_BINARIES: [&str; 6] = [
 ];
 const REQUIRED_EXEFS_FILES: [&str; 3] = ["main", "sdk", "main.npdm"];
 const LIMIT_32BIT_PAK_BYTES: u64 = 2047 * 1024 * 1024;
+const MAX_BOOT_MOVIE_H264_BYTES: u64 = 256 * 1024;
 const CANCEL_POLL_INTERVAL: Duration = Duration::from_millis(200);
 const COPY_SPEED_WINDOW: Duration = Duration::from_secs(3);
 const COPY_PROGRESS_EMIT_INTERVAL: Duration = Duration::from_millis(120);
@@ -423,9 +424,10 @@ where
 }
 
 /// Computes live moving-window transfer speed (`bytes/sec`) and throttles progress emission
-/// during verified SD/disk copies without underflow panics or noisy micro-burst spikes.
+/// during verified SD/disk copies and WUP packing without underflow panics or noisy micro-burst spikes.
 struct TransferSpeedTracker {
     started_at: Instant,
+    start_bytes: u64,
     samples: VecDeque<(Instant, u64)>,
     last_emit: Option<Instant>,
     last_speed_bps: u64,
@@ -433,10 +435,15 @@ struct TransferSpeedTracker {
 
 impl TransferSpeedTracker {
     fn new(now: Instant) -> Self {
+        Self::new_with_offset(now, 0)
+    }
+
+    fn new_with_offset(now: Instant, initial_bytes: u64) -> Self {
         let mut samples = VecDeque::with_capacity(64);
-        samples.push_back((now, 0));
+        samples.push_back((now, initial_bytes));
         Self {
             started_at: now,
+            start_bytes: initial_bytes,
             samples,
             last_emit: None,
             last_speed_bps: 0,
@@ -447,6 +454,10 @@ impl TransferSpeedTracker {
         if self.samples.back().is_some_and(|&(_, prev)| bytes < prev) {
             self.samples.clear();
             self.started_at = now;
+            self.start_bytes = bytes;
+            self.last_speed_bps = 0;
+            self.samples.push_back((now, bytes));
+            return 0;
         }
         let should_push = self.samples.back().is_none_or(|&(ts, prev)| {
             bytes > prev && now.saturating_duration_since(ts) >= Duration::from_millis(50)
@@ -478,8 +489,8 @@ impl TransferSpeedTracker {
         }
 
         let total_dt = now.saturating_duration_since(self.started_at).as_secs_f64();
-        if total_dt >= 0.05 && bytes > 0 {
-            let bps = (bytes as f64 / total_dt).round();
+        if total_dt >= 0.05 && bytes > self.start_bytes {
+            let bps = ((bytes - self.start_bytes) as f64 / total_dt).round();
             if bps.is_finite() && bps >= 1.0 {
                 self.last_speed_bps = bps as u64;
                 return self.last_speed_bps;
@@ -502,6 +513,273 @@ impl TransferSpeedTracker {
             false
         }
     }
+}
+
+/// Maps 1x two-pass `wup_pack::pack_title_to_wup` progress (`hash:...` / `pack:...`)
+/// into `(pass_idx, overall_fraction_0_to_1, user_facing_detail)`.
+fn map_wup_pack_progress(cur: u64, total: u64, raw_label: &str) -> (u8, f64, String) {
+    let pass_frac = if total > 0 {
+        (cur as f64 / total as f64).clamp(0.0, 1.0)
+    } else {
+        1.0
+    };
+    if let Some(rest) = raw_label.strip_prefix("hash:") {
+        let detail = if rest.is_empty() || rest == "done" {
+            "Подготовка файлов WUP...".to_string()
+        } else {
+            format!("Подготовка файлов WUP ({rest})...")
+        };
+        (1, pass_frac * 0.5, detail)
+    } else {
+        let rest = raw_label.strip_prefix("pack:").unwrap_or(raw_label);
+        let detail = if rest.is_empty() || rest == "title.tmd" {
+            "Упаковка WUP...".to_string()
+        } else {
+            format!("Упаковка WUP ({rest})...")
+        };
+        (2, 0.5 + pass_frac * 0.5, detail)
+    }
+}
+
+/// Maps 1x two-pass `wup_pack::copy_dir_verified` progress (`copy:...` / `verify:...` / `verified`)
+/// into `(pass_idx, overall_fraction_0_to_1, user_facing_detail)`.
+fn map_verified_copy_progress(
+    cur: u64,
+    total: u64,
+    raw_label: &str,
+    is_sd: bool,
+) -> (u8, f64, String) {
+    let pass_frac = if total > 0 {
+        (cur as f64 / total as f64).clamp(0.0, 1.0)
+    } else {
+        1.0
+    };
+    if let Some(rest) = raw_label.strip_prefix("copy:") {
+        let prefix = if is_sd { "Запись на SD" } else { "Запись файлов" };
+        let detail = if rest.is_empty() || rest == "done" {
+            format!("{prefix}...")
+        } else {
+            format!("{prefix}: {rest}")
+        };
+        (1, pass_frac * 0.5, detail)
+    } else if let Some(rest) = raw_label.strip_prefix("verify:") {
+        let prefix = if is_sd {
+            "Проверка на SD"
+        } else {
+            "Проверка файлов"
+        };
+        let detail = if rest.is_empty() || rest == "done" {
+            format!("{prefix}...")
+        } else {
+            format!("{prefix}: {rest}")
+        };
+        (2, 0.5 + pass_frac * 0.5, detail)
+    } else {
+        let detail = if is_sd {
+            "Проверка на SD завершена.".to_string()
+        } else {
+            "Проверка файлов завершена.".to_string()
+        };
+        (3, 1.0, detail)
+    }
+}
+
+#[derive(Debug, Default, Deserialize)]
+struct BuildCheckpoint {
+    #[serde(default)]
+    stages: BuildCheckpointStages,
+}
+
+#[derive(Debug, Default, Deserialize)]
+struct BuildCheckpointStages {
+    #[serde(default)]
+    compile_rpls: Option<CompileRplsCheckpoint>,
+    #[serde(default)]
+    build_shaders: Option<BuildShadersCheckpoint>,
+    #[serde(default)]
+    convert_romfs: Option<ConvertRomfsCheckpoint>,
+    #[serde(default)]
+    stage_title: Option<StageTitleCheckpoint>,
+}
+
+#[derive(Debug, Default, Deserialize)]
+struct CompileRplsCheckpoint {
+    #[serde(default)]
+    rt_def_sha256: Option<String>,
+}
+
+#[derive(Debug, Default, Deserialize)]
+struct BuildShadersCheckpoint {
+    #[serde(default)]
+    variants_sha256: Option<String>,
+}
+
+#[derive(Debug, Default, Deserialize)]
+struct ConvertRomfsCheckpoint {
+    #[serde(default)]
+    movie_transcoded: Option<bool>,
+}
+
+#[derive(Debug, Default, Deserialize)]
+struct StageTitleCheckpoint {
+    #[serde(default)]
+    boot_movie_256x128: Option<bool>,
+}
+
+fn sha256_regular_file(path: &Path) -> Option<String> {
+    let meta = fs::symlink_metadata(path).ok()?;
+    if meta.file_type().is_symlink() || !meta.is_file() {
+        return None;
+    }
+    let mut f = File::open(path).ok()?;
+    let mut hasher = Sha256::new();
+    let mut buf = [0u8; 64 * 1024];
+    loop {
+        let n = f.read(&mut buf).ok()?;
+        if n == 0 {
+            break;
+        }
+        hasher.update(&buf[..n]);
+    }
+    Some(hex::encode(hasher.finalize()))
+}
+
+fn locate_installed_shader_variants(workspace_root: &Path) -> Option<PathBuf> {
+    let kit_dir = workspace_root.join("kit");
+    let ws_variants = kit_dir.join("data").join("shader_variants.txt");
+    if regular_file_len(&ws_variants).is_some() {
+        return Some(ws_variants);
+    }
+    if !kit_dir.is_dir() {
+        if let Some(bundled) = kit::bundled_kit_dir() {
+            let bundled_variants = bundled.join("data").join("shader_variants.txt");
+            if regular_file_len(&bundled_variants).is_some() {
+                return Some(bundled_variants);
+            }
+        }
+    }
+    None
+}
+
+fn locate_installed_rt_def(workspace_root: &Path) -> Option<PathBuf> {
+    // Active cached runtime pack takes precedence (mirrors acnh_build_pipeline.py:KitLayout.acnh_rt_def).
+    if let Some((rt_dir, _)) = kit::read_active_runtime_info(workspace_root) {
+        let rt_def = rt_dir.join("acnh_rt.def");
+        if regular_file_len(&rt_def).is_some() {
+            return Some(rt_def);
+        }
+    }
+
+    let kit_dir = workspace_root.join("kit");
+    for cand in [
+        kit_dir.join("runtime_pack").join("acnh_rt.def"),
+        kit_dir.join("build").join("acnh_rt.def"),
+        kit_dir.join("tools").join("recomp").join("acnh_rt.def"),
+    ] {
+        if regular_file_len(&cand).is_some() {
+            return Some(cand);
+        }
+    }
+
+    if !kit_dir.is_dir() {
+        if let Some(bundled) = kit::bundled_kit_dir() {
+            for cand in [
+                bundled.join("runtime_pack").join("acnh_rt.def"),
+                bundled.join("runtime").join("acnh_rt.def"),
+                bundled.join("acnh_rt.def"),
+            ] {
+                if regular_file_len(&cand).is_some() {
+                    return Some(cand);
+                }
+            }
+        }
+    }
+
+    None
+}
+
+/// Strictly validates `work/checkpoint.json` and `work/meta/bootMovie.h264` so upgrading
+/// from older kit/runtime releases (e.g. 1.4.1/1.5.0 -> 1.5.1) never advertises Fast Runtime
+/// Update on stale shaders, untranscoded OpeningMovie, oversized 720p bootMovie, or ABI-mismatched RPLs.
+fn is_checkpoint_compatible_for_fast_runtime_update(
+    workspace_root: &Path,
+    work_dir: &Path,
+) -> bool {
+    let ckpt_path = work_dir.join("checkpoint.json");
+    if regular_file_len(&ckpt_path).is_none_or(|len| len == 0) {
+        return false;
+    }
+    let Ok(raw) = fs::read_to_string(&ckpt_path) else {
+        return false;
+    };
+    let Ok(ckpt) = serde_json::from_str::<BuildCheckpoint>(&raw) else {
+        return false;
+    };
+
+    // 1. Shader variants SHA-256 must match installed kit's `data/shader_variants.txt` if present.
+    if let Some(variants_path) = locate_installed_shader_variants(workspace_root) {
+        let Some(expected_sha) = sha256_regular_file(&variants_path) else {
+            return false;
+        };
+        let actual_sha = ckpt
+            .stages
+            .build_shaders
+            .as_ref()
+            .and_then(|s| s.variants_sha256.as_deref())
+            .map(str::trim)
+            .filter(|s| !s.is_empty());
+        if !actual_sha.is_some_and(|s| s.eq_ignore_ascii_case(&expected_sha)) {
+            return false;
+        }
+    }
+
+    // 2. Stage 4 RomFS build must have transcoded OpeningMovie (`movie_transcoded == true`).
+    if ckpt
+        .stages
+        .convert_romfs
+        .as_ref()
+        .and_then(|s| s.movie_transcoded)
+        != Some(true)
+    {
+        return false;
+    }
+
+    // 3. Stage 5 bootMovie must be the 256x128 console-safe H.264 (<= 256 KiB).
+    if ckpt
+        .stages
+        .stage_title
+        .as_ref()
+        .and_then(|s| s.boot_movie_256x128)
+        != Some(true)
+    {
+        return false;
+    }
+    let Some(boot_movie_len) = regular_file_len(&work_dir.join("meta").join("bootMovie.h264"))
+    else {
+        return false;
+    };
+    if boot_movie_len == 0 || boot_movie_len > MAX_BOOT_MOVIE_H264_BYTES {
+        return false;
+    }
+
+    // 4. Compiled game RPLs must match the installed `acnh_rt.def` ABI if present.
+    if let Some(rt_def_path) = locate_installed_rt_def(workspace_root) {
+        let Some(expected_rt_sha) = sha256_regular_file(&rt_def_path) else {
+            return false;
+        };
+        let actual_rt_sha = ckpt
+            .stages
+            .compile_rpls
+            .as_ref()
+            .and_then(|s| s.rt_def_sha256.as_deref())
+            .map(str::trim)
+            .filter(|s| !s.is_empty());
+        if !actual_rt_sha.is_some_and(|s| s.eq_ignore_ascii_case(&expected_rt_sha)) {
+            return false;
+        }
+    }
+
+    true
 }
 
 /// Inspects the default ASCII-safe ACNH builder workspace to determine whether
@@ -542,7 +820,8 @@ pub fn inspect_cache_status_at(workspace_root: &Path) -> AcnhCacheStatus {
         && has_cached_romfs
         && has_cached_meta
         && has_cached_exefs;
-    let can_fast_update_runtime = has_cached_game_build;
+    let can_fast_update_runtime = has_cached_game_build
+        && is_checkpoint_compatible_for_fast_runtime_update(workspace_root, &work_dir);
     let workspace_bytes = dir_size_bytes(workspace_root);
 
     AcnhCacheStatus {
@@ -582,6 +861,21 @@ pub fn clear_build_cache_at(workspace_root: &Path, keep_kit: bool) -> Result<(),
             let name_str = name.to_string_lossy();
             if name_str.starts_with(".staging-") || name_str.contains(".old-") {
                 remove_path_if_exists(&entry.path())?;
+            }
+        }
+    }
+
+    let runtime_root = workspace_root.join("runtime");
+    if runtime_root.is_dir() {
+        if let Ok(entries) = fs::read_dir(&runtime_root) {
+            for entry in entries.filter_map(Result::ok) {
+                let name = entry.file_name();
+                let name_str = name.to_string_lossy();
+                if name_str.starts_with(".staging-")
+                    || (name_str.starts_with('.') && name_str.contains(".old-"))
+                {
+                    remove_path_if_exists(&entry.path())?;
+                }
             }
         }
     }
@@ -726,6 +1020,12 @@ where
     if req.runtime_only_update {
         let cache = inspect_cache_status_at(&workspace_root);
         if !cache.can_fast_update_runtime {
+            if cache.has_cached_game_build {
+                return Err(
+                    "Быстрое обновление Runtime недоступно: кэш сборки устарел или несовместим с текущим комплектом (требуется пересборка шейдеров, заставки или ABI acnh_rt.def). Выполните полную сборку."
+                        .to_string(),
+                );
+            }
             let work_dir = workspace_root.join("work");
             let has_meta = has_cached_meta_binaries(&work_dir);
             let has_exefs = has_cached_exefs_files(&work_dir);
@@ -1093,20 +1393,30 @@ where
 
             let (bytes, files, final_total) = tokio::task::spawn_blocking(move || {
                 let mut speed_tracker = TransferSpeedTracker::new(Instant::now());
+                let mut last_pass: u8 = 0;
+                let mut max_pct: f64 = out_start_pct;
                 let mut last_total: u64 = 0;
-                let mut cb = |cur: u64, total: u64, detail: &str| {
+                let mut cb = |cur: u64, total: u64, raw_label: &str| {
                     last_total = total;
                     let now = Instant::now();
+                    let (pass_idx, overall_frac, detail) =
+                        map_verified_copy_progress(cur, total, raw_label, false);
+                    let pass_changed = pass_idx != last_pass;
+                    if pass_changed {
+                        last_pass = pass_idx;
+                        speed_tracker = TransferSpeedTracker::new_with_offset(now, cur);
+                    }
                     let speed_bps = speed_tracker.sample_at(now, cur);
-                    if !speed_tracker.should_emit_at(now, cur, total) {
+                    if !pass_changed && !speed_tracker.should_emit_at(now, cur, total) {
                         return;
                     }
-                    let frac = if total > 0 {
-                        (cur as f64 / total as f64).clamp(0.0, 1.0)
-                    } else {
-                        0.0
-                    };
-                    let pct = out_start_pct + frac * (COPY_PROGRESS_MAX_PCT - out_start_pct);
+                    if pass_changed {
+                        let _ = speed_tracker.should_emit_at(now, cur, total);
+                    }
+                    let pct = (out_start_pct
+                        + overall_frac * (COPY_PROGRESS_MAX_PCT - out_start_pct))
+                        .max(max_pct);
+                    max_pct = pct;
                     emitter_copy.emit("copying_sd", pct, cur, total, speed_bps, detail);
                 };
                 let (bytes, files) =
@@ -1161,14 +1471,29 @@ where
             let emitter_pack = emitter.clone();
 
             let pack_res = tokio::task::spawn_blocking(move || {
-                let mut cb = |cur: u64, total: u64, detail: &str| {
-                    let frac = if total > 0 {
-                        (cur as f64 / total as f64).clamp(0.0, 1.0)
-                    } else {
-                        0.0
-                    };
-                    let pct = out_start_pct + frac * (pack_hi - out_start_pct);
-                    emitter_pack.emit("packing_wup", pct, cur, total, 0, detail);
+                let mut speed_tracker = TransferSpeedTracker::new(Instant::now());
+                let mut last_pass: u8 = 0;
+                let mut max_pct: f64 = out_start_pct;
+                let mut cb = |cur: u64, total: u64, raw_label: &str| {
+                    let now = Instant::now();
+                    let (pass_idx, overall_frac, detail) =
+                        map_wup_pack_progress(cur, total, raw_label);
+                    let pass_changed = pass_idx != last_pass;
+                    if pass_changed {
+                        last_pass = pass_idx;
+                        speed_tracker = TransferSpeedTracker::new_with_offset(now, cur);
+                    }
+                    let speed_bps = speed_tracker.sample_at(now, cur);
+                    if !pass_changed && !speed_tracker.should_emit_at(now, cur, total) {
+                        return;
+                    }
+                    if pass_changed {
+                        let _ = speed_tracker.should_emit_at(now, cur, total);
+                    }
+                    let pct = (out_start_pct + overall_frac * (pack_hi - out_start_pct))
+                        .max(max_pct);
+                    max_pct = pct;
+                    emitter_pack.emit("packing_wup", pct, cur, total, speed_bps, detail);
                 };
                 wup_pack::pack_title_to_wup(&src_title, &dst_wup, &key, &cancel_pack, &mut cb)
             })
@@ -1244,14 +1569,29 @@ where
             let emitter_pack = emitter.clone();
 
             let pack_res = tokio::task::spawn_blocking(move || {
-                let mut cb = |cur: u64, total: u64, detail: &str| {
-                    let frac = if total > 0 {
-                        (cur as f64 / total as f64).clamp(0.0, 1.0)
-                    } else {
-                        0.0
-                    };
-                    let pct = out_start_pct + frac * (pack_hi - out_start_pct);
-                    emitter_pack.emit("packing_wup", pct, cur, total, 0, detail);
+                let mut speed_tracker = TransferSpeedTracker::new(Instant::now());
+                let mut last_pass: u8 = 0;
+                let mut max_pct: f64 = out_start_pct;
+                let mut cb = |cur: u64, total: u64, raw_label: &str| {
+                    let now = Instant::now();
+                    let (pass_idx, overall_frac, detail) =
+                        map_wup_pack_progress(cur, total, raw_label);
+                    let pass_changed = pass_idx != last_pass;
+                    if pass_changed {
+                        last_pass = pass_idx;
+                        speed_tracker = TransferSpeedTracker::new_with_offset(now, cur);
+                    }
+                    let speed_bps = speed_tracker.sample_at(now, cur);
+                    if !pass_changed && !speed_tracker.should_emit_at(now, cur, total) {
+                        return;
+                    }
+                    if pass_changed {
+                        let _ = speed_tracker.should_emit_at(now, cur, total);
+                    }
+                    let pct = (out_start_pct + overall_frac * (pack_hi - out_start_pct))
+                        .max(max_pct);
+                    max_pct = pct;
+                    emitter_pack.emit("packing_wup", pct, cur, total, speed_bps, detail);
                 };
                 wup_pack::pack_title_to_wup(
                     &src_title,
@@ -1317,20 +1657,29 @@ where
 
             let (copied_bytes, copied_files, final_total) = tokio::task::spawn_blocking(move || {
                 let mut speed_tracker = TransferSpeedTracker::new(Instant::now());
+                let mut last_pass: u8 = 0;
+                let mut max_pct: f64 = verify_hi;
                 let mut last_total: u64 = 0;
-                let mut cb = |cur: u64, total: u64, detail: &str| {
+                let mut cb = |cur: u64, total: u64, raw_label: &str| {
                     last_total = total;
                     let now = Instant::now();
+                    let (pass_idx, overall_frac, detail) =
+                        map_verified_copy_progress(cur, total, raw_label, true);
+                    let pass_changed = pass_idx != last_pass;
+                    if pass_changed {
+                        last_pass = pass_idx;
+                        speed_tracker = TransferSpeedTracker::new_with_offset(now, cur);
+                    }
                     let speed_bps = speed_tracker.sample_at(now, cur);
-                    if !speed_tracker.should_emit_at(now, cur, total) {
+                    if !pass_changed && !speed_tracker.should_emit_at(now, cur, total) {
                         return;
                     }
-                    let frac = if total > 0 {
-                        (cur as f64 / total as f64).clamp(0.0, 1.0)
-                    } else {
-                        0.0
-                    };
-                    let pct = verify_hi + frac * (COPY_PROGRESS_MAX_PCT - verify_hi);
+                    if pass_changed {
+                        let _ = speed_tracker.should_emit_at(now, cur, total);
+                    }
+                    let pct = (verify_hi + overall_frac * (COPY_PROGRESS_MAX_PCT - verify_hi))
+                        .max(max_pct);
+                    max_pct = pct;
                     emitter_copy.emit("copying_sd", pct, cur, total, speed_bps, detail);
                 };
                 let (bytes, files) =
@@ -3161,21 +3510,67 @@ mod tests {
         assert_eq!(empty.workspace_bytes, 0);
 
         // 2. Populate kit + runtime + partial game artifacts (10 RPLs < 11)
-        fs::create_dir_all(ws.join("kit")).unwrap();
+        fs::create_dir_all(ws.join("kit/data")).unwrap();
         fs::write(ws.join("kit/pipeline.py"), "print('ok')\n").unwrap();
         fs::write(
             ws.join("kit/kit_info.json"),
-            r#"{"kit_version":"2026.12.1","sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}"#,
+            r#"{"kit_version":"2026.12.1","kitVersion":"2026.12.1","sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}"#,
         )
         .unwrap();
+        let variants_bytes = b"variant_hash_v151\n";
+        fs::write(ws.join("kit/data/shader_variants.txt"), variants_bytes).unwrap();
+        let variants_sha = hex::encode(Sha256::digest(variants_bytes));
 
         fs::create_dir_all(ws.join("runtime/0.9.4")).unwrap();
         fs::write(ws.join("runtime/0.9.4/acnh.rpx"), vec![1u8; 64]).unwrap();
+        let rt_def_bytes = b"LIBRARY acnh_rt\nEXPORTS\n  rt_init\n";
+        fs::write(ws.join("runtime/0.9.4/acnh_rt.def"), rt_def_bytes).unwrap();
+        let rt_def_sha = hex::encode(Sha256::digest(rt_def_bytes));
         fs::write(
             ws.join("runtime/0.9.4/runtime_manifest.json"),
             r#"{"runtime_version":"0.9.4"}"#,
         )
         .unwrap();
+
+        let write_checkpoint = |variants: Option<&str>,
+                                movie_ok: Option<bool>,
+                                boot_256: Option<bool>,
+                                rt_def: Option<&str>| {
+            let mut stages = serde_json::Map::new();
+            let mut compile_obj = serde_json::Map::new();
+            if let Some(s) = rt_def {
+                compile_obj.insert("rt_def_sha256".into(), serde_json::json!(s));
+            }
+            stages.insert("compile_rpls".into(), serde_json::Value::Object(compile_obj));
+
+            let mut shader_obj = serde_json::Map::new();
+            if let Some(s) = variants {
+                shader_obj.insert("variants_sha256".into(), serde_json::json!(s));
+            }
+            stages.insert("build_shaders".into(), serde_json::Value::Object(shader_obj));
+
+            let mut romfs_obj = serde_json::Map::new();
+            if let Some(b) = movie_ok {
+                romfs_obj.insert("movie_transcoded".into(), serde_json::json!(b));
+            }
+            stages.insert("convert_romfs".into(), serde_json::Value::Object(romfs_obj));
+
+            let mut title_obj = serde_json::Map::new();
+            if let Some(b) = boot_256 {
+                title_obj.insert("boot_movie_256x128".into(), serde_json::json!(b));
+            }
+            stages.insert("stage_title".into(), serde_json::Value::Object(title_obj));
+
+            let ckpt = serde_json::json!({
+                "schema_version": 1,
+                "stages": stages,
+            });
+            fs::write(
+                ws.join("work/checkpoint.json"),
+                serde_json::to_string_pretty(&ckpt).unwrap(),
+            )
+            .unwrap();
+        };
 
         let rpls_dir = ws.join("work/rpls");
         fs::create_dir_all(&rpls_dir).unwrap();
@@ -3203,8 +3598,15 @@ mod tests {
         assert!(!partial.has_cached_game_build);
         assert!(!partial.can_fast_update_runtime);
 
-        // 3. Add 11th game RPL (`acnh_sdk_0.rpl`) -> fast runtime update becomes enabled!
+        // 3. Add 11th game RPL (`acnh_sdk_0.rpl`): without checkpoint.json, fast update MUST remain false!
         fs::write(rpls_dir.join("acnh_sdk_0.rpl"), vec![0x7f, b'E', b'L', b'F']).unwrap();
+        let no_ckpt = inspect_cache_status_at(ws);
+        assert_eq!(no_ckpt.cached_rpls_count, 11);
+        assert!(no_ckpt.has_cached_game_build);
+        assert!(!no_ckpt.can_fast_update_runtime);
+
+        // Adding a matching 1.5.1+ checkpoint enables Fast Runtime Update!
+        write_checkpoint(Some(&variants_sha), Some(true), Some(true), Some(&rt_def_sha));
         let ready = inspect_cache_status_at(ws);
         assert_eq!(ready.cached_rpls_count, 11);
         assert!(ready.has_cached_game_build);
@@ -3212,14 +3614,45 @@ mod tests {
         assert!(ready.workspace_bytes > 400);
 
         // 4. Negative strict precondition checks:
-        // 4a. Missing work/meta/ -> can_fast_update_runtime MUST be false
+        // 4a. Missing or oversized (> 256 KiB, e.g. old 720p) bootMovie.h264 -> false
         let meta_dir = ws.join("work/meta");
         fs::remove_file(meta_dir.join("bootMovie.h264")).unwrap();
+        assert!(!inspect_cache_status_at(ws).can_fast_update_runtime);
+        fs::write(
+            meta_dir.join("bootMovie.h264"),
+            vec![1u8; (MAX_BOOT_MOVIE_H264_BYTES + 1) as usize],
+        )
+        .unwrap();
         assert!(!inspect_cache_status_at(ws).can_fast_update_runtime);
         fs::write(meta_dir.join("bootMovie.h264"), vec![1u8; 64]).unwrap();
         assert!(inspect_cache_status_at(ws).can_fast_update_runtime);
 
-        // 4b. Missing wiiu_shader_cb1.bin -> has_cached_shaders & can_fast_update_runtime MUST be false
+        // 4b. Stale/mismatched checkpoint fields (1.4.1 / 1.5.0 -> 1.5.1 upgrade guards):
+        // - Mismatched or missing variants_sha256
+        write_checkpoint(Some("deadbeef"), Some(true), Some(true), Some(&rt_def_sha));
+        assert!(!inspect_cache_status_at(ws).can_fast_update_runtime);
+        write_checkpoint(None, Some(true), Some(true), Some(&rt_def_sha));
+        assert!(!inspect_cache_status_at(ws).can_fast_update_runtime);
+        // - movie_transcoded false or missing
+        write_checkpoint(Some(&variants_sha), Some(false), Some(true), Some(&rt_def_sha));
+        assert!(!inspect_cache_status_at(ws).can_fast_update_runtime);
+        write_checkpoint(Some(&variants_sha), None, Some(true), Some(&rt_def_sha));
+        assert!(!inspect_cache_status_at(ws).can_fast_update_runtime);
+        // - boot_movie_256x128 false or missing
+        write_checkpoint(Some(&variants_sha), Some(true), Some(false), Some(&rt_def_sha));
+        assert!(!inspect_cache_status_at(ws).can_fast_update_runtime);
+        write_checkpoint(Some(&variants_sha), Some(true), None, Some(&rt_def_sha));
+        assert!(!inspect_cache_status_at(ws).can_fast_update_runtime);
+        // - rt_def_sha256 mismatched or missing
+        write_checkpoint(Some(&variants_sha), Some(true), Some(true), Some("0000"));
+        assert!(!inspect_cache_status_at(ws).can_fast_update_runtime);
+        write_checkpoint(Some(&variants_sha), Some(true), Some(true), None);
+        assert!(!inspect_cache_status_at(ws).can_fast_update_runtime);
+        // Restore valid checkpoint
+        write_checkpoint(Some(&variants_sha), Some(true), Some(true), Some(&rt_def_sha));
+        assert!(inspect_cache_status_at(ws).can_fast_update_runtime);
+
+        // 4c. Missing wiiu_shader_cb1.bin -> has_cached_shaders & can_fast_update_runtime MUST be false
         let cb1 = ws.join("work/shaders/wiiu_shader_cb1.bin");
         fs::remove_file(&cb1).unwrap();
         let no_cb1 = inspect_cache_status_at(ws);
@@ -3227,28 +3660,37 @@ mod tests {
         assert!(!no_cb1.can_fast_update_runtime);
         write_valid_shaders(&ws.join("work/shaders"));
 
-        // 4c. Missing romfs_1.pak when npaks=2 -> has_cached_romfs MUST be false
+        // 4d. Missing romfs_1.pak when npaks=2 -> has_cached_romfs MUST be false
         fs::remove_file(ws.join("work/romfs_pak/romfs_1.pak")).unwrap();
         let missing_pak = inspect_cache_status_at(ws);
         assert!(!missing_pak.has_cached_romfs);
         assert!(!missing_pak.can_fast_update_runtime);
         fs::write(ws.join("work/romfs_pak/romfs_1.pak"), vec![2u8; 256]).unwrap();
 
-        // 4d. Missing work/exefs/ (and no work/title/content/exefs/) -> false
+        // 4e. Missing work/exefs/ (and no work/title/content/exefs/) -> false
         fs::remove_dir_all(ws.join("work/exefs")).unwrap();
         assert!(!inspect_cache_status_at(ws).can_fast_update_runtime);
         // Fallback work/title/content/exefs/ restores validity
         write_valid_exefs(&ws.join("work/title/content/exefs"));
         assert!(inspect_cache_status_at(ws).can_fast_update_runtime);
 
-        // 4e. Non-ELF RPL file is rejected
+        // 4f. Non-ELF RPL file is rejected
         fs::write(rpls_dir.join("acnh_sdk_0.rpl"), b"NOT_ELF_DATA").unwrap();
         let bad_elf = inspect_cache_status_at(ws);
         assert_eq!(bad_elf.cached_rpls_count, 10);
         assert!(!bad_elf.can_fast_update_runtime);
 
-        // 5. clear_build_cache_at(keep_kit = true) removes work/ but preserves kit/ & runtime/
+        // 5. clear_build_cache_at(keep_kit = true) removes work/ and stale staging/old dirs
+        // (including inside runtime/) while preserving kit/ & active runtime/0.9.4/
+        fs::create_dir_all(ws.join(".kit.old-111")).unwrap();
+        fs::create_dir_all(ws.join(".staging-kit-222")).unwrap();
+        fs::create_dir_all(ws.join("runtime/.staging-runtime-333")).unwrap();
+        fs::create_dir_all(ws.join("runtime/.0.9.3.old-444")).unwrap();
         clear_build_cache_at(ws, true).unwrap();
+        assert!(!ws.join(".kit.old-111").exists());
+        assert!(!ws.join(".staging-kit-222").exists());
+        assert!(!ws.join("runtime/.staging-runtime-333").exists());
+        assert!(!ws.join("runtime/.0.9.3.old-444").exists());
         let after_work_clear = inspect_cache_status_at(ws);
         assert!(after_work_clear.has_kit);
         assert_eq!(after_work_clear.runtime_version.as_deref(), Some("0.9.4"));
@@ -3751,5 +4193,46 @@ sys.exit(1)
         let t_done = t0 + Duration::from_secs(6) + Duration::from_millis(10);
         assert!(tracker.should_emit_at(t0 + Duration::from_secs(6), bytes, total));
         assert!(tracker.should_emit_at(t_done, total, total));
+    }
+
+    #[test]
+    fn two_pass_wup_and_copy_progress_mappers_are_monotonic_and_1x() {
+        let total = 3_800_000_000u64;
+
+        let (p1, f1, d1) = map_wup_pack_progress(0, total, "hash:00000014.h3");
+        let (p2, f2, d2) = map_wup_pack_progress(total / 2, total, "hash:00000014.h3");
+        let (p3, f3, d3) = map_wup_pack_progress(total, total, "hash:done");
+        let (p4, f4, d4) = map_wup_pack_progress(0, total, "pack:00000014.app");
+        let (p5, f5, d5) = map_wup_pack_progress(total / 2, total, "pack:00000014.app");
+        let (p6, f6, d6) = map_wup_pack_progress(total, total, "pack:title.tmd");
+
+        assert_eq!((p1, p2, p3, p4, p5, p6), (1, 1, 1, 2, 2, 2));
+        assert!((f1 - 0.0).abs() < 1e-9);
+        assert!((f2 - 0.25).abs() < 1e-6);
+        assert!((f3 - 0.5).abs() < 1e-9);
+        assert!((f4 - 0.5).abs() < 1e-9);
+        assert!((f5 - 0.75).abs() < 1e-6);
+        assert!((f6 - 1.0).abs() < 1e-9);
+        assert!(d1.contains("Подготовка файлов WUP"));
+        assert!(d2.contains("00000014.h3"));
+        assert_eq!(d3, "Подготовка файлов WUP...");
+        assert!(d4.contains("Упаковка WUP"));
+        assert!(d5.contains("00000014.app"));
+        assert_eq!(d6, "Упаковка WUP...");
+
+        let (c1, cf1, cd1) = map_verified_copy_progress(total / 2, total, "copy:00000014.app", true);
+        let (c2, cf2, cd2) = map_verified_copy_progress(total, total, "copy:done", true);
+        let (c3, cf3, cd3) =
+            map_verified_copy_progress(total / 2, total, "verify:00000014.app", true);
+        let (c4, cf4, cd4) = map_verified_copy_progress(total, total, "verified", true);
+        assert_eq!((c1, c2, c3, c4), (1, 1, 2, 3));
+        assert!((cf1 - 0.25).abs() < 1e-6);
+        assert!((cf2 - 0.5).abs() < 1e-9);
+        assert!((cf3 - 0.75).abs() < 1e-6);
+        assert!((cf4 - 1.0).abs() < 1e-9);
+        assert!(cd1.starts_with("Запись на SD:"));
+        assert_eq!(cd2, "Запись на SD...");
+        assert!(cd3.starts_with("Проверка на SD:"));
+        assert!(cd4.contains("Проверка на SD"));
     }
 }
