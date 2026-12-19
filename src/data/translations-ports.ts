@@ -50,7 +50,7 @@ export const PORT_TRANSLATIONS: Record<
       faq: [
         {
           q: "Which format should I build — .wuhb (Aroma) or WUP Installer?",
-          a: "Minecraft Wii U Builder 1.5.0 and Parhelio Launcher 1.5.0 build both formats locally from your own legally owned copy (v688). Aroma .wuhb launches directly from the Wii U Menu without installation, while WUP Installer (Title ID 00050000101D7500 v688) installs as a regular Wii U Menu title to NAND/USB for faster loading and native nn::save.",
+          a: "Minecraft Wii U Builder 1.5.1 and Parhelio Launcher 1.5.1 build both formats locally from your own legally owned copy (v688). Aroma .wuhb launches directly from the Wii U Menu without installation, while WUP Installer (Title ID 00050000101D7500 v688) installs as a regular Wii U Menu title to NAND/USB for faster loading and native nn::save.",
         },
         {
           q: "How do I enable dual-screen co-op and separate audio?",
@@ -92,7 +92,7 @@ export const PORT_TRANSLATIONS: Record<
       faq: [
         {
           q: "Which format should I build — .wuhb (Aroma) or WUP Installer?",
-          a: "Buckshot Roulette Wii U Builder 1.5.0 and Parhelio Launcher 1.5.0 build both formats locally from your own legally owned PC copy. Aroma .wuhb launches directly under Aroma without installation, while WUP Installer (Title ID 000500001337B001, Region Free) installs as a regular Wii U Menu title to NAND/USB.",
+          a: "Buckshot Roulette Wii U Builder 1.5.1 and Parhelio Launcher 1.5.1 build both formats locally from your own legally owned PC copy. Aroma .wuhb launches directly under Aroma without installation, while WUP Installer (Title ID 000500001337B001, Region Free) installs as a regular Wii U Menu title to NAND/USB.",
         },
         {
           q: "How does Build 127 differ from the PC release?",
@@ -164,7 +164,7 @@ export const PORT_TRANSLATIONS: Record<
         "Talking to an island resident",
       ],
       faq: [
-        { q: "How does the port work and how do I build it?", a: "Switch 1.0.0 code is statically recompiled to PowerPC across 13 Cafe OS modules with 3-core Espresso SMP, 2,278 native C HLEs (0-ULP Unicorn-verified), and 7,459 GX2 shaders. Build the WUP package locally from your own legally owned Switch v1.0.0 copy using ACNH Wii U Builder 1.5.0 or Parhelio Launcher 1.5.0. The static recompilation toolkit lives in switch-wiiu-recomp." },
+        { q: "How does the port work and how do I build it?", a: "Switch 1.0.0 code is statically recompiled to PowerPC across 13 Cafe OS modules with 3-core Espresso SMP, 2,278 native C HLEs (0-ULP Unicorn-verified), and 7,459 GX2 shaders. Build the WUP package locally from your own legally owned Switch v1.0.0 copy using ACNH Wii U Builder 1.5.1 or Parhelio Launcher 1.5.1. The static recompilation toolkit lives in switch-wiiu-recomp." },
       ],
       developerCredit: "Original game: Nintendo EPD",
     },
@@ -223,7 +223,7 @@ export const PORT_TRANSLATIONS: Record<
       faq: [
         {
           q: "Welches Format sollte ich erstellen — .wuhb (Aroma) oder WUP Installer?",
-          a: "Minecraft Wii U Builder 1.5.0 und Parhelio Launcher 1.5.0 erstellen beide Formate lokal aus deiner legalen Spielkopie (v688). Aroma .wuhb startet direkt aus dem Wii U-Menü ohne Installation; WUP Installer (Title ID 00050000101D7500 v688) installiert sich als regulärer Titel auf NAND/USB mit schnelleren Ladezeiten und nativem nn::save.",
+          a: "Minecraft Wii U Builder 1.5.1 und Parhelio Launcher 1.5.1 erstellen beide Formate lokal aus deiner legalen Spielkopie (v688). Aroma .wuhb startet direkt aus dem Wii U-Menü ohne Installation; WUP Installer (Title ID 00050000101D7500 v688) installiert sich als regulärer Titel auf NAND/USB mit schnelleren Ladezeiten und nativem nn::save.",
         },
         {
           q: "Wie aktiviere ich den Zweibildschirm-Modus und getrenntes Audio?",
@@ -265,7 +265,7 @@ export const PORT_TRANSLATIONS: Record<
       faq: [
         {
           q: "Welches Format sollte ich erstellen — .wuhb (Aroma) oder WUP Installer?",
-          a: "Buckshot Roulette Wii U Builder 1.5.0 und Parhelio Launcher 1.5.0 erstellen beide Formate lokal aus deiner legalen PC-Kopie. Aroma .wuhb startet direkt unter Aroma ohne Installation, während WUP Installer (Title ID 000500001337B001, Region Free) als regulärer Titel im Wii U-Menü auf NAND/USB installiert wird.",
+          a: "Buckshot Roulette Wii U Builder 1.5.1 und Parhelio Launcher 1.5.1 erstellen beide Formate lokal aus deiner legalen PC-Kopie. Aroma .wuhb startet direkt unter Aroma ohne Installation, während WUP Installer (Title ID 000500001337B001, Region Free) als regulärer Titel im Wii U-Menü auf NAND/USB installiert wird.",
         },
         {
           q: "Wie unterscheidet sich Build 127 von der PC-Version?",
@@ -337,7 +337,7 @@ export const PORT_TRANSLATIONS: Record<
         "Gespräch mit einer Inselbewohnerin",
       ],
       faq: [
-        { q: "Wie ist der Port aufgebaut und wie wird er erstellt?", a: "Der Switch-1.0.0-Code wurde statisch für PowerPC in 13 Cafe-OS-Module mit 3-Kern-Espresso-SMP, 2.278 nativen C-HLEs (0-ULP per Unicorn verifiziert) und 7.459 GX2-Shadern rekompiliert. Das WUP-Paket wird mit ACNH Wii U Builder 1.5.0 oder Parhelio Launcher 1.5.0 lokal aus deiner eigenen Switch-1.0.0-Kopie erstellt. Das Toolkit liegt im Repository switch-wiiu-recomp." },
+        { q: "Wie ist der Port aufgebaut und wie wird er erstellt?", a: "Der Switch-1.0.0-Code wurde statisch für PowerPC in 13 Cafe-OS-Module mit 3-Kern-Espresso-SMP, 2.278 nativen C-HLEs (0-ULP per Unicorn verifiziert) und 7.459 GX2-Shadern rekompiliert. Das WUP-Paket wird mit ACNH Wii U Builder 1.5.1 oder Parhelio Launcher 1.5.1 lokal aus deiner eigenen Switch-1.0.0-Kopie erstellt. Das Toolkit liegt im Repository switch-wiiu-recomp." },
       ],
       developerCredit: "Originalspiel: Nintendo EPD",
     },
@@ -396,7 +396,7 @@ export const PORT_TRANSLATIONS: Record<
       faq: [
         {
           q: "Quel format générer — .wuhb (Aroma) ou WUP Installer ?",
-          a: "Minecraft Wii U Builder 1.5.0 et Parhelio Launcher 1.5.0 génèrent les deux formats localement depuis votre propre copie légale (v688). Le format Aroma .wuhb se lance directement depuis le menu Wii U sans installation, tandis que WUP Installer (Title ID 00050000101D7500 v688) s'installe sur NAND/USB avec des chargements rapides et nn::save natif.",
+          a: "Minecraft Wii U Builder 1.5.1 et Parhelio Launcher 1.5.1 génèrent les deux formats localement depuis votre propre copie légale (v688). Le format Aroma .wuhb se lance directement depuis le menu Wii U sans installation, tandis que WUP Installer (Title ID 00050000101D7500 v688) s'installe sur NAND/USB avec des chargements rapides et nn::save natif.",
         },
         {
           q: "Comment activer le double écran et l'audio séparé ?",
@@ -438,7 +438,7 @@ export const PORT_TRANSLATIONS: Record<
       faq: [
         {
           q: "Quel format générer — .wuhb (Aroma) ou WUP Installer ?",
-          a: "Buckshot Roulette Wii U Builder 1.5.0 et Parhelio Launcher 1.5.0 génèrent les deux formats localement depuis votre copie PC légale. Le format Aroma .wuhb se lance directement sous Aroma sans installation, et WUP Installer (Title ID 000500001337B001, Region Free) s'installe comme un titre classique du menu Wii U sur NAND/USB.",
+          a: "Buckshot Roulette Wii U Builder 1.5.1 et Parhelio Launcher 1.5.1 génèrent les deux formats localement depuis votre copie PC légale. Le format Aroma .wuhb se lance directement sous Aroma sans installation, et WUP Installer (Title ID 000500001337B001, Region Free) s'installe comme un titre classique du menu Wii U sur NAND/USB.",
         },
         {
           q: "En quoi Build 127 diffère-t-il de la version PC ?",
@@ -510,7 +510,7 @@ export const PORT_TRANSLATIONS: Record<
         "Conversation avec une habitante de l’île",
       ],
       faq: [
-        { q: "Comment le port est-il conçu et compilé ?", a: "Le code Switch 1.0.0 est recompilé statiquement pour PowerPC en 13 modules Cafe OS avec SMP Espresso 3 cœurs, 2 278 HLE C natifs (vérifiés 0-ULP sous Unicorn) et 7 459 shaders GX2. Le paquet WUP se génère localement depuis votre propre copie Switch v1.0.0 avec ACNH Wii U Builder 1.5.0 ou Parhelio Launcher 1.5.0. La boîte à outils est publiée dans switch-wiiu-recomp." },
+        { q: "Comment le port est-il conçu et compilé ?", a: "Le code Switch 1.0.0 est recompilé statiquement pour PowerPC en 13 modules Cafe OS avec SMP Espresso 3 cœurs, 2 278 HLE C natifs (vérifiés 0-ULP sous Unicorn) et 7 459 shaders GX2. Le paquet WUP se génère localement depuis votre propre copie Switch v1.0.0 avec ACNH Wii U Builder 1.5.1 ou Parhelio Launcher 1.5.1. La boîte à outils est publiée dans switch-wiiu-recomp." },
       ],
       developerCredit: "Jeu original : Nintendo EPD",
     },
@@ -569,7 +569,7 @@ export const PORT_TRANSLATIONS: Record<
       faq: [
         {
           q: "¿Qué formato conviene generar — .wuhb (Aroma) o WUP Installer?",
-          a: "Minecraft Wii U Builder 1.5.0 y Parhelio Launcher 1.5.0 generan ambos formatos localmente desde tu copia legal del juego (v688). Aroma .wuhb se ejecuta directamente desde el menú de Wii U sin instalación, mientras que WUP Installer (Title ID 00050000101D7500 v688) se instala en NAND/USB para cargas más rápidas y nn::save nativo.",
+          a: "Minecraft Wii U Builder 1.5.1 y Parhelio Launcher 1.5.1 generan ambos formatos localmente desde tu copia legal del juego (v688). Aroma .wuhb se ejecuta directamente desde el menú de Wii U sin instalación, mientras que WUP Installer (Title ID 00050000101D7500 v688) se instala en NAND/USB para cargas más rápidas y nn::save nativo.",
         },
         {
           q: "¿Cómo activar el modo de doble pantalla y audio separado?",
@@ -611,7 +611,7 @@ export const PORT_TRANSLATIONS: Record<
       faq: [
         {
           q: "¿Qué formato conviene generar — .wuhb (Aroma) o WUP Installer?",
-          a: "Buckshot Roulette Wii U Builder 1.5.0 y Parhelio Launcher 1.5.0 generan ambos formatos localmente desde tu copia legal de PC. Aroma .wuhb se ejecuta directamente bajo Aroma sin instalación, y WUP Installer (Title ID 000500001337B001, Region Free) se instala como un título normal del menú de Wii U en NAND/USB.",
+          a: "Buckshot Roulette Wii U Builder 1.5.1 y Parhelio Launcher 1.5.1 generan ambos formatos localmente desde tu copia legal de PC. Aroma .wuhb se ejecuta directamente bajo Aroma sin instalación, y WUP Installer (Title ID 000500001337B001, Region Free) se instala como un título normal del menú de Wii U en NAND/USB.",
         },
         {
           q: "¿En qué se diferencia Build 127 de la versión de PC?",
@@ -683,7 +683,7 @@ export const PORT_TRANSLATIONS: Record<
         "Conversación con una vecina de la isla",
       ],
       faq: [
-        { q: "¿Cómo está construido el port y cómo se compila?", a: "El código de Switch 1.0.0 se recompiló estáticamente para PowerPC en 13 módulos de Cafe OS con SMP Espresso de 3 núcleos, 2 278 HLE nativos en C (verificados a 0-ULP con Unicorn) y 7 459 shaders GX2. El paquete WUP se genera localmente desde tu copia legal de Switch v1.0.0 con ACNH Wii U Builder 1.5.0 o Parhelio Launcher 1.5.0. Las herramientas están en switch-wiiu-recomp." },
+        { q: "¿Cómo está construido el port y cómo se compila?", a: "El código de Switch 1.0.0 se recompiló estáticamente para PowerPC en 13 módulos de Cafe OS con SMP Espresso de 3 núcleos, 2 278 HLE nativos en C (verificados a 0-ULP con Unicorn) y 7 459 shaders GX2. El paquete WUP se genera localmente desde tu copia legal de Switch v1.0.0 con ACNH Wii U Builder 1.5.1 o Parhelio Launcher 1.5.1. Las herramientas están en switch-wiiu-recomp." },
       ],
       developerCredit: "Juego original: Nintendo EPD",
     },
@@ -742,7 +742,7 @@ export const PORT_TRANSLATIONS: Record<
       faq: [
         {
           q: ".wuhb（Aroma）と WUP Installer のどちらでビルドすべきですか？",
-          a: "Minecraft Wii U Builder 1.5.0 および Parhelio Launcher 1.5.0 は、ご自身の正規コピー（v688）から両形式をローカル生成できます。Aroma .wuhb はインストール不要で直接起動でき、WUP Installer（Title ID 00050000101D7500 v688）は通常の Wii U メニュータイトルとして NAND/USB へインストールでき、読み込み速度とネイティブ nn::save に優れます。",
+          a: "Minecraft Wii U Builder 1.5.1 および Parhelio Launcher 1.5.1 は、ご自身の正規コピー（v688）から両形式をローカル生成できます。Aroma .wuhb はインストール不要で直接起動でき、WUP Installer（Title ID 00050000101D7500 v688）は通常の Wii U メニュータイトルとして NAND/USB へインストールでき、読み込み速度とネイティブ nn::save に優れます。",
         },
         {
           q: "2画面プレイと音声分離の有効化方法は？",
@@ -784,7 +784,7 @@ export const PORT_TRANSLATIONS: Record<
       faq: [
         {
           q: ".wuhb（Aroma）と WUP Installer のどちらでビルドすべきですか？",
-          a: "Buckshot Roulette Wii U Builder 1.5.0 および Parhelio Launcher 1.5.0 は、所有する正規 PC コピーから両形式をローカル生成します。Aroma .wuhb はインストール不要で直接起動でき、WUP Installer（Title ID 000500001337B001、Region Free）は通常の Wii U メニュータイトルとして NAND/USB へインストールできます。",
+          a: "Buckshot Roulette Wii U Builder 1.5.1 および Parhelio Launcher 1.5.1 は、所有する正規 PC コピーから両形式をローカル生成します。Aroma .wuhb はインストール不要で直接起動でき、WUP Installer（Title ID 000500001337B001、Region Free）は通常の Wii U メニュータイトルとして NAND/USB へインストールできます。",
         },
         {
           q: "Build 127 は PC 版とどう違いますか？",
@@ -856,7 +856,7 @@ export const PORT_TRANSLATIONS: Record<
         "島の住民と会話",
       ],
       faq: [
-        { q: "移植の仕組みとビルド方法は？", a: "Switch版1.0.0のコードをPowerPC向けに静的リコンパイルし、13個のCafe OSモジュール、3コアEspresso SMP、2,278個のネイティブC HLE（Unicornで0-ULP検証済み）、7,459本のGX2シェーダーで構成しています。ACNH Wii U Builder 1.5.0 または Parhelio Launcher 1.5.0 を使い、ご自身の正規 Switch v1.0.0 コピーから WUP パッケージをローカル生成します。リコンパイルツール群は switch-wiiu-recomp に分離公開しています。" },
+        { q: "移植の仕組みとビルド方法は？", a: "Switch版1.0.0のコードをPowerPC向けに静的リコンパイルし、13個のCafe OSモジュール、3コアEspresso SMP、2,278個のネイティブC HLE（Unicornで0-ULP検証済み）、7,459本のGX2シェーダーで構成しています。ACNH Wii U Builder 1.5.1 または Parhelio Launcher 1.5.1 を使い、ご自身の正規 Switch v1.0.0 コピーから WUP パッケージをローカル生成します。リコンパイルツール群は switch-wiiu-recomp に分離公開しています。" },
       ],
       developerCredit: "原作：Nintendo EPD",
     },

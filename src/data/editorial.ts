@@ -65,7 +65,7 @@ export const stories: Record<string, GameStory> = {
       },
       {
         title: 'Сборка в .wuhb и WUP из вашей копии',
-        text: 'Minecraft Wii U Builder 1.5.0 и Parhelio Launcher 1.5.0 локально собирают из вашей копии игры пакет .wuhb для Aroma или WUP Installer для установки в меню Wii U.',
+        text: 'Minecraft Wii U Builder 1.5.1 и Parhelio Launcher 1.5.1 локально собирают из вашей копии игры пакет .wuhb для Aroma или WUP Installer для установки в меню Wii U.',
         image: './media/art/cutouts/mc-creeper.webp',
       },
     ],
@@ -79,7 +79,7 @@ export const stories: Record<string, GameStory> = {
     faq: [
       {
         q: 'В каком формате собрать порт — .wuhb (Aroma) или WUP Installer?',
-        a: 'Автономный сборщик Minecraft Wii U Builder 1.5.0 и Parhelio Launcher 1.5.0 локально собирают оба формата из вашей легальной копии игры (v688). Формат .wuhb запускается напрямую под средой Aroma без установки, а пакет WUP Installer (Title ID 00050000101D7500 v688) устанавливается в NAND/USB как полноценный канал в меню Wii U с нативным nn::save.',
+        a: 'Автономный сборщик Minecraft Wii U Builder 1.5.1 и Parhelio Launcher 1.5.1 локально собирают оба формата из вашей легальной копии игры (v688). Формат .wuhb запускается напрямую под средой Aroma без установки, а пакет WUP Installer (Title ID 00050000101D7500 v688) устанавливается в NAND/USB как полноценный канал в меню Wii U с нативным nn::save.',
       },
       {
         q: 'Как включить режим двух экранов и раздельный звук?',
@@ -130,7 +130,7 @@ export const stories: Record<string, GameStory> = {
     faq: [
       {
         q: 'Какой формат собрать — .wuhb (Aroma) или WUP Installer?',
-        a: 'Buckshot Roulette Wii U Builder 1.5.0 и Parhelio Launcher 1.5.0 собирают оба формата локально из вашей легальной ПК-копии игры. Формат .wuhb подходит для быстрого запуска под средой Aroma без установки, а пакет WUP Installer (Title ID 000500001337B001, Region Free) устанавливается в NAND/USB отдельной иконкой в Wii U Menu.',
+        a: 'Buckshot Roulette Wii U Builder 1.5.1 и Parhelio Launcher 1.5.1 собирают оба формата локально из вашей легальной ПК-копии игры. Формат .wuhb подходит для быстрого запуска под средой Aroma без установки, а пакет WUP Installer (Title ID 000500001337B001, Region Free) устанавливается в NAND/USB отдельной иконкой в Wii U Menu.',
       },
       {
         q: 'Чем порт Build 127 отличается от ПК-версии?',
@@ -265,7 +265,7 @@ export const stories: Record<string, GameStory> = {
       },
       {
         title: 'Локальная сборка WUP и тест на Wii U',
-        text: 'Пакет собирается локально из вашей копии Switch v1.0.0 через ACNH Wii U Builder 1.5.0 или Parhelio Launcher 1.5.0. На реальной Wii U: 18.70 FPS в среднем на острове (до 20.55 FPS), 21.75 FPS в палатке, 21.10 FPS на титуле, 23 MiB свободной MEM2, асинхронные сохранения (0.33–0.43 с), 582/582 .bars IMA-ADPCM и 66 793 файла в 3 пакетах WRFX v2.',
+        text: 'Пакет собирается локально из вашей копии Switch v1.0.0 через ACNH Wii U Builder 1.5.1 или Parhelio Launcher 1.5.1. На реальной Wii U: 18.70 FPS в среднем на острове (до 20.55 FPS), 21.75 FPS в палатке, 21.10 FPS на титуле, 23 MiB свободной MEM2, асинхронные сохранения (0.33–0.43 с), 582/582 .bars IMA-ADPCM и 66 793 файла в 3 пакетах WRFX v2.',
       },
     ],
     gallery: [
@@ -277,7 +277,7 @@ export const stories: Record<string, GameStory> = {
       { src: "./media/art/gallery/acnh-q10-villager.webp", caption: "Разговор с жительницей острова" },
     ],
     faq: [
-      { q: "Как устроен порт и как его собрать?", a: "Код версии 1.0.0 для Switch статически перекомпилирован под PowerPC (13 модулей Cafe OS, 3-ядерный Espresso SMP, 2 278 нативных C HLE и 7 459 шейдеров GX2). Сборка пакета WUP выполняется локально из вашей легальной копии Switch v1.0.0 с помощью ACNH Wii U Builder 1.5.0 или Parhelio Launcher 1.5.0. Инструментарий рекомпиляции вынесен в отдельный репозиторий switch-wiiu-recomp." },
+      { q: "Как устроен порт и как его собрать?", a: "Код версии 1.0.0 для Switch статически перекомпилирован под PowerPC (13 модулей Cafe OS, 3-ядерный Espresso SMP, 2 278 нативных C HLE и 7 459 шейдеров GX2). Сборка пакета WUP выполняется локально из вашей легальной копии Switch v1.0.0 с помощью ACNH Wii U Builder 1.5.1 или Parhelio Launcher 1.5.1. Инструментарий рекомпиляции вынесен в отдельный репозиторий switch-wiiu-recomp." },
     ],
     developerCredit: 'Оригинальная игра: Nintendo EPD',
   },
@@ -314,7 +314,7 @@ export const updates: PortUpdate[] = [
     title: 'Animal Crossing — релиз Wave W.10.4-safe: 18.7–21.8 FPS на реальной Wii U',
     summary: 'Релиз Wave W.10.4-safe для локальной сборки (BYOA): 13 модулей Cafe OS, 2 278 C HLE, 7 459 шейдеров GX2 (576p), фиксы стабильности пролога/аудио и 18.7–21.8 FPS на реальной Wii U.',
     intro:
-      'Вышла ревизия Animal Crossing: New Horizons Wave W.10.4-safe для локальной сборки из вашей копии Switch v1.0.0 (через ACNH Wii U Builder 1.5.0 или Parhelio Launcher 1.5.0): ядро W.9 + W.10.2-safe + W.10.3-safe дополнено исправлениями SMP-гонок в прологе, SaveMgr и аудио (W.10.4-safe) и работает на реальной Wii U в 18.7–21.8 FPS.',
+      'Вышла ревизия Animal Crossing: New Horizons Wave W.10.4-safe для локальной сборки из вашей копии Switch v1.0.0 (через ACNH Wii U Builder 1.5.1 или Parhelio Launcher 1.5.1): ядро W.9 + W.10.2-safe + W.10.3-safe дополнено исправлениями SMP-гонок в прологе, SaveMgr и аудио (W.10.4-safe) и работает на реальной Wii U в 18.7–21.8 FPS.',
     heroImage: './media/art/gallery/acnh-q10-camp.webp',
     sections: [
       {

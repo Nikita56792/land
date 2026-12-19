@@ -224,7 +224,7 @@ The input subsystem (`ports/wiiu/src/input/input_manager.h`, `input_manager.cpp`
 
 ### Building from Your PC Copy and `.wuhb` vs. WUP
 
-The port is built locally from your own legally owned PC copy of *Buckshot Roulette* using **Buckshot Roulette Wii U Builder 1.5.0** ([parhelio-builders](https://github.com/Nikita56792/parhelio-builders)) or **[Parhelio Launcher 1.5.0](/infrastructure/parhelio-launcher/)** (prebuilt WUP/WUHB archives are not distributed). Because the port compiles into a single self-contained WUT executable `game.rpx` with no external dynamic `.rpl` modules, both output formats are supported:
+The port is built locally from your own legally owned PC copy of *Buckshot Roulette* using **Buckshot Roulette Wii U Builder 1.5.1** ([parhelio-builders](https://github.com/Nikita56792/parhelio-builders)) or **[Parhelio Launcher 1.5.1](/infrastructure/parhelio-launcher/)** (prebuilt WUP/WUHB archives are not distributed). Because the port compiles into a single self-contained WUT executable `game.rpx` with no external dynamic `.rpl` modules, both output formats are supported:
 
 - **Aroma WUHB (`~303 MB`)** — written to `SD:/wiiu/apps/` and launched directly from the Wii U Menu under Aroma with no installation to internal storage.
 - **WUP Installer Package (`~313 MB`, 17 files)** — written to `SD:/install/BuckshotRoulette_WiiU/` to install via WUP Installer GX2 or NUSspli; includes boot logos and a 20-second boot jingle. After packaging, all 9 `.app` containers are independently decrypted and verified for `TMD`, `H0/H1/H2/H3` hash trees, `FST`, and byte-for-byte integrity across all `472` files.
