@@ -148,7 +148,8 @@ export interface UiStrings {
   showVideoAria: string;
   videoLabel: string;
   gameplayYoutubeTitle: string;
-  gameplayYoutubeSubtitle: string;
+  openOnYoutube: string;
+  playYoutubeAria: (title: string) => string;
 }
 
 const UI_STRINGS: Record<Locale, UiStrings> = {
@@ -233,7 +234,8 @@ const UI_STRINGS: Record<Locale, UiStrings> = {
     showVideoAria: "Показать видео",
     videoLabel: "Видео",
     gameplayYoutubeTitle: "Геймплей на Wii U",
-    gameplayYoutubeSubtitle: "Смотреть запись на YouTube",
+    openOnYoutube: "Открыть на YouTube",
+    playYoutubeAria: (title) => `Воспроизвести геймплей ${title} на YouTube`,
   },
   en: {
     skipToContent: "Skip to content",
@@ -316,7 +318,8 @@ const UI_STRINGS: Record<Locale, UiStrings> = {
     showVideoAria: "Show video",
     videoLabel: "Video",
     gameplayYoutubeTitle: "Wii U Gameplay",
-    gameplayYoutubeSubtitle: "Watch on YouTube",
+    openOnYoutube: "Open on YouTube",
+    playYoutubeAria: (title) => `Play ${title} Wii U gameplay on YouTube`,
   },
   de: {
     skipToContent: "Zum Inhalt springen",
@@ -399,7 +402,8 @@ const UI_STRINGS: Record<Locale, UiStrings> = {
     showVideoAria: "Video anzeigen",
     videoLabel: "Video",
     gameplayYoutubeTitle: "Gameplay auf Wii U",
-    gameplayYoutubeSubtitle: "Auf YouTube ansehen",
+    openOnYoutube: "Auf YouTube öffnen",
+    playYoutubeAria: (title) => `${title}-Gameplay auf YouTube abspielen`,
   },
   fr: {
     skipToContent: "Aller au contenu",
@@ -483,7 +487,8 @@ const UI_STRINGS: Record<Locale, UiStrings> = {
     showVideoAria: "Afficher la vidéo",
     videoLabel: "Vidéo",
     gameplayYoutubeTitle: "Gameplay sur Wii U",
-    gameplayYoutubeSubtitle: "Regarder sur YouTube",
+    openOnYoutube: "Ouvrir sur YouTube",
+    playYoutubeAria: (title) => `Lire le gameplay de ${title} sur YouTube`,
   },
   es: {
     skipToContent: "Ir al contenido",
@@ -567,7 +572,8 @@ const UI_STRINGS: Record<Locale, UiStrings> = {
     showVideoAria: "Mostrar vídeo",
     videoLabel: "Vídeo",
     gameplayYoutubeTitle: "Gameplay en Wii U",
-    gameplayYoutubeSubtitle: "Ver en YouTube",
+    openOnYoutube: "Abrir en YouTube",
+    playYoutubeAria: (title) => `Reproducir gameplay de ${title} en YouTube`,
   },
   ja: {
     skipToContent: "本文へスキップ",
@@ -650,7 +656,8 @@ const UI_STRINGS: Record<Locale, UiStrings> = {
     showVideoAria: "動画を表示",
     videoLabel: "動画",
     gameplayYoutubeTitle: "Wii U ゲームプレイ",
-    gameplayYoutubeSubtitle: "YouTube で視聴",
+    openOnYoutube: "YouTube で開く",
+    playYoutubeAria: (title) => `${title} のゲームプレイを YouTube で再生`,
   },
 };
 
