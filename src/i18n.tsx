@@ -147,6 +147,8 @@ export interface UiStrings {
   selectFrameAria: string;
   showVideoAria: string;
   videoLabel: string;
+  gameplayYoutubeTitle: string;
+  gameplayYoutubeSubtitle: string;
 }
 
 const UI_STRINGS: Record<Locale, UiStrings> = {
@@ -230,6 +232,8 @@ const UI_STRINGS: Record<Locale, UiStrings> = {
     selectFrameAria: "Выбрать кадр",
     showVideoAria: "Показать видео",
     videoLabel: "Видео",
+    gameplayYoutubeTitle: "Геймплей на Wii U",
+    gameplayYoutubeSubtitle: "Смотреть запись на YouTube",
   },
   en: {
     skipToContent: "Skip to content",
@@ -311,6 +315,8 @@ const UI_STRINGS: Record<Locale, UiStrings> = {
     selectFrameAria: "Select frame",
     showVideoAria: "Show video",
     videoLabel: "Video",
+    gameplayYoutubeTitle: "Wii U Gameplay",
+    gameplayYoutubeSubtitle: "Watch on YouTube",
   },
   de: {
     skipToContent: "Zum Inhalt springen",
@@ -392,6 +398,8 @@ const UI_STRINGS: Record<Locale, UiStrings> = {
     selectFrameAria: "Aufnahme auswählen",
     showVideoAria: "Video anzeigen",
     videoLabel: "Video",
+    gameplayYoutubeTitle: "Gameplay auf Wii U",
+    gameplayYoutubeSubtitle: "Auf YouTube ansehen",
   },
   fr: {
     skipToContent: "Aller au contenu",
@@ -474,6 +482,8 @@ const UI_STRINGS: Record<Locale, UiStrings> = {
     selectFrameAria: "Choisir une image",
     showVideoAria: "Afficher la vidéo",
     videoLabel: "Vidéo",
+    gameplayYoutubeTitle: "Gameplay sur Wii U",
+    gameplayYoutubeSubtitle: "Regarder sur YouTube",
   },
   es: {
     skipToContent: "Ir al contenido",
@@ -556,6 +566,8 @@ const UI_STRINGS: Record<Locale, UiStrings> = {
     selectFrameAria: "Seleccionar captura",
     showVideoAria: "Mostrar vídeo",
     videoLabel: "Vídeo",
+    gameplayYoutubeTitle: "Gameplay en Wii U",
+    gameplayYoutubeSubtitle: "Ver en YouTube",
   },
   ja: {
     skipToContent: "本文へスキップ",
@@ -637,6 +649,8 @@ const UI_STRINGS: Record<Locale, UiStrings> = {
     selectFrameAria: "フレームを選択",
     showVideoAria: "動画を表示",
     videoLabel: "動画",
+    gameplayYoutubeTitle: "Wii U ゲームプレイ",
+    gameplayYoutubeSubtitle: "YouTube で視聴",
   },
 };
 

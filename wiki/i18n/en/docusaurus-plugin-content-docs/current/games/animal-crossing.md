@@ -31,6 +31,7 @@ Unlike emulators relying on runtime JIT translation, the system translates the `
 | **WUP build & installation (BYOA)** | `31` files (`22 .app` + `6 .h3` + `title.tmd`/`title.tik`/`title.cert`), built locally via **ACNH Wii U Builder 1.5.1** / **Parhelio Launcher 1.5.1** (ACNH Kit `1.5.1` with bundled static `ffmpeg` + `256×128` Wii U `bootMovie`) → `sd:/install/ACNH_WiiU_WUP_NoLog/`, installed via WUP Installer GX2 / NUSspli (CFW + sigpatches) |
 | **Port repository** | [Nikita56792/acnh-wiiu-recomp](https://github.com/Nikita56792/acnh-wiiu-recomp) (ACNH port sources, runtime, HLEs, NVN→GX2, WLZ4, no Switch dumps) |
 | **Recompilation toolkit** | [Nikita56792/switch-wiiu-recomp](https://github.com/Nikita56792/switch-wiiu-recomp) (reusable Switch AArch64/NVN → Wii U PPC32/GX2 static recompilation toolkit, ~165 files / ~183K LOC, GPL-3.0) |
+| **Wii U Gameplay** | [Watch on YouTube](https://www.youtube.com/watch?v=qVywyFRl4sI) |
 
 ---
 

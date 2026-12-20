@@ -23,6 +23,7 @@ The Nintendo Wii U port of **Buckshot Roulette** (based on the Godot 4 **OpenBuc
 | **Localization** | 17 languages (`BRLOC1` `.loc` catalogs, `247` keys + pre-built `.r8` font atlases) |
 | **Save Data** | `SD:/save/openbr/` (`/vol/external01/save/openbr[/u_<pid>]`, fallback `/vol/save/openbr/playerdata.cfg`) |
 | **Open Repositories** | Port integration: [buckshot-roulette-wiiu](https://github.com/Nikita56792/buckshot-roulette-wiiu) · Engine runtime: [cafe-gd-runtime](https://github.com/Nikita56792/cafe-gd-runtime) · Transpiler & asset pipeline: [gd2cpp-wiiu](https://github.com/Nikita56792/gd2cpp-wiiu) |
+| **Wii U Gameplay** | [Watch on YouTube](https://www.youtube.com/watch?v=1WbnEluv--U) |
 
 ### Why Porting the Godot 4 Runtime to PowerPC Was Rejected
 

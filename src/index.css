@@ -1112,6 +1112,74 @@ li {
   height: 100%;
   object-fit: cover;
 }
+.youtube-gameplay {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 18px;
+  padding: 13px 16px;
+  border-radius: 7px;
+  background: var(--port-paper);
+  border: 1px solid color-mix(in srgb, var(--port-ink) 20%, transparent);
+  transition:
+    border-color 0.18s ease,
+    background-color 0.18s ease;
+}
+.youtube-gameplay:hover {
+  border-color: var(--port-ink);
+  background: color-mix(in srgb, var(--port-paper) 82%, var(--port-ink) 7%);
+}
+.youtube-gameplay-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 42px;
+  height: 30px;
+  border-radius: 7px;
+  background: #d92626;
+  color: #fff;
+  transition: background-color 0.18s ease;
+}
+.youtube-gameplay-badge svg {
+  margin-left: 1px;
+}
+.youtube-gameplay:hover .youtube-gameplay-badge {
+  background: #b91c1c;
+}
+.youtube-gameplay-copy {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.youtube-gameplay-copy strong {
+  font-size: 15px;
+  font-weight: 640;
+  line-height: 1.3;
+  color: var(--port-ink);
+}
+.youtube-gameplay:hover .youtube-gameplay-copy strong {
+  text-decoration: underline;
+}
+.youtube-gameplay-copy small {
+  font-size: 13px;
+  line-height: 1.35;
+  color: var(--muted);
+  margin-top: 2px;
+}
+.youtube-gameplay-ext {
+  margin-left: auto;
+  flex: none;
+  color: var(--port-ink);
+  opacity: 0.72;
+  transition:
+    transform 0.18s ease,
+    opacity 0.18s ease;
+}
+.youtube-gameplay:hover .youtube-gameplay-ext {
+  opacity: 1;
+  transform: translate(2px, -2px);
+}
 .port-release {
   background: var(--port-paper);
   border-top: 3px solid var(--port-ink);

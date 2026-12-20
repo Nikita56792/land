@@ -31,6 +31,7 @@ description: "Техническая документация статическ
 | **Сборка и установка WUP (BYOA)** | `31` файл (`22 .app` + `6 .h3` + `title.tmd`/`title.tik`/`title.cert`), локальная сборка через **ACNH Wii U Builder 1.5.1** / **Parhelio Launcher 1.5.1** (ACNH Kit `1.5.1` со встроенным статическим `ffmpeg` и `256×128` Wii U `bootMovie`) → `sd:/install/ACNH_WiiU_WUP_NoLog/`, установка через WUP Installer GX2 / NUSspli (CFW + sigpatches) |
 | **Репозиторий порта** | [Nikita56792/acnh-wiiu-recomp](https://github.com/Nikita56792/acnh-wiiu-recomp) (исходники порта ACNH, рантайм, HLE, NVN→GX2, WLZ4, без дампов Switch) |
 | **Инструментарий рекомпиляции** | [Nikita56792/switch-wiiu-recomp](https://github.com/Nikita56792/switch-wiiu-recomp) (переиспользуемый тулкит Switch AArch64/NVN → Wii U PPC32/GX2, ~165 файлов / ~183K LOC, GPL-3.0) |
+| **Геймплей на Wii U** | [Смотреть на YouTube](https://www.youtube.com/watch?v=qVywyFRl4sI) |
 
 ---
 

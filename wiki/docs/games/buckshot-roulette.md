@@ -23,6 +23,7 @@ description: "Инженерный разбор нативного порта Bu
 | **Локализация** | 17 языков (`BRLOC1` каталоги `.loc`, `247` ключей + предсобранные `.r8`-атласы шрифтов) |
 | **Сохранения** | `SD:/save/openbr/` (`/vol/external01/save/openbr[/u_<pid>]`, резерв `/vol/save/openbr/playerdata.cfg`) |
 | **Открытые репозитории** | Интеграция порта: [buckshot-roulette-wiiu](https://github.com/Nikita56792/buckshot-roulette-wiiu) · Движок-рантайм: [cafe-gd-runtime](https://github.com/Nikita56792/cafe-gd-runtime) · Транслятор и ассет-пайплайн: [gd2cpp-wiiu](https://github.com/Nikita56792/gd2cpp-wiiu) |
+| **Геймплей на Wii U** | [Смотреть на YouTube](https://www.youtube.com/watch?v=1WbnEluv--U) |
 
 ### Отказ от портирования рантайма Godot 4 на PowerPC
 

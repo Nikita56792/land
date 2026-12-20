@@ -23,6 +23,7 @@ The Nintendo Wii U port of **Slime Rancher v1.2.2** (**v45 NoLog** release) brin
 | **Code Reservation (`cos.xml`)** | `max_codesize = 0x09400000` (`148 MB`), total usable MEM2 budget ~`849 MB` |
 | **Video Output & Frame Rate** | `30 FPS` (`vSyncCount = 2`), TV `1280×720` (DRS `720p → 648p → 576p` + `OnscreenTV-CAS`), DRC `854×480` |
 | **Port Repository** | [Nikita56792/slime-rancher-wiiu-port](https://github.com/Nikita56792/slime-rancher-wiiu-port) (wrapper, `slime_wiiu.c` SIMD RPL, and pipeline without game code or assets) |
+| **Wii U Gameplay** | [Watch on YouTube](https://www.youtube.com/watch?v=jZNtVjceTlU) |
 
 ### Core Allocation and `Unity-master.rpx` Constraints
 

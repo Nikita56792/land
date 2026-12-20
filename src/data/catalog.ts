@@ -91,6 +91,7 @@ export interface GamePort {
   secondaryInstallPath?: string;
   secondaryInstallLabel?: string;
   videoUrl: string;
+  youtubeUrl?: string;
   accentHex: string;
   summary: string;
   highlights: string[];
@@ -233,6 +234,7 @@ export const WIIU_PORTS: GamePort[] = [
     fpsTarget: '30 FPS lock · 28 нативных GX2-шейдеров',
     installPath: '',
     videoUrl: './media/games/buckshot-roulette.mp4',
+    youtubeUrl: 'https://www.youtube.com/watch?v=1WbnEluv--U',
     accentHex: '#F87171',
     summary:
       'Собственный нативный C++20 / PowerPC / WUT рантайм (без движка Godot на консоли): трансляция GDScript в C++20-корутины, 28 нативных GX2-шейдеров с AMD CAS 720p→1080p, аппаратный звук AX DSP с IMA-ADPCM, вибрация VPAD/WPAD, динамик Wii Remote и локальный 1v1 на двух экранах.',
@@ -317,6 +319,7 @@ export const WIIU_PORTS: GamePort[] = [
     fpsTarget: 'Цель 30 FPS, в отдельных местах 20–26 FPS',
     installPath: '',
     videoUrl: './media/games/slime-rancher.mp4',
+    youtubeUrl: 'https://www.youtube.com/watch?v=jZNtVjceTlU',
     accentHex: '#FB7185',
     summary:
       'Порт PC Slime Rancher v1.2.2 на консольный Unity 5.6.5p4 (Unity-master.rpx) со 100% Full-AOT компиляцией (50 736 методов), собственным SIMD-плагином slime_wiiu.rpl на Core 2, 4 184 нативными GX2-шейдерами, WPVS-окклюзией, OnscreenTV-CAS и живой сенсорной картой 854×480 на GamePad.',
@@ -390,6 +393,7 @@ export const WIIU_PORTS: GamePort[] = [
     fpsTarget: "Около 19–22 FPS на Wii U (до 21.8 FPS в помещениях). Цель — 24–30 FPS.",
     installPath: '',
     videoUrl: '',
+    youtubeUrl: 'https://www.youtube.com/watch?v=qVywyFRl4sI',
     accentHex: '#1BB59B',
     summary: "Код версии 1.0.0 для Switch перекомпилирован под PowerPC (13 модулей Cafe OS, 3-ядерный Espresso SMP, 2 278 нативных C HLE с проверкой 0-ULP). GPU Latte использует 7 459 шейдеров GX2 (576p) и 3 пакета WRFX v2.",
     highlights: [

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Play } from "lucide-react";
+import { ExternalLink, Play } from "lucide-react";
 import type { GamePort } from "./data/catalog";
 import { useI18n } from "./i18n";
 
@@ -52,6 +52,27 @@ export function GameMedia({ game }: { game: GamePort }) {
           </button>
         )}
       </div>
+      {game.youtubeUrl && (
+        <a
+          className="youtube-gameplay"
+          href={game.youtubeUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          <span className="youtube-gameplay-badge" aria-hidden="true">
+            <Play size={15} fill="currentColor" />
+          </span>
+          <span className="youtube-gameplay-copy">
+            <strong>{t.gameplayYoutubeTitle}</strong>
+            <small>{t.gameplayYoutubeSubtitle}</small>
+          </span>
+          <ExternalLink
+            className="youtube-gameplay-ext"
+            size={16}
+            aria-hidden="true"
+          />
+        </a>
+      )}
     </section>
   );
 }
