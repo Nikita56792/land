@@ -454,11 +454,11 @@ export function Article({ note }: { note: PortUpdate }) {
 
 // Verified v1.5.1 release installer sizes (MiB) and SHA-256 digests.
 export const LAUNCHER_SIZES: Record<string, string> = {
-  "Parhelio-Launcher-1.5.1-macos-arm64.dmg": "6.19 MiB",
+  "Parhelio-Launcher-1.5.1-macos-arm64.dmg": "6.16 MiB",
   "Parhelio-Launcher-1.5.1-windows-x64.exe": "5.00 MiB",
   "Parhelio-Launcher-1.5.1-linux-x64.AppImage": "81.40 MiB",
   "Parhelio-Launcher-1.5.1-linux-x64.deb": "6.94 MiB",
-  "ACNH-WiiU-Builder-1.5.1-macos-arm64.dmg": "6.18 MiB",
+  "ACNH-WiiU-Builder-1.5.1-macos-arm64.dmg": "6.15 MiB",
   "ACNH-WiiU-Builder-1.5.1-windows-x64.exe": "4.99 MiB",
   "ACNH-WiiU-Builder-1.5.1-linux-x64.AppImage": "81.39 MiB",
   "ACNH-WiiU-Builder-1.5.1-linux-x64.deb": "6.92 MiB",
@@ -478,7 +478,7 @@ export const LAUNCHER_SIZES: Record<string, string> = {
 
 export const LAUNCHER_CHECKSUMS: Record<string, string> = {
   "Parhelio-Launcher-1.5.1-macos-arm64.dmg":
-    "5f36cf36451f3c3db49e8a5093edda82ec21a7b4c185bd7d564351d8832a355b",
+    "1d5dd96960e0be5259f04a1e96e44dcd4a03bf2c9aeebeaf9e3bbffc5dcde583",
   "Parhelio-Launcher-1.5.1-windows-x64.exe":
     "0a84ec856a8bf0b8f5fba70aee4c5e38e5f5e29fe47bba5175b67628a7c8c429",
   "Parhelio-Launcher-1.5.1-linux-x64.AppImage":
@@ -486,7 +486,7 @@ export const LAUNCHER_CHECKSUMS: Record<string, string> = {
   "Parhelio-Launcher-1.5.1-linux-x64.deb":
     "94008d3988ac04c3fee53d036b08275c46da84e928162eb246d02c977d4f8f54",
   "ACNH-WiiU-Builder-1.5.1-macos-arm64.dmg":
-    "9292a8469fc57a5bfdd0e9912b6969ce8b556d50a9c7ed25bb5271d03d4174e2",
+    "26ff2388645299f4ede7e50ea7baa0f2ffe4e46a79dacbfd830b4c85bcaa3ce3",
   "ACNH-WiiU-Builder-1.5.1-windows-x64.exe":
     "579a113fff57d3bc0f3a648864dcce1da019c93180c4de6acf81745d862a47ae",
   "ACNH-WiiU-Builder-1.5.1-linux-x64.AppImage":

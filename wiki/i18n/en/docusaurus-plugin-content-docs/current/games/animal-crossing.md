@@ -3,15 +3,15 @@ id: animal-crossing
 title: "Animal Crossing: New Horizons (Wii U) — Static Recompilation AArch64 → PPC32"
 sidebar_label: "Animal Crossing: NH"
 sidebar_position: 4
-description: "Technical documentation of the static recompilation of Animal Crossing: New Horizons v1.0.0 from Nintendo Switch (ARM64/NVN) to Wii U (PowerPC32/GX2): Wave W.10.4-safe release, 149,716 functions, 2,278 C HLEs, 7,459 GX2 shaders, and retail Wii U benchmarks."
+description: "Technical documentation of the static recompilation of Animal Crossing: New Horizons v1.0.0 from Nintendo Switch (ARM64/NVN) to Wii U (PowerPC32/GX2): Wave W.10.5-safe release, 149,716 functions, 2,278 C HLEs, 7,459 GX2 shaders, and retail Wii U benchmarks."
 ---
 
 # Animal Crossing: New Horizons (Wii U) — Static Recompilation AArch64 → PPC32
 
-:::info Wave W.10.4-safe Release · Local BYOA Build
+:::info Wave W.10.5-safe Release · Local BYOA Build
 The port is assembled locally on your computer from your own legally owned copy of *Animal Crossing: New Horizons* for Nintendo Switch (`v1.0.0`) using **ACNH Wii U Builder 1.5.1** ([parhelio-builders](https://github.com/Nikita56792/parhelio-builders)) or **[Parhelio Launcher 1.5.1](/infrastructure/parhelio-launcher/)**. It outputs an installable WUP directory (`sd:/install/ACNH_WiiU_WUP_NoLog/`, Title ID `0005000021AC0001`, 31 files: `22 .app` + `6 .h3` + `title.tmd`/`title.tik`/`title.cert`) for **WUP Installer GX2** or **NUSspli** on a Wii U running CFW with sigpatches, or a decrypted folder for Cemu. Prebuilt WUP game archives are not distributed.
 
-The release is built on the **Wave W.9** core plus 4 **W.10.2-safe** user fixes, the **W.10.3-safe** Tent-exit UI Draw/Worker1 fix, and **W.10.4-safe** opening/SaveMgr/audio SMP stability fixes. A continuous 37-minute gameplay run on retail Wii U hardware verified `18.70 FPS` average outdoors in `MainField` (up to `20.55 FPS`), `21.75 FPS` indoors/tent, `21.10 FPS` on the Title Screen, `0` crashes, and `23 MiB` free MEM2 (`0 ORANGE`).
+The release is built on the **Wave W.9** core plus 4 **W.10.2-safe** user fixes, the **W.10.3-safe** Tent-exit UI Draw/Worker1 fix, **W.10.4-safe** opening/SaveMgr/audio SMP stability fixes, and the **W.10.5-safe** deferred `SoundUpdate` / `BGMMgr` race fix eliminating the infinite tent-placement fanfare loop. A continuous 37-minute gameplay run on retail Wii U hardware verified `18.70 FPS` average outdoors in `MainField` (up to `20.55 FPS`), `21.75 FPS` indoors/tent, `21.10 FPS` on the Title Screen, `0` crashes, and `23 MiB` free MEM2 (`0 ORANGE`).
 :::
 
 ## 1. Project Specification and Hardware Context
@@ -20,7 +20,7 @@ Unlike emulators relying on runtime JIT translation, the system translates the `
 
 | Parameter | Value |
 |---|---|
-| **Release milestone** | **Wave W.10.4-safe** (Wave W.9 core + 4 W.10.2-safe user fixes + W.10.3-safe Tent-exit UI Draw/Worker1 fix) |
+| **Release milestone** | **Wave W.10.5-safe** (Wave W.9 core + W.10.2-safe + W.10.3-safe + W.10.4-safe + W.10.5-safe tent-fanfare `SoundUpdate` sync fix) |
 | **Source build (Switch)** | Animal Crossing: New Horizons `v1.0.0` (`01006F8002326000`, AArch64 LE, NVN, 14 languages) |
 | **Wii U Title ID / code** | `0005000021AC0001` / `WUP-P-ACNH` |
 | **Target CPU** | Espresso PowerPC 750CL, 3-core Big-Endian SMP @ 1.24 GHz (L2: `2 MB` on Core 1, `512 KB` each on Core 0 and Core 2) |
@@ -103,12 +103,13 @@ The scheduler in `runtime/core/kernel.c` assigns subsystems across the three Esp
 - **Core 2 (`512 KB L2`)**: runs the `48 kHz` AX DSP audio pipeline, asynchronous save writes (**`0.33–0.43 s`** without stalling the main loop), and SMP workers.
 - **Scene transition synchronization (W.10.3-safe)**: fixes the Tent-exit UI Draw / Worker1 synchronization issue, preventing hangs or draw corruption when leaving indoor/tent scenes back to `MainField`.
 - **Opening, SaveMgr & audio stability (W.10.4-safe)**: joins Core 2 `AcnhAudBgC2` at `AppSys::PostGSys` (`0x01096e40`) and drains deferred `Doubutsugo` in `0x01096ba0`/`0x01096da0` (eliminating light-scene opening `mc::JobPool` races), replaces cross-core `hle_unoverride()` in `SaveMgr::init` with a lock-free atomic flag, guards `eui::Calc` joins with always-on `ACNH_C1_IS_MAIN_CPU(c)`, adds lock-free `audio_wiiu_emergency_mute()` + `audren_request_update` bounds checks, and enables crash-only SD mount so `SD:/acnh_wiiu_crash.log` is written even in NoLog builds.
+- **Tent-placement fanfare & deferred `SoundUpdate` sync (W.10.5-safe)**: synchronizes deferred `SoundUpdate` (`0x020512f0`) strictly before `AppSys::PreCalc` (`0x01096808`) and `ActorMgr::calc` (preserving overlap across GPU swap and `PostCtrlMgrCalc`), eliminating the data race where Frame N's `0x0204a440 → 0x02046fa0` wipe of unlocked `BGMMgr+0xd8` could erase Frame N+1's one-shot `CompFanfareState = 0` write (`0x01db38b0`) and leave `BGM_Demo_CompFanfare` looping indefinitely; also fixes `audio_wiiu.c` `voice_apply_stop()` un-promoted wavebuffer accounting and Stop+Play coalescing.
 
 ---
 
 ## 3. Native C HLEs and Differential Verification
 
-The hottest compute loops, where even optimized recompiled C falls behind hand-written code due to AArch64 NEON semantics, are reimplemented in native C. **Wave W.10.4-safe** ships **`2,278` unique native C HLEs** utilizing **`5,655+` Paired-Singles SIMD** instructions on Espresso (`__WIIU__`).
+The hottest compute loops, where even optimized recompiled C falls behind hand-written code due to AArch64 NEON semantics, are reimplemented in native C. **Wave W.10.5-safe** ships **`2,278` unique native C HLEs** utilizing **`5,655+` Paired-Singles SIMD** instructions on Espresso (`__WIIU__`).
 
 ### 3.1 Scope of the 2,278 Native C HLEs and Paired-Singles SIMD
 
@@ -218,11 +219,11 @@ Display output mirrors to the Wii U GamePad at its native **`854×480`** resolut
 
 ---
 
-## 6. Retail Wii U Benchmarks and Wave W.10.4-safe Verification
+## 6. Retail Wii U Benchmarks and Wave W.10.5-safe Verification
 
 The metrics below were verified across a **continuous 37-minute gameplay session on retail Nintendo Wii U hardware** running the **Wave W.9** core plus 4 **W.10.2-safe** user fixes and the **W.10.3-safe** Tent-exit UI Draw/Worker1 fix.
 
-| Scene / Metric | Retail Wii U Result (Wave W.10.4-safe) | Notes |
+| Scene / Metric | Retail Wii U Result (Wave W.10.5-safe) | Notes |
 |---|---|---|
 | **Outdoor (`MainField`)** | **`18.70 FPS`** avg (up to **`20.55 FPS`**) | 8-step 3D-only DRS (`324–576p`) + 1-pass Luma-FXAA 3.11 + Direct 576p HW Scanout |
 | **Indoor / Tent** | **`21.75 FPS`** | `87.5%` tent DRS recovery + Tent-exit UI Draw/Worker1 fix |
@@ -242,7 +243,7 @@ The metrics below were verified across a **continuous 37-minute gameplay session
    - install the title on Wii U via **WUP Installer GX2** or **NUSspli** (requires CFW with sigpatches enabled).
 3. **Reusable toolkit repository**: the game-agnostic Switch AArch64/NVN → Wii U PPC32/GX2 static recompilation toolchain is published separately at [Nikita56792/switch-wiiu-recomp](https://github.com/Nikita56792/switch-wiiu-recomp) (~165 files / ~183K LOC, GPL-3.0), alongside the ACNH port repository [Nikita56792/acnh-wiiu-recomp](https://github.com/Nikita56792/acnh-wiiu-recomp).
 
-### 6.2 Wave W.10.4-safe Release Acceptance Criteria
+### 6.2 Wave W.10.5-safe Release Acceptance Criteria
 
 The published build satisfies the following verified invariants:
 

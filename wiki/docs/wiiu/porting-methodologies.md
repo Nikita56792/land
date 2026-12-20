@@ -95,7 +95,7 @@ description: "Инженерное сравнение C++-декомпиляци
 
 ## Подход 4. Статическая рекомпиляция бинарного кода AArch64 → C → PPC32 + HLE + NVN→GX2
 
-**Применение в Parhelio:** [Animal Crossing: New Horizons](/games/animal-crossing/) (`Wave W.10.4-safe`, `0005000021AC0001`; переиспользуемый тулкит [switch-wiiu-recomp](https://github.com/Nikita56792/switch-wiiu-recomp)).
+**Применение в Parhelio:** [Animal Crossing: New Horizons](/games/animal-crossing/) (`Wave W.10.5-safe`, `0005000021AC0001`; переиспользуемый тулкит [switch-wiiu-recomp](https://github.com/Nikita56792/switch-wiiu-recomp)).
 
 ### Архитектура пайплайна
 
@@ -112,7 +112,7 @@ description: "Инженерное сравнение C++-декомпиляци
 
 ### Профиль на реальной консоли и ограничения
 
-Наиболее ресурсоёмкий метод по однопоточному оверхеду CPU: эмуляция 64-битного адресного пространства, перестановка порядка байтов (endianness) и семантика AArch64 на 32-битном Espresso создают высокую нагрузку в тяжёлых 3D-сценах. По итогам 37-минутного непрерывного прогона сборки `Wave W.10.4-safe` на реальной розничной Wii U зафиксированы: `18.70 FPS` avg на улице (`MainField`, до `20.55 FPS`), `21.75 FPS` в палатке/помещениях, `21.10 FPS` на титульном экране, `0` вылетов, `23 MiB` свободного MEM2, асинхронные сохранения за `0.33–0.43 с` и `Hardware-Twin RMSE = 0.611 FPS`.
+Наиболее ресурсоёмкий метод по однопоточному оверхеду CPU: эмуляция 64-битного адресного пространства, перестановка порядка байтов (endianness) и семантика AArch64 на 32-битном Espresso создают высокую нагрузку в тяжёлых 3D-сценах. По итогам 37-минутного непрерывного прогона сборки `Wave W.10.5-safe` на реальной розничной Wii U зафиксированы: `18.70 FPS` avg на улице (`MainField`, до `20.55 FPS`), `21.75 FPS` в палатке/помещениях, `21.10 FPS` на титульном экране, `0` вылетов, `23 MiB` свободного MEM2, асинхронные сохранения за `0.33–0.43 с` и `Hardware-Twin RMSE = 0.611 FPS`.
 
 ---
 
@@ -126,7 +126,7 @@ description: "Инженерное сравнение C++-декомпиляци
 | **Сложность шейдеров** | Низкая (прямая правка исходных шейдеров GX2 / CafeGLSL) | Низкая–средняя (ручное написание `~28` специализированных GFD-шейдеров) | Высокая (автоконвертация `4 184–5 600` DX11-шейдеров, вырезка `GrabPass`, возврат Early-Z) | Очень высокая (трансляция бинарных шейдеров Maxwell → R600, `7 459` шейдеров GX2, эмуляция NVN-состояний) |
 | **Аудиоподсистема** | Нативный Miles/BinkA → `AXInit` на Core 2 (`128` голосов 32 кГц, 2 выхода) | Собственный `AXAudioEngine` + 4-bit IMA-ADPCM + стриминг на Core 2 | Аппаратный `GCADPCM` на AX DSP (`~0%` CPU) либо `fmodstudio.rpl` на Core 2 | HLE `audren:u`/`audout:u` → `sndcore2` AX DSP 48 кГц (TV + DRC), `582/582` `.bars` IMA-ADPCM |
 | **Упаковка** | `.wuhb` (Aroma) и WUP Installer | `.wuhb` (Aroma) и WUP Installer | **WUP** (`.rpx` + десятки `.rpl`) | **WUP** (`.rpx` + 12 `.rpl`, большой RomFS) |
-| **Разделение кода и ассетов (BYOA)** | Чистый пересобранный код (`0%` оригинала); собирается локально поверх пользовательской копии через `Minecraft Wii U Builder` / `Parhelio Launcher 1.5.1` | Чистый C++20-код; ассеты `.blayout`/`OBPK` собираются локально поверх пользовательской ПК-копии через `Buckshot Roulette Wii U Builder` / `Parhelio Launcher 1.5.1` | Локальная сборка поверх пользовательской ПК-копии (`Slime Rancher Wii U Builder` / `Parhelio Launcher 1.5.1`; для Subnautica адаптер в R&D) | Локальная сборка WUP (`Wave W.10.4-safe`) из пользовательской копии Switch `v1.0.0` через `ACNH Wii U Builder` / `Parhelio Launcher 1.5.1` + открытый тулкит ([acnh-wiiu-recomp](https://github.com/Nikita56792/acnh-wiiu-recomp) и [switch-wiiu-recomp](https://github.com/Nikita56792/switch-wiiu-recomp)) |
+| **Разделение кода и ассетов (BYOA)** | Чистый пересобранный код (`0%` оригинала); собирается локально поверх пользовательской копии через `Minecraft Wii U Builder` / `Parhelio Launcher 1.5.1` | Чистый C++20-код; ассеты `.blayout`/`OBPK` собираются локально поверх пользовательской ПК-копии через `Buckshot Roulette Wii U Builder` / `Parhelio Launcher 1.5.1` | Локальная сборка поверх пользовательской ПК-копии (`Slime Rancher Wii U Builder` / `Parhelio Launcher 1.5.1`; для Subnautica адаптер в R&D) | Локальная сборка WUP (`Wave W.10.5-safe`) из пользовательской копии Switch `v1.0.0` через `ACNH Wii U Builder` / `Parhelio Launcher 1.5.1` + открытый тулкит ([acnh-wiiu-recomp](https://github.com/Nikita56792/acnh-wiiu-recomp) и [switch-wiiu-recomp](https://github.com/Nikita56792/switch-wiiu-recomp)) |
 
 ---
 

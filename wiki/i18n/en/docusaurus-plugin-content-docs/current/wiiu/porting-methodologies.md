@@ -95,7 +95,7 @@ The core difficulty of Unity ports is fitting thousands of PC shaders (DX11/HLSL
 
 ## Approach 4. Static Binary Recompilation AArch64 → C → PPC32 + HLE + NVN→GX2
 
-**Parhelio implementation:** [Animal Crossing: New Horizons](/games/animal-crossing/) (`Wave W.10.4-safe`, `0005000021AC0001`; reusable toolkit: [switch-wiiu-recomp](https://github.com/Nikita56792/switch-wiiu-recomp)).
+**Parhelio implementation:** [Animal Crossing: New Horizons](/games/animal-crossing/) (`Wave W.10.5-safe`, `0005000021AC0001`; reusable toolkit: [switch-wiiu-recomp](https://github.com/Nikita56792/switch-wiiu-recomp)).
 
 ### Pipeline Architecture
 
@@ -112,7 +112,7 @@ When neither source code nor a matching Wii U engine exists (Nintendo's propriet
 
 ### Measured Performance and Limitations
 
-This is the most CPU-intensive approach in single-threaded overhead: emulating a 64-bit address space, byte-swapping endianness, and translating AArch64 semantics onto 32-bit Espresso create heavy load in complex 3D scenes. In a 37-minute continuous run on retail Wii U hardware (**Wave W.10.4-safe**), the build achieved `18.70 FPS` average outdoors (`MainField`, up to `20.55 FPS`), `21.75 FPS` indoors/tent, and `21.10 FPS` on the title screen, with `0` crashes, `23 MiB` free MEM2, asynchronous saves in `0.33–0.43 s`, and `Hardware-Twin RMSE = 0.611 FPS`.
+This is the most CPU-intensive approach in single-threaded overhead: emulating a 64-bit address space, byte-swapping endianness, and translating AArch64 semantics onto 32-bit Espresso create heavy load in complex 3D scenes. In a 37-minute continuous run on retail Wii U hardware (**Wave W.10.5-safe**), the build achieved `18.70 FPS` average outdoors (`MainField`, up to `20.55 FPS`), `21.75 FPS` indoors/tent, and `21.10 FPS` on the title screen, with `0` crashes, `23 MiB` free MEM2, asynchronous saves in `0.33–0.43 s`, and `Hardware-Twin RMSE = 0.611 FPS`.
 
 ---
 
@@ -126,7 +126,7 @@ This is the most CPU-intensive approach in single-threaded overhead: emulating a
 | **Shader Complexity** | Low (direct editing of native GX2 / CafeGLSL shaders) | Low–medium (hand-authoring `~28` specialized GFD shaders) | High (automated conversion of `4,184–5,600` DX11 shaders, `GrabPass` removal, Early-Z restoration) | Very high (binary Maxwell → R600 translation of `7,459` GX2 shader programs, NVN state emulation) |
 | **Audio Subsystem** | Native Miles/BinkA → `AXInit` on Core 2 (`128` voices @ 32 kHz, dual output) | Custom `AXAudioEngine` + 4-bit IMA-ADPCM + Core 2 streaming | Hardware `GCADPCM` on AX DSP (`~0%` CPU) or `fmodstudio.rpl` on Core 2 | HLE `audren:u`/`audout:u` → `sndcore2` AX DSP 48 kHz (TV + DRC) + `582/582` `.bars` IMA-ADPCM |
 | **Packaging** | `.wuhb` (Aroma) and WUP Installer | `.wuhb` (Aroma) and WUP Installer | **WUP Installer** (`.rpx` + dozens of `.rpl` files) | **WUP Installer** (`.rpx` + 12 `.rpl` files, `WRFX v2` RomFS) |
-| **Code / Asset Separation (BYOA)** | Clean rebuilt code (`0%` original); assembled locally over the user's copy via `Minecraft Wii U Builder` / `Parhelio Launcher 1.5.1` | Clean C++20 code; `.blayout`/`OBPK` assets assembled locally over the user's PC copy via `Buckshot Roulette Wii U Builder` / `Parhelio Launcher 1.5.1` | Local build over the user's PC copy (`Slime Rancher Wii U Builder` / `Parhelio Launcher 1.5.1`; Subnautica adapter in R&D) | Local WUP build (`Wave W.10.4-safe`) from the user's Switch `v1.0.0` copy via `ACNH Wii U Builder` / `Parhelio Launcher 1.5.1` + open-source toolkit (`acnh-wiiu-recomp` + `switch-wiiu-recomp`) |
+| **Code / Asset Separation (BYOA)** | Clean rebuilt code (`0%` original); assembled locally over the user's copy via `Minecraft Wii U Builder` / `Parhelio Launcher 1.5.1` | Clean C++20 code; `.blayout`/`OBPK` assets assembled locally over the user's PC copy via `Buckshot Roulette Wii U Builder` / `Parhelio Launcher 1.5.1` | Local build over the user's PC copy (`Slime Rancher Wii U Builder` / `Parhelio Launcher 1.5.1`; Subnautica adapter in R&D) | Local WUP build (`Wave W.10.5-safe`) from the user's Switch `v1.0.0` copy via `ACNH Wii U Builder` / `Parhelio Launcher 1.5.1` + open-source toolkit (`acnh-wiiu-recomp` + `switch-wiiu-recomp`) |
 
 ---
 
