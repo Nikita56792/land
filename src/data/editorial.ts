@@ -65,7 +65,7 @@ export const stories: Record<string, GameStory> = {
       },
       {
         title: 'Сборка в .wuhb и WUP из вашей копии',
-        text: 'Minecraft Wii U Builder 1.5.2 и Parhelio Launcher 1.5.2 локально собирают из вашей копии игры пакет .wuhb для Aroma или WUP Installer для установки в меню Wii U.',
+        text: 'Minecraft Wii U Builder 1.5.3 и Parhelio Launcher 1.5.3 локально собирают из вашей копии игры пакет .wuhb для Aroma или WUP Installer для установки в меню Wii U.',
         image: './media/art/cutouts/mc-creeper.webp',
       },
     ],
@@ -79,7 +79,7 @@ export const stories: Record<string, GameStory> = {
     faq: [
       {
         q: 'В каком формате собрать порт — .wuhb (Aroma) или WUP Installer?',
-        a: 'Автономный сборщик Minecraft Wii U Builder 1.5.2 и Parhelio Launcher 1.5.2 локально собирают оба формата из вашей легальной копии игры (v688). Формат .wuhb запускается напрямую под средой Aroma без установки, а пакет WUP Installer (Title ID 00050000101D7500 v688) устанавливается в NAND/USB как полноценный канал в меню Wii U с нативным nn::save.',
+        a: 'Автономный сборщик Minecraft Wii U Builder 1.5.3 и Parhelio Launcher 1.5.3 локально собирают оба формата из вашей легальной копии игры (v688). Формат .wuhb запускается напрямую под средой Aroma без установки, а пакет WUP Installer (Title ID 00050000101D7500 v688) устанавливается в NAND/USB как полноценный канал в меню Wii U с нативным nn::save.',
       },
       {
         q: 'Как включить режим двух экранов и раздельный звук?',
@@ -130,7 +130,7 @@ export const stories: Record<string, GameStory> = {
     faq: [
       {
         q: 'Какой формат собрать — .wuhb (Aroma) или WUP Installer?',
-        a: 'Buckshot Roulette Wii U Builder 1.5.2 и Parhelio Launcher 1.5.2 собирают оба формата локально из вашей легальной ПК-копии игры. Формат .wuhb подходит для быстрого запуска под средой Aroma без установки, а пакет WUP Installer (Title ID 000500001337B001, Region Free) устанавливается в NAND/USB отдельной иконкой в Wii U Menu.',
+        a: 'Buckshot Roulette Wii U Builder 1.5.3 и Parhelio Launcher 1.5.3 собирают оба формата локально из вашей легальной ПК-копии игры. Формат .wuhb подходит для быстрого запуска под средой Aroma без установки, а пакет WUP Installer (Title ID 000500001337B001, Region Free) устанавливается в NAND/USB отдельной иконкой в Wii U Menu.',
       },
       {
         q: 'Чем порт Build 127 отличается от ПК-версии?',
@@ -148,10 +148,10 @@ export const stories: Record<string, GameStory> = {
     name: 'Slime Rancher',
     shortTitle: 'Slime Rancher',
     genre: 'Приключение · Ранчо',
-    status: 'Релиз v45 · BYOA',
+    status: 'Релиз v46 · BYOA',
     players: '1 игрок · TV + карта на GamePad',
     deck: 'Порт PC Slime Rancher v1.2.2 на консольный Unity 5.6.5p4: 100% Full-AOT (50 736 методов), 4 184 GX2-шейдера, Core 2 SIMD, WPVS-окклюзия, OnscreenTV-CAS и живая сенсорная карта 854×480 на GamePad.',
-    heroTag: 'Build v45 · Full-AOT RPX · BYOA',
+    heroTag: 'Build v46 · Full-AOT RPX · BYOA',
     dualTitle: 'Ранчо на телевизоре, интерактивная карта на GamePad',
     dualLead:
       'Пока телевизор выводит Далёкое-Далёкое Запределье с динамическим разрешением и OnscreenTV-CAS, на Wii U GamePad работает независимая нативная сенсорная карта MapUI 854×480 без паузы геймплея — касания изолированы от вакпака.',
@@ -170,7 +170,7 @@ export const stories: Record<string, GameStory> = {
       },
       {
         title: 'Аппаратный звук + живая карта',
-        text: 'Все 583 аудиоклипа перекодированы в GCADPCM (120 МГц AX DSP, ~0% CPU) с выводом на TV и GamePad. Релиз v45 с 4-этапной загрузкой FastAnimAsyncLoad v45 и Safe2ndSaveRAM.',
+        text: 'Все 583 аудиоклипа перекодированы в GCADPCM (120 МГц AX DSP, ~0% CPU) с выводом на TV и GamePad. Релиз v46 с 4-этапной загрузкой FastAnimAsyncLoad, Safe2ndSaveRAM и исправлением старта на реальной Wii U.',
         image: './media/art/cutouts/slime-honey.webp',
       },
     ],
@@ -188,7 +188,7 @@ export const stories: Record<string, GameStory> = {
       },
       {
         q: 'Какие графические компромиссы сделаны ради стабильных 30 FPS?',
-        a: 'Отключены тени, SSAO, Bloom, MSAA и HDR; вода работает в режиме LOW, а динамическое разрешение при нагрузке снижается до 576p с резкостью OnscreenTV-CAS (меню всегда в нативных 720p). Safe2ndSaveRAM и 4-этапная загрузка FastAnimAsyncLoad v45 удерживают память в лимите ~849 МБ RAM на поздних сохранениях (100% ранчо, загонов и гордо сохраняется).',
+        a: 'Отключены тени, SSAO, Bloom, MSAA и HDR; вода работает в режиме LOW, а динамическое разрешение при нагрузке снижается до 576p с резкостью OnscreenTV-CAS (меню всегда в нативных 720p). Safe2ndSaveRAM и 4-этапная загрузка FastAnimAsyncLoad удерживают память в лимите ~849 МБ RAM на поздних сохранениях (100% ранчо, загонов и гордо сохраняется).',
       },
     ],
     developerCredit: 'Оригинальная игра: Monomi Park',
@@ -265,7 +265,7 @@ export const stories: Record<string, GameStory> = {
       },
       {
         title: 'Локальная сборка WUP и тест на Wii U',
-        text: 'Пакет собирается локально из вашей копии Switch v1.0.0 через ACNH Wii U Builder 1.5.2 или Parhelio Launcher 1.5.2. На реальной Wii U: 18.70 FPS в среднем на острове (до 20.55 FPS), 21.75 FPS в палатке, 21.10 FPS на титуле, 23 MiB свободной MEM2, асинхронные сохранения (0.33–0.43 с), 582/582 .bars IMA-ADPCM и 66 793 файла в 3 пакетах WRFX v2.',
+        text: 'Пакет собирается локально из вашей копии Switch v1.0.0 через ACNH Wii U Builder 1.5.3 или Parhelio Launcher 1.5.3. На реальной Wii U: 18.70 FPS в среднем на острове (до 20.55 FPS), 21.75 FPS в палатке, 21.10 FPS на титуле, 23 MiB свободной MEM2, асинхронные сохранения (0.33–0.43 с), 582/582 .bars IMA-ADPCM и 66 793 файла в 3 пакетах WRFX v2.',
       },
     ],
     gallery: [
@@ -277,7 +277,7 @@ export const stories: Record<string, GameStory> = {
       { src: "./media/art/gallery/acnh-q10-villager.webp", caption: "Разговор с жительницей острова" },
     ],
     faq: [
-      { q: "Как устроен порт и как его собрать?", a: "Код версии 1.0.0 для Switch статически перекомпилирован под PowerPC (13 модулей Cafe OS, 3-ядерный Espresso SMP, 2 278 нативных C HLE и 7 459 шейдеров GX2). Сборка пакета WUP выполняется локально из вашей легальной копии Switch v1.0.0 с помощью ACNH Wii U Builder 1.5.2 или Parhelio Launcher 1.5.2. Инструментарий рекомпиляции вынесен в отдельный репозиторий switch-wiiu-recomp." },
+      { q: "Как устроен порт и как его собрать?", a: "Код версии 1.0.0 для Switch статически перекомпилирован под PowerPC (13 модулей Cafe OS, 3-ядерный Espresso SMP, 2 278 нативных C HLE и 7 459 шейдеров GX2). Сборка пакета WUP выполняется локально из вашей легальной копии Switch v1.0.0 с помощью ACNH Wii U Builder 1.5.3 или Parhelio Launcher 1.5.3. Инструментарий рекомпиляции вынесен в отдельный репозиторий switch-wiiu-recomp." },
     ],
     developerCredit: 'Оригинальная игра: Nintendo EPD',
   },
@@ -306,6 +306,34 @@ export interface PortUpdate {
 
 export const updates: PortUpdate[] = [
   {
+    slug: 'slime-rancher-v46',
+    game: 'slime',
+    kind: 'Релиз v46 · v1.5.3',
+    tag: 'РЕЛИЗ',
+    date: '2026-12-21',
+    title: 'Slime Rancher v46 и Parhelio Launcher 1.5.3 — фикс NaN-зависания на старте и логотипа загрузки',
+    summary: 'Обновление Slime Rancher v46 устраняет периодическое бесконечное зависание после логотипа Monomi Park на реальной Wii U (0/0 = NaN в CompanyLogoScene) и возвращает логотип Slime Rancher на экран загрузки; Parhelio Launcher и все 4 автономных сборщика обновлены до v1.5.3.',
+    intro:
+      'Вышло обновление Slime Rancher v46 (выходной WUP-пакет: 962 473 700 Б / 917.9 МиБ, SHA-256 689e5550dec6df1a79d957f883085ed529e6e8f1d5b9f1d6e325ec7da1044c94) вместе с релизом Parhelio Launcher 1.5.3 и всех четырёх автономных сборщиков Wii U 1.5.3.',
+    heroImage: './media/art/slime-scene.webp',
+    sections: [
+      {
+        heading: 'Исправление NaN-зависания после логотипа Monomi Park на реальной Wii U',
+        body: 'В сборке v45 на физической консоли Wii U после показа логотипа Monomi Park иногда возникало бесконечное зависание: нулевое время ожидания splashFadeInWaitTime = 0.0f при первом кадре с Time.deltaTime == 0 приводило к делению 0/0 = NaN в состоянии State 5 метода CompanyLogoScene::Update(), из-за чего логика перехода застревала навсегда. В v46 условие перехода защищено от нулевого деления и NaN.',
+      },
+      {
+        heading: 'Возвращение логотипа «Slime Rancher» на экране загрузки и релиз v1.5.3',
+        body: 'Ранее синхронная загрузка MainMenu в StandaloneStart начиналась до того, как кадр с логотипом успевал пройти через буфер вывода, из-за чего на экране загрузки пропадал логотип «Slime Rancher». В v46 StandaloneStart выдерживает 3 кадра с VSync-синхронизацией перед запуском синхронной загрузки MainMenu. Parhelio Launcher и все 4 автономных сборщика (ACNH, Minecraft, Buckshot Roulette и Slime Rancher) обновлены до версии 1.5.3 с контрольными суммами и метаданными Slime Rancher v46 при полном сохранении всех исправлений v1.5.2.',
+      },
+    ],
+    changelog: [
+      'Slime Rancher v46 NoLog (SlimeRancher_WiiU_NoLog-WUP.zip: 962 473 700 Б / 917.9 МиБ, SHA-256 689e5550dec6df1a79d957f883085ed529e6e8f1d5b9f1d6e325ec7da1044c94)',
+      'Исправлено периодическое бесконечное зависание после логотипа Monomi Park на реальной Wii U (splashFadeInWaitTime = 0.0f вызывал 0/0 = NaN в CompanyLogoScene::Update() State 5 при Time.deltaTime == 0)',
+      'Исправлено исчезновение логотипа «Slime Rancher» на экране загрузки — StandaloneStart теперь ждёт 3 VSync-кадра перед синхронной загрузкой MainMenu',
+      'Parhelio Launcher 1.5.3 и все 4 автономных сборщика 1.5.3 (macOS arm64.dmg, Windows x64.exe, Linux x64.AppImage и x64.deb) обновлены под Slime Rancher v46 с сохранением всех исправлений v1.5.2',
+    ],
+  },
+  {
     slug: 'acnh-wave-q10-5',
     game: 'acnh',
     kind: 'Релиз Wave W.10.5-safe',
@@ -314,7 +342,7 @@ export const updates: PortUpdate[] = [
     title: 'Animal Crossing — релиз Wave W.10.5-safe: 18.7–21.8 FPS на реальной Wii U',
     summary: 'Релиз Wave W.10.5-safe для локальной сборки (BYOA): 13 модулей Cafe OS, 2 278 C HLE, 7 459 шейдеров GX2 (576p), фиксы стабильности пролога/аудио и 18.7–21.8 FPS на реальной Wii U.',
     intro:
-      'Вышла ревизия Animal Crossing: New Horizons Wave W.10.5-safe для локальной сборки из вашей копии Switch v1.0.0 (через ACNH Wii U Builder 1.5.2 или Parhelio Launcher 1.5.2): ядро W.9 + W.10.2-safe + W.10.3-safe дополнено исправлениями SMP-гонок в прологе, SaveMgr и аудио (W.10.4-safe) и работает на реальной Wii U в 18.7–21.8 FPS.',
+      'Вышла ревизия Animal Crossing: New Horizons Wave W.10.5-safe для локальной сборки из вашей копии Switch v1.0.0 (через ACNH Wii U Builder 1.5.3 или Parhelio Launcher 1.5.3): ядро W.9 + W.10.2-safe + W.10.3-safe дополнено исправлениями SMP-гонок в прологе, SaveMgr и аудио (W.10.4-safe) и работает на реальной Wii U в 18.7–21.8 FPS.',
     heroImage: './media/art/gallery/acnh-q10-camp.webp',
     sections: [
       {

@@ -3,23 +3,23 @@ id: slime-rancher
 title: "Slime Rancher (Wii U): Full-AOT Unity 5.6, Core 2 SIMD, and WPVS"
 sidebar_label: "Slime Rancher"
 sidebar_position: 3
-description: "Technical breakdown of porting Slime Rancher v1.2.2 to Wii U (v45 NoLog): 100% Full-AOT (50,736 methods), Paired Singles SIMD RPL, static batching, WPVS, 4,184 GX2 shaders, and GCADPCM."
+description: "Technical breakdown of porting Slime Rancher v1.2.2 to Wii U (v46 NoLog): 100% Full-AOT (50,736 methods), Paired Singles SIMD RPL, static batching, WPVS, 4,184 GX2 shaders, GCADPCM, and console boot fixes."
 ---
 
 # Slime Rancher (Wii U): Full-AOT Unity 5.6, Core 2 SIMD, and WPVS
 
-The Nintendo Wii U port of **Slime Rancher v1.2.2** (**v45 NoLog** release) brings a commercial 3D title from the PC **Unity 2017.1.3f1** branch onto the console **Unity 5.6.5p4 (`cafe_master_WiiU`)** runtime. Sustaining `28–30 FPS` on stock Wii U hardware (`1.24 GHz` in-order Espresso, `550 MHz` Latte, `849 MB` usable MEM2) required 100% Full-AOT compilation of all `50,736` methods in `Assembly-CSharp.dll` (`54,343` methods across 4 game DLLs), offloading hot math to a native Paired Singles SIMD plugin on Core 2, offline reconstruction of world geometry/PVS/shaders, and moving 100% of audio decoding onto the hardware 120 MHz AX DSP.
+The Nintendo Wii U port of **Slime Rancher v1.2.2** (**v46 NoLog** release) brings a commercial 3D title from the PC **Unity 2017.1.3f1** branch onto the console **Unity 5.6.5p4 (`cafe_master_WiiU`)** runtime. Sustaining `28–30 FPS` on stock Wii U hardware (`1.24 GHz` in-order Espresso, `550 MHz` Latte, `849 MB` usable MEM2) required 100% Full-AOT compilation of all `50,736` methods in `Assembly-CSharp.dll` (`54,343` methods across 4 game DLLs), offloading hot math to a native Paired Singles SIMD plugin on Core 2, offline reconstruction of world geometry/PVS/shaders, and moving 100% of audio decoding onto the hardware 120 MHz AX DSP.
 
 ## 1. Build Specification and Hardware Envelope
 
-| Parameter | Value (v45 NoLog) |
+| Parameter | Value (v46 NoLog) |
 |---|---|
 | **Title ID / Product Code** | `0005000021000002` / `WUP-P-SLIM` |
 | **Source / Target Platform** | Slime Rancher `v1.2.2` (`Unity 2017.1.3f1`) → `Unity 5.6.5p4` Wii U (`targetPlatform = 36`) |
-| **Release Profile** | **v45 NoLog** (`Safe2ndSaveRAM`, `FastAnimAsyncLoad`, `OnscreenTV-CAS`, `DrcMapLive+ZoomFix`, `StdBootSound`, no SD logs or `seed_save`), Region Free (`FFFFFFFF`), `drc_use = 1` |
-| **Output WUP Package (BYOA)** | `~918 MB` (`962,469,140` B), `22` `.app` files (largest chunk `00000015.app` = `875.5 MB` / `918,028,288` B), `30` files in WUP directory (`57` content files in FST) — built locally from your PC `v1.2.2` copy via **Slime Rancher Wii U Builder 1.5.2** / **Parhelio Launcher 1.5.2** |
+| **Release Profile** | **v46 NoLog** (real Wii U startup fixes: `0/0 = NaN` boot hang fix in `CompanyLogoScene::Update()` State 5 and 3 VSync-paced frames in `StandaloneStart` restoring the loading-screen logo; plus `Safe2ndSaveRAM`, `FastAnimAsyncLoad`, `OnscreenTV-CAS`, `DrcMapLive+ZoomFix`, `StdBootSound`, no SD logs or `seed_save`), Region Free (`FFFFFFFF`), `drc_use = 1` |
+| **Output WUP Package (BYOA)** | `917.9 MiB` (`962,473,700` B, archive `SlimeRancher_WiiU_NoLog-WUP.zip`, SHA-256 `689e5550dec6df1a79d957f883085ed529e6e8f1d5b9f1d6e325ec7da1044c94`), `22` `.app` files (largest chunk `00000015.app` = `875.5 MB` / `918,028,288` B), `30` files in WUP directory (`57` content files in FST) — built locally from your PC `v1.2.2` copy via **Slime Rancher Wii U Builder 1.5.3** / **Parhelio Launcher 1.5.3** |
 | **Executable Code (`title/code/`)** | `Unity-master.rpx` (`21 MB`) + **12** Mono AOT `.rpl` + **1** native `slime_wiiu.rpl` (`14.2 KB` / `14,554` B) |
-| **Boot Audio (`meta/`)** | Standard `meta/bootSound.btsnd` (`2.91 MB`, `StdBootSound` in v45) |
+| **Boot Audio (`meta/`)** | Standard `meta/bootSound.btsnd` (`2.91 MB`, `StdBootSound` since v45) |
 | **Code Reservation (`cos.xml`)** | `max_codesize = 0x09400000` (`148 MB`), total usable MEM2 budget ~`849 MB` |
 | **Video Output & Frame Rate** | `30 FPS` (`vSyncCount = 2`), TV `1280×720` (DRS `720p → 648p → 576p` + `OnscreenTV-CAS`), DRC `854×480` |
 | **Port Repository** | [Nikita56792/slime-rancher-wiiu-port](https://github.com/Nikita56792/slime-rancher-wiiu-port) (wrapper, `slime_wiiu.c` SIMD RPL, and pipeline without game code or assets) |
@@ -53,7 +53,7 @@ Unlike single-module WUT homebrew apps, a console Unity title consists of the ma
 | `Logger_dll.rpl` / `Assembly-UnityScript_dll.rpl` | `5.1 KB` / `4.4 KB` | Supporting game assemblies |
 | `slime_wiiu.rpl` (`slime_wiiu_nolog.rpl`) | `14.2 KB` (`14,554` B, NoLog) | Native C/PPC plugin with Core 2 SIMD and `WiiU_RubberBoneStep4` (39 exports) |
 
-`OSDynLoad` resolves all 13 `.rpl` modules from `/vol/code/` of an installed title under a `cos.xml` reservation of `max_codesize = 0x09400000` (`148 MB`), while saves depend on the quota-managed `/$SAVE` partition (`SaveCommand.FlushQuota()`). Aroma's `.wuhb` format supports neither multi-module `/vol/code/` loading with a 148 MB `max_codesize` nor native `/$SAVE`, so **Slime Rancher Wii U Builder 1.5.2** / **[Parhelio Launcher 1.5.2](/infrastructure/parhelio-launcher/)** builds your PC `v1.2.2` copy strictly into a universal WUP package (`console_id = 0`, encrypted with the retail Wii U Common Key, with independent uncached AES-CBC + TMD + H0–H3 + FST readback verification and macOS `._*` cleanup; prebuilt game archives are not distributed on the website).
+`OSDynLoad` resolves all 13 `.rpl` modules from `/vol/code/` of an installed title under a `cos.xml` reservation of `max_codesize = 0x09400000` (`148 MB`), while saves depend on the quota-managed `/$SAVE` partition (`SaveCommand.FlushQuota()`). Aroma's `.wuhb` format supports neither multi-module `/vol/code/` loading with a 148 MB `max_codesize` nor native `/$SAVE`, so **Slime Rancher Wii U Builder 1.5.3** / **[Parhelio Launcher 1.5.3](/infrastructure/parhelio-launcher/)** builds your PC `v1.2.2` copy strictly into a universal WUP package (`console_id = 0`, encrypted with the retail Wii U Common Key, with independent uncached AES-CBC + TMD + H0–H3 + FST readback verification and macOS `._*` cleanup; prebuilt game archives are not distributed on the website).
 
 ```mermaid
 flowchart LR
@@ -80,13 +80,14 @@ flowchart LR
 - Replaces missing APIs: `System.IO.InvalidDataException → IOException`, `Environment.ProcessorCount → SystemInfo.processorCount`, a no-op `UnityEngine.ScreenCapture` stub, and a local `UnityEngine.Analytics` stub (`UnsupportedPlatform = 7`);
 - Strips PC-only dependencies (`System.Web.Services`/`MantisConnect`, Steam, Discord, GifRecorder, InControlNative, XInput) and replaces `UnityInputDeviceManager` with `WiiUInControlDevice` (simultaneous GamePad and Pro Controller support on channels `0..1`, software `vp_Utility.LockCursor`);
 - Replaces the slow Regex localization parser with a single-pass `O(N)` `WiiUFastLocalization` (~100× faster on PowerPC, saving `3–4 s` at boot) and swaps `iTween` for a zero-GC `WiiUFastTween` with a `< 0.002` micro-oscillation cutoff (stopping per-frame PhysX collider rebuilds on crops);
+- **Retail Wii U boot fixes (v46):** eliminates the intermittent infinite boot hang after the Monomi Park logo (`splashFadeInWaitTime = 0.0f` causing `0/0 = NaN` in `CompanyLogoScene::Update()` State 5 when `Time.deltaTime == 0`) and restores the missing "Slime Rancher" logo on the loading screen by waiting 3 VSync-paced frames in `StandaloneStart` before starting synchronous `MainMenu` load;
 - Enforces a strict invariant on the injected `SlimeWiiUHelper.cs`: zero `try`/`catch`/`finally`/`foreach`/`using`/`lock` blocks and zero direct cross-class calls (communicating solely via `Type.GetType` + `AddComponent` + `SendMessage`), because the type cloner and Mono AOT v67 on PowerPC corrupt exception handler tables.
 
 ### 100% Full-AOT, Trampolines, and the `NoLog` Build
 
 JIT compilation is disabled on Wii U. `tools/build_slime_aot.py` compiles the game DLLs through `mono-cross89` (Docker image `subnautica-mono-debug`) into the PowerPC GHS ABI with **50,736 of 50,736 methods in `Assembly-CSharp.dll` (100%)** (`54,343` methods total across the 4 compiled game DLLs), and restamps MVIDs, versions, and metadata tokens on the 8 donor BCL/Unity `.rpl` modules. To eliminate Full-AOT IMT trampoline exhaustion, `mscorlib_dll.rpl` tables are expanded to **`4096` specific / `4096` rgctx / `4096` imt**, and `RewriteSlimeWiiU.cs` runs an automatic `DevirtualizeGenericVirtualCalls` pass.
 
-RPX binaries are strictly separated (`tools/patch_slime_rpx.py`): retail console packages ship only `Unity-master.rpx` with the stock PhysX `SqAABBTree` BVH (`O(log N)`), whereas `Unity-master-cemu.rpx` built with `--cemu-bucket-pruner` (a workaround for a Cemu 2.6 recompiler bug that runs 10× slower on real Espresso hardware with `26,050` colliders) is reserved strictly for emulator testing. In the **v45 NoLog** release build, `slime_wiiu.c` is compiled with `-DWIIU_NO_LOG`: all `FS*`/`OSReport` imports and the `/vol/external01/slime_wiiu.log` writer thread are stripped from `slime_wiiu_nolog.rpl` (`14.2 KB` / `14,554` B) while preserving all `39` exports.
+RPX binaries are strictly separated (`tools/patch_slime_rpx.py`): retail console packages ship only `Unity-master.rpx` with the stock PhysX `SqAABBTree` BVH (`O(log N)`), whereas `Unity-master-cemu.rpx` built with `--cemu-bucket-pruner` (a workaround for a Cemu 2.6 recompiler bug that runs 10× slower on real Espresso hardware with `26,050` colliders) is reserved strictly for emulator testing. In the **v46 NoLog** release build, `slime_wiiu.c` is compiled with `-DWIIU_NO_LOG`: all `FS*`/`OSReport` imports and the `/vol/external01/slime_wiiu.log` writer thread are stripped from `slime_wiiu_nolog.rpl` (`14.2 KB` / `14,554` B) while preserving all `39` exports.
 
 ## 3. Native C/PPC Plugin `slime_wiiu.rpl` on Core 2
 
@@ -129,7 +130,7 @@ In debug builds, the same `.rpl` provides a hardware profiler powered by `OSGetS
 | `Rcas` / `Rw` | `WiiUAMDCAS` pass (`Rcas`) and secondary `WeaponCamera` / `HeldCamera` passes (`Rw`) |
 | `W` | Vertical sync wait (`VSync`) and buffer swap |
 
-In the **v45 NoLog** release build, SD logging and all `FS*`/`OSReport` imports are compiled out via `-DWIIU_NO_LOG`, while `g_ema_work_ms` timers remain active to drive dynamic resolution scaling and adaptive physics stepping.
+In the **v46 NoLog** release build, SD logging and all `FS*`/`OSReport` imports are compiled out via `-DWIIU_NO_LOG`, while `g_ema_work_ms` timers remain active to drive dynamic resolution scaling and adaptive physics stepping.
 
 ## 4. Geometry, Occlusion, and GX2 Pipeline Optimizations
 
@@ -156,7 +157,7 @@ Non-colliding decorative objects are assigned spherical `Camera.layerCullDistanc
 - **Removing `GrabPass`**: Every `GrabPass` flushes MEM1 eDRAM out to MEM2. Replaced `Vac Cone (Refract) → SR/FX/Vac Cone`, `Dialogue ScreenBlur → UI/Unlit/Transparent`, and neutralized `SR/FX/Glitch`.
 - **Restoring Early-Z / Hi-Z (`KILL_ENABLE = 0`)**: On TeraScale 2, `discard` disables Hi-Z for the entire material. Stripped dead `discard` instructions from `SR/Actor/Recolor x8` (`1,117` structures), and replaced `discard` with `alpha = 0.0` in `ZWrite Off` shaders (`Vac Cone`, `Tornado Low`).
 - **Cutting TEX Fetches**: In `SR/Paintlight/Triplanar Topper` (`30/30` variants), removed `3` dead `_TopperDetailTex` lookups and added early branches plus smooth distance fades (`25–42 m` for `_Depth`, `55–65 m` for `SandSea`)—cutting `25–31` TEX fetches down to `5–12`. In projector decals (`SR/Slime/Splat`), degenerate zero tangents are reconstructed and sampling switches to mip-less `textureLod(..., 0.0)`.
-- **Single-RT MEM1 Luma-Only 5-Tap AMD CAS (`OnscreenTV-CAS` in v45)**: Three DRS tiers with a hard `576p` floor—`Tier 0` `1280×720` (`0 MB` RT, 0 CAS passes) → `Tier 1` `1152×648` (CAS `0.70`) → `Tier 2` `1024×576` (CAS `0.78`). Uses a single recycled MEM1 RT (`4.5–5.7 MB` at `576p`/`648p`, saving up to `10.7 MB` of MEM1 over double buffering) with hysteresis (`workMs > 26.5 ms` steps down in `0.15–0.35 s`; `< 19.5 ms` steps up after `5.0 s`). In v45, CAS presentation runs through a dedicated `WiiUCasPresentBlit` / `WiiUCasPresentCam` pair targeting the TV display exclusively (`OnscreenTV-CAS`), preventing any CAS buffer bleed onto the GamePad. In `MainMenu` and full-screen menus, the RT is released.
+- **Single-RT MEM1 Luma-Only 5-Tap AMD CAS (`OnscreenTV-CAS`, since v45)**: Three DRS tiers with a hard `576p` floor—`Tier 0` `1280×720` (`0 MB` RT, 0 CAS passes) → `Tier 1` `1152×648` (CAS `0.70`) → `Tier 2` `1024×576` (CAS `0.78`). Uses a single recycled MEM1 RT (`4.5–5.7 MB` at `576p`/`648p`, saving up to `10.7 MB` of MEM1 over double buffering) with hysteresis (`workMs > 26.5 ms` steps down in `0.15–0.35 s`; `< 19.5 ms` steps up after `5.0 s`). Since v45, CAS presentation runs through a dedicated `WiiUCasPresentBlit` / `WiiUCasPresentCam` pair targeting the TV display exclusively (`OnscreenTV-CAS`), preventing any CAS buffer bleed onto the GamePad. In `MainMenu` and full-screen menus, the RT is released.
 
 ## 5. Hardware GCADPCM Audio and the `Unity-master.rpx` Patch
 
@@ -176,12 +177,12 @@ Because `AudioSourceOutput.SetMainAudioOutput(TV | GamePad)` only affects the `F
 
 ## 6. GamePad Touch Map, 849 MB RAM Budget, FastAnimAsyncLoad, and `/$SAVE`
 
-### Interactive `MapUI` on the GamePad Screen (`DrcMapLive+ZoomFix` in v45)
+### Interactive `MapUI` on the GamePad Screen (`DrcMapLive+ZoomFix`, since v45)
 
 With the DRC buffer active (`IsDRCBufferDisabled = 0`), the world map runs on the GamePad independently from the TV:
 
 - `MapUI` is isolated on layer `30` (preserving the hardware stencil `Mask` required by the 4 `SR/UI/Map*` shaders—unlike other menus where `Mask` is swapped for `RectMask2D`, and `AchievementsUI` where 57 nested masks are replaced with direct `Image.Type.Filled`) and switched to `ScreenSpaceCamera` on `_drcMapCam`.
-- In v45, map rendering targets a native **`RenderTexture(854, 480, 24, ARGB32)`** (`-0.4 MB` MEM1 vs. the previous `1024×576` RT) with a three-tier adaptive cadence: **`7.5 Hz`** idle, **`15 Hz`** on touch (plus `0.60 s` coasting), and **`30 Hz`** while holding zoom or pan controls, before blitting to Display 1 (`_drcPresentCam`, `CameraClearFlags.Nothing`, `0.05 ms` GPU).
+- Since v45, map rendering targets a native **`RenderTexture(854, 480, 24, ARGB32)`** (`-0.4 MB` MEM1 vs. the previous `1024×576` RT) with a three-tier adaptive cadence: **`7.5 Hz`** idle, **`15 Hz`** on touch (plus `0.60 s` coasting), and **`30 Hz`** while holding zoom or pan controls, before blitting to Display 1 (`_drcPresentCam`, `CameraClearFlags.Nothing`, `0.05 ms` GPU).
 - `_drcMapCam.targetTexture = _drcMapRt` now stays permanently bound, with rendering gated via `_drcMapCam.enabled` in `LateUpdate()`. Zoom and pan buttons (`+`/`-`/`N`/`S`/`E`/`W`) perform dual-space hit-testing (`854×480` and `1280×720`), while `InControl.MouseBindingSource.GetValue/ButtonIsPressed` is suppressed whenever `_drcMapActive == true`—completely isolating map taps from vacpack firing and camera rotation on TV.
 - Full-screen menus (`AchievementsUI`, `PediaUI`) still capture a single frozen frame into `RenderTexture(1024, 576)` on `WiiUFrozenBgCanvas` (`sortingOrder = -10`) before disabling the 3D camera, and release the RT immediately upon closing.
 - `SRStandaloneInputModule.ProcessMouseEvent` is skipped whenever there is no active touch (`ShouldProcessMouse`), eliminating a 93-graphic per-frame `RaycastAll`, and `WiiUInputFieldGate` prevents accidental SWKBD keyboard popups when hovering over an `InputField`.
@@ -195,21 +196,22 @@ flowchart TD
     M -- "No" --> TV["TV Mirror (DisplayIndex.TV) + Standard Controller Input"]
 ```
 
-### Memory (849 MB), Zero-GC, FastAnimAsyncLoad (v45), Proxy-Vista, and `/$SAVE`
+### Memory (849 MB), Zero-GC, FastAnimAsyncLoad, Proxy-Vista, and `/$SAVE`
 
 On a retail Wii U, usable MEM2 totals ~`849 MB` (`Alloc ≈ 542–554 MB`, `Rsv ≈ 561–573 MB`, `GC ≈ 20–25 MB`, `max_codesize = 148 MB`, keeping `Rsv + GC + max_codesize <= 825 MB`). To prevent OOM crashes and micro-stutters, the port implements:
 
-- **Zero-GC & `Safe2ndSaveRAM` (v45)**: Allocation rate on a heavy Day 87–91 save dropped from `+410..680 KB/s` to **`+123 KB/s`** (eliminating Mono 2.6 `enum` boxing, replacing LINQ and `Dictionary.Values/Keys` with struct enumerators and pooled lists, early-exiting on `relativeVelocity.sqrMagnitude` before allocating `Collision.contacts`, and adding pause guards). In v45, **Boehm slab pre-expansion was removed (`Safe2ndSaveRAM`)** to preserve MEM2 headroom when loading a second save in a row; `GC.Collect()` runs only on pause or before saving (emergency threshold `180 MB`). `SavedGame.PushActorData` preserves 100% of ranch actors, everything within `70 m` of any `LandPlot` and `120 m` of the player, toys, Gordos, and Gold Slimes, while pruning distant wild mobs (respawned on biome re-entry).
+- **Zero-GC & `Safe2ndSaveRAM` (since v45)**: Allocation rate on a heavy Day 87–91 save dropped from `+410..680 KB/s` to **`+123 KB/s`** (eliminating Mono 2.6 `enum` boxing, replacing LINQ and `Dictionary.Values/Keys` with struct enumerators and pooled lists, early-exiting on `relativeVelocity.sqrMagnitude` before allocating `Collision.contacts`, and adding pause guards). Since v45, **Boehm slab pre-expansion was removed (`Safe2ndSaveRAM`)** to preserve MEM2 headroom when loading a second save in a row; `GC.Collect()` runs only on pause or before saving (emergency threshold `180 MB`). `SavedGame.PushActorData` preserves 100% of ranch actors, everything within `70 m` of any `LandPlot` and `120 m` of the player, toys, Gordos, and Gold Slimes, while pruning distant wild mobs (respawned on biome re-entry).
 - **One-Shot Pre-Registration Instead of `FindObjectsOfType`**: World `Canvas` (`262`), `ParticleSystem` (`1,022`), and `PointLight` (`426`) objects are registered once on load via `Resources.FindObjectsOfTypeAll<T>()` (filtered by `scene.buildIndex == 3`) plus spawn hooks—eliminating `116–162 ms` stutter spikes.
-- **4-Stage `FastAnimAsyncLoad` (v45) & `FastSyncLoadMainMenu` (v43)**: The older 3-stage synchronous `FastSyncLoad` is replaced by a **4-stage `FastAnimAsyncLoad`** keeping the animated `LoadingUI` and AX DSP music running smoothly (when `Alloc < 380 MB`, `Resources.UnloadUnusedAssets()` is skipped to retain the `128.7 MB` `sharedassets2.assets` in RAM). Returning to the title screen is accelerated via `FastSyncLoadMainMenu` (v43).
+- **4-Stage `FastAnimAsyncLoad` (since v45) & `FastSyncLoadMainMenu` (since v43)**: The older 3-stage synchronous `FastSyncLoad` is replaced by a **4-stage `FastAnimAsyncLoad`** keeping the animated `LoadingUI` and AX DSP music running smoothly (when `Alloc < 380 MB`, `Resources.UnloadUnusedAssets()` is skipped to retain the `128.7 MB` `sharedassets2.assets` in RAM). Returning to the title screen is accelerated via `FastSyncLoadMainMenu` (v43).
+- **Reliable Boot & Loading-Screen Title (v46)**: Fixes the intermittent infinite boot hang after the Monomi Park logo (`splashFadeInWaitTime = 0.0f` causing `0/0 = NaN` in `CompanyLogoScene::Update()` State 5 when `Time.deltaTime == 0`), and waits 3 VSync-paced frames in `StandaloneStart` before synchronous `MainMenu` load so the "Slime Rancher" logo renders reliably on the loading screen.
 - **Proxy-Vista (since v42) & HUD Canvas Layout**: `RegionLoader` keeps a tight active window (`LoadSize = (100, 115, 100)`, `WakeSize = (30, 42, 30)`, `UnloadBuffer = 0.25`) while `farClipPlane` extends to `260–440 m` (`>= 440 m` in the Glass Desert), drawing all **114** official 1-draw-call `Region *_Proxy` meshes out to the horizon with zero `U1`/`Rd` CPU increase. The HUD uses exactly **3** sub-Canvases (`Ammo Slots`, `MailIcon`, and the energy/health `StatusBar`), plus one dedicated sub-Canvas for `InputField` in `NewGameUI` (10 sub-Canvases in v41 had doubled `U2c` from `3.6` to `7.3 ms`).
 - **Reliable `/$SAVE` I/O**: All `File.Copy` / `File.Move` calls route through streaming copies (`WiiUFileOps`), directory creation uses `WiiUIO.SafeCreateDirectory`, and every write, delete, or settings save concludes with an unconditional `SaveCommand.FlushQuota(FSRetFlag.All)`.
 
 ## 7. Engineering Trade-Offs, Time-Slicing, and FPS Progression
 
-Holding **`28–30 FPS`** on stock Wii U hardware in v45 relies on deliberate graphics pipeline constraints and update-rate scheduling for secondary systems.
+Holding **`28–30 FPS`** on stock Wii U hardware in v46 relies on deliberate graphics pipeline constraints and update-rate scheduling for secondary systems.
 
-### Locked v45 Quality Profile
+### Locked v46 Quality Profile
 
 ```text
 TV Display:         1280x720 (DRS 1024x576 -> 1152x648 -> 1280x720 + OnscreenTV-CAS)
@@ -228,7 +230,7 @@ Real-time shadows (`Shadows = NONE`), `SSAOPro`, `Bloom` / `SENaturalBloomAndDir
 
 ### Subsystem Time-Slicing Schedule
 
-| System / Method | Stock Rate | Wii U Rate (v45) | Responsiveness Invariant |
+| System / Method | Stock Rate | Wii U Rate (v46) | Responsiveness Invariant |
 |---|---|---|---|
 | World Physics (`Time.fixedDeltaTime`) | `50 Hz` (`0.02 s`) | **`30–40 Hz`** adaptive (`maxDt = 0.035 s`) | `30 Hz` floor in-world (prevents jump breakage; `20 Hz` only in `MainMenu`) |
 | `SlimeSpatialC2` (Core 2 SIMD) | — | **`10 Hz`** (every 3rd frame) | Asynchronous on Core 2, zero Core 1 stalls |
@@ -245,7 +247,7 @@ Real-time shadows (`Shadows = NONE`), `SSAOPro`, `Bloom` / `SENaturalBloomAndDir
 
 ### Performance Evolution (Heavy Save, Day 87–91)
 
-| Metric (Heavy Day 87–91 Save) | `v34` (Wii U) | `v36` (Wii U) | `v38` (Wii U) | `v40–v45` (Cemu + Wii U Sim) |
+| Metric (Heavy Day 87–91 Save) | `v34` (Wii U) | `v36` (Wii U) | `v38` (Wii U) | `v40–v46` (Cemu + Wii U Sim) |
 |---|---|---|---|---|
 | **MainMenu (`1280×720` native)** | `19.5 FPS` (`45.8 ms`) | `30.0 FPS` (`12.5 ms`) | `30.0 FPS` | `30.0 FPS` |
 | **The Ranch (incl. GamePad map)** | `25.6 FPS` (`35.2 ms`) | `29.6–29.9 FPS` | `29.5–30.1 FPS` | `29.9–30.1 FPS` |

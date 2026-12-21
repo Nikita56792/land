@@ -15,6 +15,8 @@ export const appNotes: Record<string, string> = {
 };
 
 export const noteTitles: Record<string, string> = {
+  "slime-rancher-v46":
+    "Slime Rancher v46 и Parhelio Launcher 1.5.3 — фикс NaN-зависания на старте и логотипа загрузки",
   "acnh-wave-q10-5":
     "Animal Crossing — релиз Wave W.10.5-safe: 18.7–21.8 FPS на реальной Wii U",
   "asiwin-m2-m4-bringup":

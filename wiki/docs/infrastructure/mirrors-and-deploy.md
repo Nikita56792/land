@@ -102,8 +102,8 @@ MaxAgeSeconds:  86400
 
 Parhelio **не публикует и не раздаёт готовые игровые архивы `.wuhb` и WUP** на сайте, в документации и на GitHub. Для всех готовых портов Wii U распространяются исключительно:
 
-- единое настольное приложение **[Parhelio Launcher `1.5.2`](/infrastructure/parhelio-launcher/)** ([Nikita56792/parhelio-launcher](https://github.com/Nikita56792/parhelio-launcher));
-- четыре специализированных **автономных сборщика `1.5.2`** ([Nikita56792/parhelio-builders](https://github.com/Nikita56792/parhelio-builders));
+- единое настольное приложение **[Parhelio Launcher `1.5.3`](/infrastructure/parhelio-launcher/)** ([Nikita56792/parhelio-launcher](https://github.com/Nikita56792/parhelio-launcher));
+- четыре специализированных **автономных сборщика `1.5.3`** ([Nikita56792/parhelio-builders](https://github.com/Nikita56792/parhelio-builders));
 - чистые патч-паки и наборы рантайма без оригинальных игровых ресурсов.
 
 Итоговые пакеты для Wii U (`.wuhb` для Aroma, шифрованный каталог WUP Installer или расшифрованная папка для Cemu) формируются локально на компьютере пользователя из его собственной легально приобретённой копии игры.
@@ -160,7 +160,7 @@ Workflow `.github/workflows/deploy-pages.yml` оставлен как вспом
 
 ## 5. Реестр опубликованных настольных релизов (`/releases/`)
 
-Все перечисленные установщики приложений и сборщиков реплицируются с идентичными именами на обоих зеркалах (`https://parhelio-dl.s3.cloud.ru/releases/<file>` и `https://dl.parhelio.ru/releases/<file>`). Ниже указаны точные верифицированные размеры и контрольные суммы `SHA-256` для релизов `v1.5.2` (дублируются в `SHA256SUMS.txt` на страницах релизов GitHub).
+Все перечисленные установщики приложений и сборщиков реплицируются с идентичными именами на обоих зеркалах (`https://parhelio-dl.s3.cloud.ru/releases/<file>` и `https://dl.parhelio.ru/releases/<file>`). Ниже указаны точные верифицированные размеры и контрольные суммы `SHA-256` для релизов `v1.5.3` (дублируются в `SHA256SUMS.txt` на страницах релизов GitHub).
 
 ### Приложения для macOS (Apple Silicon)
 
@@ -169,52 +169,52 @@ Workflow `.github/workflows/deploy-pages.yml` оставлен как вспом
 | **Epidaurus** | `v0.2.0` | `Epidaurus-0.2.0.dmg` | `26.9 МБ` (`28 236 673 Б`) | Образ `.dmg` (SHA-256 `1056c304...`) |
 | **Kraken** | `v0.4.0` | `Kraken-0.4.0.pkg` | `10.2 МБ` (`10 743 471 Б`) | Установщик `.pkg` (SHA-256 `d2982975...`) |
 
-### Parhelio Launcher (`v1.5.2` — все порты Wii U в одном приложении)
+### Parhelio Launcher (`v1.5.3` — все порты Wii U в одном приложении)
 
-Исходный код и релиз: [Nikita56792/parhelio-launcher `v1.5.2`](https://github.com/Nikita56792/parhelio-launcher/releases/tag/v1.5.2) (MIT).
+Исходный код и релиз: [Nikita56792/parhelio-launcher `v1.5.3`](https://github.com/Nikita56792/parhelio-launcher/releases/tag/v1.5.3) (MIT).
 
 | Платформа | Файл в `/releases/` | Размер | SHA-256 |
 | :--- | :--- | :--- | :--- |
-| **macOS** (`arm64` `.dmg`, ad-hoc `codesign --deep`) | `Parhelio-Launcher-1.5.2-macos-arm64.dmg` | `6.21 МиБ` (`6 516 630 Б`) | `797176bd22f156f626c97e2059adaded758c624ab6fd847a91b20032dda651d5` |
-| **Windows** (`x86_64` NSIS `.exe`) | `Parhelio-Launcher-1.5.2-windows-x64.exe` | `5.04 МиБ` (`5 287 319 Б`) | `f59a58ee4a6d920033347ff107ad9644674e664fb59aa18c1a3d8f4ab381ae76` |
-| **Linux (AppImage)** (`x86_64` `.AppImage`) | `Parhelio-Launcher-1.5.2-linux-x64.AppImage` | `81.46 МиБ` (`85 416 440 Б`) | `a8036f952d1f1e8ffd68c298c2434eae6e7193daaad906e249fd8b3bc450e42e` |
-| **Linux (Debian/Ubuntu)** (`x86_64` `.deb`) | `Parhelio-Launcher-1.5.2-linux-x64.deb` | `6.99 МиБ` (`7 329 588 Б`) | `efd0b34b69772b18b77b1f774c78739a2aedca8538299c54bf91da5aeabdab29` |
+| **macOS** (`arm64` `.dmg`, ad-hoc `codesign --deep`) | `Parhelio-Launcher-1.5.3-macos-arm64.dmg` | `6.22 МиБ` (`6 517 118 Б`) | `f46898be9d61652df0aed1b04149ce491ce031e5dd3ed93c2b9c4fba645c581c` |
+| **Windows** (`x86_64` NSIS `.exe`) | `Parhelio-Launcher-1.5.3-windows-x64.exe` | `5.04 МиБ` (`5 287 099 Б`) | `3d54d2986fbb375f672575df61e50ac1196d97ccc48413d30dbd1b1b003ca7dc` |
+| **Linux (AppImage)** (`x86_64` `.AppImage`) | `Parhelio-Launcher-1.5.3-linux-x64.AppImage` | `81.46 МиБ` (`85 416 440 Б`) | `5eaad5791c236d10e1a45a82d46b6b15b3c4f187b6b1c35bd26e475eea06c370` |
+| **Linux (Debian/Ubuntu)** (`x86_64` `.deb`) | `Parhelio-Launcher-1.5.3-linux-x64.deb` | `6.99 МиБ` (`7 331 324 Б`) | `4bc36d89a49e9bc07ddebbdf9313c544fe1912fd448d9ed80d161d606a862026` |
 
-### Автономные сборщики Wii U (`v1.5.2` — по одному приложению на игру)
+### Автономные сборщики Wii U (`v1.5.3` — по одному приложению на игру)
 
-Исходный код и релиз: [Nikita56792/parhelio-builders `v1.5.2`](https://github.com/Nikita56792/parhelio-builders/releases/tag/v1.5.2). Каждый сборщик доступен в 4 форматах (`-1.5.2-macos-arm64.dmg`, `-1.5.2-windows-x64.exe`, `-1.5.2-linux-x64.AppImage`, `-1.5.2-linux-x64.deb`) и локально собирает порт из пользовательской копии игры:
+Исходный код и релиз: [Nikita56792/parhelio-builders `v1.5.3`](https://github.com/Nikita56792/parhelio-builders/releases/tag/v1.5.3). Каждый сборщик доступен в 4 форматах (`-1.5.3-macos-arm64.dmg`, `-1.5.3-windows-x64.exe`, `-1.5.3-linux-x64.AppImage`, `-1.5.3-linux-x64.deb`) и локально собирает порт из пользовательской копии игры:
 
 | Игра / Версия порта | Префикс артефактов в `/releases/` | Поддерживаемые выходные форматы |
 | :--- | :--- | :--- |
-| **Animal Crossing: New Horizons** (`Wave W.10.5-safe` · `0005000021AC0001`) | `ACNH-WiiU-Builder-1.5.2-*` | WUP Installer / расшифрованная папка (из копии Switch `v1.0.0`, ACNH Kit `1.5.2` / `W.10.5-safe-nolog` со встроенным `ffmpeg`, исправлением `bootMovie.h264` для ошибки `157-9999` и поддержкой SD на 8 ГБ) |
-| **Minecraft: Wii U Edition** (`Update v688` · `00050000101D7500`) | `Minecraft-WiiU-Builder-1.5.2-*` | Aroma `.wuhb` / WUP Installer / расшифрованная папка (из копии `v688`; порядок FST + некешируемая крипто-проверка чтения) |
-| **Buckshot Roulette** (`Build 127 / v55` · `000500001337B001`) | `Buckshot-Roulette-WiiU-Builder-1.5.2-*` | Aroma `.wuhb` / WUP Installer / расшифрованная папка (из ПК-копии; некешируемая проверка чтения и очистка macOS `._*`) |
-| **Slime Rancher** (`v45 NoLog` · `0005000021000002`) | `Slime-Rancher-WiiU-Builder-1.5.2-*` | WUP Installer / расшифрованная папка (из ПК-копии `v1.2.2`; некешируемая проверка чтения и очистка macOS `._*`) |
+| **Animal Crossing: New Horizons** (`Wave W.10.5-safe` · `0005000021AC0001`) | `ACNH-WiiU-Builder-1.5.3-*` | WUP Installer / расшифрованная папка (из копии Switch `v1.0.0`, ACNH Kit `1.5.2` / `W.10.5-safe-nolog` со встроенным `ffmpeg`, исправлением `bootMovie.h264` для ошибки `157-9999` и поддержкой SD на 8 ГБ) |
+| **Minecraft: Wii U Edition** (`Update v688` · `00050000101D7500`) | `Minecraft-WiiU-Builder-1.5.3-*` | Aroma `.wuhb` / WUP Installer / расшифрованная папка (из копии `v688`; порядок FST + некешируемая крипто-проверка чтения) |
+| **Buckshot Roulette** (`Build 127 / v55` · `000500001337B001`) | `Buckshot-Roulette-WiiU-Builder-1.5.3-*` | Aroma `.wuhb` / WUP Installer / расшифрованная папка (из ПК-копии; некешируемая проверка чтения и очистка macOS `._*`) |
+| **Slime Rancher** (`v46 NoLog` · `0005000021000002`) | `Slime-Rancher-WiiU-Builder-1.5.3-*` | WUP Installer / расшифрованная папка (из ПК-копии `v1.2.2`; фикс `0/0 = NaN` зависания на старте и логотипа загрузки, некешируемая проверка чтения и очистка macOS `._*`) |
 
-#### Верифицированные размеры и SHA-256 автономных сборщиков (`v1.5.2`)
+#### Верифицированные размеры и SHA-256 автономных сборщиков (`v1.5.3`)
 
 | Файл в `/releases/` | Размер | SHA-256 |
 | :--- | :--- | :--- |
-| `ACNH-WiiU-Builder-1.5.2-macos-arm64.dmg` | `6.21 МиБ` (`6 506 773 Б`) | `1702bc9e1a91a7d7df3b620d911a3e8554ed07ffec1d0f6ad3ce38b89d048e00` |
-| `ACNH-WiiU-Builder-1.5.2-windows-x64.exe` | `5.03 МиБ` (`5 277 357 Б`) | `9d9d68f678570ff49cdc612357e74e2b12f091300359b2b9b5279ec2dbb6078c` |
-| `ACNH-WiiU-Builder-1.5.2-linux-x64.AppImage` | `81.44 МиБ` (`85 400 056 Б`) | `8fa08c444ab910ad3f1ed5e4883ab516a97fd1bbb5285a2b7bfb864904d636b5` |
-| `ACNH-WiiU-Builder-1.5.2-linux-x64.deb` | `6.98 МиБ` (`7 317 138 Б`) | `f226071a756691ea4c0cc84d24fcd8b79ee9fb1d3d253c1301541a70a466e259` |
-| `Minecraft-WiiU-Builder-1.5.2-macos-arm64.dmg` | `6.24 МиБ` (`6 540 592 Б`) | `71cb4896aa745aa4d597ff12441fd4a6bf3b2886f1b1f60a6ef8ffe085394757` |
-| `Minecraft-WiiU-Builder-1.5.2-windows-x64.exe` | `5.03 МиБ` (`5 279 303 Б`) | `fd87dfb55ede8e6c0af758fa2d58b5c9af5261d232bbe027085d2d29d5f44bd8` |
-| `Minecraft-WiiU-Builder-1.5.2-linux-x64.AppImage` | `81.44 МиБ` (`85 400 056 Б`) | `19042204cf60cdf7a87e7f155dc1f16931f6e73cd7fd29a38136737c65fb8f0e` |
-| `Minecraft-WiiU-Builder-1.5.2-linux-x64.deb` | `6.98 МиБ` (`7 319 764 Б`) | `506fb8da9df9d069d007a898339f90fc4de624c71a938831bbdfd5761efc3f3b` |
-| `Buckshot-Roulette-WiiU-Builder-1.5.2-macos-arm64.dmg` | `6.24 МиБ` (`6 540 625 Б`) | `9f29a6e840e843fa4e054483b7f0aa938679833e53a157fc7e8a3ea712131b01` |
-| `Buckshot-Roulette-WiiU-Builder-1.5.2-windows-x64.exe` | `5.04 МиБ` (`5 280 984 Б`) | `4a84898407c4cbb94fa4ae9db830c053228ee3496a3d2d156849498fcc195b72` |
-| `Buckshot-Roulette-WiiU-Builder-1.5.2-linux-x64.AppImage` | `81.44 МиБ` (`85 400 056 Б`) | `a1c69a9341749ebd92a3c7f2c5e732cad326fdb593a4dd139c31b4555052644b` |
-| `Buckshot-Roulette-WiiU-Builder-1.5.2-linux-x64.deb` | `6.98 МиБ` (`7 319 734 Б`) | `a9ea11ef98fab7c588c5049e566e38adb3fe0f8e3e563f77cbd47f0970453e07` |
-| `Slime-Rancher-WiiU-Builder-1.5.2-macos-arm64.dmg` | `6.24 МиБ` (`6 540 708 Б`) | `b8ab2e57f6d6997542b5254c4f6b54221bd9aea1f97e79659feecb4c3af1a666` |
-| `Slime-Rancher-WiiU-Builder-1.5.2-windows-x64.exe` | `5.03 МиБ` (`5 278 937 Б`) | `b5c49cd5f073bc922cbffdb5762284c69598e776c503b68033b652ae4fd9d98c` |
-| `Slime-Rancher-WiiU-Builder-1.5.2-linux-x64.AppImage` | `81.44 МиБ` (`85 400 056 Б`) | `f6b70a2c9f274a63514afa10e151eadce44fe8e8372df41431cd876ae10dd1d0` |
-| `Slime-Rancher-WiiU-Builder-1.5.2-linux-x64.deb` | `6.98 МиБ` (`7 319 786 Б`) | `a356266725896fe04d4f838b4472a150fedd0a6a2de327d756be69ce715d7a5b` |
+| `ACNH-WiiU-Builder-1.5.3-macos-arm64.dmg` | `6.21 МиБ` (`6 506 645 Б`) | `ecfca0c0e872bc4734d36a0ed70dcd6ecd2d5a9354ee9628aee35cb1c68dda1d` |
+| `ACNH-WiiU-Builder-1.5.3-windows-x64.exe` | `5.03 МиБ` (`5 276 320 Б`) | `40383493adfc65fe942fadcccc68d7135fc0cf88027ac1c890312838048953f7` |
+| `ACNH-WiiU-Builder-1.5.3-linux-x64.AppImage` | `81.44 МиБ` (`85 395 960 Б`) | `87304501856cd4bb83555228c3ec64466b69fa912ab3d8f507b1e135c4dfb84e` |
+| `ACNH-WiiU-Builder-1.5.3-linux-x64.deb` | `6.98 МиБ` (`7 319 456 Б`) | `7ebe6f18c671a86c705169e5a6526efd25aac7b666fdbf0ec131aac1970577d5` |
+| `Minecraft-WiiU-Builder-1.5.3-macos-arm64.dmg` | `6.21 МиБ` (`6 509 016 Б`) | `4b401224bd73a8ba3e0d547fd7d0ab4033cc94444a63f23e9dc3624d8392a138` |
+| `Minecraft-WiiU-Builder-1.5.3-windows-x64.exe` | `5.03 МиБ` (`5 277 552 Б`) | `588c2a6ea6352d8cbcd776b409c61271aaf178f5ed57a7fb587be171cf457871` |
+| `Minecraft-WiiU-Builder-1.5.3-linux-x64.AppImage` | `81.44 МиБ` (`85 400 056 Б`) | `98efbc25273189f5a08803ab0c7622e772abf49c2f42fe79ce68260e6542931b` |
+| `Minecraft-WiiU-Builder-1.5.3-linux-x64.deb` | `6.98 МиБ` (`7 322 170 Б`) | `9b2ec8bd4c8554f7c95c4a353fa2e021eaa8c056199daa1cc5067639d6e62082` |
+| `Buckshot-Roulette-WiiU-Builder-1.5.3-macos-arm64.dmg` | `6.21 МиБ` (`6 508 869 Б`) | `13fad2d7dfece31d15ce33d072d560b53c3ebeff42e5be2972b0c28e34e6aa7d` |
+| `Buckshot-Roulette-WiiU-Builder-1.5.3-windows-x64.exe` | `5.03 МиБ` (`5 276 932 Б`) | `e675882fd1938a6fdb56be7ad6e80ad0142bab0f9f46684006109c7664b17c3b` |
+| `Buckshot-Roulette-WiiU-Builder-1.5.3-linux-x64.AppImage` | `81.44 МиБ` (`85 400 056 Б`) | `105bc280b5683219beb33c45181454143e5e5064a40ea225032e0a24b15bc85f` |
+| `Buckshot-Roulette-WiiU-Builder-1.5.3-linux-x64.deb` | `6.98 МиБ` (`7 322 000 Б`) | `311a5860bfe86c815b08ff5e3b377d257dd705bb80ad56a4695b5b12e02107e2` |
+| `Slime-Rancher-WiiU-Builder-1.5.3-macos-arm64.dmg` | `6.21 МиБ` (`6 509 026 Б`) | `d12f170dffffda28890c2e210d36deec8ff861f1f3b48bd7195df97b02ad6714` |
+| `Slime-Rancher-WiiU-Builder-1.5.3-windows-x64.exe` | `5.03 МиБ` (`5 276 466 Б`) | `d81f61b54444b75fc0dec8b69caea199b732b3f79f0cf74c357d1cfcc531ad2c` |
+| `Slime-Rancher-WiiU-Builder-1.5.3-linux-x64.AppImage` | `81.44 МиБ` (`85 400 056 Б`) | `67c5a3b744429ffb0338fc8c1469c4af491efc629c123a77f9499337e3ef0bab` |
+| `Slime-Rancher-WiiU-Builder-1.5.3-linux-x64.deb` | `6.98 МиБ` (`7 322 204 Б`) | `47a49da26366a8c679099c9f4d6bc6bb686538d651bae6d2fe29b6ef459e20d1` |
 
 #### ACNH Clean-Room Kit (`v1.5.2` / `W.10.5-safe-nolog`)
 
-Чистые пакеты рантайма и сборочного окружения ACNH (без игровых ресурсов Nintendo), загружаемые автоматически лаунчером и `ACNH Wii U Builder 1.5.2`:
+Чистые пакеты рантайма и сборочного окружения ACNH (без игровых ресурсов Nintendo), загружаемые автоматически лаунчером и `ACNH Wii U Builder 1.5.3`:
 
 | Файл в `/releases/` | Размер | SHA-256 |
 | :--- | :--- | :--- |

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Sync Parhelio desktop application installers (macOS apps, Parhelio Launcher 1.5.2,
-# and Standalone Wii U Builders 1.5.2) + ping.txt to Cloudflare R2 (dl.parhelio.ru)
+# Sync Parhelio desktop application installers (macOS apps, Parhelio Launcher 1.5.3,
+# and Standalone Wii U Builders 1.5.3) + ping.txt to Cloudflare R2 (dl.parhelio.ru)
 # and Cloud.ru (parhelio-ru-storage), and optionally build & deploy dist/ to Yandex
 # Object Storage (parhelio.ru).
 #
@@ -20,7 +20,7 @@ CLOUDRU_BUCKET="${CLOUDRU_BUCKET:-parhelio-ru-storage}"
 YANDEX_BUCKET="${YANDEX_BUCKET:-parhelio.ru}"
 LAUNCHER_RELEASE_DIR="${LAUNCHER_RELEASE_DIR:-$ROOT/launcher/dist-release}"
 BUILDERS_RELEASE_DIR="${BUILDERS_RELEASE_DIR:-$ROOT/builders/dist-release}"
-LAUNCHER_VERSION="${LAUNCHER_VERSION:-1.5.2}"
+LAUNCHER_VERSION="${LAUNCHER_VERSION:-1.5.3}"
 
 DO_FILES=0
 DO_SITE=0

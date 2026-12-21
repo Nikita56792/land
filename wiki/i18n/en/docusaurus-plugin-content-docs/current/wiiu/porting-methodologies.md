@@ -69,7 +69,7 @@ A custom runtime requires implementing every node type, physics behavior, UI ele
 
 ## Approach 3. Full-AOT Porting to the Unity 5.6.5p4 Console Runtime and Native `.rpl` Modules
 
-**Parhelio implementation:** [Slime Rancher](/games/slime-rancher/) (`v45 NoLog`, `0005000021000002`), [Subnautica](/games/subnautica/) (`R&D v18`, `0005000021000003`).
+**Parhelio implementation:** [Slime Rancher](/games/slime-rancher/) (`v46 NoLog`, `0005000021000002`), [Subnautica](/games/subnautica/) (`R&D v18`, `0005000021000003`).
 
 ### Pipeline Architecture
 
@@ -126,7 +126,7 @@ This is the most CPU-intensive approach in single-threaded overhead: emulating a
 | **Shader Complexity** | Low (direct editing of native GX2 / CafeGLSL shaders) | Low–medium (hand-authoring `~28` specialized GFD shaders) | High (automated conversion of `4,184–5,600` DX11 shaders, `GrabPass` removal, Early-Z restoration) | Very high (binary Maxwell → R600 translation of `7,459` GX2 shader programs, NVN state emulation) |
 | **Audio Subsystem** | Native Miles/BinkA → `AXInit` on Core 2 (`128` voices @ 32 kHz, dual output) | Custom `AXAudioEngine` + 4-bit IMA-ADPCM + Core 2 streaming | Hardware `GCADPCM` on AX DSP (`~0%` CPU) or `fmodstudio.rpl` on Core 2 | HLE `audren:u`/`audout:u` → `sndcore2` AX DSP 48 kHz (TV + DRC) + `582/582` `.bars` IMA-ADPCM |
 | **Packaging** | `.wuhb` (Aroma) and WUP Installer | `.wuhb` (Aroma) and WUP Installer | **WUP Installer** (`.rpx` + dozens of `.rpl` files) | **WUP Installer** (`.rpx` + 12 `.rpl` files, `WRFX v2` RomFS) |
-| **Code / Asset Separation (BYOA)** | Clean rebuilt code (`0%` original); assembled locally over the user's copy via `Minecraft Wii U Builder` / `Parhelio Launcher 1.5.2` | Clean C++20 code; `.blayout`/`OBPK` assets assembled locally over the user's PC copy via `Buckshot Roulette Wii U Builder` / `Parhelio Launcher 1.5.2` | Local build over the user's PC copy (`Slime Rancher Wii U Builder` / `Parhelio Launcher 1.5.2`; Subnautica adapter in R&D) | Local WUP build (`Wave W.10.5-safe`) from the user's Switch `v1.0.0` copy via `ACNH Wii U Builder` / `Parhelio Launcher 1.5.2` + open-source toolkit (`acnh-wiiu-recomp` + `switch-wiiu-recomp`) |
+| **Code / Asset Separation (BYOA)** | Clean rebuilt code (`0%` original); assembled locally over the user's copy via `Minecraft Wii U Builder` / `Parhelio Launcher 1.5.3` | Clean C++20 code; `.blayout`/`OBPK` assets assembled locally over the user's PC copy via `Buckshot Roulette Wii U Builder` / `Parhelio Launcher 1.5.3` | Local build over the user's PC copy (`Slime Rancher Wii U Builder` / `Parhelio Launcher 1.5.3`; Subnautica adapter in R&D) | Local WUP build (`Wave W.10.5-safe`) from the user's Switch `v1.0.0` copy via `ACNH Wii U Builder` / `Parhelio Launcher 1.5.3` + open-source toolkit (`acnh-wiiu-recomp` + `switch-wiiu-recomp`) |
 
 ---
 

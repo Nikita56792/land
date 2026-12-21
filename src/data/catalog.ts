@@ -18,7 +18,7 @@ export interface DesktopArtifact {
   fileName: string;
 }
 
-export const LAUNCHER_VERSION = '1.5.2';
+export const LAUNCHER_VERSION = '1.5.3';
 export const LAUNCHER_REPO_URL = 'https://github.com/Nikita56792/parhelio-launcher';
 export const BUILDERS_REPO_URL = 'https://github.com/Nikita56792/parhelio-builders';
 
@@ -157,7 +157,7 @@ export const WIIU_PORTS: GamePort[] = [
     slug: 'minecraft',
     title: 'Minecraft: Wii U Edition',
     subtitle: 'DualScreen Co-op · RedHills C++ · 1080p AMD CAS',
-    badge: 'Релиз v688 · Сборщик 1.5.2',
+    badge: 'Релиз v688 · Сборщик 1.5.3',
     statusTone: 'ready',
     engineStack: 'C++ Decomp (RedHills Clang 19) · WUT · GX2 + AMD CAS',
     dualScreenMode: 'Игрок 1 (TV 1080p CAS) + Игрок 2 (GamePad DRC 854×480)',
@@ -173,7 +173,7 @@ export const WIIU_PORTS: GamePort[] = [
       'Два независимых полных экрана (SeparateGamePad включён по умолчанию): TV 16:9 для P1 и GamePad 854×480 для P2 с собственными камерами и HUD',
       'Кастомный fused-шейдер AMD FidelityFX CAS (sharpness 0.38) + Gamma для вывода 1080p на TV и прямой сэмплинг 720p на DRC',
       'Аппаратно разделённый звук Miles/BinkA на Core 2 (AXInit, 128 голосов): два 3D-слушателя и два музыкальных потока (HDMI vs GamePad 3.5 мм)',
-      'Локальная сборка из вашей легальной копии игры (BYOA) через автономный сборщик или Parhelio Launcher 1.5.2 в форматы Aroma .wuhb и WUP Installer (Title ID 00050000101D7500 v688)',
+      'Локальная сборка из вашей легальной копии игры (BYOA) через автономный сборщик или Parhelio Launcher 1.5.3 в форматы Aroma .wuhb и WUP Installer (Title ID 00050000101D7500 v688)',
     ],
     techSolutions: [
       {
@@ -225,7 +225,7 @@ export const WIIU_PORTS: GamePort[] = [
     slug: 'buckshot',
     title: 'Buckshot Roulette',
     subtitle: 'Build 127 (v55) · Нативный C++20/GX2 + локальный 1v1',
-    badge: 'Релиз Build 127 · Сборщик 1.5.2',
+    badge: 'Релиз Build 127 · Сборщик 1.5.3',
     statusTone: 'ready',
     engineStack: 'GDScript → C++20 Coroutines · WUT GX2 · AX DSP',
     dualScreenMode: 'Локальный 1v1: Игрок 1 (TV 1080p CAS) ↔ Игрок 2 (GamePad DRC)',
@@ -309,8 +309,8 @@ export const WIIU_PORTS: GamePort[] = [
     id: 'slime-rancher',
     slug: 'slime',
     title: 'Slime Rancher',
-    subtitle: 'v45 · Full-AOT Unity 5.6.5p4 · WUP Installer',
-    badge: 'Релиз v45 · Сборщик 1.5.2',
+    subtitle: 'v46 · Full-AOT Unity 5.6.5p4 · WUP Installer',
+    badge: 'Релиз v46 · Сборщик 1.5.3',
     statusTone: 'playable',
     engineStack: 'Unity 5.6.5p4 RPX · 100% Full-AOT · Core 2 SIMD RPL',
     dualScreenMode: 'TV Далёкое Запределье (DRS + OnscreenTV-CAS) + GamePad живая карта 854×480',
@@ -326,7 +326,7 @@ export const WIIU_PORTS: GamePort[] = [
     highlights: [
       '100% Full-AOT компиляция (50 736 / 50 736 методов) в 12 .rpl + нативный C/PPC плагин slime_wiiu.rpl с Paired Singles SIMD куллингом на Core 2',
       'Офлайн-батчинг мира (26 280 → 2 988 батчей, -23 292 draw calls, -106 570 мёртвых объектов), Float16 VBO + Tom Forsyth и Dual-Volume WPVS (отсечение 31.5% батчей)',
-      '4 184 шейдера GX2 (3 169 PS + 1 015 VS), вырезаны GrabPass-сливы MEM1, восстановлен Early-Z/Hi-Z + OnscreenTV-CAS (720p→648p→576p) и 4-этапная загрузка FastAnimAsyncLoad v45',
+      '4 184 шейдера GX2 (3 169 PS + 1 015 VS), вырезаны GrabPass-сливы MEM1, восстановлен Early-Z/Hi-Z + OnscreenTV-CAS (720p→648p→576p) и 4-этапная загрузка FastAnimAsyncLoad',
       '100% аудио (583/583) в аппаратном GCADPCM (AX DSP 120 МГц, ~0% CPU), Safe2ndSaveRAM и живая карта 854×480 на GamePad (7.5–30 Гц)',
     ],
     techSolutions: [
@@ -350,9 +350,9 @@ export const WIIU_PORTS: GamePort[] = [
       },
       {
         tag: 'GAMEPAD MAPUI & RAM',
-        title: 'Нативная карта 854×480 + FastAnimAsyncLoad v45',
+        title: 'Нативная карта 854×480 + FastAnimAsyncLoad (v46)',
         detail:
-          'Нативная карта 854×480 на GamePad (7.5–30 Гц по требованию, тач изолирован от вакпака). Zero-GC, 4-этапная загрузка FastAnimAsyncLoad v45, Safe2ndSaveRAM, Proxy-Vista farClip и безопасные сохранения /$SAVE.',
+          'Нативная карта 854×480 на GamePad (7.5–30 Гц по требованию, тач изолирован от вакпака). Zero-GC, 4-этапная загрузка FastAnimAsyncLoad, Safe2ndSaveRAM, исправление NaN-зависания на старте и логотипа загрузки (v46), Proxy-Vista farClip и безопасные сохранения /$SAVE.',
       },
     ],
     issues: [
@@ -361,7 +361,7 @@ export const WIIU_PORTS: GamePort[] = [
     ],
     plan: "Обновить порт с версии игры 1.2.2 до 1.3.0.",
     telemetry: [
-      { label: 'Версия / Title ID', value: 'v45 · 0005000021000002' },
+      { label: 'Версия / Title ID', value: 'v46 · 0005000021000002' },
       { label: 'Выходной формат', value: 'WUP Installer (сборка из вашей ПК-копии v1.2.2)' },
       { label: 'Графика', value: 'DRS 720p→576p + OnscreenTV-CAS' },
       { label: 'Верификация', value: '22 .app · AES/TMD/H0–H3/FST PASS' },
@@ -370,7 +370,7 @@ export const WIIU_PORTS: GamePort[] = [
       serverPath: '',
       serverFileName: '',
       sizeLabel: 'Локальная сборка (BYOA)',
-      releaseTag: 'v45',
+      releaseTag: 'v46',
       packages: [],
       builderPrefix: 'Slime-Rancher-WiiU-Builder',
       builderPackages: makeDesktopArtifacts('Slime-Rancher-WiiU-Builder'),
@@ -384,7 +384,7 @@ export const WIIU_PORTS: GamePort[] = [
     slug: 'acnh',
     title: 'Animal Crossing: New Horizons',
     subtitle: 'Static Recomp (Switch AArch64 → Wii U PPC32) · Wave W.10.5-safe',
-    badge: 'Релиз Wave W.10.5-safe · Сборщик 1.5.2',
+    badge: 'Релиз Wave W.10.5-safe · Сборщик 1.5.3',
     statusTone: 'ready',
     engineStack: 'AArch64 → C → PowerPC32 Recomp · 3-Core SMP · NVN → GX2',
     dualScreenMode: 'TV 576p · GamePad Off-TV Play',

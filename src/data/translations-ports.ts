@@ -50,7 +50,7 @@ export const PORT_TRANSLATIONS: Record<
       faq: [
         {
           q: "Which format should I build — .wuhb (Aroma) or WUP Installer?",
-          a: "Minecraft Wii U Builder 1.5.2 and Parhelio Launcher 1.5.2 build both formats locally from your own legally owned copy (v688). Aroma .wuhb launches directly from the Wii U Menu without installation, while WUP Installer (Title ID 00050000101D7500 v688) installs as a regular Wii U Menu title to NAND/USB for faster loading and native nn::save.",
+          a: "Minecraft Wii U Builder 1.5.3 and Parhelio Launcher 1.5.3 build both formats locally from your own legally owned copy (v688). Aroma .wuhb launches directly from the Wii U Menu without installation, while WUP Installer (Title ID 00050000101D7500 v688) installs as a regular Wii U Menu title to NAND/USB for faster loading and native nn::save.",
         },
         {
           q: "How do I enable dual-screen co-op and separate audio?",
@@ -92,7 +92,7 @@ export const PORT_TRANSLATIONS: Record<
       faq: [
         {
           q: "Which format should I build — .wuhb (Aroma) or WUP Installer?",
-          a: "Buckshot Roulette Wii U Builder 1.5.2 and Parhelio Launcher 1.5.2 build both formats locally from your own legally owned PC copy. Aroma .wuhb launches directly under Aroma without installation, while WUP Installer (Title ID 000500001337B001, Region Free) installs as a regular Wii U Menu title to NAND/USB.",
+          a: "Buckshot Roulette Wii U Builder 1.5.3 and Parhelio Launcher 1.5.3 build both formats locally from your own legally owned PC copy. Aroma .wuhb launches directly under Aroma without installation, while WUP Installer (Title ID 000500001337B001, Region Free) installs as a regular Wii U Menu title to NAND/USB.",
         },
         {
           q: "How does Build 127 differ from the PC release?",
@@ -118,7 +118,7 @@ export const PORT_TRANSLATIONS: Record<
       ],
       plan: "Update the port from game version 1.2.2 to 1.3.0.",
       telemetry: [
-        { label: "Version / Title ID", value: "v45 · 0005000021000002" },
+        { label: "Version / Title ID", value: "v46 · 0005000021000002" },
         { label: "Output format", value: "WUP Installer (built from your PC v1.2.2 copy)" },
         { label: "Graphics", value: "DRS 720p→576p + OnscreenTV-CAS" },
         { label: "Verification", value: "22 .app · AES/TMD/H0–H3/FST PASS" },
@@ -137,7 +137,7 @@ export const PORT_TRANSLATIONS: Record<
         },
         {
           q: "What visual trade-offs were made to target 30 FPS?",
-          a: "Shadows, SSAO, Bloom, MSAA, and HDR are disabled; water uses LOW mode, and dynamic resolution scales down to 576p under load with OnscreenTV-CAS sharpening (menus remain native 720p). Safe2ndSaveRAM and 4-stage FastAnimAsyncLoad v45 keep late saves within the ~849 MB RAM limit (100% of ranch plots, corrals, and gordos are preserved).",
+          a: "Shadows, SSAO, Bloom, MSAA, and HDR are disabled; water uses LOW mode, and dynamic resolution scales down to 576p under load with OnscreenTV-CAS sharpening (menus remain native 720p). Safe2ndSaveRAM and 4-stage FastAnimAsyncLoad keep late saves within the ~849 MB RAM limit (100% of ranch plots, corrals, and gordos are preserved).",
         },
       ],
       developerCredit: "Original game: Monomi Park",
@@ -164,7 +164,7 @@ export const PORT_TRANSLATIONS: Record<
         "Talking to an island resident",
       ],
       faq: [
-        { q: "How does the port work and how do I build it?", a: "Switch 1.0.0 code is statically recompiled to PowerPC across 13 Cafe OS modules with 3-core Espresso SMP, 2,278 native C HLEs (0-ULP Unicorn-verified), and 7,459 GX2 shaders. Build the WUP package locally from your own legally owned Switch v1.0.0 copy using ACNH Wii U Builder 1.5.2 or Parhelio Launcher 1.5.2. The static recompilation toolkit lives in switch-wiiu-recomp." },
+        { q: "How does the port work and how do I build it?", a: "Switch 1.0.0 code is statically recompiled to PowerPC across 13 Cafe OS modules with 3-core Espresso SMP, 2,278 native C HLEs (0-ULP Unicorn-verified), and 7,459 GX2 shaders. Build the WUP package locally from your own legally owned Switch v1.0.0 copy using ACNH Wii U Builder 1.5.3 or Parhelio Launcher 1.5.3. The static recompilation toolkit lives in switch-wiiu-recomp." },
       ],
       developerCredit: "Original game: Nintendo EPD",
     },
@@ -223,7 +223,7 @@ export const PORT_TRANSLATIONS: Record<
       faq: [
         {
           q: "Welches Format sollte ich erstellen — .wuhb (Aroma) oder WUP Installer?",
-          a: "Minecraft Wii U Builder 1.5.2 und Parhelio Launcher 1.5.2 erstellen beide Formate lokal aus deiner legalen Spielkopie (v688). Aroma .wuhb startet direkt aus dem Wii U-Menü ohne Installation; WUP Installer (Title ID 00050000101D7500 v688) installiert sich als regulärer Titel auf NAND/USB mit schnelleren Ladezeiten und nativem nn::save.",
+          a: "Minecraft Wii U Builder 1.5.3 und Parhelio Launcher 1.5.3 erstellen beide Formate lokal aus deiner legalen Spielkopie (v688). Aroma .wuhb startet direkt aus dem Wii U-Menü ohne Installation; WUP Installer (Title ID 00050000101D7500 v688) installiert sich als regulärer Titel auf NAND/USB mit schnelleren Ladezeiten und nativem nn::save.",
         },
         {
           q: "Wie aktiviere ich den Zweibildschirm-Modus und getrenntes Audio?",
@@ -265,7 +265,7 @@ export const PORT_TRANSLATIONS: Record<
       faq: [
         {
           q: "Welches Format sollte ich erstellen — .wuhb (Aroma) oder WUP Installer?",
-          a: "Buckshot Roulette Wii U Builder 1.5.2 und Parhelio Launcher 1.5.2 erstellen beide Formate lokal aus deiner legalen PC-Kopie. Aroma .wuhb startet direkt unter Aroma ohne Installation, während WUP Installer (Title ID 000500001337B001, Region Free) als regulärer Titel im Wii U-Menü auf NAND/USB installiert wird.",
+          a: "Buckshot Roulette Wii U Builder 1.5.3 und Parhelio Launcher 1.5.3 erstellen beide Formate lokal aus deiner legalen PC-Kopie. Aroma .wuhb startet direkt unter Aroma ohne Installation, während WUP Installer (Title ID 000500001337B001, Region Free) als regulärer Titel im Wii U-Menü auf NAND/USB installiert wird.",
         },
         {
           q: "Wie unterscheidet sich Build 127 von der PC-Version?",
@@ -291,7 +291,7 @@ export const PORT_TRANSLATIONS: Record<
       ],
       plan: "Den Port von Spielversion 1.2.2 auf 1.3.0 aktualisieren.",
       telemetry: [
-        { label: "Version / Title ID", value: "v45 · 0005000021000002" },
+        { label: "Version / Title ID", value: "v46 · 0005000021000002" },
         { label: "Ausgabeformat", value: "WUP Installer (lokal aus deiner PC-Kopie v1.2.2)" },
         { label: "Grafik", value: "DRS 720p→576p + OnscreenTV-CAS" },
         { label: "Prüfung", value: "22 .app · AES/TMD/H0–H3/FST PASS" },
@@ -310,7 +310,7 @@ export const PORT_TRANSLATIONS: Record<
         },
         {
           q: "Welche grafischen Kompromisse wurden für 30 FPS gemacht?",
-          a: "Schatten, SSAO, Bloom, MSAA und HDR sind deaktiviert; Wasser läuft im LOW-Modus und DRS skaliert unter Last bis 576p mit OnscreenTV-CAS (Menüs bleiben nativ in 720p). Safe2ndSaveRAM und 4-stufiges FastAnimAsyncLoad v45 halten große Spielstände im ~849-MB-RAM-Limit (Ranch, Gehege und Gordos bleiben zu 100 % erhalten).",
+          a: "Schatten, SSAO, Bloom, MSAA und HDR sind deaktiviert; Wasser läuft im LOW-Modus und DRS skaliert unter Last bis 576p mit OnscreenTV-CAS (Menüs bleiben nativ in 720p). Safe2ndSaveRAM und 4-stufiges FastAnimAsyncLoad halten große Spielstände im ~849-MB-RAM-Limit (Ranch, Gehege und Gordos bleiben zu 100 % erhalten).",
         },
       ],
       developerCredit: "Originalspiel: Monomi Park",
@@ -337,7 +337,7 @@ export const PORT_TRANSLATIONS: Record<
         "Gespräch mit einer Inselbewohnerin",
       ],
       faq: [
-        { q: "Wie ist der Port aufgebaut und wie wird er erstellt?", a: "Der Switch-1.0.0-Code wurde statisch für PowerPC in 13 Cafe-OS-Module mit 3-Kern-Espresso-SMP, 2.278 nativen C-HLEs (0-ULP per Unicorn verifiziert) und 7.459 GX2-Shadern rekompiliert. Das WUP-Paket wird mit ACNH Wii U Builder 1.5.2 oder Parhelio Launcher 1.5.2 lokal aus deiner eigenen Switch-1.0.0-Kopie erstellt. Das Toolkit liegt im Repository switch-wiiu-recomp." },
+        { q: "Wie ist der Port aufgebaut und wie wird er erstellt?", a: "Der Switch-1.0.0-Code wurde statisch für PowerPC in 13 Cafe-OS-Module mit 3-Kern-Espresso-SMP, 2.278 nativen C-HLEs (0-ULP per Unicorn verifiziert) und 7.459 GX2-Shadern rekompiliert. Das WUP-Paket wird mit ACNH Wii U Builder 1.5.3 oder Parhelio Launcher 1.5.3 lokal aus deiner eigenen Switch-1.0.0-Kopie erstellt. Das Toolkit liegt im Repository switch-wiiu-recomp." },
       ],
       developerCredit: "Originalspiel: Nintendo EPD",
     },
@@ -396,7 +396,7 @@ export const PORT_TRANSLATIONS: Record<
       faq: [
         {
           q: "Quel format générer — .wuhb (Aroma) ou WUP Installer ?",
-          a: "Minecraft Wii U Builder 1.5.2 et Parhelio Launcher 1.5.2 génèrent les deux formats localement depuis votre propre copie légale (v688). Le format Aroma .wuhb se lance directement depuis le menu Wii U sans installation, tandis que WUP Installer (Title ID 00050000101D7500 v688) s'installe sur NAND/USB avec des chargements rapides et nn::save natif.",
+          a: "Minecraft Wii U Builder 1.5.3 et Parhelio Launcher 1.5.3 génèrent les deux formats localement depuis votre propre copie légale (v688). Le format Aroma .wuhb se lance directement depuis le menu Wii U sans installation, tandis que WUP Installer (Title ID 00050000101D7500 v688) s'installe sur NAND/USB avec des chargements rapides et nn::save natif.",
         },
         {
           q: "Comment activer le double écran et l'audio séparé ?",
@@ -438,7 +438,7 @@ export const PORT_TRANSLATIONS: Record<
       faq: [
         {
           q: "Quel format générer — .wuhb (Aroma) ou WUP Installer ?",
-          a: "Buckshot Roulette Wii U Builder 1.5.2 et Parhelio Launcher 1.5.2 génèrent les deux formats localement depuis votre copie PC légale. Le format Aroma .wuhb se lance directement sous Aroma sans installation, et WUP Installer (Title ID 000500001337B001, Region Free) s'installe comme un titre classique du menu Wii U sur NAND/USB.",
+          a: "Buckshot Roulette Wii U Builder 1.5.3 et Parhelio Launcher 1.5.3 génèrent les deux formats localement depuis votre copie PC légale. Le format Aroma .wuhb se lance directement sous Aroma sans installation, et WUP Installer (Title ID 000500001337B001, Region Free) s'installe comme un titre classique du menu Wii U sur NAND/USB.",
         },
         {
           q: "En quoi Build 127 diffère-t-il de la version PC ?",
@@ -464,7 +464,7 @@ export const PORT_TRANSLATIONS: Record<
       ],
       plan: "Faire passer le port de la version 1.2.2 du jeu à la version 1.3.0.",
       telemetry: [
-        { label: "Version / Title ID", value: "v45 · 0005000021000002" },
+        { label: "Version / Title ID", value: "v46 · 0005000021000002" },
         { label: "Format de sortie", value: "WUP Installer (compilé depuis votre copie PC v1.2.2)" },
         { label: "Graphismes", value: "DRS 720p→576p + OnscreenTV-CAS" },
         { label: "Vérification", value: "22 .app · AES/TMD/H0–H3/FST PASS" },
@@ -483,7 +483,7 @@ export const PORT_TRANSLATIONS: Record<
         },
         {
           q: "Quels compromis graphiques permettent de viser 30 FPS ?",
-          a: "Ombres, SSAO, Bloom, MSAA et HDR sont désactivés ; l'eau est en mode LOW et la résolution dynamique descend jusqu'à 576p avec netteté OnscreenTV-CAS (les menus restent en 720p natif). Safe2ndSaveRAM et le chargement en 4 étapes FastAnimAsyncLoad v45 maintiennent les sauvegardes avancées sous la limite de ~849 Mo de RAM (100 % du ranch, enclos et gordos sont conservés).",
+          a: "Ombres, SSAO, Bloom, MSAA et HDR sont désactivés ; l'eau est en mode LOW et la résolution dynamique descend jusqu'à 576p avec netteté OnscreenTV-CAS (les menus restent en 720p natif). Safe2ndSaveRAM et le chargement en 4 étapes FastAnimAsyncLoad maintiennent les sauvegardes avancées sous la limite de ~849 Mo de RAM (100 % du ranch, enclos et gordos sont conservés).",
         },
       ],
       developerCredit: "Jeu original : Monomi Park",
@@ -510,7 +510,7 @@ export const PORT_TRANSLATIONS: Record<
         "Conversation avec une habitante de l’île",
       ],
       faq: [
-        { q: "Comment le port est-il conçu et compilé ?", a: "Le code Switch 1.0.0 est recompilé statiquement pour PowerPC en 13 modules Cafe OS avec SMP Espresso 3 cœurs, 2 278 HLE C natifs (vérifiés 0-ULP sous Unicorn) et 7 459 shaders GX2. Le paquet WUP se génère localement depuis votre propre copie Switch v1.0.0 avec ACNH Wii U Builder 1.5.2 ou Parhelio Launcher 1.5.2. La boîte à outils est publiée dans switch-wiiu-recomp." },
+        { q: "Comment le port est-il conçu et compilé ?", a: "Le code Switch 1.0.0 est recompilé statiquement pour PowerPC en 13 modules Cafe OS avec SMP Espresso 3 cœurs, 2 278 HLE C natifs (vérifiés 0-ULP sous Unicorn) et 7 459 shaders GX2. Le paquet WUP se génère localement depuis votre propre copie Switch v1.0.0 avec ACNH Wii U Builder 1.5.3 ou Parhelio Launcher 1.5.3. La boîte à outils est publiée dans switch-wiiu-recomp." },
       ],
       developerCredit: "Jeu original : Nintendo EPD",
     },
@@ -569,7 +569,7 @@ export const PORT_TRANSLATIONS: Record<
       faq: [
         {
           q: "¿Qué formato conviene generar — .wuhb (Aroma) o WUP Installer?",
-          a: "Minecraft Wii U Builder 1.5.2 y Parhelio Launcher 1.5.2 generan ambos formatos localmente desde tu copia legal del juego (v688). Aroma .wuhb se ejecuta directamente desde el menú de Wii U sin instalación, mientras que WUP Installer (Title ID 00050000101D7500 v688) se instala en NAND/USB para cargas más rápidas y nn::save nativo.",
+          a: "Minecraft Wii U Builder 1.5.3 y Parhelio Launcher 1.5.3 generan ambos formatos localmente desde tu copia legal del juego (v688). Aroma .wuhb se ejecuta directamente desde el menú de Wii U sin instalación, mientras que WUP Installer (Title ID 00050000101D7500 v688) se instala en NAND/USB para cargas más rápidas y nn::save nativo.",
         },
         {
           q: "¿Cómo activar el modo de doble pantalla y audio separado?",
@@ -611,7 +611,7 @@ export const PORT_TRANSLATIONS: Record<
       faq: [
         {
           q: "¿Qué formato conviene generar — .wuhb (Aroma) o WUP Installer?",
-          a: "Buckshot Roulette Wii U Builder 1.5.2 y Parhelio Launcher 1.5.2 generan ambos formatos localmente desde tu copia legal de PC. Aroma .wuhb se ejecuta directamente bajo Aroma sin instalación, y WUP Installer (Title ID 000500001337B001, Region Free) se instala como un título normal del menú de Wii U en NAND/USB.",
+          a: "Buckshot Roulette Wii U Builder 1.5.3 y Parhelio Launcher 1.5.3 generan ambos formatos localmente desde tu copia legal de PC. Aroma .wuhb se ejecuta directamente bajo Aroma sin instalación, y WUP Installer (Title ID 000500001337B001, Region Free) se instala como un título normal del menú de Wii U en NAND/USB.",
         },
         {
           q: "¿En qué se diferencia Build 127 de la versión de PC?",
@@ -637,7 +637,7 @@ export const PORT_TRANSLATIONS: Record<
       ],
       plan: "Actualizar el port de la versión 1.2.2 del juego a la 1.3.0.",
       telemetry: [
-        { label: "Versión / Title ID", value: "v45 · 0005000021000002" },
+        { label: "Versión / Title ID", value: "v46 · 0005000021000002" },
         { label: "Formato de salida", value: "WUP Installer (compilado desde tu copia PC v1.2.2)" },
         { label: "Gráficos", value: "DRS 720p→576p + OnscreenTV-CAS" },
         { label: "Verificación", value: "22 .app · AES/TMD/H0–H3/FST PASS" },
@@ -656,7 +656,7 @@ export const PORT_TRANSLATIONS: Record<
         },
         {
           q: "¿Qué compromisos gráficos se hicieron para mantener 30 FPS?",
-          a: "Se desactivan sombras, SSAO, Bloom, MSAA y HDR; el agua corre en modo LOW y la resolución dinámica baja hasta 576p con nitidez OnscreenTV-CAS (los menús se mantienen en 720p nativo). Safe2ndSaveRAM y la carga en 4 fases FastAnimAsyncLoad v45 mantienen las partidas avanzadas dentro del límite de ~849 MB de RAM (se conserva el 100 % del rancho, corrales y gordos).",
+          a: "Se desactivan sombras, SSAO, Bloom, MSAA y HDR; el agua corre en modo LOW y la resolución dinámica baja hasta 576p con nitidez OnscreenTV-CAS (los menús se mantienen en 720p nativo). Safe2ndSaveRAM y la carga en 4 fases FastAnimAsyncLoad mantienen las partidas avanzadas dentro del límite de ~849 MB de RAM (se conserva el 100 % del rancho, corrales y gordos).",
         },
       ],
       developerCredit: "Juego original: Monomi Park",
@@ -683,7 +683,7 @@ export const PORT_TRANSLATIONS: Record<
         "Conversación con una vecina de la isla",
       ],
       faq: [
-        { q: "¿Cómo está construido el port y cómo se compila?", a: "El código de Switch 1.0.0 se recompiló estáticamente para PowerPC en 13 módulos de Cafe OS con SMP Espresso de 3 núcleos, 2 278 HLE nativos en C (verificados a 0-ULP con Unicorn) y 7 459 shaders GX2. El paquete WUP se genera localmente desde tu copia legal de Switch v1.0.0 con ACNH Wii U Builder 1.5.2 o Parhelio Launcher 1.5.2. Las herramientas están en switch-wiiu-recomp." },
+        { q: "¿Cómo está construido el port y cómo se compila?", a: "El código de Switch 1.0.0 se recompiló estáticamente para PowerPC en 13 módulos de Cafe OS con SMP Espresso de 3 núcleos, 2 278 HLE nativos en C (verificados a 0-ULP con Unicorn) y 7 459 shaders GX2. El paquete WUP se genera localmente desde tu copia legal de Switch v1.0.0 con ACNH Wii U Builder 1.5.3 o Parhelio Launcher 1.5.3. Las herramientas están en switch-wiiu-recomp." },
       ],
       developerCredit: "Juego original: Nintendo EPD",
     },
@@ -742,7 +742,7 @@ export const PORT_TRANSLATIONS: Record<
       faq: [
         {
           q: ".wuhb（Aroma）と WUP Installer のどちらでビルドすべきですか？",
-          a: "Minecraft Wii U Builder 1.5.2 および Parhelio Launcher 1.5.2 は、ご自身の正規コピー（v688）から両形式をローカル生成できます。Aroma .wuhb はインストール不要で直接起動でき、WUP Installer（Title ID 00050000101D7500 v688）は通常の Wii U メニュータイトルとして NAND/USB へインストールでき、読み込み速度とネイティブ nn::save に優れます。",
+          a: "Minecraft Wii U Builder 1.5.3 および Parhelio Launcher 1.5.3 は、ご自身の正規コピー（v688）から両形式をローカル生成できます。Aroma .wuhb はインストール不要で直接起動でき、WUP Installer（Title ID 00050000101D7500 v688）は通常の Wii U メニュータイトルとして NAND/USB へインストールでき、読み込み速度とネイティブ nn::save に優れます。",
         },
         {
           q: "2画面プレイと音声分離の有効化方法は？",
@@ -784,7 +784,7 @@ export const PORT_TRANSLATIONS: Record<
       faq: [
         {
           q: ".wuhb（Aroma）と WUP Installer のどちらでビルドすべきですか？",
-          a: "Buckshot Roulette Wii U Builder 1.5.2 および Parhelio Launcher 1.5.2 は、所有する正規 PC コピーから両形式をローカル生成します。Aroma .wuhb はインストール不要で直接起動でき、WUP Installer（Title ID 000500001337B001、Region Free）は通常の Wii U メニュータイトルとして NAND/USB へインストールできます。",
+          a: "Buckshot Roulette Wii U Builder 1.5.3 および Parhelio Launcher 1.5.3 は、所有する正規 PC コピーから両形式をローカル生成します。Aroma .wuhb はインストール不要で直接起動でき、WUP Installer（Title ID 000500001337B001、Region Free）は通常の Wii U メニュータイトルとして NAND/USB へインストールできます。",
         },
         {
           q: "Build 127 は PC 版とどう違いますか？",
@@ -810,7 +810,7 @@ export const PORT_TRANSLATIONS: Record<
       ],
       plan: "ゲームのベースを1.2.2から1.3.0に更新する予定です。",
       telemetry: [
-        { label: "バージョン / Title ID", value: "v45 · 0005000021000002" },
+        { label: "バージョン / Title ID", value: "v46 · 0005000021000002" },
         { label: "出力形式", value: "WUP Installer（所有する PC v1.2.2 コピーからローカル生成）" },
         { label: "グラフィックス", value: "DRS 720p→576p + OnscreenTV-CAS" },
         { label: "検証", value: "22 .app · AES/TMD/H0–H3/FST PASS" },
@@ -829,7 +829,7 @@ export const PORT_TRANSLATIONS: Record<
         },
         {
           q: "30 FPS を維持するためにどの描画要素を省いていますか？",
-          a: "影・SSAO・Bloom・MSAA・HDR を無効化し、水は LOW モード、高負荷時は動的解像度で 576p まで下げて OnscreenTV-CAS を適用しています（メニューはネイティブ 720p）。Safe2ndSaveRAM と4段階の FastAnimAsyncLoad v45 により、進行したセーブでも約 849 MB の RAM 制約内に収まります（牧場・囲い・ゴルドは 100% 保持）。",
+          a: "影・SSAO・Bloom・MSAA・HDR を無効化し、水は LOW モード、高負荷時は動的解像度で 576p まで下げて OnscreenTV-CAS を適用しています（メニューはネイティブ 720p）。Safe2ndSaveRAM と4段階の FastAnimAsyncLoad により、進行したセーブでも約 849 MB の RAM 制約内に収まります（牧場・囲い・ゴルドは 100% 保持）。",
         },
       ],
       developerCredit: "原作：Monomi Park",
@@ -856,7 +856,7 @@ export const PORT_TRANSLATIONS: Record<
         "島の住民と会話",
       ],
       faq: [
-        { q: "移植の仕組みとビルド方法は？", a: "Switch版1.0.0のコードをPowerPC向けに静的リコンパイルし、13個のCafe OSモジュール、3コアEspresso SMP、2,278個のネイティブC HLE（Unicornで0-ULP検証済み）、7,459本のGX2シェーダーで構成しています。ACNH Wii U Builder 1.5.2 または Parhelio Launcher 1.5.2 を使い、ご自身の正規 Switch v1.0.0 コピーから WUP パッケージをローカル生成します。リコンパイルツール群は switch-wiiu-recomp に分離公開しています。" },
+        { q: "移植の仕組みとビルド方法は？", a: "Switch版1.0.0のコードをPowerPC向けに静的リコンパイルし、13個のCafe OSモジュール、3コアEspresso SMP、2,278個のネイティブC HLE（Unicornで0-ULP検証済み）、7,459本のGX2シェーダーで構成しています。ACNH Wii U Builder 1.5.3 または Parhelio Launcher 1.5.3 を使い、ご自身の正規 Switch v1.0.0 コピーから WUP パッケージをローカル生成します。リコンパイルツール群は switch-wiiu-recomp に分離公開しています。" },
       ],
       developerCredit: "原作：Nintendo EPD",
     },

@@ -5,7 +5,7 @@
   "title": "Slime Rancher (Wii U)",
   "titleId": "0005000021000002",
   "productCode": "WUP-P-SLIM",
-  "portVersion": "v45",
+  "portVersion": "v46",
   "byoaStatus": "available_hybrid_server_runtime",
   "buildAvailable": true,
   "containsCopyrightedBytes": false,
@@ -62,7 +62,7 @@
         "serializedFileFormat": 15,
         "assemblyCSharpMvid": "3B0694AE-BAB5-4642-9A4B-7B3A64593207",
         "hybridBuildSupported": true,
-        "pureLocalRecompileNote": "Early Access 2-scene build (mainData/level0); Wii U v45 port targets full v1.2.2 4-scene build."
+        "pureLocalRecompileNote": "Early Access 2-scene build (mainData/level0); Wii U v46 port targets full v1.2.2 4-scene build."
       }
     ]
   },
@@ -230,8 +230,8 @@
     "metaBytes": 7086041,
     "wupPayloadFiles": 30,
     "wupTotalBytes": 962469140,
-    "wupZipBytes": 962475312,
-    "wupZipSha256": "4223bd3541c0b33e4e4f799cdb30c4e3a46019a07c7b915458598d70742ae937",
+    "wupZipBytes": 962473700,
+    "wupZipSha256": "689e5550dec6df1a79d957f883085ed529e6e8f1d5b9f1d6e325ec7da1044c94",
     "liveZipParityVerified": true,
     "cleanHostableFiles": 5,
     "cleanHostableBytes": 29214
