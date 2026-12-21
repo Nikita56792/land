@@ -17,7 +17,7 @@ The Nintendo Wii U port of **Slime Rancher v1.2.2** (**v45 NoLog** release) brin
 | **Title ID / Product Code** | `0005000021000002` / `WUP-P-SLIM` |
 | **Source / Target Platform** | Slime Rancher `v1.2.2` (`Unity 2017.1.3f1`) → `Unity 5.6.5p4` Wii U (`targetPlatform = 36`) |
 | **Release Profile** | **v45 NoLog** (`Safe2ndSaveRAM`, `FastAnimAsyncLoad`, `OnscreenTV-CAS`, `DrcMapLive+ZoomFix`, `StdBootSound`, no SD logs or `seed_save`), Region Free (`FFFFFFFF`), `drc_use = 1` |
-| **Output WUP Package (BYOA)** | `~918 MB` (`962,469,140` B), `22` `.app` files (largest chunk `00000015.app` = `875.5 MB` / `918,028,288` B), `30` files in WUP directory (`57` content files in FST) — built locally from your PC `v1.2.2` copy via **Slime Rancher Wii U Builder 1.5.1** / **Parhelio Launcher 1.5.1** |
+| **Output WUP Package (BYOA)** | `~918 MB` (`962,469,140` B), `22` `.app` files (largest chunk `00000015.app` = `875.5 MB` / `918,028,288` B), `30` files in WUP directory (`57` content files in FST) — built locally from your PC `v1.2.2` copy via **Slime Rancher Wii U Builder 1.5.2** / **Parhelio Launcher 1.5.2** |
 | **Executable Code (`title/code/`)** | `Unity-master.rpx` (`21 MB`) + **12** Mono AOT `.rpl` + **1** native `slime_wiiu.rpl` (`14.2 KB` / `14,554` B) |
 | **Boot Audio (`meta/`)** | Standard `meta/bootSound.btsnd` (`2.91 MB`, `StdBootSound` in v45) |
 | **Code Reservation (`cos.xml`)** | `max_codesize = 0x09400000` (`148 MB`), total usable MEM2 budget ~`849 MB` |
@@ -53,7 +53,7 @@ Unlike single-module WUT homebrew apps, a console Unity title consists of the ma
 | `Logger_dll.rpl` / `Assembly-UnityScript_dll.rpl` | `5.1 KB` / `4.4 KB` | Supporting game assemblies |
 | `slime_wiiu.rpl` (`slime_wiiu_nolog.rpl`) | `14.2 KB` (`14,554` B, NoLog) | Native C/PPC plugin with Core 2 SIMD and `WiiU_RubberBoneStep4` (39 exports) |
 
-`OSDynLoad` resolves all 13 `.rpl` modules from `/vol/code/` of an installed title under a `cos.xml` reservation of `max_codesize = 0x09400000` (`148 MB`), while saves depend on the quota-managed `/$SAVE` partition (`SaveCommand.FlushQuota()`). Aroma's `.wuhb` format supports neither multi-module `/vol/code/` loading with a 148 MB `max_codesize` nor native `/$SAVE`, so **Slime Rancher Wii U Builder 1.5.1** / **[Parhelio Launcher 1.5.1](/infrastructure/parhelio-launcher/)** builds your PC `v1.2.2` copy strictly into a universal WUP package (`console_id = 0`, encrypted with the retail Wii U Common Key, with independent AES-CBC + TMD + H0–H3 + FST verification; prebuilt game archives are not distributed on the website).
+`OSDynLoad` resolves all 13 `.rpl` modules from `/vol/code/` of an installed title under a `cos.xml` reservation of `max_codesize = 0x09400000` (`148 MB`), while saves depend on the quota-managed `/$SAVE` partition (`SaveCommand.FlushQuota()`). Aroma's `.wuhb` format supports neither multi-module `/vol/code/` loading with a 148 MB `max_codesize` nor native `/$SAVE`, so **Slime Rancher Wii U Builder 1.5.2** / **[Parhelio Launcher 1.5.2](/infrastructure/parhelio-launcher/)** builds your PC `v1.2.2` copy strictly into a universal WUP package (`console_id = 0`, encrypted with the retail Wii U Common Key, with independent uncached AES-CBC + TMD + H0–H3 + FST readback verification and macOS `._*` cleanup; prebuilt game archives are not distributed on the website).
 
 ```mermaid
 flowchart LR

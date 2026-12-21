@@ -452,71 +452,71 @@ export function Article({ note }: { note: PortUpdate }) {
   );
 }
 
-// Verified v1.5.1 release installer sizes (MiB) and SHA-256 digests.
+// Verified v1.5.2 release installer sizes (MiB) and SHA-256 digests.
 export const LAUNCHER_SIZES: Record<string, string> = {
-  "Parhelio-Launcher-1.5.1-macos-arm64.dmg": "6.16 MiB",
-  "Parhelio-Launcher-1.5.1-windows-x64.exe": "5.00 MiB",
-  "Parhelio-Launcher-1.5.1-linux-x64.AppImage": "81.40 MiB",
-  "Parhelio-Launcher-1.5.1-linux-x64.deb": "6.94 MiB",
-  "ACNH-WiiU-Builder-1.5.1-macos-arm64.dmg": "6.15 MiB",
-  "ACNH-WiiU-Builder-1.5.1-windows-x64.exe": "4.99 MiB",
-  "ACNH-WiiU-Builder-1.5.1-linux-x64.AppImage": "81.39 MiB",
-  "ACNH-WiiU-Builder-1.5.1-linux-x64.deb": "6.92 MiB",
-  "Minecraft-WiiU-Builder-1.5.1-macos-arm64.dmg": "6.18 MiB",
-  "Minecraft-WiiU-Builder-1.5.1-windows-x64.exe": "4.99 MiB",
-  "Minecraft-WiiU-Builder-1.5.1-linux-x64.AppImage": "81.39 MiB",
-  "Minecraft-WiiU-Builder-1.5.1-linux-x64.deb": "6.93 MiB",
-  "Buckshot-Roulette-WiiU-Builder-1.5.1-macos-arm64.dmg": "6.18 MiB",
-  "Buckshot-Roulette-WiiU-Builder-1.5.1-windows-x64.exe": "4.99 MiB",
-  "Buckshot-Roulette-WiiU-Builder-1.5.1-linux-x64.AppImage": "81.39 MiB",
-  "Buckshot-Roulette-WiiU-Builder-1.5.1-linux-x64.deb": "6.93 MiB",
-  "Slime-Rancher-WiiU-Builder-1.5.1-macos-arm64.dmg": "6.18 MiB",
-  "Slime-Rancher-WiiU-Builder-1.5.1-windows-x64.exe": "4.99 MiB",
-  "Slime-Rancher-WiiU-Builder-1.5.1-linux-x64.AppImage": "81.39 MiB",
-  "Slime-Rancher-WiiU-Builder-1.5.1-linux-x64.deb": "6.93 MiB",
+  "Parhelio-Launcher-1.5.2-macos-arm64.dmg": "6.21 MiB",
+  "Parhelio-Launcher-1.5.2-windows-x64.exe": "5.04 MiB",
+  "Parhelio-Launcher-1.5.2-linux-x64.AppImage": "81.46 MiB",
+  "Parhelio-Launcher-1.5.2-linux-x64.deb": "6.99 MiB",
+  "ACNH-WiiU-Builder-1.5.2-macos-arm64.dmg": "6.21 MiB",
+  "ACNH-WiiU-Builder-1.5.2-windows-x64.exe": "5.03 MiB",
+  "ACNH-WiiU-Builder-1.5.2-linux-x64.AppImage": "81.44 MiB",
+  "ACNH-WiiU-Builder-1.5.2-linux-x64.deb": "6.98 MiB",
+  "Minecraft-WiiU-Builder-1.5.2-macos-arm64.dmg": "6.24 MiB",
+  "Minecraft-WiiU-Builder-1.5.2-windows-x64.exe": "5.03 MiB",
+  "Minecraft-WiiU-Builder-1.5.2-linux-x64.AppImage": "81.44 MiB",
+  "Minecraft-WiiU-Builder-1.5.2-linux-x64.deb": "6.98 MiB",
+  "Buckshot-Roulette-WiiU-Builder-1.5.2-macos-arm64.dmg": "6.24 MiB",
+  "Buckshot-Roulette-WiiU-Builder-1.5.2-windows-x64.exe": "5.04 MiB",
+  "Buckshot-Roulette-WiiU-Builder-1.5.2-linux-x64.AppImage": "81.44 MiB",
+  "Buckshot-Roulette-WiiU-Builder-1.5.2-linux-x64.deb": "6.98 MiB",
+  "Slime-Rancher-WiiU-Builder-1.5.2-macos-arm64.dmg": "6.24 MiB",
+  "Slime-Rancher-WiiU-Builder-1.5.2-windows-x64.exe": "5.03 MiB",
+  "Slime-Rancher-WiiU-Builder-1.5.2-linux-x64.AppImage": "81.44 MiB",
+  "Slime-Rancher-WiiU-Builder-1.5.2-linux-x64.deb": "6.98 MiB",
 };
 
 export const LAUNCHER_CHECKSUMS: Record<string, string> = {
-  "Parhelio-Launcher-1.5.1-macos-arm64.dmg":
-    "1d5dd96960e0be5259f04a1e96e44dcd4a03bf2c9aeebeaf9e3bbffc5dcde583",
-  "Parhelio-Launcher-1.5.1-windows-x64.exe":
-    "0a84ec856a8bf0b8f5fba70aee4c5e38e5f5e29fe47bba5175b67628a7c8c429",
-  "Parhelio-Launcher-1.5.1-linux-x64.AppImage":
-    "6dd32f155ff2f3e09e5f7015fa268438d62edec64f95e97b2550af3e9b21650f",
-  "Parhelio-Launcher-1.5.1-linux-x64.deb":
-    "94008d3988ac04c3fee53d036b08275c46da84e928162eb246d02c977d4f8f54",
-  "ACNH-WiiU-Builder-1.5.1-macos-arm64.dmg":
-    "26ff2388645299f4ede7e50ea7baa0f2ffe4e46a79dacbfd830b4c85bcaa3ce3",
-  "ACNH-WiiU-Builder-1.5.1-windows-x64.exe":
-    "579a113fff57d3bc0f3a648864dcce1da019c93180c4de6acf81745d862a47ae",
-  "ACNH-WiiU-Builder-1.5.1-linux-x64.AppImage":
-    "f75f9c00d30093a24928965b232c307112d441dbe9d11066c4c5deb1f8949a51",
-  "ACNH-WiiU-Builder-1.5.1-linux-x64.deb":
-    "982ffea7e2c74726cd2af4425aae70d788d4e02d3671e962a41635a2cb5fe2ae",
-  "Minecraft-WiiU-Builder-1.5.1-macos-arm64.dmg":
-    "e65285272b34a2b90971a657cdb44d44292eb0a81d3b00771defe3e5fab1f1e3",
-  "Minecraft-WiiU-Builder-1.5.1-windows-x64.exe":
-    "9263f72b1e529bfd18b43d57d4a2e7d1b03afc3b810e42450019f3e8611ec47b",
-  "Minecraft-WiiU-Builder-1.5.1-linux-x64.AppImage":
-    "a89eec875ae7672cba823698c20bac9116e0e52399f74b2e6a777e018981d65d",
-  "Minecraft-WiiU-Builder-1.5.1-linux-x64.deb":
-    "23793a657a0f1953544d2b5a024cf48a6de3794388f2f203c47b4eeb579a28d0",
-  "Buckshot-Roulette-WiiU-Builder-1.5.1-macos-arm64.dmg":
-    "f1232082bba392ea0ce5da95eb030183b86439392819c124b6e154a1a1470839",
-  "Buckshot-Roulette-WiiU-Builder-1.5.1-windows-x64.exe":
-    "37c4ce51b9a43f604f10e469f04da91721046f9d78f28fe07eddbd519b24677d",
-  "Buckshot-Roulette-WiiU-Builder-1.5.1-linux-x64.AppImage":
-    "f17790efdde2d10ce81ad43adf6fa9d5bad9b3d8701396b95f3939f44a7eb6fa",
-  "Buckshot-Roulette-WiiU-Builder-1.5.1-linux-x64.deb":
-    "b10ebb4d8eda78d6e0f4598f5bf5f06c67d601aa772cd37738f420b6629472ae",
-  "Slime-Rancher-WiiU-Builder-1.5.1-macos-arm64.dmg":
-    "d23cfefccb83491ac6216da2d255dfa031afa7b90a6ed7a25ea08d53cf4dc24d",
-  "Slime-Rancher-WiiU-Builder-1.5.1-windows-x64.exe":
-    "1de3e6fede900ca76af3c18fdded81e436469e686aa8ae0bf3e466d715b2d122",
-  "Slime-Rancher-WiiU-Builder-1.5.1-linux-x64.AppImage":
-    "659734c08981920340c879b3fa7cbfd58466ffaf09f7b251525281383e862cdf",
-  "Slime-Rancher-WiiU-Builder-1.5.1-linux-x64.deb":
-    "0b59c3cf300b60fa46cdf44836dd13d8529389b3a49a9d3b850947ad6feef5fd",
+  "Parhelio-Launcher-1.5.2-macos-arm64.dmg":
+    "797176bd22f156f626c97e2059adaded758c624ab6fd847a91b20032dda651d5",
+  "Parhelio-Launcher-1.5.2-windows-x64.exe":
+    "f59a58ee4a6d920033347ff107ad9644674e664fb59aa18c1a3d8f4ab381ae76",
+  "Parhelio-Launcher-1.5.2-linux-x64.AppImage":
+    "a8036f952d1f1e8ffd68c298c2434eae6e7193daaad906e249fd8b3bc450e42e",
+  "Parhelio-Launcher-1.5.2-linux-x64.deb":
+    "efd0b34b69772b18b77b1f774c78739a2aedca8538299c54bf91da5aeabdab29",
+  "ACNH-WiiU-Builder-1.5.2-macos-arm64.dmg":
+    "1702bc9e1a91a7d7df3b620d911a3e8554ed07ffec1d0f6ad3ce38b89d048e00",
+  "ACNH-WiiU-Builder-1.5.2-windows-x64.exe":
+    "9d9d68f678570ff49cdc612357e74e2b12f091300359b2b9b5279ec2dbb6078c",
+  "ACNH-WiiU-Builder-1.5.2-linux-x64.AppImage":
+    "8fa08c444ab910ad3f1ed5e4883ab516a97fd1bbb5285a2b7bfb864904d636b5",
+  "ACNH-WiiU-Builder-1.5.2-linux-x64.deb":
+    "f226071a756691ea4c0cc84d24fcd8b79ee9fb1d3d253c1301541a70a466e259",
+  "Minecraft-WiiU-Builder-1.5.2-macos-arm64.dmg":
+    "71cb4896aa745aa4d597ff12441fd4a6bf3b2886f1b1f60a6ef8ffe085394757",
+  "Minecraft-WiiU-Builder-1.5.2-windows-x64.exe":
+    "fd87dfb55ede8e6c0af758fa2d58b5c9af5261d232bbe027085d2d29d5f44bd8",
+  "Minecraft-WiiU-Builder-1.5.2-linux-x64.AppImage":
+    "19042204cf60cdf7a87e7f155dc1f16931f6e73cd7fd29a38136737c65fb8f0e",
+  "Minecraft-WiiU-Builder-1.5.2-linux-x64.deb":
+    "506fb8da9df9d069d007a898339f90fc4de624c71a938831bbdfd5761efc3f3b",
+  "Buckshot-Roulette-WiiU-Builder-1.5.2-macos-arm64.dmg":
+    "9f29a6e840e843fa4e054483b7f0aa938679833e53a157fc7e8a3ea712131b01",
+  "Buckshot-Roulette-WiiU-Builder-1.5.2-windows-x64.exe":
+    "4a84898407c4cbb94fa4ae9db830c053228ee3496a3d2d156849498fcc195b72",
+  "Buckshot-Roulette-WiiU-Builder-1.5.2-linux-x64.AppImage":
+    "a1c69a9341749ebd92a3c7f2c5e732cad326fdb593a4dd139c31b4555052644b",
+  "Buckshot-Roulette-WiiU-Builder-1.5.2-linux-x64.deb":
+    "a9ea11ef98fab7c588c5049e566e38adb3fe0f8e3e563f77cbd47f0970453e07",
+  "Slime-Rancher-WiiU-Builder-1.5.2-macos-arm64.dmg":
+    "b8ab2e57f6d6997542b5254c4f6b54221bd9aea1f97e79659feecb4c3af1a666",
+  "Slime-Rancher-WiiU-Builder-1.5.2-windows-x64.exe":
+    "b5c49cd5f073bc922cbffdb5762284c69598e776c503b68033b652ae4fd9d98c",
+  "Slime-Rancher-WiiU-Builder-1.5.2-linux-x64.AppImage":
+    "f6b70a2c9f274a63514afa10e151eadce44fe8e8372df41431cd876ae10dd1d0",
+  "Slime-Rancher-WiiU-Builder-1.5.2-linux-x64.deb":
+    "a356266725896fe04d4f838b4472a150fedd0a6a2de327d756be69ce715d7a5b",
 };
 
 function ChecksumList({

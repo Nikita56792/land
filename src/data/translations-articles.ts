@@ -16,7 +16,7 @@ export const ARTICLE_TRANSLATIONS: Record<
       title:
         "Animal Crossing — Wave W.10.5-safe release: 18.7–21.8 FPS on retail Wii U",
       intro:
-        "Animal Crossing: New Horizons Wave W.10.5-safe is available for local building from your own Switch v1.0.0 copy (via ACNH Wii U Builder 1.5.1 or Parhelio Launcher 1.5.1). Built on the W.9 core plus W.10.2-safe, W.10.3-safe, and W.10.4-safe opening/SaveMgr/audio stability fixes, it runs at 18.7–21.8 FPS on retail Wii U hardware.",
+        "Animal Crossing: New Horizons Wave W.10.5-safe is available for local building from your own Switch v1.0.0 copy (via ACNH Wii U Builder 1.5.2 or Parhelio Launcher 1.5.2). Built on the W.9 core plus W.10.2-safe, W.10.3-safe, and W.10.4-safe opening/SaveMgr/audio stability fixes, it runs at 18.7–21.8 FPS on retail Wii U hardware.",
       sections: [
         {
           heading: "Retail Wii U performance, 13 Cafe OS modules, and 2,278 C HLEs",
@@ -157,7 +157,7 @@ export const ARTICLE_TRANSLATIONS: Record<
       title:
         "Animal Crossing — Release Wave W.10.5-safe: 18,7–21,8 FPS auf echter Wii U",
       intro:
-        "Animal Crossing: New Horizons Wave W.10.5-safe lässt sich lokal aus deiner eigenen Switch-v1.0.0-Kopie erstellen (mit ACNH Wii U Builder 1.5.1 oder Parhelio Launcher 1.5.1). Der Build auf Basis von W.9 + W.10.2-safe + W.10.3-safe + W.10.4-safe (Prolog-/SaveMgr-/Audio-Stabilitätsfixes) läuft auf echter Wii U mit 18,7–21,8 FPS.",
+        "Animal Crossing: New Horizons Wave W.10.5-safe lässt sich lokal aus deiner eigenen Switch-v1.0.0-Kopie erstellen (mit ACNH Wii U Builder 1.5.2 oder Parhelio Launcher 1.5.2). Der Build auf Basis von W.9 + W.10.2-safe + W.10.3-safe + W.10.4-safe (Prolog-/SaveMgr-/Audio-Stabilitätsfixes) läuft auf echter Wii U mit 18,7–21,8 FPS.",
       sections: [
         {
           heading: "Leistung auf echter Wii U, 13 Cafe-OS-Module und 2.278 C-HLEs",
@@ -298,7 +298,7 @@ export const ARTICLE_TRANSLATIONS: Record<
       title:
         "Animal Crossing — version Wave W.10.5-safe : 18,7–21,8 FPS sur Wii U réelle",
       intro:
-        "La révision Wave W.10.5-safe d'Animal Crossing: New Horizons peut être compilée localement à partir de votre copie Switch v1.0.0 (via ACNH Wii U Builder 1.5.1 ou Parhelio Launcher 1.5.1). Fondée sur W.9 + W.10.2-safe + W.10.3-safe + correctifs de stabilité prologue/SaveMgr/audio W.10.4-safe, elle tourne à 18,7–21,8 FPS sur Wii U réelle.",
+        "La révision Wave W.10.5-safe d'Animal Crossing: New Horizons peut être compilée localement à partir de votre copie Switch v1.0.0 (via ACNH Wii U Builder 1.5.2 ou Parhelio Launcher 1.5.2). Fondée sur W.9 + W.10.2-safe + W.10.3-safe + correctifs de stabilité prologue/SaveMgr/audio W.10.4-safe, elle tourne à 18,7–21,8 FPS sur Wii U réelle.",
       sections: [
         {
           heading: "Performances sur Wii U réelle, 13 modules Cafe OS et 2 278 HLE C",
@@ -439,7 +439,7 @@ export const ARTICLE_TRANSLATIONS: Record<
       title:
         "Animal Crossing — lanzamiento Wave W.10.5-safe: 18.7–21.8 FPS en Wii U real",
       intro:
-        "La revisión Wave W.10.5-safe de Animal Crossing: New Horizons puede compilarse localmente desde tu propia copia Switch v1.0.0 (con ACNH Wii U Builder 1.5.1 o Parhelio Launcher 1.5.1). Construida sobre W.9 + W.10.2-safe + W.10.3-safe + correcciones de estabilidad en prólogo, SaveMgr y audio W.10.4-safe, funciona a 18.7–21.8 FPS en una Wii U real.",
+        "La revisión Wave W.10.5-safe de Animal Crossing: New Horizons puede compilarse localmente desde tu propia copia Switch v1.0.0 (con ACNH Wii U Builder 1.5.2 o Parhelio Launcher 1.5.2). Construida sobre W.9 + W.10.2-safe + W.10.3-safe + correcciones de estabilidad en prólogo, SaveMgr y audio W.10.4-safe, funciona a 18.7–21.8 FPS en una Wii U real.",
       sections: [
         {
           heading: "Rendimiento en Wii U real, 13 módulos Cafe OS y 2 278 HLE en C",
@@ -580,7 +580,7 @@ export const ARTICLE_TRANSLATIONS: Record<
       title:
         "Animal Crossing — Wave W.10.5-safe リリース：Wii U 実機で 18.7–21.8 FPS",
       intro:
-        "Animal Crossing: New Horizons の Wave W.10.5-safe を、ご自身の正規 Switch v1.0.0 コピーからローカルビルド（ACNH Wii U Builder 1.5.1 または Parhelio Launcher 1.5.1）できるようになりました。W.9 コア + W.10.2-safe + W.10.3-safe に加え、W.10.4-safe のプロローグ・SaveMgr・音声安定化修正を統合し、Wii U 実機で 18.7–21.8 FPS で動作します。",
+        "Animal Crossing: New Horizons の Wave W.10.5-safe を、ご自身の正規 Switch v1.0.0 コピーからローカルビルド（ACNH Wii U Builder 1.5.2 または Parhelio Launcher 1.5.2）できるようになりました。W.9 コア + W.10.2-safe + W.10.3-safe に加え、W.10.4-safe のプロローグ・SaveMgr・音声安定化修正を統合し、Wii U 実機で 18.7–21.8 FPS で動作します。",
       sections: [
         {
           heading: "Wii U 実機での動作、13 Cafe OS モジュール、2,278 C HLE",

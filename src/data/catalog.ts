@@ -18,7 +18,7 @@ export interface DesktopArtifact {
   fileName: string;
 }
 
-export const LAUNCHER_VERSION = '1.5.1';
+export const LAUNCHER_VERSION = '1.5.2';
 export const LAUNCHER_REPO_URL = 'https://github.com/Nikita56792/parhelio-launcher';
 export const BUILDERS_REPO_URL = 'https://github.com/Nikita56792/parhelio-builders';
 
@@ -157,7 +157,7 @@ export const WIIU_PORTS: GamePort[] = [
     slug: 'minecraft',
     title: 'Minecraft: Wii U Edition',
     subtitle: 'DualScreen Co-op · RedHills C++ · 1080p AMD CAS',
-    badge: 'Релиз v688 · Сборщик 1.5.1',
+    badge: 'Релиз v688 · Сборщик 1.5.2',
     statusTone: 'ready',
     engineStack: 'C++ Decomp (RedHills Clang 19) · WUT · GX2 + AMD CAS',
     dualScreenMode: 'Игрок 1 (TV 1080p CAS) + Игрок 2 (GamePad DRC 854×480)',
@@ -173,7 +173,7 @@ export const WIIU_PORTS: GamePort[] = [
       'Два независимых полных экрана (SeparateGamePad включён по умолчанию): TV 16:9 для P1 и GamePad 854×480 для P2 с собственными камерами и HUD',
       'Кастомный fused-шейдер AMD FidelityFX CAS (sharpness 0.38) + Gamma для вывода 1080p на TV и прямой сэмплинг 720p на DRC',
       'Аппаратно разделённый звук Miles/BinkA на Core 2 (AXInit, 128 голосов): два 3D-слушателя и два музыкальных потока (HDMI vs GamePad 3.5 мм)',
-      'Локальная сборка из вашей легальной копии игры (BYOA) через автономный сборщик или Parhelio Launcher 1.5.1 в форматы Aroma .wuhb и WUP Installer (Title ID 00050000101D7500 v688)',
+      'Локальная сборка из вашей легальной копии игры (BYOA) через автономный сборщик или Parhelio Launcher 1.5.2 в форматы Aroma .wuhb и WUP Installer (Title ID 00050000101D7500 v688)',
     ],
     techSolutions: [
       {
@@ -225,7 +225,7 @@ export const WIIU_PORTS: GamePort[] = [
     slug: 'buckshot',
     title: 'Buckshot Roulette',
     subtitle: 'Build 127 (v55) · Нативный C++20/GX2 + локальный 1v1',
-    badge: 'Релиз Build 127 · Сборщик 1.5.1',
+    badge: 'Релиз Build 127 · Сборщик 1.5.2',
     statusTone: 'ready',
     engineStack: 'GDScript → C++20 Coroutines · WUT GX2 · AX DSP',
     dualScreenMode: 'Локальный 1v1: Игрок 1 (TV 1080p CAS) ↔ Игрок 2 (GamePad DRC)',
@@ -310,7 +310,7 @@ export const WIIU_PORTS: GamePort[] = [
     slug: 'slime',
     title: 'Slime Rancher',
     subtitle: 'v45 · Full-AOT Unity 5.6.5p4 · WUP Installer',
-    badge: 'Релиз v45 · Сборщик 1.5.1',
+    badge: 'Релиз v45 · Сборщик 1.5.2',
     statusTone: 'playable',
     engineStack: 'Unity 5.6.5p4 RPX · 100% Full-AOT · Core 2 SIMD RPL',
     dualScreenMode: 'TV Далёкое Запределье (DRS + OnscreenTV-CAS) + GamePad живая карта 854×480',
@@ -384,7 +384,7 @@ export const WIIU_PORTS: GamePort[] = [
     slug: 'acnh',
     title: 'Animal Crossing: New Horizons',
     subtitle: 'Static Recomp (Switch AArch64 → Wii U PPC32) · Wave W.10.5-safe',
-    badge: 'Релиз Wave W.10.5-safe · Сборщик 1.5.1',
+    badge: 'Релиз Wave W.10.5-safe · Сборщик 1.5.2',
     statusTone: 'ready',
     engineStack: 'AArch64 → C → PowerPC32 Recomp · 3-Core SMP · NVN → GX2',
     dualScreenMode: 'TV 576p · GamePad Off-TV Play',
