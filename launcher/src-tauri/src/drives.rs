@@ -695,7 +695,7 @@ fn finalize_candidates(candidates: Vec<ParsedDriveCandidate>) -> Vec<DriveInfo> 
 
         let mount = Path::new(&cand.mount_path);
         let has_wiiu_apps = mount.join("wiiu").join("apps").is_dir() || mount.join("wiiu").is_dir();
-        let has_install_dir = mount.join("install").is_dir();
+        let has_install_dir = mount.join("install").is_dir() || mount.join("Install").is_dir();
         let (has_existing_acnh_install, existing_acnh_bytes) = if has_install_dir {
             probe_existing_acnh_install(mount)
         } else {
@@ -734,21 +734,31 @@ fn finalize_candidates(candidates: Vec<ParsedDriveCandidate>) -> Vec<DriveInfo> 
 }
 
 pub(crate) fn probe_existing_acnh_install(mount: &Path) -> (bool, u64) {
-    let dir = mount.join("install").join("ACNH_WiiU_WUP_NoLog");
-    if !dir.is_dir() {
-        return (false, 0);
-    }
-    let mut total: u64 = 0;
-    if let Ok(entries) = std::fs::read_dir(&dir) {
-        for entry in entries.flatten() {
-            if let Ok(meta) = entry.metadata() {
-                if meta.is_file() {
-                    total = total.saturating_add(meta.len());
+    let candidates = [
+        mount.join("install").join("ACNH_WiiU_WUP_NoLog"),
+        mount.join("Install").join("ACNH_WiiU_WUP_NoLog"),
+        mount.join("install").join("ACNH_WiiU_WUP"),
+        mount.join("Install").join("ACNH_WiiU_WUP"),
+    ];
+    for dir in candidates {
+        if !dir.is_dir() {
+            continue;
+        }
+        let mut total: u64 = 0;
+        if let Ok(entries) = std::fs::read_dir(&dir) {
+            for entry in entries.flatten() {
+                if let Ok(meta) = entry.metadata() {
+                    if meta.is_file() {
+                        total = total.saturating_add(meta.len());
+                    }
                 }
             }
         }
+        if total > 0 {
+            return (true, total);
+        }
     }
-    (total > 0, total)
+    (false, 0)
 }
 
 pub(crate) fn is_likely_wiiu_sd_drive(
@@ -1544,8 +1554,183 @@ pub async fn eject_drive(mount_path: String) -> Result<String, String> {
     Ok(label)
 }
 
+// ============================================================================
+// Shared SD / External Drive Hygiene & Durability Helpers
+// ============================================================================
+
+#[cfg(target_os = "macos")]
+fn scrub_macos_junk_tree(dir: &Path) {
+    let mut stack = vec![dir.to_path_buf()];
+    while let Some(cur) = stack.pop() {
+        let Ok(entries) = std::fs::read_dir(&cur) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            let name = entry.file_name();
+            let name_lossy = name.to_string_lossy();
+            let is_junk = name_lossy == ".DS_Store" || name_lossy.starts_with("._");
+            let entry_path = entry.path();
+            let Ok(ft) = entry.file_type() else {
+                continue;
+            };
+            if is_junk {
+                if ft.is_dir() {
+                    let _ = std::fs::remove_dir_all(&entry_path);
+                } else {
+                    let _ = std::fs::remove_file(&entry_path);
+                }
+            } else if ft.is_dir() {
+                // `DirEntry::file_type().is_dir()` is false for symlinks, so symlinks are never traversed.
+                stack.push(entry_path);
+            }
+        }
+    }
+}
+
+/// Best-effort cleanup of macOS AppleDouble (`._*`) and `.DS_Store` metadata junk on
+/// external FAT32 SD/USB paths so Wii U (WUP Installer GX2 / Aroma) never sees stray files.
+/// No-op on non-macOS platforms.
+pub fn scrub_macos_junk_on_path(path: &Path) {
+    #[cfg(target_os = "macos")]
+    {
+        use std::ffi::OsString;
+        use std::process::{Command, Stdio};
+
+        let is_dir = path.is_dir();
+        if is_dir {
+            scrub_macos_junk_tree(path);
+        }
+
+        if let Some(file_name) = path.file_name() {
+            let mut apple_double = OsString::from("._");
+            apple_double.push(file_name);
+            let sibling = match path.parent() {
+                Some(parent) if !parent.as_os_str().is_empty() => parent.join(&apple_double),
+                _ => PathBuf::from(&apple_double),
+            };
+            if std::fs::symlink_metadata(&sibling).is_ok() {
+                let _ = std::fs::remove_file(&sibling);
+            }
+        }
+
+        if is_dir {
+            let ran = Command::new("/usr/sbin/dot_clean")
+                .args(["-m"])
+                .arg(path)
+                .stdin(Stdio::null())
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .status();
+            if ran.is_err() {
+                let _ = Command::new("dot_clean")
+                    .args(["-m"])
+                    .arg(path)
+                    .stdin(Stdio::null())
+                    .stdout(Stdio::null())
+                    .stderr(Stdio::null())
+                    .status();
+            }
+        }
+    }
+
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = path;
+    }
+}
+
+/// Best-effort directory `fsync` (`sync_all`) for durability after atomic renames or writes
+/// on POSIX / FAT32 filesystems. No-op on non-Unix platforms.
+pub fn sync_parent_dir(path: &Path) {
+    #[cfg(unix)]
+    {
+        if path.is_dir() {
+            if let Ok(dir_file) = std::fs::File::open(path) {
+                let _ = dir_file.sync_all();
+            }
+        }
+        if let Some(parent) = path.parent() {
+            let dir_to_sync = if parent.as_os_str().is_empty() {
+                Path::new(".")
+            } else {
+                parent
+            };
+            if let Ok(dir_file) = std::fs::File::open(dir_to_sync) {
+                let _ = dir_file.sync_all();
+            }
+        }
+    }
+
+    #[cfg(not(unix))]
+    {
+        let _ = path;
+    }
+}
+
+#[cfg(target_os = "macos")]
+fn disable_os_read_cache(file: &std::fs::File) {
+    use std::ffi::c_int;
+    use std::os::fd::AsRawFd;
+
+    const F_NOCACHE: c_int = 48;
+    extern "C" {
+        fn fcntl(fd: c_int, cmd: c_int, ...) -> c_int;
+    }
+    // Best-effort hint to bypass macOS unified buffer cache on external SD/USB drives.
+    // Ignore errors on filesystems that do not support F_NOCACHE.
+    unsafe {
+        let _ = fcntl(file.as_raw_fd(), F_NOCACHE, 1 as c_int);
+    }
+}
+
+#[cfg(target_os = "linux")]
+fn disable_os_read_cache(file: &std::fs::File) {
+    use std::ffi::c_int;
+    use std::os::fd::AsRawFd;
+
+    const POSIX_FADV_DONTNEED: c_int = 4;
+    extern "C" {
+        fn posix_fadvise(fd: c_int, offset: isize, len: isize, advice: c_int) -> c_int;
+    }
+    // Best-effort hint on Linux to advise kernel not to retain multi-GB verification reads
+    // in the page cache and to read fresh from external SD/USB media.
+    unsafe {
+        let _ = posix_fadvise(file.as_raw_fd(), 0, 0, POSIX_FADV_DONTNEED);
+    }
+}
+
+#[cfg(not(any(target_os = "macos", target_os = "linux")))]
+fn disable_os_read_cache(_file: &std::fs::File) {}
+
+/// Opens `path` read-only and applies platform best-effort hints to bypass the OS read cache
+/// (`F_NOCACHE` on macOS, `POSIX_FADV_DONTNEED` on Linux; plain `File::open` on Windows to
+/// avoid `FILE_FLAG_NO_BUFFERING` sector-alignment requirements).
+pub fn open_file_uncached_readonly(path: &Path) -> std::io::Result<std::fs::File> {
+    let file = std::fs::File::open(path)?;
+    disable_os_read_cache(&file);
+    Ok(file)
+}
+
 #[cfg(target_os = "macos")]
 async fn eject_drive_os(mount_path: &str) -> Result<(), String> {
+    let mount_buf = PathBuf::from(mount_path);
+    let _ = tokio::task::spawn_blocking(move || {
+        let mut seen: HashSet<PathBuf> = HashSet::new();
+        for candidate in [
+            mount_buf.join("install"),
+            mount_buf.join("Install"),
+            mount_buf.join("wiiu").join("apps"),
+        ] {
+            if candidate.is_dir() {
+                let key = std::fs::canonicalize(&candidate).unwrap_or_else(|_| candidate.clone());
+                if seen.insert(key) {
+                    scrub_macos_junk_on_path(&candidate);
+                }
+            }
+        }
+    })
+    .await;
+
     let output = tokio::process::Command::new("diskutil")
         .args(["eject", mount_path])
         .output()
@@ -2610,6 +2795,69 @@ mod tests {
                 !is_virtual_or_network_fs(&d.fs_type),
                 "Virtual/network FS must never be listed: {d:?}"
             );
+        }
+    }
+
+    #[test]
+    fn probe_existing_acnh_install_checks_lowercase_capitalized_and_legacy_names() {
+        let tmp = tempfile::tempdir().unwrap();
+        assert_eq!(probe_existing_acnh_install(tmp.path()), (false, 0));
+
+        // Legacy `ACNH_WiiU_WUP` folder is detected when `ACNH_WiiU_WUP_NoLog` is absent.
+        let legacy = tmp.path().join("install").join("ACNH_WiiU_WUP");
+        std::fs::create_dir_all(&legacy).unwrap();
+        std::fs::write(legacy.join("title.tmd"), vec![0u8; 512]).unwrap();
+        assert_eq!(probe_existing_acnh_install(tmp.path()), (true, 512));
+
+        // Canonical `install/ACNH_WiiU_WUP_NoLog` takes priority.
+        let canonical = tmp.path().join("install").join("ACNH_WiiU_WUP_NoLog");
+        std::fs::create_dir_all(&canonical).unwrap();
+        std::fs::write(canonical.join("00000000.app"), vec![1u8; 2048]).unwrap();
+        assert_eq!(probe_existing_acnh_install(tmp.path()), (true, 2048));
+
+        // Capitalized `Install/ACNH_WiiU_WUP_NoLog` is also detected on its own mount.
+        let tmp2 = tempfile::tempdir().unwrap();
+        let cap = tmp2.path().join("Install").join("ACNH_WiiU_WUP_NoLog");
+        std::fs::create_dir_all(&cap).unwrap();
+        std::fs::write(cap.join("00000000.app"), vec![2u8; 4096]).unwrap();
+        assert_eq!(probe_existing_acnh_install(tmp2.path()), (true, 4096));
+    }
+
+    #[test]
+    fn shared_hygiene_sync_and_uncached_open_helpers_work() {
+        use std::io::Read;
+
+        let tmp = tempfile::tempdir().unwrap();
+        let subdir = tmp.path().join("install").join("MyGame");
+        let nested = subdir.join("sub");
+        std::fs::create_dir_all(&nested).unwrap();
+
+        let keep_file = subdir.join("00000000.app");
+        std::fs::write(&keep_file, b"hello-wiiu").unwrap();
+        std::fs::write(subdir.join(".DS_Store"), b"junk").unwrap();
+        std::fs::write(subdir.join("._00000000.app"), b"ad").unwrap();
+        std::fs::write(nested.join(".DS_Store"), b"junk2").unwrap();
+        std::fs::write(nested.join("._nested.bin"), b"ad2").unwrap();
+        let parent_ad = tmp.path().join("install").join("._MyGame");
+        std::fs::write(&parent_ad, b"dir-ad").unwrap();
+
+        scrub_macos_junk_on_path(&subdir);
+        sync_parent_dir(&subdir);
+        sync_parent_dir(&keep_file);
+
+        let mut reader = open_file_uncached_readonly(&keep_file).unwrap();
+        let mut buf = Vec::new();
+        reader.read_to_end(&mut buf).unwrap();
+        assert_eq!(buf, b"hello-wiiu");
+
+        #[cfg(target_os = "macos")]
+        {
+            assert!(!subdir.join(".DS_Store").exists());
+            assert!(!subdir.join("._00000000.app").exists());
+            assert!(!nested.join(".DS_Store").exists());
+            assert!(!nested.join("._nested.bin").exists());
+            assert!(!parent_ad.exists());
+            assert!(keep_file.is_file());
         }
     }
 }

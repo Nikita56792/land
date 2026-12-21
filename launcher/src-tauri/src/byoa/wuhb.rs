@@ -10,13 +10,14 @@
 use crate::byoa::inputs::VirtualSource;
 use anyhow::{anyhow, bail, ensure, Context, Result};
 use flate2::{Compression, GzBuilder};
+use sha2::{Digest, Sha256};
 use std::collections::{HashMap, HashSet};
 use std::fs::{self, File};
 use std::io::{BufWriter, Cursor, ErrorKind, Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 const WUHB_MAGIC: &[u8; 4] = b"WUHB";
 const WUHB_HEADER_SIZE: u32 = 0x50;
@@ -275,6 +276,8 @@ pub struct WuhbPackStats {
     pub total_bytes: u64,
     pub file_count: usize,
     pub dir_count: usize,
+    /// Lowercase hex SHA-256 verified via uncached read-back (`open_file_uncached_readonly`).
+    pub verified_sha256: String,
 }
 
 /// Gzip-compress raw TGA bytes with `wuhbtool`-exact parameters (`level=9`, `mtime=0`, `os=0x13` macOS/Unix).
@@ -749,6 +752,107 @@ fn validate_fat32_filename(path: &Path) -> Result<()> {
     Ok(())
 }
 
+struct HashingWriter<W: Write> {
+    inner: W,
+    hasher: Sha256,
+}
+
+impl<W: Write> HashingWriter<W> {
+    fn new(inner: W) -> Self {
+        Self {
+            inner,
+            hasher: Sha256::new(),
+        }
+    }
+
+    fn into_inner_and_sha256(self) -> (W, String) {
+        (self.inner, hex::encode(self.hasher.finalize()))
+    }
+}
+
+impl<W: Write> Write for HashingWriter<W> {
+    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+        let n = self.inner.write(buf)?;
+        self.hasher.update(&buf[..n]);
+        Ok(n)
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        self.inner.flush()
+    }
+}
+
+/// Re-open a written `.wuhb` file bypassing the OS page cache
+/// (`crate::drives::open_file_uncached_readonly`) and verify exact byte length + SHA-256.
+pub fn verify_wuhb_file_uncached(
+    path: &Path,
+    expected_bytes: u64,
+    expected_sha256: &str,
+    cancel: &AtomicBool,
+    on_progress: &(dyn Fn(u64, u64) + Send + Sync),
+) -> Result<String> {
+    if cancel.load(Ordering::Relaxed) {
+        bail!("WUHB verification cancelled (cancelled)");
+    }
+    let mut file = retry_transient_io(Some(cancel), || {
+        crate::drives::open_file_uncached_readonly(path)
+    })
+    .with_context(|| format!("Failed to open {} uncached for WUHB verification", path.display()))?;
+    let stat_len = file
+        .metadata()
+        .with_context(|| format!("Failed to stat {}", path.display()))?
+        .len();
+    ensure!(
+        stat_len == expected_bytes,
+        "WUHB read-back size mismatch for {} (disk has {stat_len} bytes, expected {expected_bytes})",
+        path.display()
+    );
+
+    let mut hasher = Sha256::new();
+    let mut buf = vec![0u8; 512 * 1024];
+    let mut bytes_read: u64 = 0;
+    let mut last_emit = Instant::now();
+    let mut last_reported: u64 = 0;
+    on_progress(0, expected_bytes);
+
+    loop {
+        if cancel.load(Ordering::Relaxed) {
+            bail!("WUHB verification cancelled (cancelled)");
+        }
+        let n = read_retry_interrupted(&mut file, &mut buf)
+            .with_context(|| format!("Failed reading {} uncached", path.display()))?;
+        if n == 0 {
+            break;
+        }
+        hasher.update(&buf[..n]);
+        bytes_read = bytes_read.saturating_add(n as u64);
+        if last_emit.elapsed() >= Duration::from_millis(120) {
+            last_emit = Instant::now();
+            last_reported = bytes_read;
+            on_progress(bytes_read.min(expected_bytes), expected_bytes);
+        }
+    }
+
+    if cancel.load(Ordering::Relaxed) {
+        bail!("WUHB verification cancelled (cancelled)");
+    }
+    if bytes_read != last_reported {
+        on_progress(bytes_read.min(expected_bytes), expected_bytes);
+    }
+    ensure!(
+        bytes_read == expected_bytes,
+        "WUHB read-back byte count mismatch for {} (read {bytes_read}, expected {expected_bytes})",
+        path.display()
+    );
+    let actual_sha256 = hex::encode(hasher.finalize());
+    ensure!(
+        actual_sha256.eq_ignore_ascii_case(expected_sha256),
+        "WUHB uncached read-back SHA-256 mismatch for {} (got {actual_sha256}, expected {expected_sha256}; possible SD/USB write error)",
+        path.display()
+    );
+    Ok(actual_sha256)
+}
+
 /// Low-level WUHB RomFS packer preserving exact entry insertion order.
 /// Used by `pack_wuhb` and by bit-exact parity tests.
 pub fn pack_wuhb_raw_entries(
@@ -756,6 +860,18 @@ pub fn pack_wuhb_raw_entries(
     output_path: &Path,
     cancel: &AtomicBool,
     on_progress: &(dyn Fn(u64, u64, &str) + Send + Sync),
+) -> Result<WuhbPackStats> {
+    pack_wuhb_raw_entries_with_verify_progress(entries, output_path, cancel, on_progress, &|_, _| {})
+}
+
+/// Low-level WUHB RomFS packer with separate progress callback for the post-write
+/// uncached read-back SHA-256 verification pass.
+pub fn pack_wuhb_raw_entries_with_verify_progress(
+    entries: Vec<WuhbEntry>,
+    output_path: &Path,
+    cancel: &AtomicBool,
+    on_progress: &(dyn Fn(u64, u64, &str) + Send + Sync),
+    on_verify_progress: &(dyn Fn(u64, u64) + Send + Sync),
 ) -> Result<WuhbPackStats> {
     if cancel.load(Ordering::Relaxed) {
         bail!("WUHB packing cancelled (cancelled)");
@@ -871,7 +987,7 @@ pub fn pack_wuhb_raw_entries(
         .context("Failed to retain staging WUHB path")?;
     // Declare guard BEFORE writer so writer (and its File handle) always drops before cleanup.
     let mut staging_guard = WuhbTempGuard::new(staging.clone());
-    let mut writer = BufWriter::with_capacity(2 * 1024 * 1024, file);
+    let mut writer = HashingWriter::new(BufWriter::with_capacity(2 * 1024 * 1024, file));
 
     let write_result: Result<()> = (|| {
         writer.write_all(&header)?;
@@ -943,12 +1059,37 @@ pub fn pack_wuhb_raw_entries(
 
     // Explicitly map IntoInnerError so the File handle is closed immediately on error
     // instead of leaking inside anyhow::Error while staging_guard attempts cleanup on Windows.
-    let file = writer
+    let (buf_writer, expected_sha256) = writer.into_inner_and_sha256();
+    let file = buf_writer
         .into_inner()
         .map_err(|e| anyhow!("Failed to flush WUHB staging file: {}", e.error()))?;
     let sync_res = file.sync_all();
     drop(file);
     sync_res.with_context(|| format!("Failed to sync WUHB staging file {}", staging.display()))?;
+    crate::drives::sync_parent_dir(&staging);
+
+    on_progress(
+        total_file_size,
+        total_file_size,
+        output_path
+            .file_name()
+            .and_then(|s| s.to_str())
+            .unwrap_or("bundle.wuhb"),
+    );
+
+    if cancel.load(Ordering::Relaxed) {
+        bail!("WUHB packing cancelled (cancelled)");
+    }
+
+    // Post-write uncached read-back SHA-256 verification BEFORE atomic rename so any
+    // hardware write error fails cleanly without overwriting an existing valid `.wuhb`.
+    let verified_sha256 = verify_wuhb_file_uncached(
+        &staging,
+        total_file_size,
+        &expected_sha256,
+        cancel,
+        on_verify_progress,
+    )?;
 
     if cancel.load(Ordering::Relaxed) {
         bail!("WUHB packing cancelled (cancelled)");
@@ -1010,20 +1151,15 @@ pub fn pack_wuhb_raw_entries(
         remove_file_or_symlink_with_retries(bak);
     }
 
-    on_progress(
-        total_file_size,
-        total_file_size,
-        output_path
-            .file_name()
-            .and_then(|s| s.to_str())
-            .unwrap_or("bundle.wuhb"),
-    );
+    crate::drives::sync_parent_dir(output_path);
+    crate::drives::scrub_macos_junk_on_path(output_path);
 
     Ok(WuhbPackStats {
         output_path: output_path.to_path_buf(),
         total_bytes: total_file_size,
         file_count: tree.files.len(),
         dir_count: tree.dirs.len(),
+        verified_sha256,
     })
 }
 
@@ -1052,12 +1188,24 @@ fn validate_rpx_payload(rpx: &EntryPayload) -> Result<()> {
 }
 
 /// Pack a high-level `WuhbBundleSpec` (`code/root.rpx`, `meta/meta.ini`, optional gzipped TGAs,
-/// and `content/**`) into a 100% Aroma-compatible `.wuhb` file.
+/// and `content/**`) into a 100% Aroma-compatible `.wuhb` file, with uncached read-back SHA-256 verification.
 pub fn pack_wuhb(
     spec: WuhbBundleSpec,
     output_path: &Path,
     cancel: &AtomicBool,
     on_progress: &(dyn Fn(u64, u64, &str) + Send + Sync),
+) -> Result<WuhbPackStats> {
+    pack_wuhb_with_verify_progress(spec, output_path, cancel, on_progress, &|_, _| {})
+}
+
+/// Pack a high-level `WuhbBundleSpec` with a separate progress callback for the post-write
+/// uncached read-back SHA-256 verification pass.
+pub fn pack_wuhb_with_verify_progress(
+    spec: WuhbBundleSpec,
+    output_path: &Path,
+    cancel: &AtomicBool,
+    on_progress: &(dyn Fn(u64, u64, &str) + Send + Sync),
+    on_verify_progress: &(dyn Fn(u64, u64) + Send + Sync),
 ) -> Result<WuhbPackStats> {
     if cancel.load(Ordering::Relaxed) {
         bail!("WUHB packing cancelled (cancelled)");
@@ -1122,7 +1270,13 @@ pub fn pack_wuhb(
     }
     all_entries.extend(spec.entries);
 
-    pack_wuhb_raw_entries(all_entries, output_path, cancel, on_progress)
+    pack_wuhb_raw_entries_with_verify_progress(
+        all_entries,
+        output_path,
+        cancel,
+        on_progress,
+        on_verify_progress,
+    )
 }
 
 // ============================================================================
@@ -1975,6 +2129,55 @@ mod tests {
         let p_dotdot = tmp.path().join("dotdot.wuhb");
         fs::write(&p_dotdot, &dotdot)?;
         assert!(WuhbReader::open(&p_dotdot).is_err());
+        Ok(())
+    }
+
+    #[test]
+    fn wuhb_uncached_readback_verification_matches_and_catches_bitflip() -> Result<()> {
+        let tmp = tempfile::tempdir()?;
+        let out_path = tmp.path().join("Verified.wuhb");
+        let cancel = AtomicBool::new(false);
+
+        let stats = pack_wuhb(
+            WuhbBundleSpec {
+                rpx: EntryPayload::from_bytes(valid_rpx()),
+                meta: sample_meta(),
+                entries: vec![WuhbEntry {
+                    romfs_path: "content/data.bin".into(),
+                    payload: EntryPayload::from_bytes(vec![0x5Au8; 64 * 1024]),
+                }],
+            },
+            &out_path,
+            &cancel,
+            &|_, _, _| {},
+        )?;
+
+        let disk_bytes = fs::read(&out_path)?;
+        let expected_sha = hex::encode(Sha256::digest(&disk_bytes));
+        assert_eq!(stats.verified_sha256, expected_sha);
+
+        // Uncached read-back succeeds on valid file
+        let checked = verify_wuhb_file_uncached(
+            &out_path,
+            stats.total_bytes,
+            &stats.verified_sha256,
+            &cancel,
+            &|_, _| {},
+        )?;
+        assert_eq!(checked, expected_sha);
+
+        // Single-byte flip MUST fail uncached read-back verification
+        let mut corrupted = disk_bytes.clone();
+        corrupted[0x210] ^= 0x01;
+        fs::write(&out_path, &corrupted)?;
+        assert!(verify_wuhb_file_uncached(
+            &out_path,
+            stats.total_bytes,
+            &stats.verified_sha256,
+            &cancel,
+            &|_, _| {},
+        )
+        .is_err());
         Ok(())
     }
 }

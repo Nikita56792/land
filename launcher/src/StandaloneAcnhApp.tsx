@@ -36,7 +36,7 @@ const FALLBACK_ACNH_BUILDER: GameBuilderConfig = {
   expectedSdkSha256:
     "31ce67e8701584ba812dceeae9b590d7a6ad642bcb5aa74d2fe3ea5c5474250d",
   kitManifestFileName: "acnh-builder-kit-manifest.json",
-  requiredFreeBytes: 16106127360,
+  requiredFreeBytes: 4294967296,
   acceptedInputs: ["xci", "nsp", "nsz", "xcz", "nca", "folder", "zip", "7z"],
 };
 

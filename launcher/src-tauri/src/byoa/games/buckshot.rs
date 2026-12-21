@@ -297,8 +297,30 @@ pub fn wiiu_vibration_translations() -> BTreeMap<&'static str, &'static str> {
 // Section 1: Universal Buckshot Source Resolver (PCK / EXE / APP / ZIP / Dir)
 // ============================================================================
 
-/// Locates a standalone or embedded (appended trailer, Windows PE `pck`/`.pck` section,
-/// or Linux ELF `pck`/`.pck` section) Godot 4 PCK header inside an in-memory buffer.
+/// Verifies a Godot appended PCK trailer (`[PCK][u64 LE pck_size]["GDPC"]`) ending at `end_pos`
+/// inside an in-memory buffer and returns the PCK start offset if valid.
+fn probe_godot_trailer_in_slice(raw: &[u8], end_pos: usize) -> Option<u64> {
+    if end_pos < 44 || end_pos > raw.len() {
+        return None;
+    }
+    if raw.get(end_pos - 4..end_pos) != Some(b"GDPC".as_slice()) {
+        return None;
+    }
+    let tail_off = end_pos - 12;
+    let pck_size = u64::from_le_bytes(raw[tail_off..tail_off + 8].try_into().ok()?);
+    let pck_start = pck_size
+        .checked_add(12)
+        .and_then(|t| (end_pos as u64).checked_sub(t))?;
+    let start_usize = usize::try_from(pck_start).ok()?;
+    if raw.get(start_usize..start_usize + 4) == Some(b"GDPC".as_slice()) {
+        return Some(pck_start);
+    }
+    None
+}
+
+/// Locates a standalone or embedded (appended trailer, Authenticode-signed Windows PE trailer,
+/// Windows PE `pck`/`.pck` section, or Linux ELF `pck`/`.pck` section) Godot 4 PCK header
+/// inside an in-memory buffer.
 fn find_embedded_godot_pck_offset_in_slice(raw: &[u8]) -> Option<u64> {
     let file_len = raw.len() as u64;
     if file_len < 32 {
@@ -308,43 +330,103 @@ fn find_embedded_godot_pck_offset_in_slice(raw: &[u8]) -> Option<u64> {
         return Some(0);
     }
 
-    // 1. Standard appended Godot trailer: [PCK][u64 LE pck_size]["GDPC"]
-    if raw.len() >= 44 && &raw[raw.len() - 4..] == b"GDPC" {
-        let tail_off = raw.len() - 12;
-        let pck_size = u64::from_le_bytes(raw[tail_off..tail_off + 8].try_into().ok()?);
-        if let Some(pck_start) = pck_size.checked_add(12).and_then(|t| file_len.checked_sub(t)) {
-            if let Ok(start_usize) = usize::try_from(pck_start) {
-                if raw.get(start_usize..start_usize + 4) == Some(b"GDPC".as_slice()) {
-                    return Some(pck_start);
-                }
-            }
-        }
+    // 1. Standard appended Godot trailer: [PCK][u64 LE pck_size]["GDPC"] at EOF
+    if let Some(off) = probe_godot_trailer_in_slice(raw, raw.len()) {
+        return Some(off);
     }
 
-    // 2. Windows PE section named "pck" or ".pck"
+    // 2. Windows PE: Authenticode-signed trailer (before IMAGE_DIRECTORY_ENTRY_SECURITY)
+    //    and PE section named "pck" or ".pck"
     if &raw[0..2] == b"MZ" && raw.len() >= 0x40 {
         let pe_off = u32::from_le_bytes(raw[0x3C..0x40].try_into().ok()?) as usize;
-        if let Some(coff) = raw.get(pe_off..pe_off.saturating_add(24)) {
+        if let Some(coff) = pe_off
+            .checked_add(24)
+            .and_then(|end| raw.get(pe_off..end))
+        {
             if &coff[0..4] == b"PE\0\0" {
                 let num_sections = u16::from_le_bytes([coff[6], coff[7]]) as usize;
                 let opt_sz = u16::from_le_bytes([coff[20], coff[21]]) as usize;
-                let sec_table = pe_off.saturating_add(24).saturating_add(opt_sz);
-                for i in 0..num_sections.min(96) {
-                    let s_off = sec_table.saturating_add(i.saturating_mul(40));
-                    let Some(sh) = raw.get(s_off..s_off.saturating_add(40)) else {
-                        break;
+                let opt_off = pe_off + 24;
+
+                // 2a. Probe right before Authenticode certificate table (IMAGE_DIRECTORY_ENTRY_SECURITY = index 4)
+                if opt_sz >= 136
+                    && opt_off
+                        .checked_add(opt_sz)
+                        .is_some_and(|e| e <= raw.len())
+                {
+                    let opt = &raw[opt_off..opt_off + opt_sz.min(256)];
+                    let magic = u16::from_le_bytes([opt[0], opt[1]]);
+                    let (rva_cnt_off, sec_dir_off) = match magic {
+                        0x010B => (92usize, 96usize + 4 * 8),   // PE32
+                        0x020B => (108usize, 112usize + 4 * 8), // PE32+
+                        _ => (0, 0),
                     };
-                    let trimmed = sh[0..8].split(|&b| b == 0).next().unwrap_or(&[]);
-                    if trimmed == b"pck" || trimmed == b".pck" {
-                        let raw_sz = u32::from_le_bytes(sh[16..20].try_into().ok()?) as u64;
-                        let raw_ptr = u32::from_le_bytes(sh[20..24].try_into().ok()?) as u64;
-                        if raw_ptr > 0
-                            && raw_sz >= 32
-                            && raw_ptr.checked_add(raw_sz).is_some_and(|e| e <= file_len)
-                        {
-                            if let Ok(ptr_usize) = usize::try_from(raw_ptr) {
-                                if raw.get(ptr_usize..ptr_usize + 4) == Some(b"GDPC".as_slice()) {
-                                    return Some(raw_ptr);
+                    if sec_dir_off > 0 && sec_dir_off + 8 <= opt.len() {
+                        let num_rvas = u32::from_le_bytes(
+                            opt[rva_cnt_off..rva_cnt_off + 4].try_into().unwrap(),
+                        );
+                        if num_rvas > 4 {
+                            // Security directory entry uses a raw FILE OFFSET (not RVA)
+                            let cert_off = u32::from_le_bytes(
+                                opt[sec_dir_off..sec_dir_off + 4].try_into().unwrap(),
+                            ) as u64;
+                            let cert_sz = u32::from_le_bytes(
+                                opt[sec_dir_off + 4..sec_dir_off + 8].try_into().unwrap(),
+                            ) as u64;
+                            if cert_off >= 44
+                                && cert_sz > 0
+                                && cert_off
+                                    .checked_add(cert_sz)
+                                    .is_some_and(|e| e <= file_len)
+                            {
+                                if let Ok(cert_off_u) = usize::try_from(cert_off) {
+                                    // Authenticode pads the binary to an 8-byte boundary before the cert table
+                                    for pad in 0usize..=7 {
+                                        let candidate_end = cert_off_u.saturating_sub(pad);
+                                        if candidate_end < 44 {
+                                            break;
+                                        }
+                                        if pad > 0
+                                            && raw
+                                                .get(candidate_end..cert_off_u)
+                                                .is_none_or(|b| b.iter().any(|&x| x != 0))
+                                        {
+                                            break;
+                                        }
+                                        if let Some(pck_start) =
+                                            probe_godot_trailer_in_slice(raw, candidate_end)
+                                        {
+                                            return Some(pck_start);
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // 2b. PE section named "pck" or ".pck"
+                if let Some(sec_table) = opt_off.checked_add(opt_sz) {
+                    for i in 0..num_sections.min(96) {
+                        let Some(s_off) = sec_table.checked_add(i.saturating_mul(40)) else {
+                            break;
+                        };
+                        let Some(sh) = s_off.checked_add(40).and_then(|e| raw.get(s_off..e)) else {
+                            break;
+                        };
+                        let trimmed = sh[0..8].split(|&b| b == 0).next().unwrap_or(&[]);
+                        if trimmed == b"pck" || trimmed == b".pck" {
+                            let raw_sz = u32::from_le_bytes(sh[16..20].try_into().ok()?) as u64;
+                            let raw_ptr = u32::from_le_bytes(sh[20..24].try_into().ok()?) as u64;
+                            if raw_ptr > 0
+                                && raw_sz >= 32
+                                && raw_ptr.checked_add(raw_sz).is_some_and(|e| e <= file_len)
+                            {
+                                if let Ok(ptr_usize) = usize::try_from(raw_ptr) {
+                                    if raw.get(ptr_usize..ptr_usize + 4) == Some(b"GDPC".as_slice())
+                                    {
+                                        return Some(raw_ptr);
+                                    }
                                 }
                             }
                         }
@@ -437,6 +519,11 @@ fn find_embedded_godot_pck_offset_in_slice(raw: &[u8]) -> Option<u64> {
     None
 }
 
+const PCK_DIR_ENCRYPTED: u32 = 1 << 0;
+const PCK_REL_FILEBASE: u32 = 1 << 1;
+const PCK_FILE_ENCRYPTED: u32 = 1 << 0;
+const PCK_FILE_REMOVAL: u32 = 1 << 1;
+
 /// Supports reading a Godot 4 PCK directly from raw bytes (e.g. a `.pck`, `.exe`, or ELF
 /// located inside a `.zip` archive) with full support for format v1, v2, v3, and v4.
 pub struct MemoryGodotPckSource {
@@ -444,6 +531,7 @@ pub struct MemoryGodotPckSource {
     raw: Arc<Vec<u8>>,
     entries: Vec<(String, u64, u64)>,
     index: HashMap<String, usize>,
+    ci_index: HashMap<String, usize>,
 }
 
 impl MemoryGodotPckSource {
@@ -459,6 +547,10 @@ impl MemoryGodotPckSource {
         );
         ensure!(&raw[pos..pos + 4] == b"GDPC", "Invalid GDPC magic");
         let format_ver = u32::from_le_bytes(raw[pos + 4..pos + 8].try_into()?);
+        ensure!(
+            (1..=4).contains(&format_ver),
+            "Unsupported Godot PCK format version {format_ver} (supported: 1..=4)"
+        );
         pos += 20; // magic + ver + maj + min + patch
 
         let (flags, file_base, dir_offset) = if format_ver >= 3 {
@@ -484,16 +576,15 @@ impl MemoryGodotPckSource {
             (0u32, 0u64, None)
         };
 
-        ensure!((flags & 1) == 0, "Encrypted Godot PCK directories are unsupported");
-        let rel_filebase = (flags & 2) != 0; // PACK_REL_FILEBASE
+        ensure!(
+            (flags & PCK_DIR_ENCRYPTED) == 0,
+            "Encrypted Godot PCK directories are unsupported"
+        );
         if let Some(dir_off) = dir_offset {
-            let dir_abs = if rel_filebase || pck_start == 0 || dir_off < pck_start {
-                pck_start
-                    .checked_add(dir_off)
-                    .context("GDPC dir_offset overflow")?
-            } else {
-                dir_off
-            };
+            // In Godot 4.5+ PCK v3/v4, dir_offset is ALWAYS relative to pck_start.
+            let dir_abs = pck_start
+                .checked_add(dir_off)
+                .context("GDPC dir_offset overflow")?;
             pos = usize::try_from(dir_abs).context("GDPC dir_offset usize overflow")?;
             ensure!(pos <= raw.len(), "GDPC dir_offset out of bounds");
         } else {
@@ -509,21 +600,22 @@ impl MemoryGodotPckSource {
         pos += 4;
         ensure!(count <= 500_000, "Suspicious Godot PCK entry count: {count}");
 
-        let base_add = if format_ver >= 2 {
-            if rel_filebase || (format_ver >= 3 && pck_start > 0 && file_base < pck_start) {
-                pck_start
-                    .checked_add(file_base)
-                    .context("GDPC file_base overflow")?
-            } else {
-                file_base
-            }
+        // In PCK v3/v4, file_base is ALWAYS relative to pck_start (matching Godot 4.5+ and GodotPckSource).
+        // In PCK v2, file_base is relative to pck_start iff PACK_REL_FILEBASE is set.
+        let base_add = if format_ver >= 3 || (format_ver == 2 && (flags & PCK_REL_FILEBASE) != 0) {
+            pck_start
+                .checked_add(file_base)
+                .context("GDPC file_base overflow")?
+        } else if format_ver == 2 {
+            file_base
         } else {
             pck_start
         };
 
         let meta_size = if format_ver >= 2 { 36usize } else { 32usize };
-        let mut entries = Vec::with_capacity(count);
-        let mut index = HashMap::with_capacity(count);
+        let cap = count.min(4096);
+        let mut raw_entries: Vec<Option<(String, u64, u64)>> = Vec::with_capacity(cap);
+        let mut raw_index: HashMap<String, usize> = HashMap::with_capacity(cap);
         for _ in 0..count {
             ensure!(
                 pos.checked_add(4).is_some_and(|e| e <= raw.len()),
@@ -549,7 +641,24 @@ impl MemoryGodotPckSource {
 
             let off = u64::from_le_bytes(raw[pos..pos + 8].try_into()?);
             let sz = u64::from_le_bytes(raw[pos + 8..pos + 16].try_into()?);
+            let fflags = if format_ver >= 2 {
+                u32::from_le_bytes(raw[pos + 32..pos + 36].try_into()?)
+            } else {
+                0u32
+            };
             pos += meta_size; // off(8) + sz(8) + md5(16) [+ flags(4) if v2+]
+
+            ensure!(
+                (fflags & PCK_FILE_ENCRYPTED) == 0,
+                "Encrypted Godot PCK entry '{norm}' is not supported"
+            );
+            if (fflags & PCK_FILE_REMOVAL) != 0 {
+                if let Some(old_idx) = raw_index.remove(&norm) {
+                    raw_entries[old_idx] = None;
+                }
+                continue;
+            }
+
             let abs = base_add
                 .checked_add(off)
                 .context("GDPC entry offset overflow")?;
@@ -557,12 +666,25 @@ impl MemoryGodotPckSource {
                 abs.checked_add(sz).is_some_and(|e| e <= raw.len() as u64),
                 "GDPC entry '{norm}' extends past EOF"
             );
-            if let Some(&old_idx) = index.get(&norm) {
-                entries[old_idx] = (norm, abs, sz);
+            if let Some(&old_idx) = raw_index.get(&norm) {
+                raw_entries[old_idx] = Some((norm, abs, sz));
             } else {
+                let idx = raw_entries.len();
+                raw_entries.push(Some((norm.clone(), abs, sz)));
+                raw_index.insert(norm, idx);
+            }
+        }
+
+        let mut entries = Vec::with_capacity(raw_index.len());
+        let mut index = HashMap::with_capacity(raw_index.len());
+        let mut ci_index = HashMap::with_capacity(raw_index.len());
+        for opt in raw_entries {
+            if let Some((path, abs, sz)) = opt {
                 let idx = entries.len();
-                entries.push((norm.clone(), abs, sz));
-                index.insert(norm, idx);
+                let ci_key = path.to_ascii_lowercase();
+                index.insert(path.clone(), idx);
+                ci_index.insert(ci_key, idx);
+                entries.push((path, abs, sz));
             }
         }
 
@@ -571,6 +693,7 @@ impl MemoryGodotPckSource {
             raw: Arc::new(raw),
             entries,
             index,
+            ci_index,
         })
     }
 }
@@ -620,6 +743,14 @@ impl VirtualSource for MemoryGodotPckSource {
     }
     fn open_reader(&self, rel_path: &str) -> Result<Box<dyn Read + Send>> {
         Ok(Box::new(Cursor::new(self.read_file(rel_path)?)))
+    }
+    fn find_path_ci(&self, rel_path: &str) -> Option<String> {
+        let norm = normalize_rel_path(rel_path).ok()?;
+        if self.index.contains_key(&norm) {
+            return Some(norm);
+        }
+        let idx = *self.ci_index.get(&norm.to_ascii_lowercase())?;
+        self.entries.get(idx).map(|(p, _, _)| p.clone())
     }
 }
 
@@ -714,13 +845,42 @@ pub struct ResolvedBuckshotSource {
     pub scene_count: usize,
 }
 
-/// Returns `true` for repository/build/tool paths (e.g. `.git/hooks/*.sample`,
-/// `ports/`, `tools/`, `backups/`) that must NEVER be scanned as Godot assets.
-/// Note `.godot/` and `.assets/` are deliberately preserved.
+/// Returns `true` for unconditional VCS / IDE / OS junk paths (e.g. `.git/hooks/*.sample`,
+/// `node_modules/`, `__MACOSX/`) that must NEVER be scanned as Godot assets or containers.
+/// Note `.godot/` and `.assets/` are deliberately preserved, and generic top-level wrapper
+/// directory names (`builds/`, `releases/`, `content/`, etc.) are NOT excluded here so user
+/// game folders or archives wrapped in those directories are always detected.
 pub fn is_excluded_buckshot_rel_path(rel: &str) -> bool {
     let norm = rel.replace('\\', "/");
     let low = norm.trim_start_matches("./").to_ascii_lowercase();
-    let top_excluded = [
+    low.split('/').any(|seg| {
+        matches!(
+            seg,
+            ".git"
+                | ".venv"
+                | "__pycache__"
+                | ".vs"
+                | ".vscode"
+                | ".idea"
+                | "node_modules"
+                | "__macosx"
+        )
+    })
+}
+
+/// Applies unconditional junk exclusions, plus OpenBR source-repository top-level exclusions
+/// (`ports/`, `tools/`, `builds/`, `releases/`, `content/`, etc.) ONLY when scanning an
+/// extracted Godot source tree (i.e. root `project.godot` is present).
+fn is_excluded_buckshot_source_tree_rel_path(rel: &str, is_source_tree: bool) -> bool {
+    if is_excluded_buckshot_rel_path(rel) {
+        return true;
+    }
+    if !is_source_tree {
+        return false;
+    }
+    let norm = rel.replace('\\', "/");
+    let low = norm.trim_start_matches("./").to_ascii_lowercase();
+    const OPENBR_REPO_TOP_EXCLUDED: &[&str] = &[
         "ports/",
         "tools/",
         "backups/",
@@ -734,15 +894,28 @@ pub fn is_excluded_buckshot_rel_path(rel: &str) -> bool {
         "godotretro/",
         "content/",
     ];
-    if top_excluded.iter().any(|p| low.starts_with(p)) {
-        return true;
+    OPENBR_REPO_TOP_EXCLUDED.iter().any(|p| low.starts_with(p))
+}
+
+fn probe_godot_trailer_in_source(src: &dyn VirtualSource, rel: &str, end_pos: u64) -> bool {
+    if end_pos < 44 {
+        return false;
     }
-    low.split('/').any(|seg| {
-        matches!(
-            seg,
-            ".git" | ".venv" | "__pycache__" | ".vs" | ".vscode" | ".idea" | "node_modules"
-        )
-    })
+    let Ok(trailer) = src.read_range(rel, end_pos - 12, 12) else {
+        return false;
+    };
+    if trailer.len() != 12 || &trailer[8..12] != b"GDPC" {
+        return false;
+    }
+    let pck_size = u64::from_le_bytes(trailer[0..8].try_into().unwrap());
+    let Some(pck_start) = pck_size
+        .checked_add(12)
+        .and_then(|t| end_pos.checked_sub(t))
+    else {
+        return false;
+    };
+    src.read_range(rel, pck_start, 4)
+        .is_ok_and(|probe| probe.as_slice() == b"GDPC")
 }
 
 fn has_godot_pck_magic(src: &dyn VirtualSource, rel: &str) -> bool {
@@ -755,38 +928,134 @@ fn has_godot_pck_magic(src: &dyn VirtualSource, rel: &str) -> bool {
     let Ok(sz) = src.file_size(rel) else {
         return false;
     };
-    if sz >= 12 {
-        if let Ok(tail) = src.read_range(rel, sz - 4, 4) {
-            if tail.as_slice() == b"GDPC" {
-                return true;
-            }
-        }
+    if sz >= 44 && probe_godot_trailer_in_source(src, rel, sz) {
+        return true;
     }
-    // Check Windows PE section table for embedded "pck"/".pck" section
+    // Check Windows PE:
+    // 2a. Authenticode-signed trailer right before IMAGE_DIRECTORY_ENTRY_SECURITY (DataDirectory[4])
+    // 2b. PE section table for embedded "pck"/".pck" section
     if head.len() >= 0x40 && &head[0..2] == b"MZ" {
         if let Ok(pe_off_b) = head[0x3C..0x40].try_into() {
             let pe_off = u32::from_le_bytes(pe_off_b) as u64;
-            if let Ok(coff) = src.read_range(rel, pe_off, 24) {
-                if coff.len() == 24 && &coff[0..4] == b"PE\0\0" {
-                    let num_sections = u16::from_le_bytes([coff[6], coff[7]]) as usize;
-                    let opt_sz = u16::from_le_bytes([coff[20], coff[21]]) as u64;
-                    let sec_table = pe_off.saturating_add(24).saturating_add(opt_sz);
-                    let table_len = num_sections.min(96) * 40;
-                    if let Ok(sec_bytes) = src.read_range(rel, sec_table, table_len) {
-                        for sh in sec_bytes.chunks_exact(40) {
-                            let trimmed = sh[0..8].split(|&b| b == 0).next().unwrap_or(&[]);
-                            if trimmed == b"pck" || trimmed == b".pck" {
-                                let raw_sz =
-                                    u32::from_le_bytes(sh[16..20].try_into().unwrap()) as u64;
-                                let raw_ptr =
-                                    u32::from_le_bytes(sh[20..24].try_into().unwrap()) as u64;
-                                if raw_ptr > 0
-                                    && raw_sz >= 32
-                                    && raw_ptr.checked_add(raw_sz).is_some_and(|e| e <= sz)
-                                {
-                                    if let Ok(probe) = src.read_range(rel, raw_ptr, 4) {
-                                        if probe.as_slice() == b"GDPC" {
-                                            return true;
+            if pe_off.checked_add(24).is_some_and(|e| e <= sz) {
+                if let Ok(coff) = src.read_range(rel, pe_off, 24) {
+                    if coff.len() == 24 && &coff[0..4] == b"PE\0\0" {
+                        let num_sections = u16::from_le_bytes([coff[6], coff[7]]) as usize;
+                        let opt_sz = u16::from_le_bytes([coff[20], coff[21]]) as u64;
+                        let opt_off = pe_off + 24;
+
+                        // 2a. Authenticode certificate table (IMAGE_DIRECTORY_ENTRY_SECURITY = index 4)
+                        if opt_sz >= 136 && opt_off.checked_add(opt_sz).is_some_and(|e| e <= sz) {
+                            let read_len = opt_sz.min(256) as usize;
+                            if let Ok(opt) = src.read_range(rel, opt_off, read_len) {
+                                if opt.len() == read_len {
+                                    let magic = u16::from_le_bytes([opt[0], opt[1]]);
+                                    let (rva_cnt_off, sec_dir_off) = match magic {
+                                        0x010B => (92usize, 96usize + 4 * 8),   // PE32
+                                        0x020B => (108usize, 112usize + 4 * 8), // PE32+
+                                        _ => (0, 0),
+                                    };
+                                    if sec_dir_off > 0 && sec_dir_off + 8 <= opt.len() {
+                                        let num_rvas = u32::from_le_bytes(
+                                            opt[rva_cnt_off..rva_cnt_off + 4].try_into().unwrap(),
+                                        );
+                                        if num_rvas > 4 {
+                                            // Security directory entry uses a raw FILE OFFSET (not RVA)
+                                            let cert_off = u32::from_le_bytes(
+                                                opt[sec_dir_off..sec_dir_off + 4]
+                                                    .try_into()
+                                                    .unwrap(),
+                                            ) as u64;
+                                            let cert_sz = u32::from_le_bytes(
+                                                opt[sec_dir_off + 4..sec_dir_off + 8]
+                                                    .try_into()
+                                                    .unwrap(),
+                                            ) as u64;
+                                            if cert_off >= 44
+                                                && cert_sz > 0
+                                                && cert_off
+                                                    .checked_add(cert_sz)
+                                                    .is_some_and(|e| e <= sz)
+                                            {
+                                                // Single 19-byte read covers up to 7 zero pad bytes + 12-byte trailer
+                                                let win_start = cert_off - 19;
+                                                if let Ok(win) = src.read_range(rel, win_start, 19)
+                                                {
+                                                    if win.len() == 19 {
+                                                        for pad in 0usize..=7 {
+                                                            let candidate_end =
+                                                                cert_off - (pad as u64);
+                                                            if candidate_end < 44 {
+                                                                break;
+                                                            }
+                                                            let rel_cand = 19 - pad;
+                                                            if pad > 0
+                                                                && win[rel_cand..19]
+                                                                    .iter()
+                                                                    .any(|&b| b != 0)
+                                                            {
+                                                                break;
+                                                            }
+                                                            let trailer =
+                                                                &win[rel_cand - 12..rel_cand];
+                                                            if &trailer[8..12] == b"GDPC" {
+                                                                let pck_size = u64::from_le_bytes(
+                                                                    trailer[0..8]
+                                                                        .try_into()
+                                                                        .unwrap(),
+                                                                );
+                                                                if let Some(pck_start) = pck_size
+                                                                    .checked_add(12)
+                                                                    .and_then(|t| {
+                                                                        candidate_end.checked_sub(t)
+                                                                    })
+                                                                {
+                                                                    if src
+                                                                        .read_range(
+                                                                            rel, pck_start, 4,
+                                                                        )
+                                                                        .is_ok_and(|p| {
+                                                                            p.as_slice() == b"GDPC"
+                                                                        })
+                                                                    {
+                                                                        return true;
+                                                                    }
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        // 2b. PE section table for embedded "pck"/".pck" section
+                        if let Some(sec_table) = opt_off.checked_add(opt_sz) {
+                            let table_len = num_sections.min(96) * 40;
+                            if let Ok(sec_bytes) = src.read_range(rel, sec_table, table_len) {
+                                for sh in sec_bytes.chunks_exact(40) {
+                                    let trimmed = sh[0..8].split(|&b| b == 0).next().unwrap_or(&[]);
+                                    if trimmed == b"pck" || trimmed == b".pck" {
+                                        let raw_sz =
+                                            u32::from_le_bytes(sh[16..20].try_into().unwrap())
+                                                as u64;
+                                        let raw_ptr =
+                                            u32::from_le_bytes(sh[20..24].try_into().unwrap())
+                                                as u64;
+                                        if raw_ptr > 0
+                                            && raw_sz >= 32
+                                            && raw_ptr
+                                                .checked_add(raw_sz)
+                                                .is_some_and(|e| e <= sz)
+                                        {
+                                            if let Ok(probe) = src.read_range(rel, raw_ptr, 4) {
+                                                if probe.as_slice() == b"GDPC" {
+                                                    return true;
+                                                }
+                                            }
                                         }
                                     }
                                 }
@@ -984,9 +1253,12 @@ pub fn resolve_buckshot_source(
         }
     } else {
         let entries = input.list_entries()?;
+        let has_root_godot_project = entries
+            .iter()
+            .any(|e| e.path.eq_ignore_ascii_case("project.godot"));
         let mut pck_candidates: Vec<&VirtualEntry> = entries
             .iter()
-            .filter(|e| !is_excluded_buckshot_rel_path(&e.path))
+            .filter(|e| !is_excluded_buckshot_source_tree_rel_path(&e.path, has_root_godot_project))
             .filter(|e| {
                 let low = e.path.to_ascii_lowercase();
                 (low.ends_with(".pck") && e.size > 1_000_000)
@@ -1035,37 +1307,50 @@ pub fn resolve_buckshot_source(
         unwrapped.unwrap_or((input, None))
     };
 
-    // 2. If extracted project is wrapped in a single top-level folder (`<dir>/project.godot` or
-    // `<dir>/project.binary`), strip that prefix transparently.
+    // 2. If extracted project is wrapped in a unique wrapper folder (`<dir>/project.godot`,
+    // `builds/Buckshot Roulette/project.godot`, etc.), strip that prefix transparently.
     let mut entries = active.list_entries()?;
     let has_root_project = entries.iter().any(|e| {
         let low = e.path.to_ascii_lowercase();
         low == "project.godot" || low == "project.binary"
     });
     if !has_root_project {
-        let mut wrapper_dirs: BTreeSet<String> = BTreeSet::new();
+        let mut wrapper_dirs_by_depth: BTreeMap<usize, BTreeSet<String>> = BTreeMap::new();
         for e in &entries {
+            if is_excluded_buckshot_rel_path(&e.path) {
+                continue;
+            }
             let norm = e.path.replace('\\', "/");
-            if let Some((top, rest)) = norm.split_once('/') {
-                if !top.is_empty()
-                    && !top.eq_ignore_ascii_case("__MACOSX")
-                    && !rest.contains('/')
-                    && (rest.eq_ignore_ascii_case("project.godot")
-                        || rest.eq_ignore_ascii_case("project.binary"))
+            if let Some((dir_prefix, fname)) = norm.rsplit_once('/') {
+                if !dir_prefix.is_empty()
+                    && (fname.eq_ignore_ascii_case("project.godot")
+                        || fname.eq_ignore_ascii_case("project.binary"))
                 {
-                    wrapper_dirs.insert(top.to_string());
+                    let depth = dir_prefix.split('/').count();
+                    if depth <= 4 {
+                        wrapper_dirs_by_depth
+                            .entry(depth)
+                            .or_default()
+                            .insert(dir_prefix.to_string());
+                    }
                 }
             }
         }
-        if wrapper_dirs.len() == 1 {
-            let top = wrapper_dirs.into_iter().next().unwrap();
-            active = Arc::new(PrefixVirtualSource::new(active, top.clone()));
-            entries = active.list_entries()?;
-            if pck_note.is_none() {
-                pck_note = Some(format!("Unwrapped Godot project folder '{top}/'"));
+        if let Some((_, dirs)) = wrapper_dirs_by_depth.into_iter().next() {
+            if dirs.len() == 1 {
+                let top = dirs.into_iter().next().unwrap();
+                active = Arc::new(PrefixVirtualSource::new(active, top.clone()));
+                entries = active.list_entries()?;
+                if pck_note.is_none() {
+                    pck_note = Some(format!("Unwrapped Godot project folder '{top}/'"));
+                }
             }
         }
     }
+
+    let is_source_tree = entries
+        .iter()
+        .any(|e| e.path.eq_ignore_ascii_case("project.godot"));
 
     let mut has_project_godot = false;
     let mut has_project_binary = false;
@@ -1080,7 +1365,7 @@ pub fn resolve_buckshot_source(
     let mut scene_count = 0usize;
 
     for e in &entries {
-        if is_excluded_buckshot_rel_path(&e.path) {
+        if is_excluded_buckshot_source_tree_rel_path(&e.path, is_source_tree) {
             continue;
         }
         let low = e.path.to_ascii_lowercase();
@@ -4637,6 +4922,7 @@ fn swap_file_atomically(src: &Path, dest: &Path, cancel: Option<&AtomicBool>) ->
     if let Some(ref bak) = backup {
         let _ = remove_entry_resilient(bak, None);
     }
+    crate::drives::sync_parent_dir(dest);
     Ok(())
 }
 
@@ -4701,6 +4987,92 @@ fn swap_path_atomically(src: &Path, dest: &Path, cancel: Option<&AtomicBool>) ->
     if let Some(ref bak) = backup {
         let _ = remove_entry_resilient(bak, None);
     }
+    crate::drives::sync_parent_dir(dest);
+    Ok(())
+}
+
+struct WrittenFileDigest {
+    path: PathBuf,
+    rel_label: String,
+    expected_len: u64,
+    expected_sha256: [u8; 32],
+}
+
+/// Pass-2 uncached SD read-back verifier: re-opens every written file via
+/// `crate::drives::open_file_uncached_readonly`, streams its bytes directly from storage,
+/// and fails closed if any file's length or SHA-256 differs from what was written.
+fn verify_written_files_uncached(
+    files: &[WrittenFileDigest],
+    total_bytes: u64,
+    cancel: &AtomicBool,
+    mut on_progress: impl FnMut(u64, u64, &str),
+) -> Result<()> {
+    let mut verified_bytes: u64 = 0;
+    let mut buf = vec![0u8; 1024 * 1024];
+    let mut last_emit: Option<std::time::Instant> = None;
+
+    for item in files {
+        if cancel.load(Ordering::Relaxed) {
+            bail!("Build cancelled by user (cancelled)");
+        }
+        let lp = long_path(&item.path);
+        let mut f = retry_io_buckshot(Some(cancel), || {
+            crate::drives::open_file_uncached_readonly(&lp)
+        })
+        .with_context(|| {
+            format!(
+                "SD read-back verification failed: could not re-open '{}' ({})",
+                item.rel_label,
+                item.path.display()
+            )
+        })?;
+
+        let mut hasher = Sha256::new();
+        let mut actual_len: u64 = 0;
+        loop {
+            if cancel.load(Ordering::Relaxed) {
+                bail!("Build cancelled by user (cancelled)");
+            }
+            let n = match f.read(&mut buf) {
+                Ok(0) => break,
+                Ok(n) => n,
+                Err(e) if e.kind() == ErrorKind::Interrupted => continue,
+                Err(e) => {
+                    return Err(e).with_context(|| {
+                        format!(
+                            "SD read-back verification I/O error reading '{}' ({})",
+                            item.rel_label,
+                            item.path.display()
+                        )
+                    });
+                }
+            };
+            hasher.update(&buf[..n]);
+            actual_len = actual_len.saturating_add(n as u64);
+            verified_bytes = verified_bytes.saturating_add(n as u64);
+            if last_emit.is_none_or(|t| t.elapsed() >= Duration::from_millis(120)) {
+                last_emit = Some(std::time::Instant::now());
+                on_progress(verified_bytes.min(total_bytes), total_bytes, &item.rel_label);
+            }
+        }
+
+        ensure!(
+            actual_len == item.expected_len,
+            "SD read-back verification failed for '{}': size mismatch on storage (expected {} bytes, read {} bytes). Your SD card or drive may be failing or disconnected.",
+            item.rel_label,
+            item.expected_len,
+            actual_len
+        );
+        let actual_sha: [u8; 32] = hasher.finalize().into();
+        ensure!(
+            actual_sha == item.expected_sha256,
+            "SD read-back verification failed for '{}': SHA-256 mismatch on storage (expected {}, read {}). Your SD card or drive corrupted the written data.",
+            item.rel_label,
+            hex::encode(item.expected_sha256),
+            hex::encode(actual_sha)
+        );
+    }
+
     Ok(())
 }
 
@@ -4830,8 +5202,9 @@ fn validate_buckshot_pc_copy(resolved: &ResolvedBuckshotSource) -> Result<Bucksh
     let mut sample_textures: Vec<String> = Vec::new();
     let mut sample_scenes: Vec<String> = Vec::new();
 
+    let is_source_tree = resolved.layout == BuckshotSourceLayout::ExtractedProject;
     for e in &entries {
-        if is_excluded_buckshot_rel_path(&e.path) || e.size == 0 {
+        if is_excluded_buckshot_source_tree_rel_path(&e.path, is_source_tree) || e.size == 0 {
             continue;
         }
         total_asset_bytes = total_asset_bytes.saturating_add(e.size);
@@ -5413,7 +5786,8 @@ fn copy_wuhb_from_archive(
         written_bytes == BUCKSHOT_WUHB_ARCHIVE_SIZE,
         "Buckshot Roulette WUHB copy truncated ({written_bytes} != {BUCKSHOT_WUHB_ARCHIVE_SIZE} B)"
     );
-    let actual_sha = hex::encode(hasher.finalize());
+    let expected_sha_bytes: [u8; 32] = hasher.finalize().into();
+    let actual_sha = hex::encode(expected_sha_bytes);
     ensure!(
         actual_sha.eq_ignore_ascii_case(BUCKSHOT_WUHB_ARCHIVE_SHA256),
         "Buckshot Roulette WUHB SHA-256 verification failed (expected {BUCKSHOT_WUHB_ARCHIVE_SHA256}, got {actual_sha})"
@@ -5422,7 +5796,7 @@ fn copy_wuhb_from_archive(
     ctx.check_cancelled()?;
     progress.emit(
         "verifying",
-        97.5,
+        97.0,
         4,
         4,
         written_bytes,
@@ -5432,10 +5806,55 @@ fn copy_wuhb_from_archive(
     );
     out_file.sync_all()?;
     drop(out_file);
+    crate::drives::sync_parent_dir(stage_file.path());
+    crate::drives::scrub_macos_junk_on_path(stage_file.path());
+
+    // Pass-2 uncached SD read-back SHA-256 verification before atomic swap into destination
+    ctx.check_cancelled()?;
+    progress.emit(
+        "verifying",
+        97.5,
+        4,
+        4,
+        0,
+        total_bytes,
+        dest_file_name,
+        "Verifying written .wuhb on storage…",
+    );
+    let stage_digest = [WrittenFileDigest {
+        path: stage_file.path().to_path_buf(),
+        rel_label: dest_file_name.to_string(),
+        expected_len: written_bytes,
+        expected_sha256: expected_sha_bytes,
+    }];
+    verify_written_files_uncached(
+        &stage_digest,
+        total_bytes,
+        &ctx.cancel,
+        |done, total, rel| {
+            let frac = if total > 0 {
+                (done as f64 / total as f64).clamp(0.0, 1.0)
+            } else {
+                1.0
+            };
+            progress.emit(
+                "verifying",
+                97.5 + frac * 1.3,
+                4,
+                4,
+                done,
+                total,
+                rel,
+                "Verifying written .wuhb on storage…",
+            );
+        },
+    )?;
 
     ctx.check_cancelled()?;
     swap_file_atomically(stage_file.path(), dest, Some(&ctx.cancel))?;
     stage_file.disarm();
+    crate::drives::scrub_macos_junk_on_path(dest);
+    crate::drives::sync_parent_dir(dest);
 
     progress.emit(
         "verifying",
@@ -5566,9 +5985,10 @@ fn extract_wup_from_archive(
         .filter(|s| !s.is_empty())
         .unwrap_or("BuckshotRoulette_WiiU");
 
-    // Pass 2: bounded stream-copy into staging directory with cancellation checks & sync_all()
+    // Pass 2: bounded stream-copy into staging directory with SHA-256 capture, cancellation checks & sync_all()
     let mut written_bytes: u64 = 0;
     let mut files_written: usize = 0;
+    let mut written_digests: Vec<WrittenFileDigest> = Vec::with_capacity(entries_plan.len());
     let mut buf = vec![0u8; 4 * 1024 * 1024];
     let mut last_emit: Option<std::time::Instant> = None;
 
@@ -5599,6 +6019,7 @@ fn extract_wup_from_archive(
         let mut out_file = create_file_long(&out_path, Some(&ctx.cancel))
             .with_context(|| format!("Failed to create WUP file {}", out_path.display()))?;
 
+        let mut entry_hasher = Sha256::new();
         let mut bounded = entry.take(declared_sz.saturating_add(1));
         let mut entry_written: u64 = 0;
         loop {
@@ -5613,6 +6034,7 @@ fn extract_wup_from_archive(
                 "WUP archive entry '{rel}' exceeded declared uncompressed size ({declared_sz} bytes)"
             );
             out_file.write_all(&buf[..n])?;
+            entry_hasher.update(&buf[..n]);
             written_bytes = written_bytes.saturating_add(n as u64);
             if last_emit.is_none_or(|t| t.elapsed() >= Duration::from_millis(120)) {
                 last_emit = Some(std::time::Instant::now());
@@ -5692,30 +6114,74 @@ fn extract_wup_from_archive(
             last_emit = Some(std::time::Instant::now());
         }
         out_file.sync_all()?;
+        drop(out_file);
+        crate::drives::sync_parent_dir(&out_path);
+        written_digests.push(WrittenFileDigest {
+            path: out_path,
+            rel_label: rel.clone(),
+            expected_len: entry_written,
+            expected_sha256: entry_hasher.finalize().into(),
+        });
         ctx.check_cancelled()?;
         files_written += 1;
     }
 
     ctx.check_cancelled()?;
-    let final_rel = entries_plan
-        .last()
-        .map(|(_, rel, _)| rel.as_str())
+    crate::drives::scrub_macos_junk_on_path(stage.path());
+    crate::drives::sync_parent_dir(stage.path());
+
+    // Pass 3: Uncached SD read-back SHA-256 verification (fail-closed before atomic swap)
+    let first_verify_rel = written_digests
+        .first()
+        .map(|w| w.rel_label.as_str())
         .unwrap_or(dest_folder_name);
     progress.emit(
         "verifying",
-        if verifying_emitted { 98.0 } else { 97.5 },
+        97.5,
+        4,
+        4,
+        0,
+        total_bytes,
+        first_verify_rel,
+        "Verifying written files on storage…",
+    );
+    verify_written_files_uncached(
+        &written_digests,
+        total_bytes,
+        &ctx.cancel,
+        |done, total, rel| {
+            let frac = if total > 0 {
+                (done as f64 / total as f64).clamp(0.0, 1.0)
+            } else {
+                1.0
+            };
+            progress.emit(
+                "verifying",
+                97.5 + frac * 1.2,
+                4,
+                4,
+                done,
+                total,
+                rel,
+                "Verifying written files on storage…",
+            );
+        },
+    )?;
+
+    ctx.check_cancelled()?;
+    progress.emit(
+        "verifying",
+        98.8,
         4,
         4,
         written_bytes,
         total_bytes,
-        if verifying_emitted {
-            dest_folder_name
-        } else {
-            final_rel
-        },
+        dest_folder_name,
         "Finalizing and syncing files to storage…",
     );
     swap_staged_dir_atomically(stage, dest, Some(&ctx.cancel))?;
+    crate::drives::scrub_macos_junk_on_path(dest);
+    crate::drives::sync_parent_dir(dest);
 
     progress.emit(
         "verifying",
@@ -5805,6 +6271,8 @@ fn decrypt_from_archive(
     )?;
 
     ctx.check_cancelled()?;
+    crate::drives::scrub_macos_junk_on_path(&prepared_dir);
+    crate::drives::sync_parent_dir(&prepared_dir);
     progress.emit(
         "verifying",
         98.5,
@@ -5816,6 +6284,8 @@ fn decrypt_from_archive(
         "Finalizing and syncing files to storage…",
     );
     swap_path_atomically(&prepared_dir, dest, Some(&ctx.cancel))?;
+    crate::drives::scrub_macos_junk_on_path(dest);
+    crate::drives::sync_parent_dir(dest);
 
     progress.emit(
         "verifying",
@@ -6027,8 +6497,11 @@ fn build_godot_import_map(src: &dyn VirtualSource, entries: &[VirtualEntry]) -> 
             }
         }
     };
+    let is_source_tree = entries
+        .iter()
+        .any(|e| e.path.eq_ignore_ascii_case("project.godot"));
     for e in entries {
-        if is_excluded_buckshot_rel_path(&e.path)
+        if is_excluded_buckshot_source_tree_rel_path(&e.path, is_source_tree)
             || !e.path.to_ascii_lowercase().ends_with(".import")
             || e.size > 32 * 1024
         {
@@ -7463,5 +7936,457 @@ mod tests {
             );
             assert_eq!(insp.patch_pack_size_bytes, Some(BUCKSHOT_WUP_ARCHIVE_SIZE));
         }
+    }
+
+    fn build_synthetic_pck_v2(entries: &[(&str, &[u8])]) -> Vec<u8> {
+        let mut pck = Vec::new();
+        pck.extend_from_slice(b"GDPC");
+        pck.extend_from_slice(&2u32.to_le_bytes()); // format_ver = 2
+        pck.extend_from_slice(&4u32.to_le_bytes()); // maj
+        pck.extend_from_slice(&2u32.to_le_bytes()); // min
+        pck.extend_from_slice(&0u32.to_le_bytes()); // patch
+        pck.extend_from_slice(&PCK_REL_FILEBASE.to_le_bytes()); // flags
+        let fb_pos = pck.len();
+        pck.extend_from_slice(&0u64.to_le_bytes()); // file_base placeholder
+        pck.extend_from_slice(&[0u8; 64]); // 16 reserved u32s
+        pck.extend_from_slice(&(entries.len() as u32).to_le_bytes());
+        let mut off_positions = Vec::new();
+        for (name, data) in entries {
+            let nb = name.as_bytes();
+            pck.extend_from_slice(&(nb.len() as u32).to_le_bytes());
+            pck.extend_from_slice(nb);
+            off_positions.push(pck.len());
+            pck.extend_from_slice(&0u64.to_le_bytes());
+            pck.extend_from_slice(&(data.len() as u64).to_le_bytes());
+            pck.extend_from_slice(&[0u8; 16]); // md5
+            pck.extend_from_slice(&0u32.to_le_bytes()); // fflags
+        }
+        let file_base = pck.len() as u64;
+        pck[fb_pos..fb_pos + 8].copy_from_slice(&file_base.to_le_bytes());
+        let mut cur_rel = 0u64;
+        for (idx, (_, data)) in entries.iter().enumerate() {
+            let op = off_positions[idx];
+            pck[op..op + 8].copy_from_slice(&cur_rel.to_le_bytes());
+            pck.extend_from_slice(data);
+            cur_rel += data.len() as u64;
+        }
+        pck
+    }
+
+    fn build_authenticode_signed_pe_with_pck(
+        pe32_plus: bool,
+        pck: &[u8],
+        pad_before_cert: usize,
+    ) -> (Vec<u8>, u64) {
+        let pe_off = 0x80usize;
+        let opt_sz = if pe32_plus { 240usize } else { 224usize };
+        let opt_off = pe_off + 24;
+        let mut exe = vec![0u8; opt_off + opt_sz + 32];
+        exe[0..2].copy_from_slice(b"MZ");
+        exe[0x3C..0x40].copy_from_slice(&(pe_off as u32).to_le_bytes());
+        exe[pe_off..pe_off + 4].copy_from_slice(b"PE\0\0");
+        exe[pe_off + 6..pe_off + 8].copy_from_slice(&0u16.to_le_bytes()); // 0 sections
+        exe[pe_off + 20..pe_off + 22].copy_from_slice(&(opt_sz as u16).to_le_bytes());
+        let (magic, rva_cnt_off, sec_dir_off): (u16, usize, usize) = if pe32_plus {
+            (0x020B, 108, 112 + 4 * 8)
+        } else {
+            (0x010B, 92, 96 + 4 * 8)
+        };
+        exe[opt_off..opt_off + 2].copy_from_slice(&magic.to_le_bytes());
+        exe[opt_off + rva_cnt_off..opt_off + rva_cnt_off + 4]
+            .copy_from_slice(&16u32.to_le_bytes());
+
+        let pck_start = exe.len() as u64;
+        exe.extend_from_slice(pck);
+        exe.extend_from_slice(&(pck.len() as u64).to_le_bytes());
+        exe.extend_from_slice(b"GDPC");
+        exe.extend(std::iter::repeat_n(0u8, pad_before_cert));
+
+        let cert_off = exe.len() as u32;
+        let fake_cert = vec![0x30u8; 128]; // ASN.1 DER-like Authenticode blob (no GDPC at EOF!)
+        let cert_sz = fake_cert.len() as u32;
+        exe.extend_from_slice(&fake_cert);
+
+        exe[opt_off + sec_dir_off..opt_off + sec_dir_off + 4]
+            .copy_from_slice(&cert_off.to_le_bytes());
+        exe[opt_off + sec_dir_off + 4..opt_off + sec_dir_off + 8]
+            .copy_from_slice(&cert_sz.to_le_bytes());
+
+        (exe, pck_start)
+    }
+
+    #[test]
+    fn authenticode_signed_pe_pck_detection_in_slice_and_source() {
+        let pck = build_synthetic_pck_v2(&[
+            ("project.binary", b"ECFG_SIGNED"),
+            ("DealerIntelligence.gdc", b"GDSC"),
+        ]);
+
+        // Test both PE32 (with 3-byte Authenticode alignment padding) and PE32+ (0-byte padding)
+        for (pe32_plus, pad) in [(false, 3usize), (true, 0usize)] {
+            let (signed_exe, expected_off) =
+                build_authenticode_signed_pe_with_pck(pe32_plus, &pck, pad);
+            // Confirm EOF is NOT GDPC (Authenticode cert sits at the tail)
+            assert_ne!(&signed_exe[signed_exe.len() - 4..], b"GDPC");
+
+            assert_eq!(
+                find_embedded_godot_pck_offset_in_slice(&signed_exe),
+                Some(expected_off),
+                "slice probe failed for pe32_plus={pe32_plus}, pad={pad}"
+            );
+
+            let mem = MemoryGodotPckSource::from_bytes(
+                PathBuf::from("Buckshot Roulette.exe"),
+                signed_exe.clone(),
+            )
+            .expect("MemoryGodotPckSource should parse Authenticode-signed PE");
+            assert_eq!(mem.read_file("project.binary").unwrap(), b"ECFG_SIGNED");
+
+            let tmp = tempfile::tempdir().unwrap();
+            let exe_path = tmp.path().join("Buckshot Roulette.exe");
+            fs::write(&exe_path, &signed_exe).unwrap();
+            let dir_src = open_virtual_source(tmp.path(), &OpenOptions::default()).unwrap();
+            assert!(
+                has_godot_pck_magic(dir_src.as_ref(), "Buckshot Roulette.exe"),
+                "has_godot_pck_magic failed for pe32_plus={pe32_plus}, pad={pad}"
+            );
+        }
+
+        // Negative test: corrupting the GDPC header at pck_start must fail both probes cleanly
+        let (mut bad_exe, expected_off) = build_authenticode_signed_pe_with_pck(true, &pck, 2);
+        bad_exe[expected_off as usize..expected_off as usize + 4].copy_from_slice(b"NOPE");
+        assert_eq!(find_embedded_godot_pck_offset_in_slice(&bad_exe), None);
+        let tmp = tempfile::tempdir().unwrap();
+        fs::write(tmp.path().join("bad.exe"), &bad_exe).unwrap();
+        let dir_src = open_virtual_source(tmp.path(), &OpenOptions::default()).unwrap();
+        assert!(!has_godot_pck_magic(dir_src.as_ref(), "bad.exe"));
+    }
+
+    #[test]
+    fn memory_godot_pck_v3_v4_offsets_and_file_flags() {
+        // Helper builds an embedded binary with prefix_len (pck_start) < file_base and < dir_off,
+        // exercising Godot 4.5+ PCK v3/v4 where BOTH file_base and dir_off are ALWAYS pck-relative
+        // even when flags == 0 (PACK_REL_FILEBASE unset).
+        let build_embedded_pck_v3_or_v4 =
+            |format_ver: u32,
+             prefix_len: usize,
+             raw_entries: &[(&str, &[u8], u32)]|
+             -> Vec<u8> {
+                let mut bin = vec![0xAAu8; prefix_len];
+                let mut pck = Vec::new();
+                pck.extend_from_slice(b"GDPC");
+                pck.extend_from_slice(&format_ver.to_le_bytes());
+                pck.extend_from_slice(&4u32.to_le_bytes()); // maj
+                pck.extend_from_slice(&5u32.to_le_bytes()); // min
+                pck.extend_from_slice(&0u32.to_le_bytes()); // patch
+                pck.extend_from_slice(&0u32.to_le_bytes()); // flags = 0 (no PACK_REL_FILEBASE)
+                let fb_pos = pck.len();
+                pck.extend_from_slice(&0u64.to_le_bytes()); // file_base placeholder
+                let dir_pos = pck.len();
+                pck.extend_from_slice(&0u64.to_le_bytes()); // dir_offset placeholder
+                pck.extend_from_slice(&[0u8; 64]); // 16 reserved u32s
+                // Pad past prefix_len so file_base > pck_start and dir_off > pck_start!
+                pck.resize(prefix_len + 128, 0);
+
+                let file_base = pck.len() as u64;
+                let mut rel_offsets = Vec::new();
+                for &(_, data, fflags) in raw_entries {
+                    if (fflags & PCK_FILE_REMOVAL) != 0 {
+                        rel_offsets.push(0u64);
+                    } else {
+                        let rel_off = (pck.len() as u64) - file_base;
+                        rel_offsets.push(rel_off);
+                        pck.extend_from_slice(data);
+                    }
+                }
+
+                // Place directory AFTER file payloads (Godot 4.5+ v3/v4 layout)
+                let dir_off = pck.len() as u64;
+                pck.extend_from_slice(&(raw_entries.len() as u32).to_le_bytes());
+                for (i, &(name, data, fflags)) in raw_entries.iter().enumerate() {
+                    let nb = name.as_bytes();
+                    pck.extend_from_slice(&(nb.len() as u32).to_le_bytes());
+                    pck.extend_from_slice(nb);
+                    pck.extend_from_slice(&rel_offsets[i].to_le_bytes());
+                    let sz = if (fflags & PCK_FILE_REMOVAL) != 0 {
+                        0u64
+                    } else {
+                        data.len() as u64
+                    };
+                    pck.extend_from_slice(&sz.to_le_bytes());
+                    pck.extend_from_slice(&[0u8; 16]); // md5
+                    pck.extend_from_slice(&fflags.to_le_bytes());
+                }
+
+                pck[fb_pos..fb_pos + 8].copy_from_slice(&file_base.to_le_bytes());
+                pck[dir_pos..dir_pos + 8].copy_from_slice(&dir_off.to_le_bytes());
+                assert!(file_base > prefix_len as u64 && dir_off > prefix_len as u64);
+
+                bin.extend_from_slice(&pck);
+                bin.extend_from_slice(&(pck.len() as u64).to_le_bytes());
+                bin.extend_from_slice(b"GDPC");
+                bin
+            };
+
+        // 1. PCK v3 with non-zero pck_start < file_base < dir_off + PACK_FILE_REMOVAL tombstone
+        let v3_blob = build_embedded_pck_v3_or_v4(
+            3,
+            256,
+            &[
+                ("project.binary", b"ECFG_V3_OK", 0),
+                ("obsolete.txt", b"OLD_DATA", 0),
+                ("obsolete.txt", b"", PCK_FILE_REMOVAL),
+                ("DealerIntelligence.gdc", b"GDSC_V3", 0),
+            ],
+        );
+        let v3 = MemoryGodotPckSource::from_bytes(PathBuf::from("game_v3.exe"), v3_blob)
+            .expect("PCK v3 embedded parse must succeed");
+        assert_eq!(v3.read_file("project.binary").unwrap(), b"ECFG_V3_OK");
+        assert_eq!(v3.read_file("DealerIntelligence.gdc").unwrap(), b"GDSC_V3");
+        assert!(
+            !v3.exists("obsolete.txt"),
+            "PACK_FILE_REMOVAL tombstone must remove earlier entry"
+        );
+        assert_eq!(
+            v3.find_path_ci("dealerintelligence.gdc").as_deref(),
+            Some("DealerIntelligence.gdc")
+        );
+
+        // 2. PCK v4 with non-zero pck_start < file_base < dir_off
+        let v4_blob = build_embedded_pck_v3_or_v4(
+            4,
+            192,
+            &[
+                ("project.binary", b"ECFG_V4_OK", 0),
+                ("ShotgunShooting.gdc", b"GDSC_V4", 0),
+            ],
+        );
+        let v4 = MemoryGodotPckSource::from_bytes(PathBuf::from("game_v4.exe"), v4_blob)
+            .expect("PCK v4 embedded parse must succeed");
+        assert_eq!(v4.read_file("project.binary").unwrap(), b"ECFG_V4_OK");
+        assert_eq!(v4.read_file("ShotgunShooting.gdc").unwrap(), b"GDSC_V4");
+
+        // 3. Encrypted file entry (`PACK_FILE_ENCRYPTED`) must fail closed
+        let enc_blob = build_embedded_pck_v3_or_v4(
+            3,
+            128,
+            &[("project.binary", b"CIPHERTEXT", PCK_FILE_ENCRYPTED)],
+        );
+        let err = MemoryGodotPckSource::from_bytes(PathBuf::from("enc_v3.exe"), enc_blob)
+            .err()
+            .expect("Encrypted PCK entry must be rejected");
+        assert!(
+            format!("{err:#}").to_ascii_lowercase().contains("encrypted"),
+            "unexpected error: {err:#}"
+        );
+    }
+
+    #[test]
+    fn wrapper_dirs_builds_and_releases_not_excluded() {
+        // 1. Generic wrapper directories must NOT be unconditionally excluded
+        assert!(!is_excluded_buckshot_rel_path(
+            "builds/Buckshot Roulette/Buckshot Roulette.pck"
+        ));
+        assert!(!is_excluded_buckshot_rel_path(
+            "releases/Buckshot/Buckshot Roulette.exe"
+        ));
+        assert!(!is_excluded_buckshot_rel_path(
+            "content/Buckshot Roulette.pck"
+        ));
+        assert!(!is_excluded_buckshot_rel_path(
+            "output/Buckshot/project.godot"
+        ));
+
+        // Unconditional VCS / IDE / OS junk MUST still be excluded everywhere
+        assert!(is_excluded_buckshot_rel_path(".git/hooks/pre-commit.sample"));
+        assert!(is_excluded_buckshot_rel_path(
+            "builds/Buckshot/.git/config"
+        ));
+        assert!(is_excluded_buckshot_rel_path("node_modules/pkg/index.js"));
+        assert!(is_excluded_buckshot_rel_path(
+            "__MACOSX/builds/._Buckshot.pck"
+        ));
+
+        // OpenBR source-tree repo exclusions apply ONLY when is_source_tree == true
+        assert!(!is_excluded_buckshot_source_tree_rel_path(
+            "builds/Buckshot Roulette/Buckshot Roulette.pck",
+            false
+        ));
+        assert!(is_excluded_buckshot_source_tree_rel_path(
+            "builds/Buckshot Roulette/Buckshot Roulette.pck",
+            true
+        ));
+        assert!(is_excluded_buckshot_source_tree_rel_path(
+            "releases/WiiU/BuckshotRoulette.wuhb",
+            true
+        ));
+        assert!(is_excluded_buckshot_source_tree_rel_path(
+            "ports/wiiu/main.cpp",
+            true
+        ));
+
+        let builder = BuckshotBuilder::new();
+        let ictx = InspectContext {
+            extra_sources: &[],
+            extra_paths: &[],
+            user_keys: &Default::default(),
+            output_format: None,
+        };
+
+        // 2. End-to-end: `.pck` inside `builds/Buckshot Roulette/` (both folder AND `.zip`)
+        let mut fake_pb = vec![0u8; 64];
+        fake_pb[..4].copy_from_slice(b"ECFG");
+        let mut big_ogg = vec![0u8; 220_000];
+        big_ogg[..4].copy_from_slice(b"OggS");
+        let mut fake_png = vec![0u8; 128];
+        fake_png[..4].copy_from_slice(b"\x89PNG");
+        let mut fake_scn = vec![0u8; 128];
+        fake_scn[..4].copy_from_slice(b"RSRC");
+
+        let pck_bytes = build_synthetic_pck_v2(&[
+            ("project.binary", &fake_pb),
+            ("scripts/DealerIntelligence.gdc", b"GDSC_DEALER"),
+            ("scripts/ShotgunShooting.gdc", b"GDSC_SHOT"),
+            ("audio/sfx_0.ogg", &big_ogg),
+            ("audio/sfx_1.ogg", &big_ogg),
+            ("audio/sfx_2.ogg", &big_ogg),
+            ("audio/sfx_3.ogg", &big_ogg),
+            ("audio/sfx_4.ogg", &big_ogg),
+            ("textures/tex_0.png", &fake_png),
+            ("textures/tex_1.png", &fake_png),
+            ("textures/tex_2.png", &fake_png),
+            ("textures/tex_3.png", &fake_png),
+            ("textures/tex_4.png", &fake_png),
+            ("scenes/main.scn", &fake_scn),
+        ]);
+        assert!(pck_bytes.len() > 1_048_576);
+
+        let tmp = tempfile::tempdir().unwrap();
+        let builds_dir = tmp.path().join("user_drop/builds/Buckshot Roulette");
+        fs::create_dir_all(&builds_dir).unwrap();
+        fs::write(builds_dir.join("Buckshot Roulette.pck"), &pck_bytes).unwrap();
+
+        let dir_src =
+            open_virtual_source(&tmp.path().join("user_drop"), &OpenOptions::default()).unwrap();
+        let dir_insp = builder
+            .inspect(dir_src, &ictx)
+            .unwrap()
+            .expect("builds/Buckshot Roulette/Buckshot Roulette.pck must be detected");
+        assert_eq!(dir_insp.status, InspectionStatus::Ready);
+
+        // Same layout inside a `.zip` archive (exercises MemoryGodotPckSource)
+        let zip_path = tmp.path().join("wrapped_builds.zip");
+        {
+            let mut zw = zip::ZipWriter::new(File::create(&zip_path).unwrap());
+            let zopts = zip::write::SimpleFileOptions::default()
+                .compression_method(zip::CompressionMethod::Stored);
+            zw.start_file("builds/Buckshot Roulette/Buckshot Roulette.pck", zopts)
+                .unwrap();
+            zw.write_all(&pck_bytes).unwrap();
+            zw.finish().unwrap();
+        }
+        let zip_src = open_virtual_source(&zip_path, &OpenOptions::default()).unwrap();
+        let zip_insp = builder
+            .inspect(zip_src, &ictx)
+            .unwrap()
+            .expect("ZIP with builds/Buckshot Roulette/Buckshot Roulette.pck must be detected");
+        assert_eq!(zip_insp.status, InspectionStatus::Ready);
+
+        // 3. End-to-end: extracted project inside `releases/Buckshot/`
+        let rel_proj = tmp.path().join("releases_drop/releases/Buckshot");
+        fs::create_dir_all(rel_proj.join("audio")).unwrap();
+        fs::create_dir_all(rel_proj.join("textures")).unwrap();
+        fs::create_dir_all(rel_proj.join("scenes")).unwrap();
+        fs::write(
+            rel_proj.join("project.godot"),
+            b"[application]\nconfig/name=\"Buckshot Roulette\"\n",
+        )
+        .unwrap();
+        fs::write(rel_proj.join("scenes/DealerIntelligence.gd"), b"extends Node\n").unwrap();
+        fs::write(rel_proj.join("scenes/ShotgunShooting.gd"), b"extends Node\n").unwrap();
+        fs::write(
+            rel_proj.join("scenes/main.tscn"),
+            b"[gd_scene format=3]\n[node name=\"Root\" type=\"Node3D\"]\n",
+        )
+        .unwrap();
+        for i in 0..5 {
+            fs::write(rel_proj.join(format!("audio/sfx_{i}.ogg")), &big_ogg).unwrap();
+            fs::write(rel_proj.join(format!("textures/tex_{i}.png")), &fake_png).unwrap();
+        }
+        let rel_src = open_virtual_source(&tmp.path().join("releases_drop"), &OpenOptions::default())
+            .unwrap();
+        let rel_insp = builder
+            .inspect(rel_src, &ictx)
+            .unwrap()
+            .expect("releases/Buckshot/ extracted project must be detected");
+        assert_eq!(rel_insp.status, InspectionStatus::Ready);
+    }
+
+    #[test]
+    fn sd_readback_verifier_catches_flipped_byte_and_size_mismatch() {
+        let tmp = tempfile::tempdir().unwrap();
+        let file_path = tmp.path().join("00000000.app");
+        let mut payload: Vec<u8> = (0..131_072usize)
+            .map(|i| ((i.wrapping_mul(31) ^ (i >> 3)) & 0xFF) as u8)
+            .collect();
+        fs::write(&file_path, &payload).unwrap();
+
+        let digest = WrittenFileDigest {
+            path: file_path.clone(),
+            rel_label: "00000000.app".to_string(),
+            expected_len: payload.len() as u64,
+            expected_sha256: Sha256::digest(&payload).into(),
+        };
+        let cancel = AtomicBool::new(false);
+
+        // 1. Clean read-back succeeds
+        verify_written_files_uncached(
+            std::slice::from_ref(&digest),
+            payload.len() as u64,
+            &cancel,
+            |_, _, _| {},
+        )
+        .expect("Clean SD read-back must succeed");
+
+        // 2. Flip a single bit on disk -> must fail closed with SHA-256 mismatch
+        payload[65_537] ^= 0x01;
+        fs::write(&file_path, &payload).unwrap();
+        let sha_err = verify_written_files_uncached(
+            std::slice::from_ref(&digest),
+            payload.len() as u64,
+            &cancel,
+            |_, _, _| {},
+        )
+        .expect_err("Flipped byte must fail SD read-back verification");
+        assert!(
+            format!("{sha_err:#}").contains("SHA-256 mismatch"),
+            "expected SHA-256 mismatch error, got: {sha_err:#}"
+        );
+
+        // 3. Truncate by 1 byte -> must fail closed with size mismatch
+        payload.pop();
+        fs::write(&file_path, &payload).unwrap();
+        let len_err = verify_written_files_uncached(
+            std::slice::from_ref(&digest),
+            digest.expected_len,
+            &cancel,
+            |_, _, _| {},
+        )
+        .expect_err("Truncated file must fail SD read-back verification");
+        assert!(
+            format!("{len_err:#}").contains("size mismatch"),
+            "expected size mismatch error, got: {len_err:#}"
+        );
+
+        // 4. Pre-cancelled flag aborts cleanly
+        let cancelled = AtomicBool::new(true);
+        let cancel_err = verify_written_files_uncached(
+            std::slice::from_ref(&digest),
+            digest.expected_len,
+            &cancelled,
+            |_, _, _| {},
+        )
+        .expect_err("Cancelled read-back must return Err");
+        assert!(format!("{cancel_err:#}").contains("cancelled"));
     }
 }

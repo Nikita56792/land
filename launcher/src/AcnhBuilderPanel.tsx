@@ -104,13 +104,11 @@ export interface AcnhBuilderPanelProps {
 
 const DEFAULT_WUP_FOLDER = "ACNH_WiiU_WUP_NoLog";
 const DEFAULT_UNPACKED_FOLDER = "ACNH_WiiU";
-const SD_TARGET_MIN_FREE_BYTES = 8 * 1024 * 1024 * 1024;
-// 1 GiB overwrite floor is ONLY used when the chosen SD card is known to hold an existing ACNH install.
-const SD_FAST_UPDATE_MIN_FREE_BYTES = 1024 * 1024 * 1024;
-// Full ACNH WUP size (~3.85 GiB) required upfront on a fresh SD card (or when existing install status is unknown).
-const SD_FAST_UPDATE_FRESH_MIN_FREE_BYTES = Math.round(
-  3.85 * 1024 * 1024 * 1024,
-);
+// Actual ACNH Wii U WUP is ~3.54 GiB; 4 GiB allows 8 GB Wii U SD cards (~7.46 GiB formatted).
+const SD_TARGET_MIN_FREE_BYTES = 4 * 1024 * 1024 * 1024;
+// 128 MiB minimum free headroom when overwriting an existing ACNH install on SD
+// (matches runner.rs: freeBytes + existingInstallBytes >= 4 GiB AND freeBytes >= 128 MiB).
+const SD_OVERWRITE_MIN_FREE_BYTES = 128 * 1024 * 1024;
 const BYTE_PROGRESS_STAGES = new Set([
   "downloading_kit",
   "extracting_switch",
@@ -616,7 +614,7 @@ export default function AcnhBuilderPanel({
 }: AcnhBuilderPanelProps) {
   const effectiveConfig = builderConfig ?? game?.builder ?? null;
   const wupFolderName = effectiveConfig?.wupFolderName || DEFAULT_WUP_FOLDER;
-  const sdRequiredFreeBytes =
+  const sdBaseRequiredFreeBytes =
     effectiveConfig?.requiredFreeBytes && effectiveConfig.requiredFreeBytes > 0
       ? Math.min(effectiveConfig.requiredFreeBytes, SD_TARGET_MIN_FREE_BYTES)
       : SD_TARGET_MIN_FREE_BYTES;
@@ -1479,6 +1477,26 @@ export default function AcnhBuilderPanel({
 
   const hasValidWiiuKey = !needsWiiuKey || effectiveOtpOrKey !== null;
 
+  const sdRequiredFreeBytes = useMemo(() => {
+    if (!selectedDrive) return sdBaseRequiredFreeBytes;
+    const existingInstallBytes =
+      typeof selectedDrive.existingAcnhBytes === "number" &&
+      Number.isFinite(selectedDrive.existingAcnhBytes) &&
+      selectedDrive.existingAcnhBytes > 0
+        ? selectedDrive.existingAcnhBytes
+        : 0;
+    if (existingInstallBytes > 0) {
+      return Math.max(
+        SD_OVERWRITE_MIN_FREE_BYTES,
+        sdBaseRequiredFreeBytes - existingInstallBytes,
+      );
+    }
+    if (selectedDrive.hasExistingAcnhInstall === true) {
+      return SD_OVERWRITE_MIN_FREE_BYTES;
+    }
+    return sdBaseRequiredFreeBytes;
+  }, [selectedDrive, sdBaseRequiredFreeBytes]);
+
   const sdSpaceInsufficient = useMemo(() => {
     if (targetMode !== "sd_auto" || !selectedDrive) return false;
     return (
@@ -1487,35 +1505,7 @@ export default function AcnhBuilderPanel({
     );
   }, [targetMode, selectedDrive, sdRequiredFreeBytes]);
 
-  const sdFastUpdateRequiredFreeBytes = useMemo(() => {
-    if (!selectedDrive) return SD_FAST_UPDATE_FRESH_MIN_FREE_BYTES;
-    if (
-      typeof selectedDrive.existingAcnhBytes === "number" &&
-      Number.isFinite(selectedDrive.existingAcnhBytes) &&
-      selectedDrive.existingAcnhBytes > 0
-    ) {
-      return Math.max(
-        SD_FAST_UPDATE_MIN_FREE_BYTES,
-        SD_FAST_UPDATE_FRESH_MIN_FREE_BYTES - selectedDrive.existingAcnhBytes,
-      );
-    }
-    if (selectedDrive.hasExistingAcnhInstall === true) {
-      return SD_FAST_UPDATE_MIN_FREE_BYTES;
-    }
-    return SD_FAST_UPDATE_FRESH_MIN_FREE_BYTES;
-  }, [selectedDrive]);
-
-  const sdFastUpdateSpaceInsufficient = useMemo(() => {
-    if (targetMode !== "sd_auto" || !selectedDrive) return false;
-    return (
-      selectedDrive.totalBytes > 0 &&
-      selectedDrive.freeBytes < sdFastUpdateRequiredFreeBytes
-    );
-  }, [targetMode, selectedDrive, sdFastUpdateRequiredFreeBytes]);
-
-  const activeSpaceInsufficient = useCachedFastUpdate
-    ? sdFastUpdateSpaceInsufficient
-    : sdSpaceInsufficient;
+  const activeSpaceInsufficient = sdSpaceInsufficient;
 
   const writtenDrive = useMemo(() => {
     if (
@@ -1610,18 +1600,10 @@ export default function AcnhBuilderPanel({
         onShowToast(t.toastSelectTargetFirst, "warning");
         return;
       }
-      const insufficientSpace = runtimeOnlyUpdate
-        ? sdFastUpdateSpaceInsufficient
-        : sdSpaceInsufficient;
-      if (insufficientSpace) {
+      if (sdSpaceInsufficient) {
         onShowToast(
           t.acnhInsufficientSdSpace(
-            formatBytes(
-              runtimeOnlyUpdate
-                ? sdFastUpdateRequiredFreeBytes
-                : sdRequiredFreeBytes,
-              t,
-            ),
+            formatBytes(sdRequiredFreeBytes, t),
             formatBytes(selectedDrive?.freeBytes ?? 0, t),
           ),
           "error",
@@ -1763,8 +1745,6 @@ export default function AcnhBuilderPanel({
       otherBuildBusy,
       hasTarget,
       sdSpaceInsufficient,
-      sdFastUpdateSpaceInsufficient,
-      sdFastUpdateRequiredFreeBytes,
       sdRequiredFreeBytes,
       selectedDrive?.freeBytes,
       needsWiiuKey,
@@ -2596,12 +2576,7 @@ export default function AcnhBuilderPanel({
                     <AlertTriangle size={14} />
                     <span>
                       {t.acnhInsufficientSdSpace(
-                        formatBytes(
-                          useCachedFastUpdate
-                            ? sdFastUpdateRequiredFreeBytes
-                            : sdRequiredFreeBytes,
-                          t,
-                        ),
+                        formatBytes(sdRequiredFreeBytes, t),
                         formatBytes(selectedDrive.freeBytes, t),
                       )}
                     </span>

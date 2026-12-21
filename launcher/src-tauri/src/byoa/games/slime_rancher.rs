@@ -3789,9 +3789,10 @@ fn extract_wup_from_archive(
         .filter(|s| !s.is_empty())
         .unwrap_or("SlimeRancher_WiiU");
 
-    // Pass 2: bounded stream-copy into staging directory with cancellation checks & sync_all()
+    // Pass 2: bounded stream-copy into staging directory with SHA-256 capture, cancellation checks & sync_all()
     let mut written_bytes: u64 = 0;
     let mut files_written: usize = 0;
+    let mut written_digests: Vec<WrittenFileDigest> = Vec::with_capacity(entries_plan.len());
     let mut buf = vec![0u8; 4 * 1024 * 1024];
     let mut last_emit: Option<std::time::Instant> = None;
 
@@ -3822,6 +3823,7 @@ fn extract_wup_from_archive(
         let mut out_file = create_file_long(&out_path, Some(&ctx.cancel))
             .with_context(|| format!("Failed to create WUP file {}", out_path.display()))?;
 
+        let mut entry_hasher = Sha256::new();
         let mut bounded = entry.take(declared_sz.saturating_add(1));
         let mut entry_written: u64 = 0;
         loop {
@@ -3836,6 +3838,7 @@ fn extract_wup_from_archive(
                 "WUP archive entry '{rel}' exceeded declared uncompressed size ({declared_sz} bytes)"
             );
             out_file.write_all(&buf[..n])?;
+            entry_hasher.update(&buf[..n]);
             written_bytes = written_bytes.saturating_add(n as u64);
             if last_emit.is_none_or(|t| t.elapsed() >= Duration::from_millis(120)) {
                 last_emit = Some(std::time::Instant::now());
@@ -3915,30 +3918,74 @@ fn extract_wup_from_archive(
             last_emit = Some(std::time::Instant::now());
         }
         out_file.sync_all()?;
+        drop(out_file);
+        crate::drives::sync_parent_dir(&out_path);
+        written_digests.push(WrittenFileDigest {
+            path: out_path,
+            rel_label: rel.clone(),
+            expected_len: entry_written,
+            expected_sha256: entry_hasher.finalize().into(),
+        });
         ctx.check_cancelled()?;
         files_written += 1;
     }
 
     ctx.check_cancelled()?;
-    let final_rel = entries_plan
-        .last()
-        .map(|(_, rel, _)| rel.as_str())
+    crate::drives::scrub_macos_junk_on_path(stage.path());
+    crate::drives::sync_parent_dir(stage.path());
+
+    // Pass 3: Uncached SD read-back SHA-256 verification (fail-closed before atomic swap)
+    let first_verify_rel = written_digests
+        .first()
+        .map(|w| w.rel_label.as_str())
         .unwrap_or(dest_folder_name);
     progress.emit(
         "verifying",
-        if verifying_emitted { 98.0 } else { 97.5 },
+        97.5,
+        4,
+        4,
+        0,
+        total_bytes,
+        first_verify_rel,
+        "Verifying written files on storage…",
+    );
+    verify_written_files_uncached(
+        &written_digests,
+        total_bytes,
+        &ctx.cancel,
+        |done, total, rel| {
+            let frac = if total > 0 {
+                (done as f64 / total as f64).clamp(0.0, 1.0)
+            } else {
+                1.0
+            };
+            progress.emit(
+                "verifying",
+                97.5 + frac * 1.2,
+                4,
+                4,
+                done,
+                total,
+                rel,
+                "Verifying written files on storage…",
+            );
+        },
+    )?;
+
+    ctx.check_cancelled()?;
+    progress.emit(
+        "verifying",
+        98.8,
         4,
         4,
         written_bytes,
         total_bytes,
-        if verifying_emitted {
-            dest_folder_name
-        } else {
-            final_rel
-        },
+        dest_folder_name,
         "Finalizing and syncing files to storage…",
     );
     swap_staged_dir_atomically(stage, dest, Some(&ctx.cancel))?;
+    crate::drives::scrub_macos_junk_on_path(dest);
+    crate::drives::sync_parent_dir(dest);
 
     progress.emit(
         "verifying",
@@ -4042,6 +4089,8 @@ fn decrypt_from_archive(
     let app_xml = generate_app_xml();
     let cos_xml = generate_cos_xml();
     let meta_xml = generate_meta_xml();
+    let mut overlaid_digests: Vec<WrittenFileDigest> = Vec::with_capacity(4);
+    let mut overlay_total_bytes: u64 = 0;
     for (rel, bytes) in [
         ("code/app.xml", app_xml.as_bytes()),
         ("code/cos.xml", cos_xml.as_bytes()),
@@ -4051,9 +4100,17 @@ fn decrypt_from_archive(
         let target = join_rel_segments(&prepared_dir, rel);
         let old_len = metadata_long(&target).map(|m| m.len()).unwrap_or(0);
         write_file_synced(&target, bytes, Some(&ctx.cancel))?;
+        let len = bytes.len() as u64;
+        overlay_total_bytes = overlay_total_bytes.saturating_add(len);
+        overlaid_digests.push(WrittenFileDigest {
+            path: target,
+            rel_label: rel.to_string(),
+            expected_len: len,
+            expected_sha256: Sha256::digest(bytes).into(),
+        });
         written_bytes = written_bytes
             .saturating_sub(old_len)
-            .saturating_add(bytes.len() as u64);
+            .saturating_add(len);
     }
 
     // Write exact canonical 25-byte `b"Monomi Park\nSlime Rancher"` (no trailing `\n`, no `\r\n`)
@@ -4065,10 +4122,28 @@ fn decrypt_from_archive(
         ctx.check_cancelled()?;
         let old_len = metadata_long(&target_app_info).map(|m| m.len()).unwrap_or(0);
         write_file_synced(&target_app_info, CANONICAL_SLIME_APP_INFO, Some(&ctx.cancel))?;
+        let len = CANONICAL_SLIME_APP_INFO.len() as u64;
+        overlay_total_bytes = overlay_total_bytes.saturating_add(len);
+        overlaid_digests.push(WrittenFileDigest {
+            path: target_app_info,
+            rel_label: "content/Data/app.info".to_string(),
+            expected_len: len,
+            expected_sha256: Sha256::digest(CANONICAL_SLIME_APP_INFO).into(),
+        });
         written_bytes = written_bytes
             .saturating_sub(old_len)
-            .saturating_add(CANONICAL_SLIME_APP_INFO.len() as u64);
+            .saturating_add(len);
     }
+
+    ctx.check_cancelled()?;
+    crate::drives::scrub_macos_junk_on_path(&prepared_dir);
+    crate::drives::sync_parent_dir(&prepared_dir);
+    verify_written_files_uncached(
+        &overlaid_digests,
+        overlay_total_bytes,
+        &ctx.cancel,
+        |_, _, _| {},
+    )?;
 
     ctx.check_cancelled()?;
     progress.emit(
@@ -4082,6 +4157,8 @@ fn decrypt_from_archive(
         "Finalizing and syncing files to storage…",
     );
     swap_path_atomically(&prepared_dir, dest, Some(&ctx.cancel))?;
+    crate::drives::scrub_macos_junk_on_path(dest);
+    crate::drives::sync_parent_dir(dest);
 
     progress.emit(
         "verifying",
@@ -4121,6 +4198,8 @@ fn write_file_synced(path: &Path, data: &[u8], cancel: Option<&AtomicBool>) -> R
         bail!("Build cancelled by user (cancelled)");
     }
     f.sync_all()?;
+    drop(f);
+    crate::drives::sync_parent_dir(path);
     Ok(())
 }
 
@@ -4185,6 +4264,92 @@ fn swap_path_atomically(src: &Path, dest: &Path, cancel: Option<&AtomicBool>) ->
     if let Some(ref bak) = backup {
         let _ = remove_entry_resilient(bak, None);
     }
+    crate::drives::sync_parent_dir(dest);
+    Ok(())
+}
+
+struct WrittenFileDigest {
+    path: PathBuf,
+    rel_label: String,
+    expected_len: u64,
+    expected_sha256: [u8; 32],
+}
+
+/// Pass-2 uncached SD read-back verifier: re-opens every written file via
+/// `crate::drives::open_file_uncached_readonly`, streams its bytes directly from storage,
+/// and fails closed if any file's length or SHA-256 differs from what was written.
+fn verify_written_files_uncached(
+    files: &[WrittenFileDigest],
+    total_bytes: u64,
+    cancel: &AtomicBool,
+    mut on_progress: impl FnMut(u64, u64, &str),
+) -> Result<()> {
+    let mut verified_bytes: u64 = 0;
+    let mut buf = vec![0u8; 1024 * 1024];
+    let mut last_emit: Option<std::time::Instant> = None;
+
+    for item in files {
+        if cancel.load(Ordering::Relaxed) {
+            bail!("Build cancelled by user (cancelled)");
+        }
+        let lp = long_path(&item.path);
+        let mut f = retry_io_slime(Some(cancel), || {
+            crate::drives::open_file_uncached_readonly(&lp)
+        })
+        .with_context(|| {
+            format!(
+                "SD read-back verification failed: could not re-open '{}' ({})",
+                item.rel_label,
+                item.path.display()
+            )
+        })?;
+
+        let mut hasher = Sha256::new();
+        let mut actual_len: u64 = 0;
+        loop {
+            if cancel.load(Ordering::Relaxed) {
+                bail!("Build cancelled by user (cancelled)");
+            }
+            let n = match f.read(&mut buf) {
+                Ok(0) => break,
+                Ok(n) => n,
+                Err(e) if e.kind() == ErrorKind::Interrupted => continue,
+                Err(e) => {
+                    return Err(e).with_context(|| {
+                        format!(
+                            "SD read-back verification I/O error reading '{}' ({})",
+                            item.rel_label,
+                            item.path.display()
+                        )
+                    });
+                }
+            };
+            hasher.update(&buf[..n]);
+            actual_len = actual_len.saturating_add(n as u64);
+            verified_bytes = verified_bytes.saturating_add(n as u64);
+            if last_emit.is_none_or(|t| t.elapsed() >= Duration::from_millis(120)) {
+                last_emit = Some(std::time::Instant::now());
+                on_progress(verified_bytes.min(total_bytes), total_bytes, &item.rel_label);
+            }
+        }
+
+        ensure!(
+            actual_len == item.expected_len,
+            "SD read-back verification failed for '{}': size mismatch on storage (expected {} bytes, read {} bytes). Your SD card or drive may be failing or disconnected.",
+            item.rel_label,
+            item.expected_len,
+            actual_len
+        );
+        let actual_sha: [u8; 32] = hasher.finalize().into();
+        ensure!(
+            actual_sha == item.expected_sha256,
+            "SD read-back verification failed for '{}': SHA-256 mismatch on storage (expected {}, read {}). Your SD card or drive corrupted the written data.",
+            item.rel_label,
+            hex::encode(item.expected_sha256),
+            hex::encode(actual_sha)
+        );
+    }
+
     Ok(())
 }
 
@@ -5619,5 +5784,73 @@ mod tests {
                 CANONICAL_SLIME_APP_INFO
             );
         }
+    }
+
+    #[test]
+    fn sd_readback_verifier_catches_flipped_byte_and_size_mismatch() {
+        let tmp = tempfile::tempdir().unwrap();
+        let file_path = tmp.path().join("00000001.app");
+        let mut payload: Vec<u8> = (0..131_072usize)
+            .map(|i| ((i.wrapping_mul(37) ^ (i >> 4)) & 0xFF) as u8)
+            .collect();
+        fs::write(&file_path, &payload).unwrap();
+
+        let digest = WrittenFileDigest {
+            path: file_path.clone(),
+            rel_label: "00000001.app".to_string(),
+            expected_len: payload.len() as u64,
+            expected_sha256: Sha256::digest(&payload).into(),
+        };
+        let cancel = AtomicBool::new(false);
+
+        // 1. Clean read-back passes
+        verify_written_files_uncached(
+            std::slice::from_ref(&digest),
+            payload.len() as u64,
+            &cancel,
+            |_, _, _| {},
+        )
+        .expect("Clean SD read-back must succeed");
+
+        // 2. Flip a single bit on disk -> must fail closed with SHA-256 mismatch
+        payload[65_537] ^= 0x01;
+        fs::write(&file_path, &payload).unwrap();
+        let sha_err = verify_written_files_uncached(
+            std::slice::from_ref(&digest),
+            payload.len() as u64,
+            &cancel,
+            |_, _, _| {},
+        )
+        .expect_err("Flipped byte must fail SD read-back verification");
+        assert!(
+            format!("{sha_err:#}").contains("SHA-256 mismatch"),
+            "expected SHA-256 mismatch error, got: {sha_err:#}"
+        );
+
+        // 3. Truncate by 1 byte -> must fail closed with size mismatch
+        payload.pop();
+        fs::write(&file_path, &payload).unwrap();
+        let len_err = verify_written_files_uncached(
+            std::slice::from_ref(&digest),
+            digest.expected_len,
+            &cancel,
+            |_, _, _| {},
+        )
+        .expect_err("Truncated file must fail SD read-back verification");
+        assert!(
+            format!("{len_err:#}").contains("size mismatch"),
+            "expected size mismatch error, got: {len_err:#}"
+        );
+
+        // 4. Pre-cancelled flag aborts cleanly
+        let cancelled = AtomicBool::new(true);
+        let cancel_err = verify_written_files_uncached(
+            std::slice::from_ref(&digest),
+            digest.expected_len,
+            &cancelled,
+            |_, _, _| {},
+        )
+        .expect_err("Cancelled read-back must return Err");
+        assert!(format!("{cancel_err:#}").contains("cancelled"));
     }
 }

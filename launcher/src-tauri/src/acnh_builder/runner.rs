@@ -44,7 +44,7 @@ const REQUIRED_META_BINARIES: [&str; 6] = [
 ];
 const REQUIRED_EXEFS_FILES: [&str; 3] = ["main", "sdk", "main.npdm"];
 const LIMIT_32BIT_PAK_BYTES: u64 = 2047 * 1024 * 1024;
-const MAX_BOOT_MOVIE_H264_BYTES: u64 = 256 * 1024;
+const MAX_BOOT_MOVIE_H264_BYTES: u64 = 81_920; // 80 KiB (0x14000) Cafe OS bootMovie cap
 const CANCEL_POLL_INTERVAL: Duration = Duration::from_millis(200);
 const COPY_SPEED_WINDOW: Duration = Duration::from_secs(3);
 const COPY_PROGRESS_EMIT_INTERVAL: Duration = Duration::from_millis(120);
@@ -53,12 +53,16 @@ const STDERR_TAIL_MAX_LINES: usize = 80;
 const STDOUT_TAIL_MAX_LINES: usize = 30;
 const MAX_DIAG_LINE_LEN: usize = 512;
 
+const MIB: u64 = 1024 * 1024;
 const GIB: u64 = 1024 * 1024 * 1024;
 const MIN_FULL_WORKSPACE_FREE_BYTES: u64 = 22 * GIB;
 const KIT_DOWNLOAD_RESERVE_BYTES: u64 = 2 * GIB;
 const MIN_RUNTIME_ONLY_WORKSPACE_FREE_BYTES: u64 = 1 * GIB;
-const MIN_SD_STAGE_WORKSPACE_FREE_BYTES: u64 = 8 * GIB;
-const MIN_TARGET_FREE_BYTES: u64 = 8 * GIB;
+// Actual ACNH Wii U WUP / decrypted title is ~3.54 GiB; 4 GiB target (5 GiB local WUP stage)
+// leaves ~469 MiB headroom while allowing installs on 8 GB Wii U SD cards (~7.46 GiB formatted).
+const MIN_SD_STAGE_WORKSPACE_FREE_BYTES: u64 = 5 * GIB;
+const MIN_TARGET_FREE_BYTES: u64 = 4 * GIB;
+const MIN_TARGET_OVERWRITE_FLOOR_BYTES: u64 = 128 * MIB;
 
 static ACTIVE_PIPELINE_PID: AtomicU32 = AtomicU32::new(0);
 
@@ -698,9 +702,59 @@ fn locate_installed_rt_def(workspace_root: &Path) -> Option<PathBuf> {
     None
 }
 
+/// Validates Cafe OS `meta/bootMovie.h264` constraints:
+/// - regular non-symlink file, non-empty and `<= 81_920` bytes (80 KiB / `0x14000`),
+/// - starts with 4-byte Annex-B SPS NAL `[0x00, 0x00, 0x00, 0x01, 0x67]` (NOT AUD `0x09`),
+/// - contains zero AUD NAL units (`00 00 00 01 09` or `00 00 01 09`).
+fn validate_boot_movie_h264(path: &Path) -> Result<(), String> {
+    let meta = fs::symlink_metadata(path)
+        .map_err(|_| format!("Отсутствует обязательный файл '{}'", path.display()))?;
+    if meta.file_type().is_symlink() || !meta.file_type().is_file() {
+        return Err(format!(
+            "Некорректный файл meta/bootMovie.h264 (ожидался обычный файл): {}",
+            path.display()
+        ));
+    }
+    let len = meta.len();
+    if len == 0 || len > MAX_BOOT_MOVIE_H264_BYTES {
+        return Err(format!(
+            "Размер meta/bootMovie.h264 ({len} байт) выходит за предел Cafe OS (1..={MAX_BOOT_MOVIE_H264_BYTES} байт / 80 КиБ)"
+        ));
+    }
+    let file = wup_pack::retry_transient_io(None, || File::open(path))
+        .map_err(|e| format!("Не удалось открыть '{}': {e}", path.display()))?;
+    let mut bytes = Vec::with_capacity(len as usize);
+    file.take(MAX_BOOT_MOVIE_H264_BYTES.saturating_add(1))
+        .read_to_end(&mut bytes)
+        .map_err(|e| format!("Не удалось прочитать '{}': {e}", path.display()))?;
+    if bytes.is_empty() || bytes.len() as u64 > MAX_BOOT_MOVIE_H264_BYTES {
+        return Err(format!(
+            "Размер meta/bootMovie.h264 ({} байт) выходит за предел Cafe OS (1..={MAX_BOOT_MOVIE_H264_BYTES} байт / 80 КиБ)",
+            bytes.len()
+        ));
+    }
+    if !bytes.starts_with(&[0x00, 0x00, 0x00, 0x01, 0x67]) {
+        return Err(
+            "meta/bootMovie.h264 должен начинаться с Annex-B SPS NAL (00 00 00 01 67), без AUD (0x09)"
+                .to_string(),
+        );
+    }
+    let has_aud_4 = bytes
+        .windows(5)
+        .any(|w| w == [0x00, 0x00, 0x00, 0x01, 0x09]);
+    let has_aud_3 = bytes.windows(4).any(|w| w == [0x00, 0x00, 0x01, 0x09]);
+    if has_aud_4 || has_aud_3 {
+        return Err(
+            "meta/bootMovie.h264 содержит запрещённые Cafe OS AUD NAL (00 00 00 01 09 / 00 00 01 09)"
+                .to_string(),
+        );
+    }
+    Ok(())
+}
+
 /// Strictly validates `work/checkpoint.json` and `work/meta/bootMovie.h264` so upgrading
 /// from older kit/runtime releases (e.g. 1.4.1/1.5.0 -> 1.5.1) never advertises Fast Runtime
-/// Update on stale shaders, untranscoded OpeningMovie, oversized 720p bootMovie, or ABI-mismatched RPLs.
+/// Update on stale shaders, untranscoded OpeningMovie, oversized/AUD bootMovie, or ABI-mismatched RPLs.
 fn is_checkpoint_compatible_for_fast_runtime_update(
     workspace_root: &Path,
     work_dir: &Path,
@@ -744,7 +798,7 @@ fn is_checkpoint_compatible_for_fast_runtime_update(
         return false;
     }
 
-    // 3. Stage 5 bootMovie must be the 256x128 console-safe H.264 (<= 256 KiB).
+    // 3. Stage 5 bootMovie must be Cafe OS compliant (<= 80 KiB, SPS-first, zero AUD NALs).
     if ckpt
         .stages
         .stage_title
@@ -754,11 +808,7 @@ fn is_checkpoint_compatible_for_fast_runtime_update(
     {
         return false;
     }
-    let Some(boot_movie_len) = regular_file_len(&work_dir.join("meta").join("bootMovie.h264"))
-    else {
-        return false;
-    };
-    if boot_movie_len == 0 || boot_movie_len > MAX_BOOT_MOVIE_H264_BYTES {
+    if validate_boot_movie_h264(&work_dir.join("meta").join("bootMovie.h264")).is_err() {
         return false;
     }
 
@@ -1336,7 +1386,7 @@ where
     )
     .await?;
 
-    // Verify staged Wii U title layout
+    // Verify staged Wii U title layout & Cafe OS meta/bootMovie.h264 before packing/copying
     for sub in ["code", "content", "meta"] {
         let p = out_title_dir.join(sub);
         if !p.is_dir() {
@@ -1346,6 +1396,7 @@ where
             ));
         }
     }
+    validate_boot_movie_h264(&out_title_dir.join("meta").join("bootMovie.h264"))?;
 
     // Reclaim Switch dump staging bytes (~6-7 GiB) now that Stage 3 staged work/title & work/exefs
     if !req.runtime_only_update {
@@ -1444,6 +1495,13 @@ where
             atomic_swap_dir(&tmp_dest, &final_dest_path)?;
             tmp_guard.disarm();
 
+            let scrub_dest = final_dest_path.clone();
+            let _ = tokio::task::spawn_blocking(move || {
+                crate::drives::scrub_macos_junk_on_path(&scrub_dest);
+                crate::drives::sync_parent_dir(&scrub_dest);
+            })
+            .await;
+
             (bytes, files, None)
         }
         "folder" => {
@@ -1524,6 +1582,13 @@ where
 
             atomic_swap_dir(&tmp_dest, &final_dest_path)?;
             tmp_guard.disarm();
+
+            let scrub_dest = final_dest_path.clone();
+            let _ = tokio::task::spawn_blocking(move || {
+                crate::drives::scrub_macos_junk_on_path(&scrub_dest);
+                crate::drives::sync_parent_dir(&scrub_dest);
+            })
+            .await;
 
             let actual_files = count_files_in_dir(&final_dest_path);
             emitter.emit(
@@ -1700,6 +1765,13 @@ where
 
             atomic_swap_dir(&tmp_sd_dest, &final_dest_path)?;
             tmp_sd_guard.disarm();
+
+            let scrub_dest = final_dest_path.clone();
+            let _ = tokio::task::spawn_blocking(move || {
+                crate::drives::scrub_macos_junk_on_path(&scrub_dest);
+                crate::drives::sync_parent_dir(&scrub_dest);
+            })
+            .await;
 
             (copied_bytes, copied_files, Some(pack_res.tmd_sha256))
         }
@@ -2627,6 +2699,16 @@ fn verified_reusable_work_bytes(work_dir: &Path, reusable_switch_dump_bytes: u64
     reusable
 }
 
+fn compute_target_required_bytes(existing_dest: u64) -> u64 {
+    if existing_dest > 0 {
+        MIN_TARGET_FREE_BYTES
+            .saturating_sub(existing_dest)
+            .max(MIN_TARGET_OVERWRITE_FLOOR_BYTES)
+    } else {
+        MIN_TARGET_FREE_BYTES
+    }
+}
+
 fn check_free_disk_space(
     workspace_root: &Path,
     target_root: &Path,
@@ -2665,9 +2747,7 @@ fn check_free_disk_space(
     } else {
         0
     };
-    let target_required = MIN_TARGET_FREE_BYTES
-        .saturating_sub(existing_dest)
-        .max(GIB);
+    let target_required = compute_target_required_bytes(existing_dest);
 
     if paths_on_same_volume(workspace_root, target_root) {
         let combined_required = ws_required.saturating_add(target_required);
@@ -2700,7 +2780,7 @@ fn check_free_disk_space(
     if let Some(target_free) = available_space_for_path(target_root) {
         if target_free < target_required {
             return Err(format!(
-                "Недостаточно свободного места на целевом диске / SD-карте '{}': доступно {:.2} ГБ, требуется не менее {:.1} ГБ.",
+                "Недостаточно свободного места на целевом диске / SD-карте '{}': доступно {:.2} ГБ, требуется не менее {:.2} ГБ.",
                 target_root.display(),
                 target_free as f64 / GIB as f64,
                 target_required as f64 / GIB as f64
@@ -3419,10 +3499,20 @@ mod tests {
         fs::write(shaders_dir.join("wiiu_shader_cb1.bin"), &cb1).unwrap();
     }
 
+    fn sample_valid_boot_movie(total_len: usize) -> Vec<u8> {
+        let mut buf = vec![0x42u8; total_len.max(5)];
+        buf[..5].copy_from_slice(&[0x00, 0x00, 0x00, 0x01, 0x67]);
+        buf
+    }
+
     fn write_valid_meta(meta_dir: &Path) {
         fs::create_dir_all(meta_dir).unwrap();
         for name in REQUIRED_META_BINARIES {
-            fs::write(meta_dir.join(name), vec![1u8; 64]).unwrap();
+            if name == "bootMovie.h264" {
+                fs::write(meta_dir.join(name), sample_valid_boot_movie(64)).unwrap();
+            } else {
+                fs::write(meta_dir.join(name), vec![1u8; 64]).unwrap();
+            }
         }
     }
 
@@ -3614,17 +3704,23 @@ mod tests {
         assert!(ready.workspace_bytes > 400);
 
         // 4. Negative strict precondition checks:
-        // 4a. Missing or oversized (> 256 KiB, e.g. old 720p) bootMovie.h264 -> false
+        // 4a. Missing, oversized (> 80 KiB / 81_920 B), non-SPS, or AUD-tainted bootMovie.h264 -> false
         let meta_dir = ws.join("work/meta");
         fs::remove_file(meta_dir.join("bootMovie.h264")).unwrap();
         assert!(!inspect_cache_status_at(ws).can_fast_update_runtime);
         fs::write(
             meta_dir.join("bootMovie.h264"),
-            vec![1u8; (MAX_BOOT_MOVIE_H264_BYTES + 1) as usize],
+            sample_valid_boot_movie((MAX_BOOT_MOVIE_H264_BYTES + 1) as usize),
         )
         .unwrap();
         assert!(!inspect_cache_status_at(ws).can_fast_update_runtime);
         fs::write(meta_dir.join("bootMovie.h264"), vec![1u8; 64]).unwrap();
+        assert!(!inspect_cache_status_at(ws).can_fast_update_runtime);
+        let mut with_aud = sample_valid_boot_movie(64);
+        with_aud[20..25].copy_from_slice(&[0x00, 0x00, 0x00, 0x01, 0x09]);
+        fs::write(meta_dir.join("bootMovie.h264"), &with_aud).unwrap();
+        assert!(!inspect_cache_status_at(ws).can_fast_update_runtime);
+        fs::write(meta_dir.join("bootMovie.h264"), sample_valid_boot_movie(64)).unwrap();
         assert!(inspect_cache_status_at(ws).can_fast_update_runtime);
 
         // 4b. Stale/mismatched checkpoint fields (1.4.1 / 1.5.0 -> 1.5.1 upgrade guards):
@@ -4234,5 +4330,57 @@ sys.exit(1)
         assert_eq!(cd2, "Запись на SD...");
         assert!(cd3.starts_with("Проверка на SD:"));
         assert!(cd4.contains("Проверка на SD"));
+    }
+
+    #[test]
+    fn validate_boot_movie_h264_enforces_cafe_os_size_sps_and_no_aud() {
+        let tmp = TempDir::new().unwrap();
+        let movie = tmp.path().join("bootMovie.h264");
+
+        // Exact Cafe OS 80 KiB (81_920 B) cap with SPS start and zero AUD NALs passes.
+        assert_eq!(MAX_BOOT_MOVIE_H264_BYTES, 81_920);
+        fs::write(&movie, sample_valid_boot_movie(81_920)).unwrap();
+        assert!(validate_boot_movie_h264(&movie).is_ok());
+
+        // 1 byte over 80 KiB fails.
+        fs::write(&movie, sample_valid_boot_movie(81_921)).unwrap();
+        assert!(validate_boot_movie_h264(&movie).is_err());
+
+        // Starting with AUD (00 00 00 01 09) instead of SPS (00 00 00 01 67) fails.
+        let mut aud_first = vec![0x42u8; 64];
+        aud_first[..5].copy_from_slice(&[0x00, 0x00, 0x00, 0x01, 0x09]);
+        fs::write(&movie, &aud_first).unwrap();
+        assert!(validate_boot_movie_h264(&movie).is_err());
+
+        // Embedded 4-byte AUD NAL (00 00 00 01 09) fails.
+        let mut aud4 = sample_valid_boot_movie(64);
+        aud4[30..35].copy_from_slice(&[0x00, 0x00, 0x00, 0x01, 0x09]);
+        fs::write(&movie, &aud4).unwrap();
+        assert!(validate_boot_movie_h264(&movie).is_err());
+
+        // Embedded 3-byte AUD NAL (00 00 01 09) fails.
+        let mut aud3 = sample_valid_boot_movie(64);
+        aud3[30..34].copy_from_slice(&[0x00, 0x00, 0x01, 0x09]);
+        fs::write(&movie, &aud3).unwrap();
+        assert!(validate_boot_movie_h264(&movie).is_err());
+    }
+
+    #[test]
+    fn target_free_space_threshold_fits_8gb_sd_cards() {
+        // Fresh 8 GB SD card (~7.46 GiB total) needs 4 GiB for the ~3.54 GiB ACNH WUP.
+        assert_eq!(compute_target_required_bytes(0), 4 * GIB);
+        // Tight 8 GB SD card with 3.54 GiB existing ACNH + 600 MiB free must be accepted
+        // (600 MiB + 3.54 GiB >= 4 GiB and 600 MiB >= 128 MiB safety floor before in-place delete).
+        let existing_wup = 3_802_930_672u64;
+        let required_overwrite = compute_target_required_bytes(existing_wup);
+        assert_eq!(required_overwrite, MIN_TARGET_FREE_BYTES - existing_wup);
+        assert!(600 * MIB >= required_overwrite);
+        assert!(400 * MIB < required_overwrite);
+        // Full 4 GiB existing folder still enforces the 128 MiB safety floor.
+        assert_eq!(compute_target_required_bytes(4 * GIB), 128 * MIB);
+        assert!(128 * MIB >= compute_target_required_bytes(4 * GIB));
+        assert!(64 * MIB < compute_target_required_bytes(4 * GIB));
+        // Partial previous folder (2 GiB) requires the remaining 2 GiB.
+        assert_eq!(compute_target_required_bytes(2 * GIB), 2 * GIB);
     }
 }

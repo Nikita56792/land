@@ -465,6 +465,9 @@ pub fn pack_title_to_wup(
         written_paths.push(cert_path.clone());
         write_all_synced(&cert_path, &cert_bytes, Some(cancel))?;
 
+        crate::drives::scrub_macos_junk_on_path(out_wup_dir);
+        crate::drives::sync_parent_dir(out_wup_dir);
+
         let mut total_wup_bytes: u64 = 0;
         for p in &written_paths {
             let meta = fs::metadata(p)
@@ -835,9 +838,10 @@ pub fn copy_dir_verified(
             // Scoped in a closure so `verify_reader` is unconditionally dropped
             // BEFORE removing `abs_dst` on error or cancellation (required on Windows).
             (|| {
-                let mut verify_reader = retry_transient_io(Some(cancel), || File::open(&abs_dst))
-                    .map_err(|e| format!("Failed reopening {rel_display} for verification: {e}"))?;
-                disable_os_read_cache(&verify_reader);
+                let mut verify_reader = retry_transient_io(Some(cancel), || {
+                    crate::drives::open_file_uncached_readonly(&abs_dst)
+                })
+                .map_err(|e| format!("Failed reopening {rel_display} for verification: {e}"))?;
 
                 let mut hasher = Sha256::new();
                 let mut verified_bytes: u64 = 0;
@@ -881,44 +885,12 @@ pub fn copy_dir_verified(
         return Err(err);
     }
 
+    crate::drives::scrub_macos_junk_on_path(dst_dir);
+    crate::drives::sync_parent_dir(dst_dir);
+
     on_progress(total_bytes, total_bytes, "verified");
     Ok((total_bytes, files.len()))
 }
-
-#[cfg(target_os = "macos")]
-fn disable_os_read_cache(file: &File) {
-    use std::ffi::c_int;
-    use std::os::fd::AsRawFd;
-
-    const F_NOCACHE: c_int = 48;
-    extern "C" {
-        fn fcntl(fd: c_int, cmd: c_int, ...) -> c_int;
-    }
-    // Best-effort hint to bypass macOS unified buffer cache on external SD/USB drives.
-    // Ignore errors on filesystems that do not support F_NOCACHE.
-    unsafe {
-        let _ = fcntl(file.as_raw_fd(), F_NOCACHE, 1 as c_int);
-    }
-}
-
-#[cfg(target_os = "linux")]
-fn disable_os_read_cache(file: &File) {
-    use std::ffi::c_int;
-    use std::os::fd::AsRawFd;
-
-    const POSIX_FADV_DONTNEED: c_int = 4;
-    extern "C" {
-        fn posix_fadvise(fd: c_int, offset: isize, len: isize, advice: c_int) -> c_int;
-    }
-    // Best-effort hint on Linux to advise kernel not to retain multi-GB verification reads
-    // in the page cache and to read fresh from external SD/USB media.
-    unsafe {
-        let _ = posix_fadvise(file.as_raw_fd(), 0, 0, POSIX_FADV_DONTNEED);
-    }
-}
-
-#[cfg(not(any(target_os = "macos", target_os = "linux")))]
-fn disable_os_read_cache(_file: &File) {}
 
 // ---------------------------------------------------------------------------
 // Internal Types & Helpers
@@ -3127,9 +3099,10 @@ fn verify_content_streaming(
         ));
     }
 
-    let mut reader = retry_transient_io(Some(cancel), || File::open(&app_path))
-        .map_err(|e| format!("Failed opening {}: {e}", app_path.display()))?;
-    disable_os_read_cache(&reader);
+    let mut reader = retry_transient_io(Some(cancel), || {
+        crate::drives::open_file_uncached_readonly(&app_path)
+    })
+    .map_err(|e| format!("Failed opening {}: {e}", app_path.display()))?;
     let mut matcher = StreamingByteMatcher::new(expected_title_dir, file_list, cancel);
 
     if rec.hashed {

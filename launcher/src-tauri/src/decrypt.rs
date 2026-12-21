@@ -777,9 +777,9 @@ impl Output<'_> {
             if stop < file.offset + file.len {
                 break;
             }
-            if let Some(mut done_file) = self.current.take() {
+            if let Some(done_file) = self.current.take() {
                 done_file
-                    .flush()
+                    .sync_all()
                     .with_context(|| format!("Не удалось завершить запись файла {}", file.rel))?;
             }
             self.files = &self.files[1..];
@@ -994,6 +994,8 @@ pub fn prepare(
         )
     })?;
     stage.disarm();
+    crate::drives::scrub_macos_junk_on_path(destination);
+    crate::drives::sync_parent_dir(destination);
     Ok((destination.to_owned(), written, file_count))
 }
 

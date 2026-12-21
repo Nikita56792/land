@@ -26,11 +26,15 @@ use crate::byoa::inputs::{InputKind, VirtualSource};
 #[cfg(test)]
 use crate::byoa::patch::sha256_file;
 use crate::byoa::patch::{resolve_or_fetch_patch_pack, sha256_hex, PatchPack, PatchPackRef};
-use crate::byoa::wuhb::{pack_wuhb, EntryPayload, WuhbBundleSpec, WuhbEntry, WuhbMeta};
-use crate::byoa::wup_pack::{
-    pack_wup_dir_with_progress, write_decrypted_title, WupEntry, WupPackOptions, WupPackPhase,
-    WupTitleMetadata, HOMEBREW_CONTENT_KEY,
+use crate::byoa::wuhb::{
+    pack_wuhb_with_verify_progress, EntryPayload, WuhbBundleSpec, WuhbEntry, WuhbMeta,
 };
+use crate::byoa::wup_pack::{
+    pack_wup_dir_with_progress, validate_wiiu_common_key_sha256, write_decrypted_title, WupEntry,
+    WupPackOptions, WupPackPhase, WupTitleMetadata, HOMEBREW_CONTENT_KEY,
+};
+#[cfg(test)]
+use crate::byoa::wup_pack::WIIU_COMMON_KEY_SHA256;
 use crate::byoa::{
     BuildContext, BuiltArtifact, ByoaBuilder, ByoaGameInfo, InputInspection, InspectContext,
     InspectionStatus, OutputFormat,
@@ -40,12 +44,15 @@ use flate2::read::ZlibDecoder;
 use flate2::write::ZlibEncoder;
 use flate2::Compression;
 use serde::Deserialize;
+#[cfg(test)]
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::io::{Read, Write};
+#[cfg(test)]
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Arc;
+#[cfg(test)]
 use std::time::{Duration, Instant};
 
 // ============================================================================
@@ -68,7 +75,19 @@ const EXPECTED_DUALSCREEN_RPX_SHA256: &str =
     "1866a29c7b534c390347e557e1237a8c6548b86ffd8dc7eba55ad96d2a6a228f";
 
 const ESTIMATED_WUP_BYTES: u64 = 1_541_516_000;
+#[cfg(test)]
 const VERIFY_PROGRESS_THROTTLE: Duration = Duration::from_millis(120);
+
+/// Mandatory Cafe OS `meta/` files required for a valid Wii U Menu / WUP / WUHB build.
+const MANDATORY_META_FILES: [&str; 7] = [
+    "meta/meta.xml",
+    "meta/iconTex.tga",
+    "meta/bootTvTex.tga",
+    "meta/bootDrcTex.tga",
+    "meta/bootLogoTex.tga",
+    "meta/bootSound.btsnd",
+    "meta/bootMovie.h264",
+];
 
 const SHF_RPL_ZLIB: u32 = 0x0800_0000;
 const SHT_NULL: u32 = 0;
@@ -197,6 +216,7 @@ fn is_known_meta_asset_extension(rel: &str) -> bool {
         || lower.ends_with(".bfma")
 }
 
+#[cfg(test)]
 fn sha256_file_cancellable_with_progress(
     path: &Path,
     cancel: &AtomicBool,
@@ -205,7 +225,7 @@ fn sha256_file_cancellable_with_progress(
     if cancel.load(Ordering::Relaxed) {
         bail!("Build cancelled by user (cancelled)");
     }
-    let mut f = std::fs::File::open(path)
+    let mut f = crate::drives::open_file_uncached_readonly(path)
         .with_context(|| format!("Failed to open {}", path.display()))?;
     let total_bytes = f.metadata().map(|m| m.len()).unwrap_or(0);
     let mut hasher = Sha256::new();
@@ -1599,7 +1619,26 @@ fn format_dlc_note(dlc_roots: &[TitleRoot]) -> Option<String> {
     ))
 }
 
-fn missing_ready_requirements(upd: &TitleRoot, merged_content_count: usize) -> Vec<String> {
+fn missing_mandatory_meta_files(
+    merged_meta: &BTreeMap<String, (Arc<dyn VirtualSource>, String)>,
+) -> Vec<&'static str> {
+    let mut missing = Vec::new();
+    for &req in &MANDATORY_META_FILES {
+        let present_non_empty = merged_meta
+            .get(req)
+            .is_some_and(|(src, fp)| src.file_size(fp).ok().is_some_and(|sz| sz > 0));
+        if !present_non_empty {
+            missing.push(req);
+        }
+    }
+    missing
+}
+
+fn missing_ready_requirements(
+    base_opt: Option<&TitleRoot>,
+    upd: &TitleRoot,
+    merged_content_count: usize,
+) -> Vec<String> {
     let mut missing = Vec::new();
     if upd.rpx_path.is_none() {
         missing.push("code/Minecraft.Client.rpx".to_string());
@@ -1610,8 +1649,19 @@ fn missing_ready_requirements(upd: &TitleRoot, merged_content_count: usize) -> V
     if upd.cos_xml_path.is_none() {
         missing.push("code/cos.xml".to_string());
     }
-    if upd.meta_xml_path.is_none() {
+    let upd_has_meta_xml = upd
+        .meta_xml_path
+        .as_deref()
+        .is_some_and(|p| upd.source.file_size(p).ok().is_some_and(|sz| sz > 0));
+    if !upd_has_meta_xml {
         missing.push("meta/meta.xml".to_string());
+    }
+    let meta_merge = merge_and_canonicalize_meta(base_opt, upd);
+    for req in missing_mandatory_meta_files(&meta_merge.merged) {
+        if req == "meta/meta.xml" && !upd_has_meta_xml {
+            continue;
+        }
+        missing.push(req.to_string());
     }
     if merged_content_count < EXPECTED_MERGED_CONTENT_FILES {
         missing.push(format!(
@@ -1830,7 +1880,7 @@ impl ByoaBuilder for MinecraftBuilder {
                 .map(|k| k.to_ascii_lowercase())
                 .collect::<HashSet<_>>()
                 .len();
-            let missing = missing_ready_requirements(merged, merged_count);
+            let missing = missing_ready_requirements(None, merged, merged_count);
             let mut warnings = Vec::new();
             if let Some(ref note) = dlc_note {
                 warnings.push(note.clone());
@@ -1934,7 +1984,7 @@ impl ByoaBuilder for MinecraftBuilder {
                 .collect();
             merged_keys.extend(upd.content_files.keys().map(|k| k.to_ascii_lowercase()));
 
-            let missing = missing_ready_requirements(upd, merged_keys.len());
+            let missing = missing_ready_requirements(Some(base), upd, merged_keys.len());
             if !missing.is_empty() {
                 return Ok(Some(InputInspection {
                     input_path,
@@ -2317,13 +2367,14 @@ impl ByoaBuilder for MinecraftBuilder {
     ) -> Result<BuiltArtifact> {
         ctx.check_cancelled()?;
 
-        if format == OutputFormat::Wup
-            && ctx.user_keys.wiiu_common_key.is_none()
-            && !ctx.allow_zero_common_key
-        {
-            bail!(
-                "NeedsCommonKey: Building Minecraft: Wii U Edition as a WUP Installer package requires your Wii U Common Key (console otp.bin, keys.txt, or 32-character hex key). Provide your key, use Aroma .wuhb (no key required), or pass --allow-zero-key for test output."
-            );
+        if format == OutputFormat::Wup {
+            if let Some(ref common_key) = ctx.user_keys.wiiu_common_key {
+                validate_wiiu_common_key_sha256(common_key)?;
+            } else if !ctx.allow_zero_common_key {
+                bail!(
+                    "NeedsCommonKey: Building Minecraft: Wii U Edition as a WUP Installer package requires your Wii U Common Key (console otp.bin, keys.txt, or 32-character hex key). Provide your key, use Aroma .wuhb (no key required), or pass --allow-zero-key for test output."
+                );
+            }
         }
 
         // Step 1: Resolve Base + Update v688 inputs
@@ -2412,6 +2463,41 @@ impl ByoaBuilder for MinecraftBuilder {
             .meta_xml_path
             .as_deref()
             .context("Update v688 dump is missing meta/meta.xml")?;
+        ensure!(
+            upd_root.source.file_size(meta_xml_path).unwrap_or(0) > 0,
+            "Update v688 meta/meta.xml is empty"
+        );
+
+        // Merge & case-insensitively canonicalize meta/* upfront and enforce all 7 mandatory Cafe OS
+        // meta/ files BEFORE downloading `.ppack` or splicing RPX.
+        let meta_merge = merge_and_canonicalize_meta(base_opt.as_ref(), &upd_root);
+        let missing_meta = missing_mandatory_meta_files(&meta_merge.merged);
+        ensure!(
+            missing_meta.is_empty(),
+            "Incomplete meta/ folder: missing required Wii U metadata file(s): {}. Re-dump your complete Base + Update v688 title folders.",
+            missing_meta.join(", ")
+        );
+        if !meta_merge.unknown_files.is_empty() {
+            let preview: Vec<&str> = meta_merge
+                .unknown_files
+                .iter()
+                .take(5)
+                .map(String::as_str)
+                .collect();
+            let extra = meta_merge.unknown_files.len().saturating_sub(preview.len());
+            let suffix = if extra > 0 {
+                format!(" (+{extra} more)")
+            } else {
+                String::new()
+            };
+            warnings.push(format!(
+                "Skipped {} unknown non-retail file(s) under meta/: {}{}.",
+                meta_merge.unknown_files.len(),
+                preview.join(", "),
+                suffix
+            ));
+        }
+        let merged_meta = meta_merge.merged;
 
         // Step 2: Fetch or verify clean BYOA `.ppack`
         ctx.check_cancelled()?;
@@ -2502,30 +2588,6 @@ impl ByoaBuilder for MinecraftBuilder {
         }
         let merged_content = content_merge.merged;
 
-        // Merge & case-insensitively canonicalize meta/* entries against the 27 canonical retail meta filenames
-        let meta_merge = merge_and_canonicalize_meta(base_opt.as_ref(), &upd_root);
-        if !meta_merge.unknown_files.is_empty() {
-            let preview: Vec<&str> = meta_merge
-                .unknown_files
-                .iter()
-                .take(5)
-                .map(String::as_str)
-                .collect();
-            let extra = meta_merge.unknown_files.len().saturating_sub(preview.len());
-            let suffix = if extra > 0 {
-                format!(" (+{extra} more)")
-            } else {
-                String::new()
-            };
-            warnings.push(format!(
-                "Skipped {} unknown non-retail file(s) under meta/: {}{}.",
-                meta_merge.unknown_files.len(),
-                preview.join(", "),
-                suffix
-            ));
-        }
-        let merged_meta = meta_merge.merged;
-
         // Read small XML files from Update v688
         let raw_app_xml = upd_root.source.read_file(app_xml_path)?;
         let raw_cos_xml = upd_root.source.read_file(cos_xml_path)?;
@@ -2585,30 +2647,29 @@ impl ByoaBuilder for MinecraftBuilder {
                     entries,
                 };
 
-                let stats = pack_wuhb(spec, ctx.destination_path, &ctx.cancel, &|done, total, f| {
-                    let pct = if total > 0 {
-                        35.0 + (done as f64 / total as f64).clamp(0.0, 1.0) * 59.0
-                    } else {
-                        35.0
-                    };
-                    ctx.emit(
-                        GAME_ID,
-                        "packing_wuhb",
-                        pct,
-                        4,
-                        4,
-                        done,
-                        total,
-                        f,
-                        "Streaming content into Minecraft.WiiU.wuhb…",
-                    );
-                })?;
-
-                ctx.check_cancelled()?;
-                let wuhb_sha = sha256_file_cancellable_with_progress(
-                    &stats.output_path,
+                let stats = pack_wuhb_with_verify_progress(
+                    spec,
+                    ctx.destination_path,
                     &ctx.cancel,
-                    |done, total| {
+                    &|done, total, f| {
+                        let pct = if total > 0 {
+                            35.0 + (done as f64 / total as f64).clamp(0.0, 1.0) * 59.0
+                        } else {
+                            35.0
+                        };
+                        ctx.emit(
+                            GAME_ID,
+                            "packing_wuhb",
+                            pct,
+                            4,
+                            4,
+                            done,
+                            total,
+                            f,
+                            "Streaming content into Minecraft.WiiU.wuhb…",
+                        );
+                    },
+                    &|done, total| {
                         let pct = if total > 0 {
                             94.0 + (done as f64 / total as f64).clamp(0.0, 1.0) * 5.0
                         } else {
@@ -2627,7 +2688,10 @@ impl ByoaBuilder for MinecraftBuilder {
                         );
                     },
                 )?;
+
                 ctx.check_cancelled()?;
+                crate::drives::scrub_macos_junk_on_path(&stats.output_path);
+                let wuhb_sha = stats.verified_sha256;
 
                 Ok(BuiltArtifact {
                     path: stats.output_path,
@@ -2764,6 +2828,8 @@ impl ByoaBuilder for MinecraftBuilder {
                         },
                     )?;
 
+                    crate::drives::scrub_macos_junk_on_path(&stats.output_dir);
+
                     Ok(BuiltArtifact {
                         path: stats.output_dir,
                         bytes_written: stats.bytes_written,
@@ -2814,6 +2880,8 @@ impl ByoaBuilder for MinecraftBuilder {
                             );
                         },
                     )?;
+
+                    crate::drives::scrub_macos_junk_on_path(&stats.output_dir);
 
                     Ok(BuiltArtifact {
                         path: stats.output_dir,
@@ -3872,6 +3940,182 @@ mod tests {
         assert!(msg.contains("NeedsCommonKey"), "unexpected error: {msg}");
         assert!(msg.contains("--allow-zero-key"), "unexpected error: {msg}");
         assert!(!out_wup.exists(), "must not create output dir when failing fast");
+        Ok(())
+    }
+
+    #[test]
+    fn wup_build_rejects_wrong_wiiu_common_key_sha256_without_leaking_key() -> Result<()> {
+        assert_eq!(WIIU_COMMON_KEY_SHA256.len(), 64);
+        assert!(WIIU_COMMON_KEY_SHA256
+            .bytes()
+            .all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f')));
+
+        let tmp = tempfile::tempdir()?;
+        let dummy_src = tmp.path().join("dummy");
+        std::fs::create_dir_all(&dummy_src)?;
+        let src = open_virtual_source(&dummy_src, &OpenOptions::default())?;
+        let out_wup = tmp.path().join("Minecraft_WiiU");
+        let builder = MinecraftBuilder::new();
+
+        let wrong_key: [u8; 16] = [
+            0xDE, 0xAD, 0xBE, 0xEF, 0xCA, 0xFE, 0xBA, 0xBE,
+            0x01, 0x23, 0x45, 0x67, 0x89, 0xAB, 0xCD, 0xEF,
+        ];
+        let mut keys = UserKeys::default();
+        keys.wiiu_common_key = Some(wrong_key);
+
+        for allow_zero in [false, true] {
+            let err = builder
+                .build(
+                    Arc::clone(&src),
+                    OutputFormat::Wup,
+                    &BuildContext {
+                        work_dir: tmp.path(),
+                        destination_path: &out_wup,
+                        extra_sources: &[],
+                        extra_paths: &[],
+                        patch_pack_override: None,
+                        user_keys: &keys,
+                        allow_zero_common_key: allow_zero,
+                        cancel: Arc::new(AtomicBool::new(false)),
+                        progress: &|_| {},
+                    },
+                )
+                .expect_err("Wrong Wii U Common Key must fail SHA-256 verification");
+            let msg = format!("{err:#}");
+            assert!(
+                msg.contains("SHA-256") && msg.contains("Wii U Common Key"),
+                "unexpected error: {msg}"
+            );
+            assert!(
+                !msg.to_ascii_uppercase().contains("DEADBEEF"),
+                "error must never echo raw key bytes: {msg}"
+            );
+            assert!(!out_wup.exists());
+        }
+
+        assert!(validate_wiiu_common_key_sha256(&[0u8; 16]).is_err());
+        assert!(validate_wiiu_common_key_sha256(&[0xFFu8; 16]).is_err());
+        assert!(validate_wiiu_common_key_sha256(&wrong_key).is_err());
+        Ok(())
+    }
+
+    #[test]
+    fn mandatory_meta_files_enforced_in_inspect_and_build() -> Result<()> {
+        let tmp = tempfile::tempdir()?;
+        let base_dir = tmp.path().join("Base");
+        let upd_dir = tmp.path().join("Upd688");
+        std::fs::create_dir_all(base_dir.join("code"))?;
+        std::fs::create_dir_all(base_dir.join("meta"))?;
+        std::fs::create_dir_all(base_dir.join("content/music/music"))?;
+        std::fs::create_dir_all(base_dir.join("content/Common"))?;
+        std::fs::create_dir_all(upd_dir.join("code"))?;
+        std::fs::create_dir_all(upd_dir.join("meta"))?;
+
+        std::fs::write(
+            base_dir.join("code/app.xml"),
+            br#"<app><title_id>00050000101D7500</title_id><title_version>0001</title_version></app>"#,
+        )?;
+        std::fs::write(
+            base_dir.join("meta/meta.xml"),
+            br#"<menu><title_id>00050000101D7500</title_id><title_version>1</title_version></menu>"#,
+        )?;
+        std::fs::write(base_dir.join("content/music/music/hal1.binka"), b"HAL1")?;
+        for i in 0..(EXPECTED_MERGED_CONTENT_FILES - 1) {
+            std::fs::write(base_dir.join(format!("content/Common/f_{i:04}.dat")), b"X")?;
+        }
+
+        std::fs::write(
+            upd_dir.join("code/app.xml"),
+            br#"<app><title_id>0005000E101D7500</title_id><title_version>02B0</title_version></app>"#,
+        )?;
+        std::fs::write(upd_dir.join("code/cos.xml"), b"<app/>")?;
+        std::fs::write(upd_dir.join("code/Minecraft.Client.rpx"), b"\x7fELF1234")?;
+        std::fs::write(
+            upd_dir.join("meta/meta.xml"),
+            br#"<menu><title_id>00050000101D7500</title_id><title_version>688</title_version></menu>"#,
+        )?;
+        // Provide 5 of the 6 non-XML mandatory meta files, omitting bootMovie.h264 and leaving bootSound.btsnd empty
+        std::fs::write(upd_dir.join("meta/iconTex.tga"), b"ICON")?;
+        std::fs::write(upd_dir.join("meta/bootTvTex.tga"), b"TV")?;
+        std::fs::write(upd_dir.join("meta/bootDrcTex.tga"), b"DRC")?;
+        std::fs::write(upd_dir.join("meta/bootLogoTex.tga"), b"LOGO")?;
+        std::fs::write(upd_dir.join("meta/bootSound.btsnd"), b"")?; // 0-byte empty must be rejected!
+
+        let opts = OpenOptions::default();
+        let builder = MinecraftBuilder::new();
+        let keys = UserKeys::default();
+
+        // 1. inspect() must return Incomplete listing both bootSound.btsnd and bootMovie.h264
+        let src_base = open_virtual_source(&base_dir, &opts)?;
+        let src_upd = open_virtual_source(&upd_dir, &opts)?;
+        let insp = builder
+            .inspect(
+                Arc::clone(&src_base),
+                &InspectContext {
+                    extra_sources: &[Arc::clone(&src_upd)],
+                    extra_paths: &[upd_dir.clone()],
+                    user_keys: &keys,
+                    output_format: None,
+                },
+            )?
+            .expect("pair must be recognized");
+        assert_eq!(insp.status, InspectionStatus::Incomplete);
+        assert!(
+            insp.message.contains("meta/bootSound.btsnd"),
+            "missing empty bootSound.btsnd: {}",
+            insp.message
+        );
+        assert!(
+            insp.message.contains("meta/bootMovie.h264"),
+            "missing bootMovie.h264: {}",
+            insp.message
+        );
+
+        // 2. build() must fail fast BEFORE fetching .ppack for Wup, Wuhb, and Decrypted
+        for fmt in [OutputFormat::Wup, OutputFormat::Wuhb, OutputFormat::Decrypted] {
+            let out_dest = tmp.path().join(format!("Out_{fmt:?}"));
+            let err = builder
+                .build(
+                    Arc::clone(&src_base),
+                    fmt,
+                    &BuildContext {
+                        work_dir: tmp.path(),
+                        destination_path: &out_dest,
+                        extra_sources: &[Arc::clone(&src_upd)],
+                        extra_paths: &[upd_dir.clone()],
+                        patch_pack_override: None,
+                        user_keys: &keys,
+                        allow_zero_common_key: true,
+                        cancel: Arc::new(AtomicBool::new(false)),
+                        progress: &|_| {},
+                    },
+                )
+                .expect_err("missing mandatory meta/ files must fail build");
+            let msg = format!("{err:#}");
+            assert!(
+                msg.contains("meta/bootSound.btsnd") && msg.contains("meta/bootMovie.h264"),
+                "build error for {fmt:?} must name missing mandatory meta files: {msg}"
+            );
+        }
+
+        // 3. Populate non-empty bootSound.btsnd + mixed-case BOOTMOVIE.H264 in Base -> Ready!
+        std::fs::write(upd_dir.join("meta/bootSound.btsnd"), b"BTSND")?;
+        std::fs::write(base_dir.join("meta/BOOTMOVIE.H264"), b"H264")?;
+        let src_base2 = open_virtual_source(&base_dir, &opts)?;
+        let src_upd2 = open_virtual_source(&upd_dir, &opts)?;
+        let insp_ready = builder
+            .inspect(
+                src_base2,
+                &InspectContext {
+                    extra_sources: &[src_upd2],
+                    extra_paths: &[upd_dir.clone()],
+                    user_keys: &keys,
+                    output_format: None,
+                },
+            )?
+            .expect("complete pair must be recognized");
+        assert_eq!(insp_ready.status, InspectionStatus::Ready);
         Ok(())
     }
 }

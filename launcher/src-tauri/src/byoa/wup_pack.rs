@@ -8,7 +8,7 @@
 //! Verified round-trip against `crate::decrypt::prepare` and real Wii U NUSPacker builds!
 
 use crate::byoa::wuhb::EntryPayload;
-use aes::cipher::{BlockEncryptMut, KeyIvInit};
+use aes::cipher::{BlockDecryptMut, BlockEncryptMut, KeyIvInit};
 use anyhow::{anyhow, bail, ensure, Context, Result};
 use rayon::prelude::*;
 use sha1::Sha1;
@@ -25,6 +25,18 @@ pub const HOMEBREW_CONTENT_KEY: [u8; 16] = [
     0x13, 0x37, 0x13, 0x37, 0x13, 0x37, 0x13, 0x37, 0x13, 0x37, 0x13, 0x37, 0x13, 0x37, 0x13, 0x37,
 ];
 
+/// Public SHA-256 digest of the retail 16-byte Wii U Common Key.
+/// NEVER embed raw Nintendo key bytes; validate user-supplied keys solely via this hash.
+pub const WIIU_COMMON_KEY_SHA256: &str =
+    "3b4011e584ae694f59f49df13aa5f471a4230ff7c2c7078361b7d624b8eeaa9b";
+
+const EXPECTED_STUB_CERT_SHA256: &str =
+    "d176a9e00adba51b8f911b9f2012c9d7f1ff9dbac30e11bcf64c1c07b6de933a";
+const TICKET_SIZE: usize = 0x0350;
+const CERT_SIZE: usize = 0x0A00;
+const TMD_HEADER_AND_INFO_SIZE: usize = 0x0B04;
+const TMD_RECORD_SIZE: usize = 0x30;
+
 const HASHED_BLOCK_SIZE: usize = 0x10000; // 64 KiB
 const HASH_HEADER_SIZE: usize = 0x400; // 1 KiB
 const HASHED_DATA_SIZE: usize = HASHED_BLOCK_SIZE - HASH_HEADER_SIZE; // 0xFC00 (64,512 B)
@@ -39,6 +51,7 @@ const TRANSIENT_IO_MAX_ATTEMPTS: usize = 10;
 static BACKUP_SEQ: AtomicU64 = AtomicU64::new(0);
 
 type AesCbcEnc = cbc::Encryptor<aes::Aes128>;
+type AesCbcDec = cbc::Decryptor<aes::Aes128>;
 
 #[derive(Debug, Clone)]
 pub struct WupTitleMetadata {
@@ -180,6 +193,18 @@ fn validate_common_key(common_key: Option<&[u8; 16]>) -> Result<()> {
             "Invalid Wii U Common Key: all-zero or all-0xFF sentinel key is not allowed"
         );
     }
+    Ok(())
+}
+
+/// Validate a user-supplied 16-byte Wii U Common Key against its public SHA-256 digest.
+/// Raw key bytes are NEVER echoed in error messages.
+pub fn validate_wiiu_common_key_sha256(key: &[u8; 16]) -> Result<()> {
+    validate_common_key(Some(key))?;
+    let actual_sha256 = hex::encode(Sha256::digest(key));
+    ensure!(
+        actual_sha256.eq_ignore_ascii_case(WIIU_COMMON_KEY_SHA256),
+        "Invalid Wii U Common Key: supplied 16-byte key failed SHA-256 verification. Check your console otp.bin, keys.txt, or 32-character hex key."
+    );
     Ok(())
 }
 
@@ -350,9 +375,32 @@ fn read_retry_interrupted<R: Read + ?Sized>(
     }
 }
 
+fn read_exact_retry<R: Read + ?Sized>(reader: &mut R, mut buf: &mut [u8]) -> std::io::Result<()> {
+    while !buf.is_empty() {
+        match read_retry_interrupted(reader, buf)? {
+            0 => {
+                return Err(std::io::Error::new(
+                    ErrorKind::UnexpectedEof,
+                    "failed to fill whole buffer",
+                ));
+            }
+            n => {
+                buf = &mut buf[n..];
+            }
+        }
+    }
+    Ok(())
+}
+
 fn encrypt_in_place(cipher: &mut AesCbcEnc, data: &mut [u8]) {
     for block in data.as_chunks_mut::<16>().0 {
         cipher.encrypt_block_mut(block.into());
+    }
+}
+
+fn decrypt_in_place(cipher: &mut AesCbcDec, data: &mut [u8]) {
+    for block in data.as_chunks_mut::<16>().0 {
+        cipher.decrypt_block_mut(block.into());
     }
 }
 
@@ -1225,15 +1273,10 @@ impl FstNode {
         }
         // `flags` is already computed from the top-level section (`code`=0x0000, `meta`=0x0040, `content`=0x0400)
         // so nested dirs like `content/**/code` or `content/**/meta` properly inherit `0x0400`.
+        // Preserve the FIRST child's `content_index` on multi-chunk directories (never overwrite with later chunks).
         let child = children
             .entry(parts[0].to_string())
             .or_insert_with(|| FstNode::new_dir(flags, content_index));
-        if let FstNode::Dir {
-            content_index: ci, ..
-        } = child
-        {
-            *ci = content_index;
-        }
         child.insert_file_inner(&parts[1..], offset_units, length, flags, content_index)
     }
 
@@ -1272,8 +1315,53 @@ fn serialize_fst_nodes(
             content_index,
         } => {
             entries_out.push([0u8; 16]);
+            // Emit ALL direct files strictly BEFORE ALL subdirectories inside every directory
+            // (matching retail WUPs, NUSPacker, and acnh_builder/wup_pack.rs), preserving
+            // deterministic alphabetical order within files and within subdirectories.
             for (child_name, child_node) in children {
-                serialize_fst_nodes(child_node, child_name, my_idx, entries_out, strings_out)?;
+                if matches!(child_node, FstNode::File { .. }) {
+                    serialize_fst_nodes(child_node, child_name, my_idx, entries_out, strings_out)?;
+                }
+            }
+            if my_idx == 0 {
+                // Canonical root directory order matching retail WUPs / NUSPacker: code, meta, content.
+                const CANONICAL_ROOT_DIRS: [&str; 3] = ["code", "meta", "content"];
+                for &canon_dir in &CANONICAL_ROOT_DIRS {
+                    if let Some(child_node @ FstNode::Dir { .. }) = children.get(canon_dir) {
+                        serialize_fst_nodes(
+                            child_node,
+                            canon_dir,
+                            my_idx,
+                            entries_out,
+                            strings_out,
+                        )?;
+                    }
+                }
+                for (child_name, child_node) in children {
+                    if matches!(child_node, FstNode::Dir { .. })
+                        && !CANONICAL_ROOT_DIRS.contains(&child_name.as_str())
+                    {
+                        serialize_fst_nodes(
+                            child_node,
+                            child_name,
+                            my_idx,
+                            entries_out,
+                            strings_out,
+                        )?;
+                    }
+                }
+            } else {
+                for (child_name, child_node) in children {
+                    if matches!(child_node, FstNode::Dir { .. }) {
+                        serialize_fst_nodes(
+                            child_node,
+                            child_name,
+                            my_idx,
+                            entries_out,
+                            strings_out,
+                        )?;
+                    }
+                }
             }
             let next_idx = entries_out.len() as u32;
             let mut row = [0u8; 16];
@@ -1851,7 +1939,24 @@ pub fn pack_wup_dir_with_progress(
     files_written += 3;
 
     check_cancel(cancel)?;
+    crate::drives::sync_parent_dir(&stage_dir);
+    crate::drives::scrub_macos_junk_on_path(&stage_dir);
+
+    // Independent post-pack cryptographic verification + uncached read-back from disk/SD
+    // BEFORE committing staging -> output_dir so any write error fails fast without clobbering output_dir.
+    let verified_files =
+        verify_packed_wup_on_disk(&stage_dir, options.wiiu_common_key.as_ref(), cancel)
+            .context("Post-pack uncached WUP read-back verification failed")?;
+    let expected_fst_files: usize = contents.iter().skip(1).map(|c| c.entries.len()).sum();
+    ensure!(
+        verified_files == expected_fst_files,
+        "Post-pack FST file count mismatch on read-back (verified {verified_files}, expected {expected_fst_files})"
+    );
+
+    check_cancel(cancel)?;
     promote_staging_dir(stage, output_dir, cancel)?;
+    crate::drives::sync_parent_dir(output_dir);
+    crate::drives::scrub_macos_junk_on_path(output_dir);
     on_progress(WupPackProgress {
         phase: WupPackPhase::Writing,
         pass_bytes_done: total_output_bytes,
@@ -1869,7 +1974,474 @@ pub fn pack_wup_dir_with_progress(
     })
 }
 
-/// Stream-write a Decrypted title directory (`code/`, `content/`, `meta/`) atomically.
+// ============================================================================
+// Independent Post-Pack Uncached Cryptographic Verifier
+// ============================================================================
+
+struct VerifiedTmdRecord {
+    cid: u32,
+    index: u16,
+    hashed: bool,
+    size: u64,
+    sha1: [u8; 20],
+}
+
+#[inline]
+fn u32_be(data: &[u8], offset: usize) -> u32 {
+    u32::from_be_bytes(data[offset..offset + 4].try_into().unwrap())
+}
+
+fn resolve_wup_content_path(wup_dir: &Path, cid: u32, ext: &str) -> Result<PathBuf> {
+    let lower = wup_dir.join(format!("{cid:08x}.{ext}"));
+    if lower.is_file() {
+        return Ok(lower);
+    }
+    let upper = wup_dir.join(format!("{cid:08X}.{ext}"));
+    if upper.is_file() {
+        return Ok(upper);
+    }
+    bail!("Missing packed WUP content file {cid:08x}.{ext}")
+}
+
+fn read_uncached_bounded(path: &Path, max_bytes: u64, cancel: &AtomicBool) -> Result<Vec<u8>> {
+    check_cancel(cancel)?;
+    let mut file = retry_transient_io(Some(cancel), || {
+        crate::drives::open_file_uncached_readonly(path)
+    })
+    .with_context(|| format!("Failed to open {} uncached for verification", path.display()))?;
+    let meta = file
+        .metadata()
+        .with_context(|| format!("Failed to stat {}", path.display()))?;
+    ensure!(
+        meta.is_file(),
+        "Expected regular file on read-back: {}",
+        path.display()
+    );
+    let expected_len = meta.len();
+    ensure!(
+        expected_len > 0 && expected_len <= max_bytes,
+        "Invalid file size for {} ({expected_len} bytes, allowed 1..={max_bytes})",
+        path.display()
+    );
+
+    let mut out = Vec::with_capacity(expected_len as usize);
+    let mut chunk = [0u8; 64 * 1024];
+    loop {
+        check_cancel(cancel)?;
+        let n = read_retry_interrupted(&mut file, &mut chunk)
+            .with_context(|| format!("Failed reading {} uncached", path.display()))?;
+        if n == 0 {
+            break;
+        }
+        ensure!(
+            (out.len() as u64).saturating_add(n as u64) <= max_bytes,
+            "File {} grew beyond {max_bytes}-byte limit during uncached read-back",
+            path.display()
+        );
+        out.extend_from_slice(&chunk[..n]);
+    }
+    ensure!(
+        out.len() as u64 == expected_len,
+        "Read-back size mismatch for {} (read {} bytes, stat reported {expected_len})",
+        path.display(),
+        out.len()
+    );
+    Ok(out)
+}
+
+fn validate_decrypted_fst(fst: &[u8], records: &[VerifiedTmdRecord]) -> Result<usize> {
+    ensure!(
+        fst.len() >= 32
+            && &fst[..4] == b"FST\0"
+            && u32_be(fst, 4) == 0x20
+            && u32_be(fst, 8) as usize == records.len(),
+        "Invalid decrypted FST header (wrong Wii U Common Key or corrupted 00000000.app)"
+    );
+    let base = 0x20 + records.len() * 0x20;
+    ensure!(base + 16 <= fst.len(), "Truncated FST root entry");
+    ensure!(
+        fst[base] == 0x01,
+        "Invalid FST root entry type 0x{:02x} (expected 0x01 directory)",
+        fst[base]
+    );
+    let count = u32_be(fst, base + 8) as usize;
+    ensure!(
+        count >= 1 && count <= 200_000 && base + count * 16 <= fst.len(),
+        "Invalid FST entry count {count}"
+    );
+
+    let strings = &fst[base + count * 16..];
+    let mut stack: Vec<usize> = vec![count];
+    let mut file_count = 0usize;
+
+    for i in 1..count {
+        while i >= *stack.last().unwrap() {
+            stack.pop();
+        }
+        let row = &fst[base + i * 16..base + (i + 1) * 16];
+        let name_off = (u32_be(row, 0) & 0x00FF_FFFF) as usize;
+        let tail = strings
+            .get(name_off..)
+            .with_context(|| format!("FST string offset out of bounds at entry {i}"))?;
+        let end = tail
+            .iter()
+            .take(256)
+            .position(|&b| b == 0)
+            .with_context(|| format!("Unterminated or oversized FST filename at entry {i}"))?;
+        let name = std::str::from_utf8(&tail[..end])
+            .with_context(|| format!("Non-UTF-8 FST filename at entry {i}"))?;
+        ensure!(
+            !name.is_empty() && name != "." && name != ".." && !name.contains(['/', '\\', '\0']),
+            "Unsafe FST filename '{name}' at entry {i}"
+        );
+
+        let limit = *stack.last().unwrap();
+        let length = u32_be(row, 8);
+        if row[0] == 1 {
+            ensure!(
+                (length as usize) > i && (length as usize) <= limit && stack.len() < MAX_FST_DEPTH,
+                "Invalid FST directory bounds at entry {i} ('{name}')"
+            );
+            stack.push(length as usize);
+        } else {
+            let cid = u16::from_be_bytes([row[14], row[15]]) as usize;
+            ensure!(
+                row[0] == 0 && cid >= 1 && cid < records.len(),
+                "Invalid FST file entry {i} ('{name}'): kind=0x{:02x}, cid={cid}",
+                row[0]
+            );
+            let offset = (u32_be(row, 4) as u64) << 5;
+            let len = u64::from(length);
+            let max_plain = if records[cid].hashed {
+                (records[cid].size / HASHED_BLOCK_SIZE as u64) * HASHED_DATA_SIZE as u64
+            } else {
+                records[cid].size
+            };
+            ensure!(
+                offset.saturating_add(len) <= max_plain,
+                "FST file '{name}' range [0x{offset:x}..0x{:x}) exceeds content {:08x}.app",
+                offset.saturating_add(len),
+                records[cid].cid
+            );
+            file_count += 1;
+        }
+    }
+
+    Ok(file_count)
+}
+
+/// Independently re-open EVERY file in `wup_dir` via `crate::drives::open_file_uncached_readonly`
+/// (bypassing OS page cache), verify exact byte lengths of `title.cert`, `title.tik`, `title.tmd`,
+/// and every `*.app` / `*.h3`, validate TMD SHA-256 chains, decrypt `title.tik` and `00000000.app`
+/// FST, verify every non-hashed `.app` raw SHA-1 against TMD, and verify every hashed `.app` + `.h3`
+/// full H0/H1/H2/H3 Merkle tree + TMD SHA-1.
+///
+/// Returns the verified FST file count on success; fails immediately on ANY byte mismatch.
+pub fn verify_packed_wup_on_disk(
+    wup_dir: &Path,
+    wiiu_common_key: Option<&[u8; 16]>,
+    cancel: &AtomicBool,
+) -> Result<usize> {
+    check_cancel(cancel)?;
+    validate_common_key(wiiu_common_key)?;
+
+    // 1. Verify title.cert (uncached)
+    let cert_bytes = read_uncached_bounded(&wup_dir.join("title.cert"), CERT_SIZE as u64, cancel)?;
+    ensure!(
+        cert_bytes.len() == CERT_SIZE,
+        "Invalid title.cert size ({} bytes, expected {CERT_SIZE} bytes)",
+        cert_bytes.len()
+    );
+    let cert_sha = hex::encode(Sha256::digest(&cert_bytes));
+    ensure!(
+        cert_sha == EXPECTED_STUB_CERT_SHA256,
+        "title.cert SHA-256 mismatch on uncached read-back (got {cert_sha}, expected {EXPECTED_STUB_CERT_SHA256})"
+    );
+
+    // 2. Verify title.tik (uncached) and independently decrypt title key
+    let tik_bytes = read_uncached_bounded(&wup_dir.join("title.tik"), TICKET_SIZE as u64, cancel)?;
+    ensure!(
+        tik_bytes.len() == TICKET_SIZE,
+        "Invalid title.tik size ({} bytes, expected {TICKET_SIZE} bytes)",
+        tik_bytes.len()
+    );
+    ensure!(
+        u32_be(&tik_bytes, 0) == 0x0001_0004 && tik_bytes[0x01BC] == 0x01,
+        "Invalid title.tik header or version on uncached read-back"
+    );
+    let common_key = wiiu_common_key.copied().unwrap_or([0u8; 16]);
+    let mut tik_iv = [0u8; 16];
+    tik_iv[..8].copy_from_slice(&tik_bytes[0x01DC..0x01E4]);
+    let mut title_key = [0u8; 16];
+    title_key.copy_from_slice(&tik_bytes[0x01BF..0x01CF]);
+    let mut tik_dec = AesCbcDec::new((&common_key).into(), (&tik_iv).into());
+    tik_dec.decrypt_block_mut((&mut title_key).into());
+
+    // 3. Verify title.tmd (uncached) + SHA-256 ContentInfo & record table chains
+    let tmd_bytes = read_uncached_bounded(&wup_dir.join("title.tmd"), 4 * 1024 * 1024, cancel)?;
+    ensure!(
+        tmd_bytes.len() >= TMD_HEADER_AND_INFO_SIZE,
+        "Truncated title.tmd on uncached read-back ({} bytes)",
+        tmd_bytes.len()
+    );
+    ensure!(
+        u32_be(&tmd_bytes, 0) == 0x0001_0004 && tmd_bytes[0x0180] == 0x01,
+        "Invalid title.tmd signature type or version on uncached read-back"
+    );
+    ensure!(
+        tmd_bytes[0x018C..0x0194] == tik_bytes[0x01DC..0x01E4],
+        "Title ID mismatch between title.tmd and title.tik on uncached read-back"
+    );
+
+    let content_count = u16::from_be_bytes([tmd_bytes[0x01DE], tmd_bytes[0x01DF]]) as usize;
+    ensure!(
+        (1..=MAX_CONTENT_COUNT).contains(&content_count),
+        "Invalid TMD content_count {content_count} (expected 1..={MAX_CONTENT_COUNT})"
+    );
+    let expected_tmd_len = TMD_HEADER_AND_INFO_SIZE + content_count * TMD_RECORD_SIZE;
+    ensure!(
+        tmd_bytes.len() == expected_tmd_len,
+        "Invalid title.tmd size ({} bytes, expected {expected_tmd_len} bytes)",
+        tmd_bytes.len()
+    );
+
+    let content_info_table = &tmd_bytes[0x0204..TMD_HEADER_AND_INFO_SIZE];
+    ensure!(
+        Sha256::digest(content_info_table)[..] == tmd_bytes[0x01E4..0x0204],
+        "title.tmd ContentInfo table SHA-256 mismatch on uncached read-back"
+    );
+
+    let records_bytes = &tmd_bytes[TMD_HEADER_AND_INFO_SIZE..];
+    let mut covered = 0usize;
+    let (groups, groups_rem) = content_info_table.as_chunks::<36>();
+    debug_assert!(groups_rem.is_empty());
+    for group in groups {
+        let start = u16::from_be_bytes([group[0], group[1]]) as usize;
+        let len = u16::from_be_bytes([group[2], group[3]]) as usize;
+        if len == 0 {
+            continue;
+        }
+        ensure!(
+            start == covered && start + len <= content_count,
+            "Invalid title.tmd ContentInfo group range"
+        );
+        let rec_slice = &records_bytes[start * TMD_RECORD_SIZE..(start + len) * TMD_RECORD_SIZE];
+        ensure!(
+            Sha256::digest(rec_slice)[..] == group[4..36],
+            "title.tmd content record group SHA-256 mismatch on uncached read-back"
+        );
+        covered += len;
+    }
+    ensure!(
+        covered == content_count,
+        "title.tmd ContentInfo covers only {covered} of {content_count} records"
+    );
+
+    let mut records = Vec::with_capacity(content_count);
+    let (record_rows, record_rem) = records_bytes.as_chunks::<TMD_RECORD_SIZE>();
+    debug_assert!(record_rem.is_empty());
+    for (i, row) in record_rows.iter().enumerate() {
+        let cid = u32_be(row, 0);
+        let index = u16::from_be_bytes([row[4], row[5]]);
+        let flags = u16::from_be_bytes([row[6], row[7]]);
+        let size = u64::from_be_bytes(row[8..16].try_into().unwrap());
+        ensure!(
+            (flags & 0x0001) != 0,
+            "TMD record {i} ({cid:08x}.app) missing encrypted flag (0x0001)"
+        );
+        let hashed = (flags & 0x0002) != 0;
+        ensure!(
+            index as usize == i && cid == i as u32,
+            "Unexpected TMD record {i}: cid=0x{cid:08x}, index={index}"
+        );
+        ensure!(
+            size > 0 && size <= u32::MAX as u64,
+            "Invalid TMD content size {size} for {cid:08x}.app"
+        );
+        let align = if hashed {
+            HASHED_BLOCK_SIZE as u64
+        } else {
+            16
+        };
+        ensure!(
+            size % align == 0,
+            "Misaligned TMD content size {size} for {cid:08x}.app (expected multiple of {align})"
+        );
+        let mut sha1 = [0u8; 20];
+        sha1.copy_from_slice(&row[16..36]);
+        records.push(VerifiedTmdRecord {
+            cid,
+            index,
+            hashed,
+            size,
+            sha1,
+        });
+    }
+
+    // 4. Verify 00000000.app FST (uncached read-back, decrypt, SHA-1, FST structural parse)
+    ensure!(
+        !records[0].hashed,
+        "Invalid FST content 00000000.app: must not be hashed"
+    );
+    let fst_path = resolve_wup_content_path(wup_dir, records[0].cid, "app")?;
+    let mut fst_bytes = read_uncached_bounded(&fst_path, records[0].size, cancel)?;
+    ensure!(
+        fst_bytes.len() as u64 == records[0].size,
+        "00000000.app size mismatch on uncached read-back ({} bytes, TMD says {})",
+        fst_bytes.len(),
+        records[0].size
+    );
+    let mut fst_dec = AesCbcDec::new((&title_key).into(), (&[0u8; 16]).into());
+    decrypt_in_place(&mut fst_dec, &mut fst_bytes);
+    ensure!(
+        Sha1::digest(&fst_bytes)[..] == records[0].sha1,
+        "00000000.app FST SHA-1 mismatch on uncached read-back (wrong Wii U Common Key or corrupted media)"
+    );
+    let verified_fst_files = validate_decrypted_fst(&fst_bytes, &records)?;
+
+    // 5. Verify EVERY content 1..content_count via uncached read-back
+    const VERIFY_BATCH_BLOCKS: usize = 256; // 16 MiB sequential read batches
+    for rec in records.iter().skip(1) {
+        check_cancel(cancel)?;
+        let app_path = resolve_wup_content_path(wup_dir, rec.cid, "app")?;
+        let mut app_file = retry_transient_io(Some(cancel), || {
+            crate::drives::open_file_uncached_readonly(&app_path)
+        })
+        .with_context(|| format!("Failed opening {:08x}.app uncached", rec.cid))?;
+        let app_len = app_file
+            .metadata()
+            .with_context(|| format!("Failed stat on {:08x}.app", rec.cid))?
+            .len();
+        ensure!(
+            app_len == rec.size,
+            "{:08x}.app size mismatch on uncached read-back ({app_len} bytes, TMD says {})",
+            rec.cid,
+            rec.size
+        );
+
+        if rec.hashed {
+            let block_count = (rec.size / HASHED_BLOCK_SIZE as u64) as usize;
+            ensure!(block_count >= 1, "Empty hashed content {:08x}.app", rec.cid);
+            let expected_h3_len = block_count.div_ceil(4096) * 20;
+            let h3_path = resolve_wup_content_path(wup_dir, rec.cid, "h3")?;
+            let h3_bytes = read_uncached_bounded(&h3_path, expected_h3_len as u64, cancel)?;
+            ensure!(
+                h3_bytes.len() == expected_h3_len,
+                "{:08x}.h3 size mismatch on uncached read-back ({} bytes, expected {expected_h3_len})",
+                rec.cid,
+                h3_bytes.len()
+            );
+            ensure!(
+                Sha1::digest(&h3_bytes)[..] == rec.sha1,
+                "{:08x}.h3 SHA-1 mismatch against TMD on uncached read-back (possible SD/USB write corruption)",
+                rec.cid
+            );
+
+            let mut idx_iv = [0u8; 16];
+            idx_iv[..2].copy_from_slice(&rec.index.to_be_bytes());
+            let mut batch_buf = vec![0u8; VERIFY_BATCH_BLOCKS.min(block_count) * HASHED_BLOCK_SIZE];
+            let mut base_b = 0usize;
+
+            while base_b < block_count {
+                check_cancel(cancel)?;
+                let batch_n = (block_count - base_b).min(VERIFY_BATCH_BLOCKS);
+                let active = &mut batch_buf[..batch_n * HASHED_BLOCK_SIZE];
+                read_exact_retry(&mut app_file, active).with_context(|| {
+                    format!(
+                        "Unexpected EOF reading {:08x}.app at block {base_b} during uncached read-back",
+                        rec.cid
+                    )
+                })?;
+
+                active
+                    .par_chunks_exact_mut(HASHED_BLOCK_SIZE)
+                    .enumerate()
+                    .try_for_each(|(local_i, blk)| -> Result<()> {
+                        let b = base_b + local_i;
+                        let (hashes, data) = blk.split_at_mut(HASH_HEADER_SIZE);
+
+                        // Decrypt header using Cafe OS / NUSPacker convention (algebraically identical
+                        // to zero IV for index < 256, matching acnh_builder/wup_pack.rs).
+                        let mut hdr_dec = AesCbcDec::new((&title_key).into(), (&idx_iv).into());
+                        decrypt_in_place(&mut hdr_dec, hashes);
+                        hashes[1] ^= (rec.index & 0xFF) as u8;
+
+                        let h0_pos = (b % 16) * 20;
+                        let h1_pos = 0x140 + ((b / 16) % 16) * 20;
+                        let h2_pos = 0x280 + ((b / 256) % 16) * 20;
+                        let h3_pos = (b / 4096) * 20;
+
+                        let data_iv: [u8; 16] = hashes[h0_pos..h0_pos + 16].try_into().unwrap();
+                        let mut data_dec = AesCbcDec::new((&title_key).into(), (&data_iv).into());
+                        decrypt_in_place(&mut data_dec, data);
+
+                        ensure!(
+                            Sha1::digest(&*data)[..] == hashes[h0_pos..h0_pos + 20],
+                            "H0 hash mismatch in {:08x}.app block {b} on uncached read-back (possible SD/USB write error)",
+                            rec.cid
+                        );
+                        ensure!(
+                            Sha1::digest(&hashes[0x000..0x140])[..] == hashes[h1_pos..h1_pos + 20],
+                            "H1 hash mismatch in {:08x}.app block {b} on uncached read-back (possible SD/USB write error)",
+                            rec.cid
+                        );
+                        ensure!(
+                            Sha1::digest(&hashes[0x140..0x280])[..] == hashes[h2_pos..h2_pos + 20],
+                            "H2 hash mismatch in {:08x}.app block {b} on uncached read-back (possible SD/USB write error)",
+                            rec.cid
+                        );
+                        ensure!(
+                            Sha1::digest(&hashes[0x280..0x3C0])[..] == h3_bytes[h3_pos..h3_pos + 20],
+                            "H3 hash mismatch in {:08x}.app block {b} on uncached read-back (possible SD/USB write error)",
+                            rec.cid
+                        );
+                        Ok(())
+                    })?;
+
+                base_b += batch_n;
+            }
+        } else {
+            let mut iv = [0u8; 16];
+            iv[..2].copy_from_slice(&rec.index.to_be_bytes());
+            let mut dec = AesCbcDec::new((&title_key).into(), (&iv).into());
+            let mut sha1 = Sha1::new();
+            let mut buf = vec![0u8; 64 * 1024];
+            let mut remaining = rec.size;
+
+            while remaining > 0 {
+                check_cancel(cancel)?;
+                let want = remaining.min(buf.len() as u64) as usize;
+                let slice = &mut buf[..want];
+                read_exact_retry(&mut app_file, slice).with_context(|| {
+                    format!("Unexpected EOF reading {:08x}.app during uncached read-back", rec.cid)
+                })?;
+                decrypt_in_place(&mut dec, slice);
+                sha1.update(&*slice);
+                remaining -= want as u64;
+            }
+
+            ensure!(
+                sha1.finalize()[..] == rec.sha1,
+                "Unhashed content {:08x}.app SHA-1 mismatch against TMD on uncached read-back (possible SD/USB write error)",
+                rec.cid
+            );
+        }
+
+        let mut extra = [0u8; 1];
+        ensure!(
+            read_retry_interrupted(&mut app_file, &mut extra)
+                .with_context(|| format!("Failed checking EOF on {:08x}.app", rec.cid))?
+                == 0,
+            "Unexpected trailing bytes in {:08x}.app on uncached read-back",
+            rec.cid
+        );
+    }
+
+    Ok(verified_fst_files)
+}
+
+/// Stream-write a Decrypted title directory (`code/`, `content/`, `meta/`) atomically,
+/// syncing every file and performing uncached SHA-256 read-back verification before commit.
 pub fn write_decrypted_title(
     entries: Vec<WupEntry>,
     output_dir: &Path,
@@ -1909,6 +2481,8 @@ pub fn write_decrypted_title(
     let mut files_written = 0usize;
     let mut last_label = String::new();
     let mut buf = vec![0u8; 256 * 1024];
+    let mut written_manifest: Vec<(PathBuf, String, u64, [u8; 32])> =
+        Vec::with_capacity(validated.len());
 
     for (norm, payload, expected_size) in validated {
         check_cancel(cancel)?;
@@ -1925,6 +2499,7 @@ pub fn write_decrypted_title(
         let out_file = retry_transient_io(Some(cancel), || File::create(&out_path))
             .with_context(|| format!("Failed to create {}", out_path.display()))?;
         let mut writer = BufWriter::with_capacity(256 * 1024, out_file);
+        let mut hasher = Sha256::new();
         let mut file_written: u64 = 0;
         loop {
             check_cancel(cancel)?;
@@ -1942,6 +2517,7 @@ pub fn write_decrypted_title(
                 file_written,
                 expected_size
             );
+            hasher.update(&buf[..n]);
             writer.write_all(&buf[..n])?;
             done_bytes = done_bytes.saturating_add(n as u64);
             if done_bytes.saturating_sub(last_reported) >= PROGRESS_STEP_BYTES {
@@ -1958,13 +2534,50 @@ pub fn write_decrypted_title(
         let inner = writer
             .into_inner()
             .map_err(|e| anyhow!("Failed to flush '{}': {}", norm, e.error()))?;
+        inner
+            .sync_all()
+            .with_context(|| format!("Failed to sync '{}'", norm))?;
         drop(inner);
+        let expected_sha: [u8; 32] = hasher.finalize().into();
+        written_manifest.push((out_path, norm.clone(), expected_size, expected_sha));
         files_written += 1;
         last_label = norm;
     }
 
     check_cancel(cancel)?;
+    crate::drives::sync_parent_dir(&stage_dir);
+    crate::drives::scrub_macos_junk_on_path(&stage_dir);
+
+    // Uncached read-back verification of every written file before atomic commit
+    for (out_path, norm, expected_size, expected_sha) in &written_manifest {
+        check_cancel(cancel)?;
+        let mut verify_file = retry_transient_io(Some(cancel), || {
+            crate::drives::open_file_uncached_readonly(out_path)
+        })
+        .with_context(|| format!("Failed reopening '{norm}' uncached for verification"))?;
+        let mut verify_hasher = Sha256::new();
+        let mut read_total: u64 = 0;
+        loop {
+            check_cancel(cancel)?;
+            let n = read_retry_interrupted(&mut verify_file, &mut buf)
+                .with_context(|| format!("Failed reading back '{norm}' uncached"))?;
+            if n == 0 {
+                break;
+            }
+            verify_hasher.update(&buf[..n]);
+            read_total = read_total.saturating_add(n as u64);
+        }
+        let actual_sha: [u8; 32] = verify_hasher.finalize().into();
+        ensure!(
+            read_total == *expected_size && actual_sha == *expected_sha,
+            "Uncached read-back SHA-256 verification failed for '{norm}' (read {read_total}/{expected_size} bytes; possible SD/USB write error)"
+        );
+    }
+
+    check_cancel(cancel)?;
     promote_staging_dir(stage, output_dir, cancel)?;
+    crate::drives::sync_parent_dir(output_dir);
+    crate::drives::scrub_macos_junk_on_path(output_dir);
     on_progress(
         done_bytes,
         total_bytes,
@@ -2730,6 +3343,312 @@ mod tests {
             &crate::byoa::inputs::OpenOptions::default(),
         )?;
         assert_eq!(vsrc.read_file("content/big.bin")?, content_blob);
+        Ok(())
+    }
+
+    #[test]
+    fn fst_emits_files_before_subdirs_canonical_root_order_and_preserves_first_content_index() -> Result<()> {
+        // 1. Direct FstNode serialization test:
+        //    - Interleaved names (a_dir vs b_file.txt vs c_dir vs z_file.txt) inside nested dirs
+        //    - Root directory order must be strictly ["code", "meta", "content"]
+        //    - Multi-chunk directory content_index must preserve FIRST child's content_index (10, not 12)
+        let mut root = FstNode::new_dir(0, 0);
+        root.insert_file(&["content", "c_dir", "a_sub", "deep.bin"], 0, 16, 0x0400, 10)?;
+        root.insert_file(&["content", "c_dir", "z_leaf.txt"], 1, 16, 0x0400, 11)?;
+        root.insert_file(&["content", "a_dir", "x.bin"], 2, 16, 0x0400, 11)?;
+        root.insert_file(&["content", "b_file.txt"], 3, 16, 0x0400, 12)?;
+        root.insert_file(&["content", "z_file.txt"], 4, 16, 0x0400, 12)?;
+        root.insert_file(&["meta", "meta.xml"], 0, 16, 0x0040, 3)?;
+        root.insert_file(&["meta", "iconTex.tga"], 0, 16, 0x0040, 4)?;
+        root.insert_file(&["code", "app.xml"], 0, 16, 0x0000, 1)?;
+        root.insert_file(&["code", "game.rpx"], 0, 16, 0x0000, 5)?;
+
+        let mut rows = Vec::new();
+        let mut strings = vec![0u8];
+        serialize_fst_nodes(&root, "", 0, &mut rows, &mut strings)?;
+
+        let read_name = |row: &[u8; 16]| -> String {
+            let off = (u32::from_be_bytes([0, row[1], row[2], row[3]])) as usize;
+            let end = strings[off..].iter().position(|&b| b == 0).unwrap();
+            std::str::from_utf8(&strings[off..off + end])
+                .unwrap()
+                .to_string()
+        };
+
+        // Walk serialized FST rows and verify:
+        // (a) Top-level root dirs appear in exact canonical order: code, meta, content
+        // (b) Inside EVERY directory, ALL files appear strictly before ALL subdirectories,
+        //     and files/subdirs are each alphabetically sorted
+        // (c) content_index on `code`, `meta`, `content`, and `content/c_dir` equals the FIRST child's index!
+        let mut root_dirs: Vec<String> = Vec::new();
+        let mut dir_children: HashMap<String, Vec<(bool, String)>> = HashMap::new();
+        let mut dir_content_idx: HashMap<String, u16> = HashMap::new();
+
+        let mut stack: Vec<(usize, String)> = vec![(rows.len(), String::new())];
+        for (i, row) in rows.iter().enumerate().skip(1) {
+            while i >= stack.last().unwrap().0 {
+                stack.pop();
+            }
+            let parent_path = stack.last().unwrap().1.clone();
+            let name = read_name(row);
+            let is_dir = row[0] == 1;
+            let ci = u16::from_be_bytes([row[14], row[15]]);
+            dir_children
+                .entry(parent_path.clone())
+                .or_default()
+                .push((is_dir, name.clone()));
+            if is_dir {
+                let full = if parent_path.is_empty() {
+                    root_dirs.push(name.clone());
+                    name.clone()
+                } else {
+                    format!("{parent_path}/{name}")
+                };
+                dir_content_idx.insert(full.clone(), ci);
+                let next_idx = u32::from_be_bytes(row[8..12].try_into().unwrap()) as usize;
+                stack.push((next_idx, full));
+            }
+        }
+
+        assert_eq!(
+            root_dirs,
+            vec!["code".to_string(), "meta".to_string(), "content".to_string()],
+            "Root FST directories must be emitted in canonical order: code, meta, content"
+        );
+        assert_eq!(dir_content_idx.get("code"), Some(&1));
+        assert_eq!(dir_content_idx.get("meta"), Some(&3));
+        assert_eq!(dir_content_idx.get("content"), Some(&10));
+        assert_eq!(dir_content_idx.get("content/c_dir"), Some(&10));
+
+        // Verify direct children of `content`: files [b_file.txt, z_file.txt] BEFORE dirs [a_dir, c_dir]
+        assert_eq!(
+            dir_children.get("content").unwrap(),
+            &vec![
+                (false, "b_file.txt".to_string()),
+                (false, "z_file.txt".to_string()),
+                (true, "a_dir".to_string()),
+                (true, "c_dir".to_string()),
+            ]
+        );
+        // Verify direct children of `content/c_dir`: file [z_leaf.txt] BEFORE dir [a_sub]
+        assert_eq!(
+            dir_children.get("content/c_dir").unwrap(),
+            &vec![
+                (false, "z_leaf.txt".to_string()),
+                (true, "a_sub".to_string()),
+            ]
+        );
+
+        // 2. End-to-end multi-chunk pack_wup_dir test with small max_app_bytes forcing 2 content chunks
+        let tmp = tempfile::tempdir()?;
+        let wup_dir = tmp.path().join("MultiChunkWUP");
+        let cancel = AtomicBool::new(false);
+        let app_xml = br#"<app>
+  <os_version>000500101000400A</os_version>
+  <title_id>000500001337F00D</title_id>
+  <title_version>0001</title_version>
+  <group_id>00001337</group_id>
+  <app_type>80000000</app_type>
+</app>"#;
+        let meta = WupTitleMetadata::from_app_xml(app_xml)?;
+        let mut opts = WupPackOptions::new(meta);
+        opts.max_app_bytes = 2 * HASHED_BLOCK_SIZE as u64; // Forces split after ~1 block (64.5 KiB)
+
+        let entries = vec![
+            WupEntry {
+                path: "code/app.xml".into(),
+                payload: EntryPayload::from_bytes(app_xml.to_vec()),
+            },
+            WupEntry {
+                path: "code/game.rpx".into(),
+                payload: EntryPayload::from_bytes(b"\x7fELF1234".to_vec()),
+            },
+            WupEntry {
+                path: "meta/meta.xml".into(),
+                payload: EntryPayload::from_bytes(b"<menu/>".to_vec()),
+            },
+            WupEntry {
+                path: "content/shared/a_chunk1.bin".into(),
+                payload: EntryPayload::from_bytes(vec![0x11; 50_000]),
+            },
+            WupEntry {
+                path: "content/shared/z_chunk2.bin".into(),
+                payload: EntryPayload::from_bytes(vec![0x22; 50_000]),
+            },
+            WupEntry {
+                path: "content/shared/a_nested/inner.bin".into(),
+                payload: EntryPayload::from_bytes(vec![0x33; 1_024]),
+            },
+        ];
+
+        let stats = pack_wup_dir(entries, &opts, &wup_dir, &cancel, &|_, _, _| {})?;
+        // Contents: 0=FST, 1=app.xml, 2=meta.xml, 3=game.rpx, 4=content chunk 1, 5=content chunk 2
+        assert_eq!(stats.content_count, 6);
+
+        let mut fst_buf = fs::read(wup_dir.join("00000000.app"))?;
+        let mut fst_dec = AesCbcDec::new((&opts.content_key).into(), (&[0u8; 16]).into());
+        decrypt_in_place(&mut fst_dec, &mut fst_buf);
+        let base = 32 + stats.content_count * 32;
+        let node_count = u32::from_be_bytes(fst_buf[base + 8..base + 12].try_into()?) as usize;
+        let str_tbl = &fst_buf[base + node_count * 16..];
+        let mut pstack: Vec<(usize, String)> = vec![(node_count, String::new())];
+        let mut top_dirs = Vec::new();
+        let mut seen_dir_ci = HashMap::new();
+        let mut shared_entries = Vec::new();
+        for i in 1..node_count {
+            while i >= pstack.last().unwrap().0 {
+                pstack.pop();
+            }
+            let row = &fst_buf[base + i * 16..base + (i + 1) * 16];
+            let name_off = (u32::from_be_bytes(row[0..4].try_into()?) & 0x00FF_FFFF) as usize;
+            let end = str_tbl[name_off..].iter().position(|&b| b == 0).unwrap();
+            let name = std::str::from_utf8(&str_tbl[name_off..name_off + end])?;
+            let is_dir = row[0] == 1;
+            let parent = pstack.last().unwrap().1.clone();
+            if parent == "content/shared" {
+                shared_entries.push((is_dir, name.to_string()));
+            }
+            if is_dir {
+                let ci = u16::from_be_bytes([row[14], row[15]]);
+                let full = if parent.is_empty() {
+                    top_dirs.push(name.to_string());
+                    name.to_string()
+                } else {
+                    format!("{parent}/{name}")
+                };
+                seen_dir_ci.insert(full.clone(), ci);
+                let next_idx = u32::from_be_bytes(row[8..12].try_into()?) as usize;
+                pstack.push((next_idx, full));
+            }
+        }
+        assert_eq!(top_dirs, vec!["code", "meta", "content"]);
+        // Both `content` and `content/shared` must preserve chunk 1's content_index (4), NOT chunk 2 (5)!
+        assert_eq!(seen_dir_ci.get("content"), Some(&4));
+        assert_eq!(seen_dir_ci.get("content/shared"), Some(&4));
+        // Inside `content/shared`, files MUST appear strictly before `a_nested` dir!
+        assert_eq!(
+            shared_entries,
+            vec![
+                (false, "a_chunk1.bin".to_string()),
+                (false, "z_chunk2.bin".to_string()),
+                (true, "a_nested".to_string()),
+            ]
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn verify_packed_wup_on_disk_passes_valid_and_catches_single_byte_flips() -> Result<()> {
+        let tmp = tempfile::tempdir()?;
+        let wup_dir = tmp.path().join("VerifyWUP");
+        let cancel = AtomicBool::new(false);
+
+        let app_xml = br#"<app>
+  <os_version>000500101000400A</os_version>
+  <title_id>000500001337C0DE</title_id>
+  <title_version>0010</title_version>
+  <group_id>00001337</group_id>
+  <app_type>80000000</app_type>
+</app>"#;
+        let meta = WupTitleMetadata::from_app_xml(app_xml)?;
+        let synthetic_common_key: [u8; 16] = [
+            0x01, 0x23, 0x45, 0x67, 0x89, 0xAB, 0xCD, 0xEF,
+            0xFE, 0xDC, 0xBA, 0x98, 0x76, 0x54, 0x32, 0x10,
+        ];
+        let mut opts = WupPackOptions::new(meta);
+        opts.wiiu_common_key = Some(synthetic_common_key);
+
+        let entries = vec![
+            WupEntry {
+                path: "code/app.xml".into(),
+                payload: EntryPayload::from_bytes(app_xml.to_vec()),
+            },
+            WupEntry {
+                path: "code/cos.xml".into(),
+                payload: EntryPayload::from_bytes(b"<app/>".to_vec()),
+            },
+            WupEntry {
+                path: "code/game.rpx".into(),
+                payload: EntryPayload::from_bytes(vec![0x7F, b'E', b'L', b'F', 1, 2, 3, 4]),
+            },
+            WupEntry {
+                path: "meta/meta.xml".into(),
+                payload: EntryPayload::from_bytes(b"<menu/>".to_vec()),
+            },
+            WupEntry {
+                path: "content/big.bin".into(),
+                payload: EntryPayload::from_bytes((0..200_000usize).map(|i| (i * 37) as u8).collect()),
+            },
+        ];
+
+        let stats = pack_wup_dir(entries, &opts, &wup_dir, &cancel, &|_, _, _| {})?;
+        assert!(stats.used_real_common_key);
+
+        // 1. Valid WUP passes uncached cryptographic read-back verification
+        let verified = verify_packed_wup_on_disk(&wup_dir, Some(&synthetic_common_key), &cancel)?;
+        assert_eq!(verified, 5);
+
+        // 2. Wrong Common Key fails verification
+        let mut wrong_key = synthetic_common_key;
+        wrong_key[0] ^= 0x01;
+        assert!(verify_packed_wup_on_disk(&wup_dir, Some(&wrong_key), &cancel).is_err());
+
+        // Find hashed content .app and .h3 (the last content holds content/big.bin)
+        let hashed_cid = (stats.content_count - 1) as u32;
+        let hashed_app = wup_dir.join(format!("{hashed_cid:08x}.app"));
+        let hashed_h3 = wup_dir.join(format!("{hashed_cid:08x}.h3"));
+        let unhashed_app = wup_dir.join("00000001.app"); // code/app.xml
+        let fst_app = wup_dir.join("00000000.app");
+
+        // 3. Flipping a single byte in hashed `.app` MUST fail verification
+        let orig_hashed_app = fs::read(&hashed_app)?;
+        let mut bad_hashed_app = orig_hashed_app.clone();
+        bad_hashed_app[0x1234] ^= 0x01;
+        fs::write(&hashed_app, &bad_hashed_app)?;
+        assert!(
+            verify_packed_wup_on_disk(&wup_dir, Some(&synthetic_common_key), &cancel).is_err(),
+            "single-byte flip in hashed .app must fail verify_packed_wup_on_disk"
+        );
+        fs::write(&hashed_app, &orig_hashed_app)?;
+
+        // 4. Flipping a single byte in `.h3` MUST fail verification
+        let orig_h3 = fs::read(&hashed_h3)?;
+        let mut bad_h3 = orig_h3.clone();
+        bad_h3[0] ^= 0x80;
+        fs::write(&hashed_h3, &bad_h3)?;
+        assert!(
+            verify_packed_wup_on_disk(&wup_dir, Some(&synthetic_common_key), &cancel).is_err(),
+            "single-byte flip in .h3 must fail verify_packed_wup_on_disk"
+        );
+        fs::write(&hashed_h3, &orig_h3)?;
+
+        // 5. Flipping a single byte in unhashed `.app` MUST fail verification
+        let orig_unhashed = fs::read(&unhashed_app)?;
+        let mut bad_unhashed = orig_unhashed.clone();
+        bad_unhashed[17] ^= 0x01;
+        fs::write(&unhashed_app, &bad_unhashed)?;
+        assert!(
+            verify_packed_wup_on_disk(&wup_dir, Some(&synthetic_common_key), &cancel).is_err(),
+            "single-byte flip in unhashed .app must fail verify_packed_wup_on_disk"
+        );
+        fs::write(&unhashed_app, &orig_unhashed)?;
+
+        // 6. Flipping a single byte in FST `00000000.app` MUST fail verification
+        let orig_fst = fs::read(&fst_app)?;
+        let mut bad_fst = orig_fst.clone();
+        bad_fst[32] ^= 0x01;
+        fs::write(&fst_app, &bad_fst)?;
+        assert!(
+            verify_packed_wup_on_disk(&wup_dir, Some(&synthetic_common_key), &cancel).is_err(),
+            "single-byte flip in 00000000.app must fail verify_packed_wup_on_disk"
+        );
+        fs::write(&fst_app, &orig_fst)?;
+
+        // Restored WUP passes again
+        assert_eq!(
+            verify_packed_wup_on_disk(&wup_dir, Some(&synthetic_common_key), &cancel)?,
+            5
+        );
         Ok(())
     }
 }

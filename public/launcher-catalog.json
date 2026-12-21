@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-20T20:15:00Z",
+  "updatedAt": "2026-12-21T19:08:00Z",
   "mirrors": [
     {
       "id": "ru",
@@ -85,7 +85,7 @@
         "expectedMainSha256": "f8d248109ff72999b4600ae3749f8c7397fb960f7ad3ab8dee3018ae9e14e900",
         "expectedSdkSha256": "31ce67e8701584ba812dceeae9b590d7a6ad642bcb5aa74d2fe3ea5c5474250d",
         "kitManifestFileName": "acnh-builder-kit-manifest.json",
-        "requiredFreeBytes": 16106127360,
+        "requiredFreeBytes": 4294967296,
         "acceptedInputs": ["xci", "nsp", "nsz", "xcz", "nca", "folder", "zip", "7z"]
       }
     }

@@ -229,6 +229,27 @@ mod gui_app {
         Ok(())
     }
 
+    #[tauri::command]
+    async fn byoa_discover_wiiu_keys(
+        priority_dirs: Option<Vec<String>>,
+    ) -> Result<Vec<String>, String> {
+        tokio::task::spawn_blocking(move || {
+            let dirs: Vec<PathBuf> = priority_dirs
+                .unwrap_or_default()
+                .into_iter()
+                .map(|s| s.trim().to_string())
+                .filter(|s| !s.is_empty())
+                .map(PathBuf::from)
+                .collect();
+            byoa::discover_wiiu_key_candidates(&dirs)
+                .into_iter()
+                .map(|p| p.to_string_lossy().into_owned())
+                .collect()
+        })
+        .await
+        .map_err(|e| format!("Ошибка поиска ключей Wii U: {e}"))
+    }
+
     // =========================================================================
     // Animal Crossing: New Horizons Clean-Room Builder Commands
     // =========================================================================
@@ -339,6 +360,7 @@ mod gui_app {
                 byoa_inspect_input,
                 byoa_build_and_install,
                 byoa_cancel,
+                byoa_discover_wiiu_keys,
                 acnh_inspect_source,
                 acnh_discover_prod_keys,
                 acnh_discover_otp,

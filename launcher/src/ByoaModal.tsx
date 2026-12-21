@@ -95,6 +95,9 @@ const BYOA_SPEED_PHASES = new Set([
   "verifying",
 ]);
 
+// Matches backend `byoa::DISK_SPACE_MARGIN_BYTES` (32 MiB) so UI preflight agrees with `check_disk_space_budget`.
+const BYOA_DISK_SPACE_MARGIN_BYTES = 32 * 1024 * 1024;
+
 export function sanitizeUserPaths(text: string): string {
   return text
     .replace(/(?:\/Users|\/home)\/[^/\r\n\s"'<>|]+\//g, "~/")
@@ -732,7 +735,7 @@ export default function ByoaModal({
     [drives],
   );
 
-  // Re-discover otp.bin candidates on open AND whenever drives change; clear stale auto-discovered path on SD eject!
+  // Re-discover otp.bin / keys.txt candidates on open AND whenever drives change; clear stale auto-discovered path on SD eject!
   // Skip entirely for keyless games (Slime Rancher, Buckshot Roulette) so keysPath is never auto-populated.
   useEffect(() => {
     if (!inTauri || isKeylessGame) {
@@ -743,7 +746,7 @@ export default function ByoaModal({
       return;
     }
     const seq = ++otpSeqRef.current;
-    invoke<string[]>("acnh_discover_otp")
+    invoke<string[]>("byoa_discover_wiiu_keys")
       .then((found) => {
         if (
           !mountedRef.current ||
@@ -773,7 +776,7 @@ export default function ByoaModal({
         });
       })
       .catch(() => {
-        // Ignore cleanly if acnh_discover_otp is unavailable
+        // Ignore cleanly if byoa_discover_wiiu_keys is unavailable
       });
   }, [inTauri, isKeylessGame, game.id, driveIdsKey]);
 
@@ -1477,18 +1480,20 @@ export default function ByoaModal({
     }
     return inspection?.estimatedOutputBytes ?? 0;
   }, [inspection, effectiveFormat]);
+  const sdRequiredBytes =
+    estimatedBytes > 0 ? estimatedBytes + BYOA_DISK_SPACE_MARGIN_BYTES : 0;
   const sdSpaceInsufficient = useMemo(() => {
     if (
       effectiveTargetMode !== "sd_auto" ||
       !selectedDrive ||
-      estimatedBytes <= 0
+      sdRequiredBytes <= 0
     ) {
       return false;
     }
     return (
-      selectedDrive.totalBytes > 0 && selectedDrive.freeBytes < estimatedBytes
+      selectedDrive.totalBytes > 0 && selectedDrive.freeBytes < sdRequiredBytes
     );
-  }, [effectiveTargetMode, selectedDrive, estimatedBytes]);
+  }, [effectiveTargetMode, selectedDrive, sdRequiredBytes]);
 
   const step1Complete =
     Boolean(draft.inputPath.trim()) &&
@@ -2618,7 +2623,7 @@ export default function ByoaModal({
                       <AlertTriangle size={14} />
                       <span>
                         {t.acnhInsufficientSdSpace(
-                          formatBytes(estimatedBytes, t),
+                          formatBytes(sdRequiredBytes, t),
                           formatBytes(selectedDrive.freeBytes, t),
                         )}
                       </span>
