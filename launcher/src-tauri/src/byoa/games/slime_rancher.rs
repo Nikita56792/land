@@ -62,11 +62,11 @@ pub const TITLE_ID: &str = "0005000021000002";
 pub const PRODUCT_CODE: &str = "WUP-P-SLIM";
 pub const MAX_CODESIZE_HEX: &str = "09400000";
 
-/// Verified Parhelio Wii U v45 package archive hosted on both mirrors.
+/// Verified Parhelio Wii U v46 package archive hosted on both mirrors.
 pub const SLIME_WUP_ARCHIVE_NAME: &str = "SlimeRancher_WiiU_NoLog-WUP.zip";
-pub const SLIME_WUP_ARCHIVE_SIZE: u64 = 962_475_312;
+pub const SLIME_WUP_ARCHIVE_SIZE: u64 = 962_473_700;
 pub const SLIME_WUP_ARCHIVE_SHA256: &str =
-    "4223bd3541c0b33e4e4f799cdb30c4e3a46019a07c7b915458598d70742ae937";
+    "689e5550dec6df1a79d957f883085ed529e6e8f1d5b9f1d6e325ec7da1044c94";
 
 /// Exact SHA-256 of the 100% original clean-room native C/WUT plugin `code/slime_wiiu.rpl` (`-DWIIU_NO_LOG`).
 pub const SLIME_WIIU_RPL_BYTES: usize = 14_554;
@@ -3433,8 +3433,8 @@ impl ByoaBuilder for SlimeRancherBuilder {
             id: "slime-rancher".to_string(),
             slug: "slime".to_string(),
             title: "Slime Rancher".to_string(),
-            subtitle: "v45".to_string(),
-            port_version: "v45".to_string(),
+            subtitle: "v46".to_string(),
+            port_version: "v46".to_string(),
             title_id: TITLE_ID.to_string(),
             accent_hex: "#FB7185".to_string(),
             supported_outputs: vec![OutputFormat::Wup, OutputFormat::Decrypted],
@@ -4868,8 +4868,8 @@ mod tests {
     fn builder_info_has_clean_metadata_without_nolog() {
         let info = SlimeRancherBuilder::new().info();
         assert_eq!(info.id, "slime-rancher");
-        assert_eq!(info.subtitle, "v45");
-        assert_eq!(info.port_version, "v45");
+        assert_eq!(info.subtitle, "v46");
+        assert_eq!(info.port_version, "v46");
         assert_eq!(info.default_wup_folder_name.as_deref(), Some("SlimeRancher_WiiU"));
         assert_eq!(
             info.default_decrypted_folder_name.as_deref(),

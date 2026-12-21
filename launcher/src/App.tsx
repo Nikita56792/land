@@ -138,8 +138,8 @@ const PREVIEW_BYOA_GAMES: ByoaGameInfo[] = [
     id: "slime-rancher",
     slug: "slime",
     title: "Slime Rancher",
-    subtitle: "v45",
-    portVersion: "v45",
+    subtitle: "v46",
+    portVersion: "v46",
     titleId: "0005000021000002",
     accentHex: "#db2777",
     supportedOutputs: ["wup", "decrypted"],
@@ -157,7 +157,7 @@ const PREVIEW_BYOA_GAMES: ByoaGameInfo[] = [
 
 function normalizeCatalogGame(game: GameEntry): GameEntry {
   if (game.id !== "slime-rancher") return game;
-  const cleanVersion = game.version.trim().split(/[\s_-]+/)[0] || "v45";
+  const cleanVersion = game.version.trim().split(/[\s_-]+/)[0] || "v46";
   const cleanSubtitle = game.subtitle
     .split("·")
     .map((part) => {

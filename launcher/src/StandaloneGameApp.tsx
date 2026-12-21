@@ -90,8 +90,8 @@ const FALLBACK_BYOA_GAMES: Record<StandaloneGameId, ByoaGameInfo> = {
     id: "slime-rancher",
     slug: "slime",
     title: "Slime Rancher",
-    subtitle: "v45",
-    portVersion: "v45",
+    subtitle: "v46",
+    portVersion: "v46",
     titleId: "0005000021000002",
     accentHex: "#db2777",
     supportedOutputs: ["wup", "decrypted"],
@@ -140,8 +140,8 @@ const FALLBACK_GAME_ENTRIES: Record<StandaloneGameId, GameEntry> = {
     id: "slime-rancher",
     slug: "slime",
     title: "Slime Rancher",
-    subtitle: "v45",
-    version: "v45",
+    subtitle: "v46",
+    version: "v46",
     titleId: "0005000021000002",
     status: "ready",
     statusLabel: "Ready",
@@ -703,7 +703,7 @@ export default function StandaloneGameApp() {
       catalog.games.find((g) => g.id === gameId) ??
       FALLBACK_GAME_ENTRIES[gameId];
     if (found.id !== "slime-rancher") return found;
-    const cleanVersion = found.version.trim().split(/[\s_-]+/)[0] || "v45";
+    const cleanVersion = found.version.trim().split(/[\s_-]+/)[0] || "v46";
     const cleanSubtitle = found.subtitle
       .split("·")
       .map((part) => {

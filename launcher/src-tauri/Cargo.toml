@@ -1,6 +1,6 @@
 [package]
 name = "parhelio-launcher"
-version = "1.5.2"
+version = "1.5.3"
 description = "Parhelio Launcher — local Wii U port builder from your own game copies (macOS / Windows / Linux)"
 authors = ["Parhelio <help@parhelio.ru>"]
 edition = "2021"
