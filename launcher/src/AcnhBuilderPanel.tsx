@@ -102,7 +102,7 @@ export interface AcnhBuilderPanelProps {
   otherBuildBusy?: boolean;
 }
 
-const DEFAULT_WUP_FOLDER = "ACNH_WiiU_WUP_NoLog";
+const DEFAULT_WUP_FOLDER = "ACNH_WiiU_WUP";
 const DEFAULT_UNPACKED_FOLDER = "ACNH_WiiU";
 // Actual ACNH Wii U WUP is ~3.54 GiB; 4 GiB allows 8 GB Wii U SD cards (~7.46 GiB formatted).
 const SD_TARGET_MIN_FREE_BYTES = 4 * 1024 * 1024 * 1024;

@@ -43,10 +43,10 @@
 
 | Проект | Версия / Title ID | Префикс артефактов в `/releases/` | Выходной формат на стороне пользователя |
 | :--- | :--- | :--- | :--- |
-| **Animal Crossing: New Horizons** | `Wave W.10.4-safe` · `0005000021AC0001` | `ACNH-WiiU-Builder-1.5.0-*` | WUP Installer → `sd:/install/ACNH_WiiU_WUP_NoLog/` (или папка Cemu) |
+| **Animal Crossing: New Horizons** | `Wave W.10.4` · `0005000021AC0001` | `ACNH-WiiU-Builder-1.5.0-*` | WUP Installer → `sd:/install/ACNH_WiiU_WUP/` (или папка Cemu) |
 | **Minecraft: Wii U Edition** | `v688` · `00050000101D7500` | `Minecraft-WiiU-Builder-1.5.0-*` | Aroma `.wuhb` → `sd:/wiiu/apps/` или WUP Installer → `sd:/install/Minecraft_WiiU/` |
 | **Buckshot Roulette** | `Build 127 / v55` · `000500001337B001` | `Buckshot-Roulette-WiiU-Builder-1.5.0-*` | Aroma `.wuhb` → `sd:/wiiu/apps/` или WUP Installer → `sd:/install/BuckshotRoulette_WiiU/` |
-| **Slime Rancher** | `v45 NoLog` · `0005000021000002` | `Slime-Rancher-WiiU-Builder-1.5.0-*` | WUP Installer → `sd:/install/SlimeRancher_WiiU_NoLog/` (или папка Cemu) |
+| **Slime Rancher** | `v45` · `0005000021000002` | `Slime-Rancher-WiiU-Builder-1.5.0-*` | WUP Installer → `sd:/install/SlimeRancher_WiiU/` (или папка Cemu) |
 | **Subnautica** | `R&D v18` · `0005000021000003` | *(в разработке)* | Планируется адаптер BYOA |
 
 ---

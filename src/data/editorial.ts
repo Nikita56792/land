@@ -243,13 +243,13 @@ export const stories: Record<string, GameStory> = {
     name: 'Animal Crossing: New Horizons',
     shortTitle: 'Animal Crossing',
     genre: 'Симулятор жизни · Остров',
-    status: 'Релиз Wave W.10.5-safe · BYOA',
+    status: 'Релиз Wave W.10.5 · BYOA',
     players: '1 игрок · TV + Off-TV GamePad',
     deck: "Код версии 1.0.0 для Switch перекомпилирован под PowerPC в 13 модулей Cafe OS (3-ядерный Espresso SMP, 2 278 C HLE, 7 459 шейдеров GX2, 576p). Проверено на физической Wii U: 18.7–21.8 FPS.",
-    heroTag: 'Static Recomp · Wave W.10.5-safe · BYOA',
+    heroTag: 'Static Recomp · Wave W.10.5 · BYOA',
     dualTitle: 'Остров на телевизоре и Off-TV Play с тачскрином на GamePad',
     dualLead:
-      'В релизе Wave W.10.5-safe экран Wii U GamePad работает через аппаратный даунскейлер Latte (854×480 Off-TV Play) с калиброванной проекцией тачскрина в 1280×720 Switch, вибрацией и поддержкой Pro Controller.',
+      'В релизе Wave W.10.5 экран Wii U GamePad работает через аппаратный даунскейлер Latte (854×480 Off-TV Play) с калиброванной проекцией тачскрина в 1280×720 Switch, вибрацией и поддержкой Pro Controller.',
     tvBadge: 'TV · 576p',
     gamepadBadge: 'GamePad · Аппаратный Off-TV Play + тачскрин',
     pillars: [
@@ -327,7 +327,7 @@ export const updates: PortUpdate[] = [
       },
     ],
     changelog: [
-      'Slime Rancher v46 NoLog (SlimeRancher_WiiU_NoLog-WUP.zip: 962 473 700 Б / 917.9 МиБ, SHA-256 689e5550dec6df1a79d957f883085ed529e6e8f1d5b9f1d6e325ec7da1044c94)',
+      'Slime Rancher v46 (962 473 700 Б / 917.9 МиБ, SHA-256 689e5550dec6df1a79d957f883085ed529e6e8f1d5b9f1d6e325ec7da1044c94)',
       'Исправлено периодическое бесконечное зависание после логотипа Monomi Park на реальной Wii U (splashFadeInWaitTime = 0.0f вызывал 0/0 = NaN в CompanyLogoScene::Update() State 5 при Time.deltaTime == 0)',
       'Исправлено исчезновение логотипа «Slime Rancher» на экране загрузки — StandaloneStart теперь ждёт 3 VSync-кадра перед синхронной загрузкой MainMenu',
       'Parhelio Launcher 1.5.3 и все 4 автономных сборщика 1.5.3 (macOS arm64.dmg, Windows x64.exe, Linux x64.AppImage и x64.deb) обновлены под Slime Rancher v46 с сохранением всех исправлений v1.5.2',
@@ -336,13 +336,13 @@ export const updates: PortUpdate[] = [
   {
     slug: 'acnh-wave-q10-5',
     game: 'acnh',
-    kind: 'Релиз Wave W.10.5-safe',
+    kind: 'Релиз Wave W.10.5',
     tag: 'РЕЛИЗ',
     date: '2026-12-18',
-    title: 'Animal Crossing — релиз Wave W.10.5-safe: 18.7–21.8 FPS на реальной Wii U',
-    summary: 'Релиз Wave W.10.5-safe для локальной сборки (BYOA): 13 модулей Cafe OS, 2 278 C HLE, 7 459 шейдеров GX2 (576p), фиксы стабильности пролога/аудио и 18.7–21.8 FPS на реальной Wii U.',
+    title: 'Animal Crossing — релиз Wave W.10.5: 18.7–21.8 FPS на реальной Wii U',
+    summary: 'Релиз Wave W.10.5 для локальной сборки (BYOA): 13 модулей Cafe OS, 2 278 C HLE, 7 459 шейдеров GX2 (576p), фиксы стабильности пролога/аудио и 18.7–21.8 FPS на реальной Wii U.',
     intro:
-      'Вышла ревизия Animal Crossing: New Horizons Wave W.10.5-safe для локальной сборки из вашей копии Switch v1.0.0 (через ACNH Wii U Builder 1.5.3 или Parhelio Launcher 1.5.3): ядро W.9 + W.10.2-safe + W.10.3-safe дополнено исправлениями SMP-гонок в прологе, SaveMgr и аудио (W.10.4-safe) и работает на реальной Wii U в 18.7–21.8 FPS.',
+      'Вышла ревизия Animal Crossing: New Horizons Wave W.10.5 для локальной сборки из вашей копии Switch v1.0.0 (через ACNH Wii U Builder 1.5.3 или Parhelio Launcher 1.5.3): ядро W.9 + W.10.2 + W.10.3 дополнено исправлениями SMP-гонок в прологе, SaveMgr и аудио (W.10.4) и работает на реальной Wii U в 18.7–21.8 FPS.',
     heroImage: './media/art/gallery/acnh-q10-camp.webp',
     sections: [
       {
@@ -355,7 +355,7 @@ export const updates: PortUpdate[] = [
       },
     ],
     changelog: [
-      'Релиз Wave W.10.5-safe для локальной сборки WUP (BYOA): ядро W.9 + W.10.2-safe + W.10.3-safe + W.10.4-safe (устранены гонки PostGSys/AcnhAudBgC2 и SaveMgr в прологе, атомарный eui::Calc join, глушение AX и запись crash-лога при сбое)',
+      'Релиз Wave W.10.5 для локальной сборки WUP (BYOA): ядро W.9 + W.10.2 + W.10.3 + W.10.4 (устранены гонки PostGSys/AcnhAudBgC2 и SaveMgr в прологе, атомарный eui::Calc join, глушение AX и запись crash-лога при сбое)',
       'На реальной Wii U: 18.70 FPS на острове (до 20.55 FPS), 21.75 FPS в палатке, 21.10 FPS на титульном экране, 23 MiB свободной MEM2',
       '13 модулей Cafe OS (149 716 функций), 3-ядерный SMP, 2 278 уникальных C HLE (0-ULP Unicorn, 5 655+ Paired-Singles SIMD); инструментарий вынесен в switch-wiiu-recomp',
       '7 459 шейдеров GX2, Direct 576p HW Scanout; сохранения 0.33–0.43 с, 582/582 .bars IMA-ADPCM (stale=0), 66 793 файла в 3 WRFX v2 (3 352.8 MiB)',

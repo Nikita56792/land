@@ -480,8 +480,8 @@ mod tests {
             .expect("animal-crossing-nh should have builder metadata");
         assert_eq!(builder.engine, "acnh-wiiu-v1");
         assert_eq!(builder.title_id, "0005000021AC0001");
-        assert_eq!(builder.wup_folder_name, "ACNH_WiiU_WUP_NoLog");
-        assert_eq!(builder.runtime_version, "W.10.5-safe-nolog");
+        assert_eq!(builder.wup_folder_name, "ACNH_WiiU_WUP");
+        assert_eq!(builder.runtime_version, "W.10.5");
         assert_eq!(
             builder.expected_main_sha256,
             "f8d248109ff72999b4600ae3749f8c7397fb960f7ad3ab8dee3018ae9e14e900"

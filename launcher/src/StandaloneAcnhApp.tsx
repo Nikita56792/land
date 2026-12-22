@@ -29,8 +29,8 @@ interface ToastMessage {
 const FALLBACK_ACNH_BUILDER: GameBuilderConfig = {
   engine: "acnh-wiiu-v1",
   titleId: "0005000021AC0001",
-  wupFolderName: "ACNH_WiiU_WUP_NoLog",
-  runtimeVersion: "W.10.5-safe-nolog",
+  wupFolderName: "ACNH_WiiU_WUP",
+  runtimeVersion: "W.10.5",
   expectedMainSha256:
     "f8d248109ff72999b4600ae3749f8c7397fb960f7ad3ab8dee3018ae9e14e900",
   expectedSdkSha256:

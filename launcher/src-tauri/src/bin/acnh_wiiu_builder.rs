@@ -13,7 +13,7 @@ use std::sync::{Arc, Mutex};
 
 const BIN_NAME: &str = "acnh-wiiu-builder";
 const VERSION: &str = env!("CARGO_PKG_VERSION");
-const DEFAULT_WUP_FOLDER: &str = "ACNH_WiiU_WUP_NoLog";
+const DEFAULT_WUP_FOLDER: &str = "ACNH_WiiU_WUP";
 const DEFAULT_DECRYPT_FOLDER: &str = "ACNH_WiiU";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -1398,7 +1398,7 @@ mod tests {
             speed_bytes_per_sec: 12_582_912,
             detail: "Компиляция шейдеров Latte GX2 и проверка аппаратного аудита R600 для Animal Crossing: New Horizons на Nintendo Wii U (поток обработки архивов и текстур)".to_string(),
             elapsed_seconds: 125.0,
-            destination_path: "/Volumes/WIIU/install/ACNH_WiiU_WUP_NoLog".to_string(),
+            destination_path: "/Volumes/WIIU/install/ACNH_WiiU_WUP".to_string(),
         };
         assert!(p_long.detail.len() > 140);
 

@@ -28,7 +28,7 @@ export const ARTICLE_TRANSLATIONS: Record<
         },
       ],
       changelog: [
-        "Slime Rancher v46 NoLog (SlimeRancher_WiiU_NoLog-WUP.zip: 962,473,700 B / 917.9 MiB, SHA-256 689e5550dec6df1a79d957f883085ed529e6e8f1d5b9f1d6e325ec7da1044c94)",
+        "Slime Rancher v46 (962,473,700 B / 917.9 MiB, SHA-256 689e5550dec6df1a79d957f883085ed529e6e8f1d5b9f1d6e325ec7da1044c94)",
         "Fixed intermittent infinite boot hang after Monomi Park logo on real Wii U (splashFadeInWaitTime = 0.0f causing 0/0 = NaN in CompanyLogoScene::Update() State 5 when Time.deltaTime == 0)",
         "Fixed missing 'Slime Rancher' logo on the loading screen by waiting 3 VSync-paced frames in StandaloneStart before synchronous MainMenu load",
         "Updated Parhelio Launcher 1.5.3 and all 4 standalone Wii U builders 1.5.3 (macOS arm64.dmg, Windows x64.exe, Linux x64.AppImage & x64.deb) with Slime Rancher v46 checksums/metadata (preserving all v1.5.2 fixes)",
@@ -36,9 +36,9 @@ export const ARTICLE_TRANSLATIONS: Record<
     },
     "acnh-wave-q10-5": {
       title:
-        "Animal Crossing — Wave W.10.5-safe release: 18.7–21.8 FPS on retail Wii U",
+        "Animal Crossing — Wave W.10.5 release: 18.7–21.8 FPS on retail Wii U",
       intro:
-        "Animal Crossing: New Horizons Wave W.10.5-safe is available for local building from your own Switch v1.0.0 copy (via ACNH Wii U Builder 1.5.3 or Parhelio Launcher 1.5.3). Built on the W.9 core plus W.10.2-safe, W.10.3-safe, and W.10.4-safe opening/SaveMgr/audio stability fixes, it runs at 18.7–21.8 FPS on retail Wii U hardware.",
+        "Animal Crossing: New Horizons Wave W.10.5 is available for local building from your own Switch v1.0.0 copy (via ACNH Wii U Builder 1.5.3 or Parhelio Launcher 1.5.3). Built on the W.9 core plus W.10.2, W.10.3, and W.10.4 opening/SaveMgr/audio stability fixes, it runs at 18.7–21.8 FPS on retail Wii U hardware.",
       sections: [
         {
           heading: "Retail Wii U performance, 13 Cafe OS modules, and 2,278 C HLEs",
@@ -50,7 +50,7 @@ export const ARTICLE_TRANSLATIONS: Record<
         },
       ],
       changelog: [
-        "Wave W.10.5-safe local WUP build (BYOA): W.9 core + W.10.2-safe + W.10.3-safe tent-exit UI fix + W.10.4-safe opening, SaveMgr, and audio stability fixes",
+        "Wave W.10.5 local WUP build (BYOA): W.9 core + W.10.2 + W.10.3 tent-exit UI fix + W.10.4 opening, SaveMgr, and audio stability fixes",
         "Retail Wii U performance: 18.70 FPS avg outdoors (up to 20.55 FPS), 21.75 FPS indoors/tent, 21.10 FPS title screen, 23 MiB free MEM2",
         "13 Cafe OS modules (149,716 functions), 3-core SMP, 2,278 unique C HLEs (0-ULP Unicorn, 5,655+ Paired-Singles SIMD); toolkit split into switch-wiiu-recomp",
         "7,459 GX2 shaders, Direct 576p HW Scanout; async save 0.33–0.43 s, 582/582 .bars IMA-ADPCM (stale=0), 66,793 files in 3 WRFX v2 paks (3,352.8 MiB)",
@@ -191,7 +191,7 @@ export const ARTICLE_TRANSLATIONS: Record<
         },
       ],
       changelog: [
-        "Slime Rancher v46 NoLog (SlimeRancher_WiiU_NoLog-WUP.zip: 962.473.700 B / 917,9 MiB, SHA-256 689e5550dec6df1a79d957f883085ed529e6e8f1d5b9f1d6e325ec7da1044c94)",
+        "Slime Rancher v46 (962.473.700 B / 917,9 MiB, SHA-256 689e5550dec6df1a79d957f883085ed529e6e8f1d5b9f1d6e325ec7da1044c94)",
         "Sporadischer Endlos-Hänger nach dem Monomi-Park-Logo auf echter Wii U behoben (0/0 = NaN in CompanyLogoScene::Update() State 5 bei splashFadeInWaitTime = 0.0f und Time.deltaTime == 0)",
         "Fehlendes Slime-Rancher-Logo im Ladebildschirm durch Warten auf 3 VSync-Frames in StandaloneStart vor dem synchronen MainMenu-Laden behoben",
         "Parhelio Launcher 1.5.3 und alle 4 eigenständigen Wii-U-Builder 1.5.3 mit Slime-Rancher-v46-Prüfsummen/-Metadaten aktualisiert (inkl. aller v1.5.2-Fixes)",
@@ -199,9 +199,9 @@ export const ARTICLE_TRANSLATIONS: Record<
     },
     "acnh-wave-q10-5": {
       title:
-        "Animal Crossing — Release Wave W.10.5-safe: 18,7–21,8 FPS auf echter Wii U",
+        "Animal Crossing — Release Wave W.10.5: 18,7–21,8 FPS auf echter Wii U",
       intro:
-        "Animal Crossing: New Horizons Wave W.10.5-safe lässt sich lokal aus deiner eigenen Switch-v1.0.0-Kopie erstellen (mit ACNH Wii U Builder 1.5.3 oder Parhelio Launcher 1.5.3). Der Build auf Basis von W.9 + W.10.2-safe + W.10.3-safe + W.10.4-safe (Prolog-/SaveMgr-/Audio-Stabilitätsfixes) läuft auf echter Wii U mit 18,7–21,8 FPS.",
+        "Animal Crossing: New Horizons Wave W.10.5 lässt sich lokal aus deiner eigenen Switch-v1.0.0-Kopie erstellen (mit ACNH Wii U Builder 1.5.3 oder Parhelio Launcher 1.5.3). Der Build auf Basis von W.9 + W.10.2 + W.10.3 + W.10.4 (Prolog-/SaveMgr-/Audio-Stabilitätsfixes) läuft auf echter Wii U mit 18,7–21,8 FPS.",
       sections: [
         {
           heading: "Leistung auf echter Wii U, 13 Cafe-OS-Module und 2.278 C-HLEs",
@@ -213,7 +213,7 @@ export const ARTICLE_TRANSLATIONS: Record<
         },
       ],
       changelog: [
-        "Lokaler WUP-Build Wave W.10.5-safe (BYOA): W.9-Kern + W.10.2-safe + W.10.3-safe + W.10.4-safe (Prolog-, SaveMgr- und Audio-Fixes)",
+        "Lokaler WUP-Build Wave W.10.5 (BYOA): W.9-Kern + W.10.2 + W.10.3 + W.10.4 (Prolog-, SaveMgr- und Audio-Fixes)",
         "Auf echter Wii U: 18,70 FPS Ø draußen (bis 20,55 FPS), 21,75 FPS im Zelt, 21,10 FPS Titelbildschirm, 23 MiB freies MEM2",
         "13 Cafe-OS-Module (149.716 Funktionen), 3-Kern-SMP, 2.278 eindeutige C-HLEs (0-ULP Unicorn, 5.655+ Paired-Singles-SIMD); Toolkit ausgelagert nach switch-wiiu-recomp",
         "7.459 GX2-Shader, Direct 576p HW Scanout; Async-Save 0,33–0,43 s, 582/582 .bars IMA-ADPCM (stale=0), 66.793 Dateien in 3 WRFX-v2-Paketen (3.352,8 MiB)",
@@ -354,7 +354,7 @@ export const ARTICLE_TRANSLATIONS: Record<
         },
       ],
       changelog: [
-        "Slime Rancher v46 NoLog (SlimeRancher_WiiU_NoLog-WUP.zip : 962 473 700 o / 917,9 Mio, SHA-256 689e5550dec6df1a79d957f883085ed529e6e8f1d5b9f1d6e325ec7da1044c94)",
+        "Slime Rancher v46 (962 473 700 o / 917,9 Mio, SHA-256 689e5550dec6df1a79d957f883085ed529e6e8f1d5b9f1d6e325ec7da1044c94)",
         "Correction du blocage infini intermittent après le logo Monomi Park sur Wii U réelle (splashFadeInWaitTime = 0.0f causant 0/0 = NaN dans CompanyLogoScene::Update() State 5 quand Time.deltaTime == 0)",
         "Correction du logo « Slime Rancher » manquant sur l'écran de chargement via une attente de 3 images VSync dans StandaloneStart avant le chargement synchrone de MainMenu",
         "Mise à jour de Parhelio Launcher 1.5.3 et des 4 compilateurs autonomes Wii U 1.5.3 avec les métadonnées/sommes de contrôle Slime Rancher v46 (tous les correctifs v1.5.2 conservés)",
@@ -362,9 +362,9 @@ export const ARTICLE_TRANSLATIONS: Record<
     },
     "acnh-wave-q10-5": {
       title:
-        "Animal Crossing — version Wave W.10.5-safe : 18,7–21,8 FPS sur Wii U réelle",
+        "Animal Crossing — version Wave W.10.5 : 18,7–21,8 FPS sur Wii U réelle",
       intro:
-        "La révision Wave W.10.5-safe d'Animal Crossing: New Horizons peut être compilée localement à partir de votre copie Switch v1.0.0 (via ACNH Wii U Builder 1.5.3 ou Parhelio Launcher 1.5.3). Fondée sur W.9 + W.10.2-safe + W.10.3-safe + correctifs de stabilité prologue/SaveMgr/audio W.10.4-safe, elle tourne à 18,7–21,8 FPS sur Wii U réelle.",
+        "La révision Wave W.10.5 d'Animal Crossing: New Horizons peut être compilée localement à partir de votre copie Switch v1.0.0 (via ACNH Wii U Builder 1.5.3 ou Parhelio Launcher 1.5.3). Fondée sur W.9 + W.10.2 + W.10.3 + correctifs de stabilité prologue/SaveMgr/audio W.10.4, elle tourne à 18,7–21,8 FPS sur Wii U réelle.",
       sections: [
         {
           heading: "Performances sur Wii U réelle, 13 modules Cafe OS et 2 278 HLE C",
@@ -376,7 +376,7 @@ export const ARTICLE_TRANSLATIONS: Record<
         },
       ],
       changelog: [
-        "Compilation locale WUP Wave W.10.5-safe (BYOA) : noyau W.9 + W.10.2-safe + W.10.3-safe + correctifs prologue/SaveMgr/audio W.10.4-safe",
+        "Compilation locale WUP Wave W.10.5 (BYOA) : noyau W.9 + W.10.2 + W.10.3 + correctifs prologue/SaveMgr/audio W.10.4",
         "Sur Wii U réelle : 18,70 FPS moy. en extérieur (max 20,55 FPS), 21,75 FPS en intérieur/tente, 21,10 FPS titre, 23 Mio MEM2 libre",
         "13 modules Cafe OS (149 716 fonctions), SMP 3 cœurs, 2 278 HLE C uniques (0-ULP Unicorn, 5 655+ Paired-Singles SIMD) ; boîte à outils dans switch-wiiu-recomp",
         "7 459 shaders GX2, Direct 576p HW Scanout ; sauvegarde async 0,33–0,43 s, 582/582 .bars IMA-ADPCM (stale=0), 66 793 fichiers dans 3 WRFX v2 (3 352,8 Mio)",
@@ -517,7 +517,7 @@ export const ARTICLE_TRANSLATIONS: Record<
         },
       ],
       changelog: [
-        "Slime Rancher v46 NoLog (SlimeRancher_WiiU_NoLog-WUP.zip: 962 473 700 B / 917.9 MiB, SHA-256 689e5550dec6df1a79d957f883085ed529e6e8f1d5b9f1d6e325ec7da1044c94)",
+        "Slime Rancher v46 (962 473 700 B / 917.9 MiB, SHA-256 689e5550dec6df1a79d957f883085ed529e6e8f1d5b9f1d6e325ec7da1044c94)",
         "Corregido el bloqueo infinito intermitente tras el logotipo de Monomi Park en Wii U real (splashFadeInWaitTime = 0.0f causando 0/0 = NaN en CompanyLogoScene::Update() State 5 con Time.deltaTime == 0)",
         "Corregida la desaparición del logotipo «Slime Rancher» en la pantalla de carga esperando 3 fotogramas VSync en StandaloneStart antes de cargar MainMenu de forma síncrona",
         "Parhelio Launcher 1.5.3 y los 4 compiladores independientes 1.5.3 actualizados con las sumas y metadatos de Slime Rancher v46 (manteniendo todas las correcciones de v1.5.2)",
@@ -525,9 +525,9 @@ export const ARTICLE_TRANSLATIONS: Record<
     },
     "acnh-wave-q10-5": {
       title:
-        "Animal Crossing — lanzamiento Wave W.10.5-safe: 18.7–21.8 FPS en Wii U real",
+        "Animal Crossing — lanzamiento Wave W.10.5: 18.7–21.8 FPS en Wii U real",
       intro:
-        "La revisión Wave W.10.5-safe de Animal Crossing: New Horizons puede compilarse localmente desde tu propia copia Switch v1.0.0 (con ACNH Wii U Builder 1.5.3 o Parhelio Launcher 1.5.3). Construida sobre W.9 + W.10.2-safe + W.10.3-safe + correcciones de estabilidad en prólogo, SaveMgr y audio W.10.4-safe, funciona a 18.7–21.8 FPS en una Wii U real.",
+        "La revisión Wave W.10.5 de Animal Crossing: New Horizons puede compilarse localmente desde tu propia copia Switch v1.0.0 (con ACNH Wii U Builder 1.5.3 o Parhelio Launcher 1.5.3). Construida sobre W.9 + W.10.2 + W.10.3 + correcciones de estabilidad en prólogo, SaveMgr y audio W.10.4, funciona a 18.7–21.8 FPS en una Wii U real.",
       sections: [
         {
           heading: "Rendimiento en Wii U real, 13 módulos Cafe OS y 2 278 HLE en C",
@@ -539,7 +539,7 @@ export const ARTICLE_TRANSLATIONS: Record<
         },
       ],
       changelog: [
-        "Compilación local WUP Wave W.10.5-safe (BYOA): núcleo W.9 + W.10.2-safe + W.10.3-safe + correcciones de prólogo, SaveMgr y audio W.10.4-safe",
+        "Compilación local WUP Wave W.10.5 (BYOA): núcleo W.9 + W.10.2 + W.10.3 + correcciones de prólogo, SaveMgr y audio W.10.4",
         "En Wii U real: 18.70 FPS prom. en exteriores (hasta 20.55 FPS), 21.75 FPS en tienda/interiores, 21.10 FPS título, 23 MiB MEM2 libre",
         "13 módulos Cafe OS (149 716 funciones), SMP 3 núcleos, 2 278 HLE C únicos (0-ULP Unicorn, 5 655+ Paired-Singles SIMD); herramientas en switch-wiiu-recomp",
         "7 459 shaders GX2, Direct 576p HW Scanout; guardado async 0.33–0.43 s, 582/582 .bars IMA-ADPCM (stale=0), 66 793 archivos en 3 WRFX v2 (3 352.8 MiB)",
@@ -680,7 +680,7 @@ export const ARTICLE_TRANSLATIONS: Record<
         },
       ],
       changelog: [
-        "Slime Rancher v46 NoLog（SlimeRancher_WiiU_NoLog-WUP.zip：962,473,700 B / 917.9 MiB、SHA-256 689e5550dec6df1a79d957f883085ed529e6e8f1d5b9f1d6e325ec7da1044c94）",
+        "Slime Rancher v46（962,473,700 B / 917.9 MiB、SHA-256 689e5550dec6df1a79d957f883085ed529e6e8f1d5b9f1d6e325ec7da1044c94）",
         "Wii U 実機で Monomi Park ロゴ直後に断続的に発生する無限停止を修正（Time.deltaTime == 0 かつ splashFadeInWaitTime = 0.0f 時に CompanyLogoScene::Update() State 5 で 0/0 = NaN が発生する問題）",
         "StandaloneStart で同期 MainMenu ロード前に 3 VSync フレーム待機することで、ロード画面の「Slime Rancher」ロゴ欠落を修正",
         "Parhelio Launcher 1.5.3 および全 4 種のスタンドアロンビルダー 1.5.3 を Slime Rancher v46 チェックサム・メタデータへ更新（v1.5.2 の全修正を維持）",
@@ -688,9 +688,9 @@ export const ARTICLE_TRANSLATIONS: Record<
     },
     "acnh-wave-q10-5": {
       title:
-        "Animal Crossing — Wave W.10.5-safe リリース：Wii U 実機で 18.7–21.8 FPS",
+        "Animal Crossing — Wave W.10.5 リリース：Wii U 実機で 18.7–21.8 FPS",
       intro:
-        "Animal Crossing: New Horizons の Wave W.10.5-safe を、ご自身の正規 Switch v1.0.0 コピーからローカルビルド（ACNH Wii U Builder 1.5.3 または Parhelio Launcher 1.5.3）できるようになりました。W.9 コア + W.10.2-safe + W.10.3-safe に加え、W.10.4-safe のプロローグ・SaveMgr・音声安定化修正を統合し、Wii U 実機で 18.7–21.8 FPS で動作します。",
+        "Animal Crossing: New Horizons の Wave W.10.5 を、ご自身の正規 Switch v1.0.0 コピーからローカルビルド（ACNH Wii U Builder 1.5.3 または Parhelio Launcher 1.5.3）できるようになりました。W.9 コア + W.10.2 + W.10.3 に加え、W.10.4 のプロローグ・SaveMgr・音声安定化修正を統合し、Wii U 実機で 18.7–21.8 FPS で動作します。",
       sections: [
         {
           heading: "Wii U 実機での動作、13 Cafe OS モジュール、2,278 C HLE",
@@ -702,7 +702,7 @@ export const ARTICLE_TRANSLATIONS: Record<
         },
       ],
       changelog: [
-        "Wave W.10.5-safe ローカル WUP ビルド（BYOA）：W.9 コア + W.10.2-safe + W.10.3-safe + W.10.4-safe プロローグ・SaveMgr・音声安定化修正",
+        "Wave W.10.5 ローカル WUP ビルド（BYOA）：W.9 コア + W.10.2 + W.10.3 + W.10.4 プロローグ・SaveMgr・音声安定化修正",
         "Wii U 実機計測：屋外平均 18.70 FPS（最大 20.55 FPS）、テント・屋内 21.75 FPS、タイトル 21.10 FPS、空き MEM2 23 MiB",
         "13 Cafe OS モジュール（149,716 関数）、3 コア SMP、固有 C HLE 2,278 個（0-ULP Unicorn、Paired-Singles SIMD 5,655+）；ツール群を switch-wiiu-recomp へ分離",
         "GX2 シェーダー 7,459 本、Direct 576p HW Scanout；非同期セーブ 0.33–0.43 秒、582/582 .bars IMA-ADPCM（stale=0）、66,793 ファイルを 3 WRFX v2（3,352.8 MiB）に格納",

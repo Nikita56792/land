@@ -3,15 +3,15 @@ id: animal-crossing
 title: "Animal Crossing: New Horizons (Wii U) — статическая рекомпиляция AArch64 → PPC32"
 sidebar_label: "Animal Crossing: NH"
 sidebar_position: 4
-description: "Техническая документация статической рекомпиляции Animal Crossing: New Horizons v1.0.0 с Nintendo Switch (ARM64/NVN) на Wii U (PowerPC32/GX2): релиз Wave W.10.5-safe, 149 716 функций, 2 278 C HLE, 7 459 шейдеров GX2 и замеры на физической Wii U."
+description: "Техническая документация статической рекомпиляции Animal Crossing: New Horizons v1.0.0 с Nintendo Switch (ARM64/NVN) на Wii U (PowerPC32/GX2): релиз Wave W.10.5, 149 716 функций, 2 278 C HLE, 7 459 шейдеров GX2 и замеры на физической Wii U."
 ---
 
 # Animal Crossing: New Horizons (Wii U) — статическая рекомпиляция AArch64 → PPC32
 
-:::info Релиз Wave W.10.5-safe · Локальная сборка (BYOA)
-Порт собирается локально на компьютере пользователя из его собственной легальной копии *Animal Crossing: New Horizons* для Nintendo Switch (`v1.0.0`) с помощью **ACNH Wii U Builder 1.5.3** ([parhelio-builders](https://github.com/Nikita56792/parhelio-builders)) или **[Parhelio Launcher 1.5.3](/infrastructure/parhelio-launcher/)**. На выходе формируется WUP-пакет (`sd:/install/ACNH_WiiU_WUP_NoLog/`, Title ID `0005000021AC0001`, 31 файл: `22 .app` + `6 .h3` + `title.tmd`/`title.tik`/`title.cert`) для установки через **WUP Installer GX2** или **NUSspli** на Wii U с CFW и sigpatches, либо расшифрованная папка для Cemu. Готовые игровые архивы WUP не распространяются.
+:::info Релиз Wave W.10.5 · Локальная сборка (BYOA)
+Порт собирается локально на компьютере пользователя из его собственной легальной копии *Animal Crossing: New Horizons* для Nintendo Switch (`v1.0.0`) с помощью **ACNH Wii U Builder 1.5.3** ([parhelio-builders](https://github.com/Nikita56792/parhelio-builders)) или **[Parhelio Launcher 1.5.3](/infrastructure/parhelio-launcher/)**. На выходе формируется WUP-пакет (`sd:/install/ACNH_WiiU_WUP/`, Title ID `0005000021AC0001`, 31 файл: `22 .app` + `6 .h3` + `title.tmd`/`title.tik`/`title.cert`) для установки через **WUP Installer GX2** или **NUSspli** на Wii U с CFW и sigpatches, либо расшифрованная папка для Cemu. Готовые игровые архивы WUP не распространяются.
 
-Сборка основана на ядре **Wave W.9**, дополнена 4 пользовательскими исправлениями **W.10.2-safe**, исправлением UI Draw/Worker1 при выходе из палатки (**W.10.3-safe**), исправлениями стабильности пролога, SaveMgr и аудио (**W.10.4-safe**), а также устранением гонки отложенного `SoundUpdate` / `BGMMgr`, вызывавшей бесконечный цикл фанфары установки палатки (**W.10.5-safe**). В 37-минутном непрерывном прогоне на физической Wii U зафиксированы: `18,70 FPS` в среднем на открытом острове `MainField` (до `20,55 FPS`), `21,75 FPS` в помещениях/палатке, `21,10 FPS` на титульном экране, `0` вылетов и `23 МиБ` свободной MEM2 (`0 ORANGE`).
+Сборка основана на ядре **Wave W.9**, дополнена 4 пользовательскими исправлениями **W.10.2**, исправлением UI Draw/Worker1 при выходе из палатки (**W.10.3**), исправлениями стабильности пролога, SaveMgr и аудио (**W.10.4**), а также устранением гонки отложенного `SoundUpdate` / `BGMMgr`, вызывавшей бесконечный цикл фанфары установки палатки (**W.10.5**). В 37-минутном непрерывном прогоне на физической Wii U зафиксированы: `18,70 FPS` в среднем на открытом острове `MainField` (до `20,55 FPS`), `21,75 FPS` в помещениях/палатке, `21,10 FPS` на титульном экране, `0` вылетов и `23 МиБ` свободной MEM2 (`0 ORANGE`).
 :::
 
 ## 1. Паспорт проекта и аппаратный контекст
@@ -20,7 +20,7 @@ description: "Техническая документация статическ
 
 | Параметр | Значение |
 |---|---|
-| **Релизная веха** | **Wave W.10.5-safe** (ядро Wave W.9 + W.10.2-safe + W.10.3-safe + W.10.4-safe + исправление цикла фанфары палатки / `SoundUpdate` W.10.5-safe) |
+| **Релизная веха** | **Wave W.10.5** (ядро Wave W.9 + W.10.2 + W.10.3 + W.10.4 + исправление цикла фанфары палатки / `SoundUpdate` W.10.5) |
 | **Исходная сборка (Switch)** | Animal Crossing: New Horizons `v1.0.0` (`01006F8002326000`, AArch64 LE, NVN, 14 языков) |
 | **Wii U Title ID / код** | `0005000021AC0001` / `WUP-P-ACNH` |
 | **Целевой CPU** | Espresso PowerPC 750CL, 3-ядерный SMP Big-Endian @ 1,24 ГГц (L2: `2 МБ` на Core 1, по `512 КБ` на Core 0 и Core 2) |
@@ -28,7 +28,7 @@ description: "Техническая документация статическ
 | **Исполняемые модули (`code/`)** | `13` модулей Cafe OS (`acnh.rpx` + 12 `.rpl`); `149 716` поднятых функций; удалено `5 648 639` мёртвых релокаций `R_PPC_NONE` (`92,03 %`, `-64,64 МиБ` boot zlib); `100 %` покрытие vtable (`76 042 / 76 042`) |
 | **Нативные HLE и шейдеры** | `2 278` уникальных нативных C HLE (`0-ULP` Unicorn, `5 655+` Paired-Singles SIMD); `7 459` транслированных шейдеров GX2 (`0` ошибок R600-аудита) |
 | **Объём RomFS / итогового WUP** | `66 793` файла в 3 паках `WRFX v2` (`3 352,8 МиБ`) → итоговый каталог WUP (`~3,54 ГБ`, собирается локально из вашей копии Switch `v1.0.0`) |
-| **Сборка и установка WUP (BYOA)** | `31` файл (`22 .app` + `6 .h3` + `title.tmd`/`title.tik`/`title.cert`), локальная сборка через **ACNH Wii U Builder 1.5.3** / **Parhelio Launcher 1.5.3** (ACNH Kit `1.5.2` / `W.10.5-safe-nolog` со встроенным статическим `ffmpeg`, исправлением `bootMovie.h264` для ошибки `157-9999` и поддержкой SD-карт на 8 ГБ) → `sd:/install/ACNH_WiiU_WUP_NoLog/`, установка через WUP Installer GX2 / NUSspli (CFW + sigpatches) |
+| **Сборка и установка WUP (BYOA)** | `31` файл (`22 .app` + `6 .h3` + `title.tmd`/`title.tik`/`title.cert`), локальная сборка через **ACNH Wii U Builder 1.5.3** / **Parhelio Launcher 1.5.3** (ACNH Kit `1.5.2` / `W.10.5` со встроенным статическим `ffmpeg`, исправлением `bootMovie.h264` для ошибки `157-9999` и поддержкой SD-карт на 8 ГБ) → `sd:/install/ACNH_WiiU_WUP/`, установка через WUP Installer GX2 / NUSspli (CFW + sigpatches) |
 | **Репозиторий порта** | [Nikita56792/acnh-wiiu-recomp](https://github.com/Nikita56792/acnh-wiiu-recomp) (исходники порта ACNH, рантайм, HLE, NVN→GX2, WLZ4, без дампов Switch) |
 | **Инструментарий рекомпиляции** | [Nikita56792/switch-wiiu-recomp](https://github.com/Nikita56792/switch-wiiu-recomp) (переиспользуемый тулкит Switch AArch64/NVN → Wii U PPC32/GX2, ~165 файлов / ~183K LOC, GPL-3.0) |
 | **Геймплей на Wii U** | [Смотреть на YouTube](https://www.youtube.com/watch?v=qVywyFRl4sI) |
@@ -102,15 +102,15 @@ flowchart TD
 - **Core 1 (`2 МБ L2`)**: главный игровой поток `AcnhMain` и горячий код `acnh_hot_0.rpl`, чтобы основной рабочий набор симуляции не вытеснялся из 2 МБ кэша L2.
 - **Core 0 (`512 КБ L2`)**: выделенный владелец асинхронной графической очереди `AcnhGx2Owner` (воспроизведение команд GX2) + SMP-воркеры в свободные кванты.
 - **Core 2 (`512 КБ L2`)**: аппаратный аудиопоток `48 кГц` AX DSP, асинхронная запись сохранений (**`0,33–0,43 с`** без фриза основного кадра) и SMP-воркеры.
-- **Синхронизация переходов сцен (W.10.3-safe)**: устранено состояние гонки между UI Draw и Worker1 при выходе из палатки, закрывшее зависания/артефакты при переходе из интерьера на открытый остров.
-- **Стабильность пролога, SaveMgr и аудио (W.10.4-safe)**: синхронизирован `AcnhAudBgC2` на входе в `AppSys::PostGSys` (`0x01096e40`) и дренаж `Doubutsugo` в `0x01096ba0`/`0x01096da0` (исключена гонка `mc::JobPool` в лёгких сценах пролога), заменена небезопасная межъядерная `hle_unoverride()` в `SaveMgr::init` на атомарный флаг, переведён `eui::Calc` join на всегда активный `ACNH_C1_IS_MAIN_CPU(c)`, добавлены мгновенное глушение AX при краше (`audio_wiiu_emergency_mute`), проверки границ `audren_request_update` и запись `SD:/acnh_wiiu_crash.log` в NoLog-сборке.
-- **Синхронизация `SoundUpdate` и исправление фанфары установки палатки (W.10.5-safe)**: отложенный `SoundUpdate` (`0x020512f0`) теперь синхронизируется строго до `AppSys::PreCalc` (`0x01096808`) и `ActorMgr::calc` (сохраняя перекрытие с GPU swap и `PostCtrlMgrCalc`), что полностью исключает гонку очистки `BGMMgr+0xd8` (`0x0204a440 → 0x02046fa0`) с однократной записью `CompFanfareState = 0` (`0x01db38b0`) и бесконечный цикл `BGM_Demo_CompFanfare`; в `audio_wiiu.c` также исправлены учёт `cs->consumed` для ожидающих wavebuffer и склейка Stop+Play в `voice_apply_stop()`.
+- **Синхронизация переходов сцен (W.10.3)**: устранено состояние гонки между UI Draw и Worker1 при выходе из палатки, закрывшее зависания/артефакты при переходе из интерьера на открытый остров.
+- **Стабильность пролога, SaveMgr и аудио (W.10.4)**: синхронизирован `AcnhAudBgC2` на входе в `AppSys::PostGSys` (`0x01096e40`) и дренаж `Doubutsugo` в `0x01096ba0`/`0x01096da0` (исключена гонка `mc::JobPool` в лёгких сценах пролога), заменена небезопасная межъядерная `hle_unoverride()` в `SaveMgr::init` на атомарный флаг, переведён `eui::Calc` join на всегда активный `ACNH_C1_IS_MAIN_CPU(c)`, добавлены мгновенное глушение AX при краше (`audio_wiiu_emergency_mute`), проверки границ `audren_request_update` и запись `SD:/acnh_wiiu_crash.log` в релизной сборке.
+- **Синхронизация `SoundUpdate` и исправление фанфары установки палатки (W.10.5)**: отложенный `SoundUpdate` (`0x020512f0`) теперь синхронизируется строго до `AppSys::PreCalc` (`0x01096808`) и `ActorMgr::calc` (сохраняя перекрытие с GPU swap и `PostCtrlMgrCalc`), что полностью исключает гонку очистки `BGMMgr+0xd8` (`0x0204a440 → 0x02046fa0`) с однократной записью `CompFanfareState = 0` (`0x01db38b0`) и бесконечный цикл `BGM_Demo_CompFanfare`; в `audio_wiiu.c` также исправлены учёт `cs->consumed` для ожидающих wavebuffer и склейка Stop+Play в `voice_apply_stop()`.
 
 ---
 
 ## 3. Нативные C HLE и дифференциальная верификация
 
-Наиболее горячие вычислительные циклы, где даже оптимизированный рекомпилированный C уступает ручной реализации из-за семантики AArch64 NEON, переписаны на нативный C. В релизе **Wave W.10.5-safe** активно **`2 278` уникальных нативных C HLE** с широким применением аппаратных инструкций **Paired-Singles SIMD** процессора Espresso (**`5 655+`** SIMD-операций).
+Наиболее горячие вычислительные циклы, где даже оптимизированный рекомпилированный C уступает ручной реализации из-за семантики AArch64 NEON, переписаны на нативный C. В релизе **Wave W.10.5** активно **`2 278` уникальных нативных C HLE** с широким применением аппаратных инструкций **Paired-Singles SIMD** процессора Espresso (**`5 655+`** SIMD-операций).
 
 ### 3.1 Охват 2 278 нативных C HLE и Paired-Singles SIMD
 
@@ -209,7 +209,7 @@ __asm__ volatile (
 | Архивы и ресурсы (`66 793` файлов, 14 языков) | Zstd/Yaz0 + Tegra ASTC/BC6H/BC7 | 3 пака `WRFX v2` (`WLZ4` + линейные BC1–BC5) | **`3 352,8 МиБ`** |
 | Аудиобанки | `.bars` Switch | IMA-ADPCM для `48 кГц` AX DSP | **`582 / 582`** (`stale=0`) |
 | Видео `OpeningMovie` | `OpeningMovie.webm` (VP9 + Vorbis) | `OpeningMovie.h264` (`720p30` Main L4.0) + `.s16be.pcm` | `34,3 МБ` + `12,5 МБ` |
-| Локально собранный WUP | Копия Switch (`v1.0.0`) | Каталог WUP (`sd:/install/ACNH_WiiU_WUP_NoLog/`) | **`~3,54 ГБ`**, `31` файл (`22 .app` + `6 .h3` + `title.tmd`/`tik`/`cert`) |
+| Локально собранный WUP | Копия Switch (`v1.0.0`) | Каталог WUP (`sd:/install/ACNH_WiiU_WUP/`) | **`~3,54 ГБ`**, `31` файл (`22 .app` + `6 .h3` + `title.tmd`/`tik`/`cert`) |
 
 ### 5.3 Off-TV Play, ввод и поддержка amiibo/NFC (`nn_nfp`)
 
@@ -220,11 +220,11 @@ __asm__ volatile (
 
 ---
 
-## 6. Замеры на физической Wii U и верификация Wave W.10.5-safe
+## 6. Замеры на физической Wii U и верификация Wave W.10.5
 
-Приведённые ниже метрики подтверждены в **37-минутном непрерывном игровом прогоне на физической розничной консоли Nintendo Wii U** на базе ядра **Wave W.9** с 4 пользовательскими исправлениями **W.10.2-safe** и исправлением UI Draw/Worker1 при выходе из палатки (**W.10.3-safe**).
+Приведённые ниже метрики подтверждены в **37-минутном непрерывном игровом прогоне на физической розничной консоли Nintendo Wii U** на базе ядра **Wave W.9** с 4 пользовательскими исправлениями **W.10.2** и исправлением UI Draw/Worker1 при выходе из палатки (**W.10.3**).
 
-| Сцена / метрика | Показатель на физической Wii U (Wave W.10.5-safe) | Комментарий |
+| Сцена / метрика | Показатель на физической Wii U (Wave W.10.5) | Комментарий |
 |---|---|---|
 | **Открытый остров (`MainField`)** | **`18,70 FPS`** средн. (до **`20,55 FPS`**) | 8-шаговый 3D-only DRS (`324–576p`) + 1-pass Luma-FXAA 3.11 + Direct 576p HW Scanout |
 | **Помещения / палатка (`Indoor/Tent`)** | **`21,75 FPS`** | Восстановление DRS `87,5 %`, исправлена синхронизация UI Draw/Worker1 на выходе |
@@ -239,12 +239,12 @@ __asm__ volatile (
 
 1. **Предиктивная модель Hardware-Twin (`RMSE = 0,611 FPS`)**: поскольку профилирование каждой итерации на физической консоли требует переупаковки и установки WUP, для инженерного цикла построена калиброванная модель Hardware-Twin с погрешностью **`RMSE = 0,611 FPS`** относительно замеров на розничной Wii U. Это позволяет оценивать влияние оптимизаций HLE, кэша L2 и DRS до выкладки на консоль.
 2. **Локальная сборка и установка (BYOA):**
-   - запустите **ACNH Wii U Builder 1.5.3** ([parhelio-builders](https://github.com/Nikita56792/parhelio-builders)) или **[Parhelio Launcher 1.5.3](/infrastructure/parhelio-launcher/)** и укажите вашу легальную копию *Animal Crossing: New Horizons* `v1.0.0` для Nintendo Switch (ACNH Kit `1.5.2` / `W.10.5-safe-nolog` включает встроенный статический `ffmpeg` для перекодирования `OpeningMovie`, исправленный `bootMovie.h264` без ошибки `157-9999` и поддержку SD-карт объёмом 8 ГБ);
-   - сборщик запишет готовый каталог WUP (`Title ID: 0005000021AC0001`, 31 файл: `22 .app` + `6 .h3` + `title.tmd`/`title.tik`/`title.cert`) напрямую на SD-карту в `sd:/install/ACNH_WiiU_WUP_NoLog/` (либо в расшифрованную папку для Cemu);
+   - запустите **ACNH Wii U Builder 1.5.3** ([parhelio-builders](https://github.com/Nikita56792/parhelio-builders)) или **[Parhelio Launcher 1.5.3](/infrastructure/parhelio-launcher/)** и укажите вашу легальную копию *Animal Crossing: New Horizons* `v1.0.0` для Nintendo Switch (ACNH Kit `1.5.2` / `W.10.5` включает встроенный статический `ffmpeg` для перекодирования `OpeningMovie`, исправленный `bootMovie.h264` без ошибки `157-9999` и поддержку SD-карт объёмом 8 ГБ);
+   - сборщик запишет готовый каталог WUP (`Title ID: 0005000021AC0001`, 31 файл: `22 .app` + `6 .h3` + `title.tmd`/`title.tik`/`title.cert`) напрямую на SD-карту в `sd:/install/ACNH_WiiU_WUP/` (либо в расшифрованную папку для Cemu);
    - установите титул на консоль через **WUP Installer GX2** или **NUSspli** (требуется Wii U с активной CFW и включёнными sigpatches).
 3. **Переиспользуемый инструментарий**: универсальная часть статического рекомпилятора Switch AArch64/NVN → Wii U PPC32/GX2 вынесена в отдельный репозиторий [Nikita56792/switch-wiiu-recomp](https://github.com/Nikita56792/switch-wiiu-recomp) (~165 файлов / ~183K LOC, GPL-3.0), отдельно от игрового репозитория [Nikita56792/acnh-wiiu-recomp](https://github.com/Nikita56792/acnh-wiiu-recomp).
 
-### 6.2 Инженерные критерии приёмки релиза Wave W.10.5-safe
+### 6.2 Инженерные критерии приёмки релиза Wave W.10.5
 
 Опубликованная сборка удовлетворяет следующему набору проверенных инвариантов:
 
@@ -258,5 +258,5 @@ __asm__ volatile (
 5. Валидация на физической Wii U (37 мин): MainField 18,70 FPS (до 20,55), Indoor/Tent 21,75 FPS, Title 21,10 FPS,
    0 вылетов, 23 МиБ свободной MEM2 (0 ORANGE) с 29,7 МиБ Foreground Bucket heap, Hardware-Twin RMSE = 0,611 FPS.
 6. Итоговый пакет WUP (локальная сборка BYOA): Title ID 0005000021AC0001, ~3,54 ГБ,
-   31 файл (22 .app + 6 .h3 + title.tmd/tik/cert), sd:/install/ACNH_WiiU_WUP_NoLog/.
+   31 файл (22 .app + 6 .h3 + title.tmd/tik/cert), sd:/install/ACNH_WiiU_WUP/.
 ```

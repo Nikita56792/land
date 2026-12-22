@@ -735,10 +735,10 @@ fn finalize_candidates(candidates: Vec<ParsedDriveCandidate>) -> Vec<DriveInfo> 
 
 pub(crate) fn probe_existing_acnh_install(mount: &Path) -> (bool, u64) {
     let candidates = [
-        mount.join("install").join("ACNH_WiiU_WUP_NoLog"),
-        mount.join("Install").join("ACNH_WiiU_WUP_NoLog"),
         mount.join("install").join("ACNH_WiiU_WUP"),
         mount.join("Install").join("ACNH_WiiU_WUP"),
+        mount.join("install").join("ACNH_WiiU_WUP_NoLog"),
+        mount.join("Install").join("ACNH_WiiU_WUP_NoLog"),
     ];
     for dir in candidates {
         if !dir.is_dir() {
@@ -2803,24 +2803,31 @@ mod tests {
         let tmp = tempfile::tempdir().unwrap();
         assert_eq!(probe_existing_acnh_install(tmp.path()), (false, 0));
 
-        // Legacy `ACNH_WiiU_WUP` folder is detected when `ACNH_WiiU_WUP_NoLog` is absent.
-        let legacy = tmp.path().join("install").join("ACNH_WiiU_WUP");
+        // Legacy `ACNH_WiiU_WUP_NoLog` folder is detected when `ACNH_WiiU_WUP` is absent.
+        let legacy = tmp.path().join("install").join("ACNH_WiiU_WUP_NoLog");
         std::fs::create_dir_all(&legacy).unwrap();
         std::fs::write(legacy.join("title.tmd"), vec![0u8; 512]).unwrap();
         assert_eq!(probe_existing_acnh_install(tmp.path()), (true, 512));
 
-        // Canonical `install/ACNH_WiiU_WUP_NoLog` takes priority.
-        let canonical = tmp.path().join("install").join("ACNH_WiiU_WUP_NoLog");
+        // Canonical `install/ACNH_WiiU_WUP` takes priority.
+        let canonical = tmp.path().join("install").join("ACNH_WiiU_WUP");
         std::fs::create_dir_all(&canonical).unwrap();
         std::fs::write(canonical.join("00000000.app"), vec![1u8; 2048]).unwrap();
         assert_eq!(probe_existing_acnh_install(tmp.path()), (true, 2048));
 
-        // Capitalized `Install/ACNH_WiiU_WUP_NoLog` is also detected on its own mount.
+        // Capitalized `Install/ACNH_WiiU_WUP` is also detected on its own mount.
         let tmp2 = tempfile::tempdir().unwrap();
-        let cap = tmp2.path().join("Install").join("ACNH_WiiU_WUP_NoLog");
+        let cap = tmp2.path().join("Install").join("ACNH_WiiU_WUP");
         std::fs::create_dir_all(&cap).unwrap();
         std::fs::write(cap.join("00000000.app"), vec![2u8; 4096]).unwrap();
         assert_eq!(probe_existing_acnh_install(tmp2.path()), (true, 4096));
+
+        // Capitalized legacy `Install/ACNH_WiiU_WUP_NoLog` is also detected on its own mount.
+        let tmp3 = tempfile::tempdir().unwrap();
+        let cap_legacy = tmp3.path().join("Install").join("ACNH_WiiU_WUP_NoLog");
+        std::fs::create_dir_all(&cap_legacy).unwrap();
+        std::fs::write(cap_legacy.join("00000000.app"), vec![3u8; 1024]).unwrap();
+        assert_eq!(probe_existing_acnh_install(tmp3.path()), (true, 1024));
     }
 
     #[test]

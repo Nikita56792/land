@@ -16,7 +16,7 @@ use sysinfo::{Pid, ProcessRefreshKind, ProcessesToUpdate, System};
 use tokio::io::{AsyncBufReadExt, BufReader};
 use tokio::process::Command;
 
-const DEFAULT_WUP_FOLDER_NAME: &str = "ACNH_WiiU_WUP_NoLog";
+const DEFAULT_WUP_FOLDER_NAME: &str = "ACNH_WiiU_WUP";
 const DEFAULT_DECRYPTED_FOLDER_NAME: &str = "ACNH_WiiU";
 const SWITCH_DUMP_MANIFEST_FILE: &str = ".source_manifest.json";
 const WORKSPACE_LOCK_FILE: &str = ".build.lock";
@@ -3803,12 +3803,12 @@ mod tests {
         fs::create_dir_all(bundled.join("runtime_pack")).unwrap();
         fs::write(
             bundled.join("runtime_pack/runtime_manifest.json"),
-            r#"{"version":"W.10.4-safe-nolog"}"#,
+            r#"{"version":"W.10.5"}"#,
         )
         .unwrap();
         assert_eq!(
             read_bundled_runtime_version(&bundled).as_deref(),
-            Some("W.10.4-safe-nolog")
+            Some("W.10.5")
         );
     }
 
@@ -3816,11 +3816,11 @@ mod tests {
     fn sanitizes_wup_folder_name_and_deserializes_request() {
         assert_eq!(
             sanitize_wup_folder_name(None).unwrap(),
-            "ACNH_WiiU_WUP_NoLog"
+            "ACNH_WiiU_WUP"
         );
         assert_eq!(
             sanitize_wup_folder_name(Some("  ")).unwrap(),
-            "ACNH_WiiU_WUP_NoLog"
+            "ACNH_WiiU_WUP"
         );
         assert_eq!(
             sanitize_wup_folder_name(Some("ACNH_Custom")).unwrap(),
@@ -3868,7 +3868,7 @@ mod tests {
 
         // Atomic staging keeps old copy intact when guard drops on error/cancel
         let out_parent = tmp.path().join("out");
-        let final_dest = out_parent.join("ACNH_WiiU_WUP_NoLog");
+        let final_dest = out_parent.join("ACNH_WiiU_WUP");
         fs::create_dir_all(&final_dest).unwrap();
         fs::write(final_dest.join("marker.txt"), "old_working_copy").unwrap();
 

@@ -69,14 +69,14 @@ A custom runtime requires implementing every node type, physics behavior, UI ele
 
 ## Approach 3. Full-AOT Porting to the Unity 5.6.5p4 Console Runtime and Native `.rpl` Modules
 
-**Parhelio implementation:** [Slime Rancher](/games/slime-rancher/) (`v46 NoLog`, `0005000021000002`), [Subnautica](/games/subnautica/) (`R&D v18`, `0005000021000003`).
+**Parhelio implementation:** [Slime Rancher](/games/slime-rancher/) (`v46`, `0005000021000002`), [Subnautica](/games/subnautica/) (`R&D v18`, `0005000021000003`).
 
 ### Pipeline Architecture
 
 For Unity titles (versions `5.x`–`2017.x`), the official console engine binary `Unity-master.rpx` (`5.6.5p4` branch) is paired with complete offline ahead-of-time compilation of managed C# code into native PowerPC32 machine code:
 
 1. **IL compatibility and 100% Full-AOT:** API calls absent from Unity 5.6.5p4 (e.g., `Unity 2017.1` APIs in Slime Rancher) are rewritten at the IL bytecode level. The AOT compiler then translates **100% of methods** into `.rpl` dynamic libraries: `50,736 / 50,736` methods from `Assembly-CSharp.dll` (`54,343` total across 4 game DLLs) in 12 `.rpl` modules for Slime Rancher, and `45,582 / 45,582` methods for Subnautica.
-2. **Offloading hot paths to native C/PPC modules:** CPU-bound subsystems are replaced with native C modules leveraging Espresso Paired Singles SIMD (`psq_l`, `ps_madd`, `frsqrte`). In Slime Rancher, `slime_wiiu_nolog.rpl` (`-DWIIU_NO_LOG`) performs spatial culling of `512` actors on Core 2; in Subnautica, a native `fmodstudio.rpl` (`486` exports) moves FMOD mixing onto Core 2.
+2. **Offloading hot paths to native C/PPC modules:** CPU-bound subsystems are replaced with native C modules leveraging Espresso Paired Singles SIMD (`psq_l`, `ps_madd`, `frsqrte`). In Slime Rancher, `slime_wiiu.rpl` (`-DWIIU_NO_LOG`) performs spatial culling of `512` actors on Core 2; in Subnautica, a native `fmodstudio.rpl` (`486` exports) moves FMOD mixing onto Core 2.
 
 ### Graphics and Asset Adaptation
 
@@ -95,7 +95,7 @@ The core difficulty of Unity ports is fitting thousands of PC shaders (DX11/HLSL
 
 ## Approach 4. Static Binary Recompilation AArch64 → C → PPC32 + HLE + NVN→GX2
 
-**Parhelio implementation:** [Animal Crossing: New Horizons](/games/animal-crossing/) (`Wave W.10.5-safe`, `0005000021AC0001`; reusable toolkit: [switch-wiiu-recomp](https://github.com/Nikita56792/switch-wiiu-recomp)).
+**Parhelio implementation:** [Animal Crossing: New Horizons](/games/animal-crossing/) (`Wave W.10.5`, `0005000021AC0001`; reusable toolkit: [switch-wiiu-recomp](https://github.com/Nikita56792/switch-wiiu-recomp)).
 
 ### Pipeline Architecture
 
@@ -112,7 +112,7 @@ When neither source code nor a matching Wii U engine exists (Nintendo's propriet
 
 ### Measured Performance and Limitations
 
-This is the most CPU-intensive approach in single-threaded overhead: emulating a 64-bit address space, byte-swapping endianness, and translating AArch64 semantics onto 32-bit Espresso create heavy load in complex 3D scenes. In a 37-minute continuous run on retail Wii U hardware (**Wave W.10.5-safe**), the build achieved `18.70 FPS` average outdoors (`MainField`, up to `20.55 FPS`), `21.75 FPS` indoors/tent, and `21.10 FPS` on the title screen, with `0` crashes, `23 MiB` free MEM2, asynchronous saves in `0.33–0.43 s`, and `Hardware-Twin RMSE = 0.611 FPS`.
+This is the most CPU-intensive approach in single-threaded overhead: emulating a 64-bit address space, byte-swapping endianness, and translating AArch64 semantics onto 32-bit Espresso create heavy load in complex 3D scenes. In a 37-minute continuous run on retail Wii U hardware (**Wave W.10.5**), the build achieved `18.70 FPS` average outdoors (`MainField`, up to `20.55 FPS`), `21.75 FPS` indoors/tent, and `21.10 FPS` on the title screen, with `0` crashes, `23 MiB` free MEM2, asynchronous saves in `0.33–0.43 s`, and `Hardware-Twin RMSE = 0.611 FPS`.
 
 ---
 
@@ -126,7 +126,7 @@ This is the most CPU-intensive approach in single-threaded overhead: emulating a
 | **Shader Complexity** | Low (direct editing of native GX2 / CafeGLSL shaders) | Low–medium (hand-authoring `~28` specialized GFD shaders) | High (automated conversion of `4,184–5,600` DX11 shaders, `GrabPass` removal, Early-Z restoration) | Very high (binary Maxwell → R600 translation of `7,459` GX2 shader programs, NVN state emulation) |
 | **Audio Subsystem** | Native Miles/BinkA → `AXInit` on Core 2 (`128` voices @ 32 kHz, dual output) | Custom `AXAudioEngine` + 4-bit IMA-ADPCM + Core 2 streaming | Hardware `GCADPCM` on AX DSP (`~0%` CPU) or `fmodstudio.rpl` on Core 2 | HLE `audren:u`/`audout:u` → `sndcore2` AX DSP 48 kHz (TV + DRC) + `582/582` `.bars` IMA-ADPCM |
 | **Packaging** | `.wuhb` (Aroma) and WUP Installer | `.wuhb` (Aroma) and WUP Installer | **WUP Installer** (`.rpx` + dozens of `.rpl` files) | **WUP Installer** (`.rpx` + 12 `.rpl` files, `WRFX v2` RomFS) |
-| **Code / Asset Separation (BYOA)** | Clean rebuilt code (`0%` original); assembled locally over the user's copy via `Minecraft Wii U Builder` / `Parhelio Launcher 1.5.3` | Clean C++20 code; `.blayout`/`OBPK` assets assembled locally over the user's PC copy via `Buckshot Roulette Wii U Builder` / `Parhelio Launcher 1.5.3` | Local build over the user's PC copy (`Slime Rancher Wii U Builder` / `Parhelio Launcher 1.5.3`; Subnautica adapter in R&D) | Local WUP build (`Wave W.10.5-safe`) from the user's Switch `v1.0.0` copy via `ACNH Wii U Builder` / `Parhelio Launcher 1.5.3` + open-source toolkit (`acnh-wiiu-recomp` + `switch-wiiu-recomp`) |
+| **Code / Asset Separation (BYOA)** | Clean rebuilt code (`0%` original); assembled locally over the user's copy via `Minecraft Wii U Builder` / `Parhelio Launcher 1.5.3` | Clean C++20 code; `.blayout`/`OBPK` assets assembled locally over the user's PC copy via `Buckshot Roulette Wii U Builder` / `Parhelio Launcher 1.5.3` | Local build over the user's PC copy (`Slime Rancher Wii U Builder` / `Parhelio Launcher 1.5.3`; Subnautica adapter in R&D) | Local WUP build (`Wave W.10.5`) from the user's Switch `v1.0.0` copy via `ACNH Wii U Builder` / `Parhelio Launcher 1.5.3` + open-source toolkit (`acnh-wiiu-recomp` + `switch-wiiu-recomp`) |
 
 ---
 

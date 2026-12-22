@@ -186,10 +186,10 @@ Workflow `.github/workflows/deploy-pages.yml` оставлен как вспом
 
 | Игра / Версия порта | Префикс артефактов в `/releases/` | Поддерживаемые выходные форматы |
 | :--- | :--- | :--- |
-| **Animal Crossing: New Horizons** (`Wave W.10.5-safe` · `0005000021AC0001`) | `ACNH-WiiU-Builder-1.5.3-*` | WUP Installer / расшифрованная папка (из копии Switch `v1.0.0`, ACNH Kit `1.5.2` / `W.10.5-safe-nolog` со встроенным `ffmpeg`, исправлением `bootMovie.h264` для ошибки `157-9999` и поддержкой SD на 8 ГБ) |
+| **Animal Crossing: New Horizons** (`Wave W.10.5` · `0005000021AC0001`) | `ACNH-WiiU-Builder-1.5.3-*` | WUP Installer / расшифрованная папка (из копии Switch `v1.0.0`, ACNH Kit `1.5.2` / `W.10.5` со встроенным `ffmpeg`, исправлением `bootMovie.h264` для ошибки `157-9999` и поддержкой SD на 8 ГБ) |
 | **Minecraft: Wii U Edition** (`Update v688` · `00050000101D7500`) | `Minecraft-WiiU-Builder-1.5.3-*` | Aroma `.wuhb` / WUP Installer / расшифрованная папка (из копии `v688`; порядок FST + некешируемая крипто-проверка чтения) |
 | **Buckshot Roulette** (`Build 127 / v55` · `000500001337B001`) | `Buckshot-Roulette-WiiU-Builder-1.5.3-*` | Aroma `.wuhb` / WUP Installer / расшифрованная папка (из ПК-копии; некешируемая проверка чтения и очистка macOS `._*`) |
-| **Slime Rancher** (`v46 NoLog` · `0005000021000002`) | `Slime-Rancher-WiiU-Builder-1.5.3-*` | WUP Installer / расшифрованная папка (из ПК-копии `v1.2.2`; фикс `0/0 = NaN` зависания на старте и логотипа загрузки, некешируемая проверка чтения и очистка macOS `._*`) |
+| **Slime Rancher** (`v46` · `0005000021000002`) | `Slime-Rancher-WiiU-Builder-1.5.3-*` | WUP Installer / расшифрованная папка (из ПК-копии `v1.2.2`; фикс `0/0 = NaN` зависания на старте и логотипа загрузки, некешируемая проверка чтения и очистка macOS `._*`) |
 
 #### Верифицированные размеры и SHA-256 автономных сборщиков (`v1.5.3`)
 
@@ -212,13 +212,13 @@ Workflow `.github/workflows/deploy-pages.yml` оставлен как вспом
 | `Slime-Rancher-WiiU-Builder-1.5.3-linux-x64.AppImage` | `81.44 МиБ` (`85 400 056 Б`) | `67c5a3b744429ffb0338fc8c1469c4af491efc629c123a77f9499337e3ef0bab` |
 | `Slime-Rancher-WiiU-Builder-1.5.3-linux-x64.deb` | `6.98 МиБ` (`7 322 204 Б`) | `47a49da26366a8c679099c9f4d6bc6bb686538d651bae6d2fe29b6ef459e20d1` |
 
-#### ACNH Clean-Room Kit (`v1.5.2` / `W.10.5-safe-nolog`)
+#### ACNH Clean-Room Kit (`v1.5.2` / `W.10.5`)
 
 Чистые пакеты рантайма и сборочного окружения ACNH (без игровых ресурсов Nintendo), загружаемые автоматически лаунчером и `ACNH Wii U Builder 1.5.3`:
 
 | Файл в `/releases/` | Размер | SHA-256 |
 | :--- | :--- | :--- |
-| `ACNH_WiiU_Runtime_W.10.5-safe-nolog.zip` | `4.11 МиБ` (`4 311 461 Б`) | `84b947640f41a5aaebaa67234f5dff4bb45d7aa84c2daba7730d2d023462218a` |
+| `ACNH_WiiU_Runtime_W.10.5.zip` | `4.11 МиБ` (`4 311 461 Б`) | `84b947640f41a5aaebaa67234f5dff4bb45d7aa84c2daba7730d2d023462218a` |
 | `acnh-builder-kit-macos-arm64.tar.gz` | `68.91 МиБ` (`72 258 082 Б`) | `2bb7f9875d58d693ff66493f69f66990384c6bbfa1d97286c131f29fe9381460` |
 | `acnh-builder-kit-windows-x64.zip` | `90.31 МиБ` (`94 698 265 Б`) | `8dad21f184e6aae5223e9e2310d6defde534f5963cf8dd60f1bc9b1d14bcdbeb` |
 | `acnh-builder-kit-linux-x64.tar.gz` | `98.54 МиБ` (`103 325 603 Б`) | `59172e155de657b41862e4b650907c2ed7d42997f9cfdbb8a422729abac22fa5` |

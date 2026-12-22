@@ -3,21 +3,21 @@ id: slime-rancher
 title: "Slime Rancher (Wii U): Full-AOT Unity 5.6, Core 2 SIMD и WPVS"
 sidebar_label: "Slime Rancher"
 sidebar_position: 3
-description: "Технический разбор портирования Slime Rancher v1.2.2 на Wii U (v46 NoLog): 100% Full-AOT (50 736 методов), Paired Singles SIMD RPL, батчинг, WPVS, 4 184 GX2-шейдера, GCADPCM и фиксы старта на консоли."
+description: "Технический разбор портирования Slime Rancher v1.2.2 на Wii U (v46): 100% Full-AOT (50 736 методов), Paired Singles SIMD RPL, батчинг, WPVS, 4 184 GX2-шейдера, GCADPCM и фиксы старта на консоли."
 ---
 
 # Slime Rancher (Wii U): Full-AOT Unity 5.6, Core 2 SIMD и WPVS
 
-Порт **Slime Rancher v1.2.2** на Nintendo Wii U (выпуск **v46 NoLog**) представляет собой перенос коммерческой 3D-игры с ПК-ветки **Unity 2017.1.3f1** на консольный рантайм **Unity 5.6.5p4 (`cafe_master_WiiU`)**. Для удержания `28–30 FPS` на стоковом железе Wii U (`1,24 ГГц` in-order Espresso, `550 МГц` Latte, `849 МБ` доступной MEM2) потребовалась полная AOT-компиляция всех `50 736` методов `Assembly-CSharp.dll` (`54 343` метода суммарно по 4 игровым DLL), вынесение горячих вычислений в нативный Paired Singles SIMD-плагин на Core 2, офлайн-перестройка геометрии/PVS/шейдеров и перевод 100 % звука на аппаратный 120 МГц AX DSP.
+Порт **Slime Rancher v1.2.2** на Nintendo Wii U (выпуск **v46**) представляет собой перенос коммерческой 3D-игры с ПК-ветки **Unity 2017.1.3f1** на консольный рантайм **Unity 5.6.5p4 (`cafe_master_WiiU`)**. Для удержания `28–30 FPS` на стоковом железе Wii U (`1,24 ГГц` in-order Espresso, `550 МГц` Latte, `849 МБ` доступной MEM2) потребовалась полная AOT-компиляция всех `50 736` методов `Assembly-CSharp.dll` (`54 343` метода суммарно по 4 игровым DLL), вынесение горячих вычислений в нативный Paired Singles SIMD-плагин на Core 2, офлайн-перестройка геометрии/PVS/шейдеров и перевод 100 % звука на аппаратный 120 МГц AX DSP.
 
 ## 1. Паспорт сборки и аппаратные рамки
 
-| Параметр | Значение (v46 NoLog) |
+| Параметр | Значение (v46) |
 |---|---|
 | **Title ID / Product Code** | `0005000021000002` / `WUP-P-SLIM` |
 | **Исходная / целевая платформа** | Slime Rancher `v1.2.2` (`Unity 2017.1.3f1`) → `Unity 5.6.5p4` Wii U (`targetPlatform = 36`) |
-| **Релизный профиль** | **v46 NoLog** (исправления старта на реальной Wii U: фикс `0/0 = NaN` в `CompanyLogoScene::Update()` State 5 и ожидание 3 VSync-кадров в `StandaloneStart` для показа логотипа загрузки; плюс `Safe2ndSaveRAM`, `FastAnimAsyncLoad`, `OnscreenTV-CAS`, `DrcMapLive+ZoomFix`, `StdBootSound`, без SD-логов и `seed_save`), Region Free (`FFFFFFFF`), `drc_use = 1` |
-| **Выходной пакет WUP (BYOA)** | `917,9 МиБ` (`962 473 700` Б, архив `SlimeRancher_WiiU_NoLog-WUP.zip`, SHA-256 `689e5550dec6df1a79d957f883085ed529e6e8f1d5b9f1d6e325ec7da1044c94`), `22` `.app` (макс. чанк `00000015.app` = `875,5 МБ` / `918 028 288` Б), `30` файлов в каталоге WUP (`57` файлов содержимого в FST) — собирается локально из вашей ПК-копии `v1.2.2` через **Slime Rancher Wii U Builder 1.5.3** / **Parhelio Launcher 1.5.3** |
+| **Релизный профиль** | **v46** (исправления старта на реальной Wii U: фикс `0/0 = NaN` в `CompanyLogoScene::Update()` State 5 и ожидание 3 VSync-кадров в `StandaloneStart` для показа логотипа загрузки; плюс `Safe2ndSaveRAM`, `FastAnimAsyncLoad`, `OnscreenTV-CAS`, `DrcMapLive+ZoomFix`, `StdBootSound`, без SD-логов и `seed_save`), Region Free (`FFFFFFFF`), `drc_use = 1` |
+| **Выходной пакет WUP (BYOA)** | `917,9 МиБ` (`962 473 700` Б, SHA-256 `689e5550dec6df1a79d957f883085ed529e6e8f1d5b9f1d6e325ec7da1044c94`), `22` `.app` (макс. чанк `00000015.app` = `875,5 МБ` / `918 028 288` Б), `30` файлов в каталоге WUP (`57` файлов содержимого в FST) — собирается локально из вашей ПК-копии `v1.2.2` через **Slime Rancher Wii U Builder 1.5.3** / **Parhelio Launcher 1.5.3** |
 | **Исполняемый код (`title/code/`)** | `Unity-master.rpx` (`21 МБ`) + **12** Mono AOT `.rpl` + **1** нативный `slime_wiiu.rpl` (`14,2 КБ` / `14 554` Б) |
 | **Звук загрузки (`meta/`)** | Стандартный `meta/bootSound.btsnd` (`2,91 МБ`, `StdBootSound` с v45) |
 | **Резерв кода (`cos.xml`)** | `max_codesize = 0x09400000` (`148 МБ`), общий доступный бюджет MEM2 ~`849 МБ` |
@@ -51,7 +51,7 @@ description: "Технический разбор портирования Slime
 | `UnityEngine_Networking_dll.rpl` / `UnityEngine_UI_dll.rpl` | `747 КБ` / `580 КБ` | Подсистемы сети и uGUI |
 | `Assembly-CSharp-firstpass_dll.rpl` / `Mono_Security_dll.rpl` | `331 КБ` / `294 КБ` | Вспомогательные сборки игры и безопасности Mono |
 | `Logger_dll.rpl` / `Assembly-UnityScript_dll.rpl` | `5,1 КБ` / `4,4 КБ` | Служебные игровые сборки |
-| `slime_wiiu.rpl` (`slime_wiiu_nolog.rpl`) | `14,2 КБ` (`14 554` Б, NoLog) | Нативный C/PPC плагин с Core 2 SIMD и `WiiU_RubberBoneStep4` (39 экспортов) |
+| `slime_wiiu.rpl` | `14,2 КБ` (`14 554` Б) | Нативный C/PPC плагин с Core 2 SIMD и `WiiU_RubberBoneStep4` (39 экспортов) |
 
 Загрузчик `OSDynLoad` разрешает 13 `.rpl` из `/vol/code/` установленного тайтла при резервировании `max_codesize = 0x09400000` (`148 МБ`) в `cos.xml`, а сохранения завязаны на системный квотируемый раздел `/$SAVE` (`SaveCommand.FlushQuota()`). Формат Aroma `.wuhb` не предоставляет ни многомодульной загрузки `/vol/code/` с 148-мегабайтным `max_codesize`, ни нативного `/$SAVE`, поэтому сборщик (**Slime Rancher Wii U Builder 1.5.3** / **[Parhelio Launcher 1.5.3](/infrastructure/parhelio-launcher/)**) формирует из пользовательской ПК-копии `v1.2.2` исключительно универсальный WUP-пакет (`console_id = 0`, шифрование общим Wii U Common Key, независимая некешируемая AES-CBC + TMD + H0–H3 + FST верификация и очистка macOS `._*`; готовые игровые архивы на сайте не распространяются).
 
@@ -62,7 +62,7 @@ flowchart LR
     PC --> SHD["extract_slime_shaders.py + compile_slime_wiiu_shaders.py"]
     PC --> AUD["convert_slime_audio.py + gcadpcm_enc.c"]
     IL --> AOT["mono-cross89 Full-AOT -> 12 .rpl (50 736 методов)"]
-    CPLUG["slime_wiiu.c (-Wa,-m750cl, -DWIIU_NO_LOG)"] --> RPL["slime_wiiu_nolog.rpl (39 экспортов)"]
+    CPLUG["slime_wiiu.c (-Wa,-m750cl, -DWIIU_NO_LOG)"] --> RPL["slime_wiiu.rpl (39 экспортов)"]
     AST --> WUP["WUP-пакет 0005000021000002 (917.9 МБ, 22 .app)"]
     SHD --> WUP
     AUD --> WUP
@@ -83,11 +83,11 @@ flowchart LR
 - **Исправления старта на реальной Wii U (v46):** устранено периодическое бесконечное зависание после логотипа Monomi Park (нулевое ожидание `splashFadeInWaitTime = 0.0f` вызывало деление `0/0 = NaN` в `CompanyLogoScene::Update()` State 5 при `Time.deltaTime == 0`) и возвращён логотип «Slime Rancher» на экране загрузки за счёт ожидания 3 VSync-синхронизированных кадров в `StandaloneStart` перед синхронной загрузкой `MainMenu`;
 - жёсткий инвариант для инжектируемого `SlimeWiiUHelper.cs`: ноль `try`/`catch`/`finally`/`foreach`/`using`/`lock` и ноль прямых межклассовых вызовов (коммуникация только через `Type.GetType` + `AddComponent` + `SendMessage`), поскольку клонировщик типов и Mono AOT v67 на PowerPC ломают таблицы обработчиков исключений.
 
-### 100% Full-AOT, трамплины и сборка `NoLog`
+### 100% Full-AOT, трамплины и релизная сборка
 
 На Wii U JIT-компиляция отключена. Пайплайн `tools/build_slime_aot.py` компилирует игровые DLL через `mono-cross89` (Docker-образ `subnautica-mono-debug`) в PowerPC GHS ABI с покрытием **50 736 из 50 736 методов `Assembly-CSharp.dll` (100 %)** (`54 343` метода суммарно по 4 скомпилированным игровым DLL) и перештамповывает MVID/версии/токены 8 донорских BCL/Unity `.rpl`. Чтобы устранить нехватку IMT-трамплинов в Full-AOT, в `mscorlib_dll.rpl` расширены таблицы до **`4096` specific / `4096` rgctx / `4096` imt**, а в `RewriteSlimeWiiU.cs` добавлена автоматическая девиртуализация `DevirtualizeGenericVirtualCalls`.
 
-Исполняемые файлы RPX строго разделены (`tools/patch_slime_rpx.py`): в консольный пакет попадает только `Unity-master.rpx` со штатным PhysX `SqAABBTree` BVH (`O(log N)`), тогда как `Unity-master-cemu.rpx` с `--cemu-bucket-pruner` (обход бага рекомпилятора Cemu 2.6, работающий в 10 раз медленнее на реальном Espresso при `26 050` коллайдерах) используется исключительно в эмуляторе. В релизной сборке **v46 NoLog** плагин `slime_wiiu.c` собирается с `-DWIIU_NO_LOG`: из `slime_wiiu_nolog.rpl` (`14,2 КБ` / `14 554` Б) полностью удалены импорты `FS*`/`OSReport` и поток записи `/vol/external01/slime_wiiu.log` при сохранении всех `39` экспортов.
+Исполняемые файлы RPX строго разделены (`tools/patch_slime_rpx.py`): в консольный пакет попадает только `Unity-master.rpx` со штатным PhysX `SqAABBTree` BVH (`O(log N)`), тогда как `Unity-master-cemu.rpx` с `--cemu-bucket-pruner` (обход бага рекомпилятора Cemu 2.6, работающий в 10 раз медленнее на реальном Espresso при `26 050` коллайдерах) используется исключительно в эмуляторе. В релизной сборке **v46** плагин `slime_wiiu.c` собирается с `-DWIIU_NO_LOG`: из `slime_wiiu.rpl` (`14,2 КБ` / `14 554` Б) полностью удалены импорты `FS*`/`OSReport` и поток записи `/vol/external01/slime_wiiu.log` при сохранении всех `39` экспортов.
 
 ## 3. Нативный C/PPC плагин `slime_wiiu.rpl` на Core 2
 
@@ -130,7 +130,7 @@ __asm__ __volatile__(
 | `Rcas` / `Rw` | Проход `WiiUAMDCAS` (`Rcas`) и вторичные камеры `WeaponCamera` / `HeldCamera` (`Rw`) |
 | `W` | Ожидание вертикальной синхронизации (`VSync`) и смены буферов |
 
-В релизной сборке **v46 NoLog** запись на SD и все импорты `FS*`/`OSReport` полностью исключены на этапе препроцессора (`-DWIIU_NO_LOG`), но таймеры `g_ema_work_ms` продолжают управлять динамическим разрешением и адаптивной частотой физики.
+В релизной сборке **v46** запись на SD и все импорты `FS*`/`OSReport` полностью исключены на этапе препроцессора (`-DWIIU_NO_LOG`), но таймеры `g_ema_work_ms` продолжают управлять динамическим разрешением и адаптивной частотой физики.
 
 ## 4. Оптимизация геометрии, окклюзии и графического конвейера GX2
 

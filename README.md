@@ -6,10 +6,10 @@
 ## Разделы сайта
 
 - **Wii U Ports (`#games`)** — двухэкранные порты для Nintendo Wii U (TV + GamePad), собираемые локально из вашей легальной копии игры (**BYOA**) через **Parhelio Launcher 1.5.3** ([parhelio-launcher](https://github.com/Nikita56792/parhelio-launcher)) или отдельные **автономные сборщики 1.5.3** ([parhelio-builders](https://github.com/Nikita56792/parhelio-builders)):
-  - **Animal Crossing: New Horizons (`Wave W.10.5-safe`)** — статическая рекомпиляция Switch `v1.0.0` `AArch64 → PPC32` (`13` модулей Cafe OS, `2 278` C HLE, `7 459` шейдеров GX2, `18.7–21.8 FPS` на реальной Wii U; локальная сборка WUP).
+  - **Animal Crossing: New Horizons (`Wave W.10.5`)** — статическая рекомпиляция Switch `v1.0.0` `AArch64 → PPC32` (`13` модулей Cafe OS, `2 278` C HLE, `7 459` шейдеров GX2, `18.7–21.8 FPS` на реальной Wii U; локальная сборка WUP).
   - **Minecraft: Wii U Edition (`v688`)** — C++-реконструкция RedHills с кооперативом на двух независимых экранах (`SeparateGamePad`), апскейлом `720p→1080p AMD FidelityFX CAS` и раздельным звуком AX DSP на Core 2 (локальная сборка `.wuhb` / WUP).
   - **Buckshot Roulette (`Build 127 / v55`)** — нативный C++20/PowerPC/WUT рантайм (`28` шейдеров GX2, AMD CAS, AX IMA-ADPCM, динамик Wii Remote, вибрация VPAD/WPAD) + локальный PvP 1v1 (TV ↔ GamePad; локальная сборка `.wuhb` / WUP).
-  - **Slime Rancher (`v46 NoLog`)** — 100% Full-AOT Unity 5.6.5p4 (`50 736` методов), Core 2 Paired Singles SIMD (`slime_wiiu.rpl`), Dual-Volume WPVS, OnscreenTV-CAS, аппаратный GCADPCM и живая карта MapUI `854×480` на GamePad (локальная сборка WUP).
+  - **Slime Rancher (`v46`)** — 100% Full-AOT Unity 5.6.5p4 (`50 736` методов), Core 2 Paired Singles SIMD (`slime_wiiu.rpl`), Dual-Volume WPVS, OnscreenTV-CAS, аппаратный GCADPCM и живая карта MapUI `854×480` на GamePad (локальная сборка WUP).
   - **Subnautica (`R&D v18`)** — экспериментальный Full-AOT порт (`45 582` метода, `5 600` GX2-шейдеров, Single-RT WBOIT, `432p→720p CAS`).
 - **Mac Apps (`#apps`)** — нативные приложения под Apple Silicon:
   - **Epidaurus** (`v0.2.0`), **Kraken** (`v0.4.0`).

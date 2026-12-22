@@ -186,10 +186,10 @@ Source code & release: [Nikita56792/parhelio-builders `v1.5.3`](https://github.c
 
 | Game / Port Release | Filename Prefix in `/releases/` | Local Output Formats |
 | :--- | :--- | :--- |
-| **Animal Crossing: New Horizons** (`Wave W.10.5-safe` · `0005000021AC0001`) | `ACNH-WiiU-Builder-1.5.3-*` | WUP Installer / decrypted folder (from Switch `v1.0.0` copy; ACNH Kit `1.5.2` / `W.10.5-safe-nolog` with bundled `ffmpeg`, Error `157-9999` `bootMovie.h264` fix & 8 GB SD card support) |
+| **Animal Crossing: New Horizons** (`Wave W.10.5` · `0005000021AC0001`) | `ACNH-WiiU-Builder-1.5.3-*` | WUP Installer / decrypted folder (from Switch `v1.0.0` copy; ACNH Kit `1.5.2` / `W.10.5` with bundled `ffmpeg`, Error `157-9999` `bootMovie.h264` fix & 8 GB SD card support) |
 | **Minecraft: Wii U Edition** (`Update v688` · `00050000101D7500`) | `Minecraft-WiiU-Builder-1.5.3-*` | Aroma `.wuhb` / WUP Installer / decrypted folder (from `v688` copy; deterministic FST ordering + uncached crypto readback) |
 | **Buckshot Roulette** (`Build 127 / v55` · `000500001337B001`) | `Buckshot-Roulette-WiiU-Builder-1.5.3-*` | Aroma `.wuhb` / WUP Installer / decrypted folder (from PC copy; uncached readback & macOS `._*` cleanup) |
-| **Slime Rancher** (`v46 NoLog` · `0005000021000002`) | `Slime-Rancher-WiiU-Builder-1.5.3-*` | WUP Installer / decrypted folder (from PC `v1.2.2` copy; boot `0/0 = NaN` hang & loading-screen logo fixes, uncached readback & macOS `._*` cleanup) |
+| **Slime Rancher** (`v46` · `0005000021000002`) | `Slime-Rancher-WiiU-Builder-1.5.3-*` | WUP Installer / decrypted folder (from PC `v1.2.2` copy; boot `0/0 = NaN` hang & loading-screen logo fixes, uncached readback & macOS `._*` cleanup) |
 
 #### Verified Standalone Builder Sizes & SHA-256 (`v1.5.3`)
 
@@ -212,13 +212,13 @@ Source code & release: [Nikita56792/parhelio-builders `v1.5.3`](https://github.c
 | `Slime-Rancher-WiiU-Builder-1.5.3-linux-x64.AppImage` | `81.44 MiB` (`85,400,056 B`) | `67c5a3b744429ffb0338fc8c1469c4af491efc629c123a77f9499337e3ef0bab` |
 | `Slime-Rancher-WiiU-Builder-1.5.3-linux-x64.deb` | `6.98 MiB` (`7,322,204 B`) | `47a49da26366a8c679099c9f4d6bc6bb686538d651bae6d2fe29b6ef459e20d1` |
 
-#### ACNH Clean-Room Kit (`v1.5.2` / `W.10.5-safe-nolog`)
+#### ACNH Clean-Room Kit (`v1.5.2` / `W.10.5`)
 
 Clean ACNH runtime and toolchain kits (zero Nintendo game assets), downloaded automatically by Parhelio Launcher and `ACNH Wii U Builder 1.5.3`:
 
 | File in `/releases/` | Size | SHA-256 |
 | :--- | :--- | :--- |
-| `ACNH_WiiU_Runtime_W.10.5-safe-nolog.zip` | `4.11 MiB` (`4,311,461 B`) | `84b947640f41a5aaebaa67234f5dff4bb45d7aa84c2daba7730d2d023462218a` |
+| `ACNH_WiiU_Runtime_W.10.5.zip` | `4.11 MiB` (`4,311,461 B`) | `84b947640f41a5aaebaa67234f5dff4bb45d7aa84c2daba7730d2d023462218a` |
 | `acnh-builder-kit-macos-arm64.tar.gz` | `68.91 MiB` (`72,258,082 B`) | `2bb7f9875d58d693ff66493f69f66990384c6bbfa1d97286c131f29fe9381460` |
 | `acnh-builder-kit-windows-x64.zip` | `90.31 MiB` (`94,698,265 B`) | `8dad21f184e6aae5223e9e2310d6defde534f5963cf8dd60f1bc9b1d14bcdbeb` |
 | `acnh-builder-kit-linux-x64.tar.gz` | `98.54 MiB` (`103,325,603 B`) | `59172e155de657b41862e4b650907c2ed7d42997f9cfdbb8a422729abac22fa5` |

@@ -26,9 +26,9 @@
   - GamePad (антидребезг 2.5 px), Pro Controller, Classic, Wii Remote + IR-указатель (3.0 px), `nn::swkbd`, 17 языков, подтверждённый чистый ProcUI-выход.
 - **Выходные форматы (локальная сборка BYOA):** Aroma `.wuhb` (`~303 МБ`) и WUP Installer (`~313 МБ`, AES/TMD/H0–H3/FST PASS).
 
-### 3. Slime Rancher (`v42 NoLog` · `0005000021000002` · `WUP-P-SLIM`)
+### 3. Slime Rancher (`v42` · `0005000021000002` · `WUP-P-SLIM`)
 - **Источник:** `/Users/nikitasyzdykov/Kraken Disk/Downloads/slime-wiiu-sprint`
-- **Стек:** PC v1.2.2 (`Unity 2017.1`) → консольный **`Unity-master.rpx` (5.6.5p4)** + **100% Full-AOT** (`50 719 / 50 719` методов в 12 `.rpl`) + собственный C/PPC плагин **`slime_wiiu_nolog.rpl`** (`-DWIIU_NO_LOG`, Core 2 Paired Singles SIMD куллинг 512 акторов).
+- **Стек:** PC v1.2.2 (`Unity 2017.1`) → консольный **`Unity-master.rpx` (5.6.5p4)** + **100% Full-AOT** (`50 719 / 50 719` методов в 12 `.rpl`) + собственный C/PPC плагин **`slime_wiiu.rpl`** (`-DWIIU_NO_LOG`, Core 2 Paired Singles SIMD куллинг 512 акторов).
 - **Ключевые решения:**
   - **2 821 PS + 965 VS** скомпилированы под GX2, вырезаны `GrabPass` и `while(true)` fBM, восстановлен аппаратный Early-Z (`KILL_ENABLE=0`).
   - Статический батчинг `level3` (`24 434 → 2 686` батчей, `-70 436` объектов), Float16 VBO + Tom Forsyth, **Dual-Volume WPVS** (`12 742` ячеек, отсечение >32% батчей), Single-RT **Luma-only AMD CAS** + DRS (`720p→648p→576p`).
