@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { UsersRound, Disc3, Layers3 } from "lucide-react";
-import { MAC_APPS, WIIU_PORTS, type MacApp } from "./data/catalog";
+import { UsersRound, Disc3 } from "lucide-react";
+import { WIIU_PORTS } from "./data/catalog";
 import { updates } from "./data/editorial";
 import { useI18n } from "./i18n";
 
@@ -44,40 +44,6 @@ export function GameLibrary({ standalone = false }: { standalone?: boolean }) {
             </div>
             <h3>{game.title}</h3>
             <p>{portNote(game.slug)}</p>
-          </a>
-        ))}
-      </div>
-    </section>
-  );
-}
-
-export function AppIcon({ app }: { app: MacApp }) {
-  return app.iconUrl ? (
-    <img className="app-icon" src={app.iconUrl} alt="" />
-  ) : (
-    <span className={"app-icon icon-" + app.id}>
-      <Layers3 />
-    </span>
-  );
-}
-
-export function MacLibrary({ standalone = false }: { standalone?: boolean }) {
-  const { t, appNote } = useI18n();
-  const Heading = standalone ? "h1" : "h2";
-  return (
-    <section className="block">
-      <div className="section-head">
-        <Heading>{t.appsHeading}</Heading>
-      </div>
-      <div className="app-list">
-        {MAC_APPS.map((app) => (
-          <a className="app-row" key={app.id} href={"#apps/" + app.id}>
-            <AppIcon app={app} />
-            <div>
-              <h3>{app.name}</h3>
-              <p>{appNote(app.id)}</p>
-            </div>
-            <span className="mono">{app.version}</span>
           </a>
         ))}
       </div>

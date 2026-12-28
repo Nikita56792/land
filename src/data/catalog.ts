@@ -1,4 +1,4 @@
-export type SectionTab = 'games' | 'apps';
+export type SectionTab = 'games';
 
 export interface ReleasePackage {
   id: string;
@@ -103,44 +103,6 @@ export interface GamePort {
   mirrors: MirrorLinks;
 }
 
-export interface PlatformPackage {
-  arch: 'x64' | 'arm';
-  label: string;
-  sizeLabel: string;
-  url: string | null;
-  fileName?: string;
-}
-
-export interface PlatformDownloads {
-  macosArm64?: PlatformPackage;
-  macosX64?: PlatformPackage;
-  windowsX64?: PlatformPackage;
-  windowsArm64?: PlatformPackage;
-  linuxX64?: PlatformPackage;
-  linuxArm64?: PlatformPackage;
-}
-
-export interface MacApp {
-  id: string;
-  name: string;
-  previousName?: string;
-  version: string;
-  releaseDate?: string;
-  tagline: string;
-  platform: string;
-  license: string;
-  iconUrl: string;
-  accentHex: string;
-  description: string;
-  architectureNote: string;
-  measurementNote?: string;
-  specs: { label: string; value: string }[];
-  highlights: string[];
-  screenshots?: { src: string; caption: string }[];
-  mirrors: MirrorLinks;
-  platforms?: PlatformDownloads;
-}
-
 export const STUDIO_INFO = {
   brand: 'Parhelio',
   domain: 'parhelio.ru',
@@ -148,7 +110,7 @@ export const STUDIO_INFO = {
   githubProfileUrl: 'https://github.com/Nikita56792',
   landingRepoUrl: 'https://github.com/Nikita56792/land',
   contactEmail: 'help@parhelio.ru',
-  locationNote: 'Parhelio · Независимые порты для Wii U и софт для Mac',
+  locationNote: 'Parhelio · Независимые порты для Nintendo Wii U',
 };
 
 export const WIIU_PORTS: GamePort[] = [
@@ -515,97 +477,5 @@ export const PORTING_PIPELINE = [
     title: 'Статический рекомпилятор Switch → Wii U (ACNH)',
     detail:
       'Статическая рекомпиляция ARM64 в PowerPC32 (149 716 функций), трансляция NVN → Latte GX2 (7 459 шейдеров GX2), 13 модулей Cafe OS и три пакета WRFX v2.',
-  },
-];
-
-export const MAC_APPS: MacApp[] = [
-  {
-    id: 'epidaurus',
-    name: 'Epidaurus',
-    previousName: 'ex-RealPlayer',
-    version: 'v0.2.0',
-    tagline:
-      'Нативный медиаплеер для Apple Silicon: VVC/H.266, HDR/Dolby Vision, объектный Dolby Atmos и прямой стриминг торрентов',
-    platform: 'macOS 15+ · Apple Silicon',
-    license: 'GPL-3.0-or-later',
-    iconUrl: './media/apps/epidaurus-icon.png',
-    accentHex: '#E2A856',
-    description:
-      'Медиаядро на Rust поверх чистого LGPL-3.0-or-later FFmpeg 9.0.2 (96 dylib, 0 GPL) с нативным интерфейсом на SwiftUI/AppKit. Спроектирован для 4K/8K-ремуксов: аппаратный VideoToolbox, многопоточный Fraunhofer VVdeC (H.266), Dolby Vision Profile 5 (IPTPQc2) через Metal GPU compute shader и точная аудиосинхронизация (0.0 мс дрейф, 4 мс CoreAudio).',
-    architectureNote:
-      'Rust (~10.5K LOC: demux · videodec · audiodec · truehd · libtorrent 2.1) + FFmpeg 9.0.2 LGPL-3.0 (0 GPL dylib) → C ABI + Metal compute (DV P5 IPTPQc2) → SwiftUI/AppKit (~6.1K LOC)',
-    measurementNote: "Epidaurus 0.2.0 на MacBook Pro с M4 Max и 48 ГБ памяти (103/103 тестов PASS). vbench измеряет путь от чтения контейнера до готового кадра; ядро перемотки — 1–4 мс.",
-    specs: [
-      { label: "4K HEVC Main 10 · HDR10", value: "473,8 кадра/с · VideoToolbox" },
-      { label: "4K AV1 · 10-bit", value: "418,1 кадра/с · VideoToolbox (dav1d 216,7)" },
-      { label: "4K60 VVC · 104 Мбит/с", value: "167 кадров/с · VVdeC" },
-      { label: "HDR / Dolby Vision", value: "Profile 5 (Metal IPTPQc2), 8.x/7 · HDR10/HDR10+/HLG" },
-      { label: "Звук и синхронизация", value: "TrueHD Atmos 16 obj · 0,0 мс дрейф · 4 мс CoreAudio" },
-      { label: "Перемотка / FFmpeg", value: "1–4 мс ядро · FFmpeg 9.0.2 LGPL (0 GPL) · 103/103" },
-    ],
-    screenshots: [
-      { src: "./media/apps/epidaurus-playback.webp", caption: "Управление воспроизведением" },
-      { src: "./media/apps/epidaurus-playlist.webp", caption: "Плейлист и главы фильма" },
-      { src: "./media/apps/epidaurus-audio.webp", caption: "Выбор аудиодорожки и настройки звука" },
-    ],
-    highlights: [
-      'Аппаратное декодирование H.264, HEVC 10-bit (473.8 fps), AV1 (418.1 fps HW / 216.7 fps dav1d SW), ProRes + 4K60 VVC (167 fps) и ProMotion VRR',
-      'Dolby Vision Profile 5 (IPTPQc2 → LMS → BT.2020 PQ через Metal compute shader с RPU AVDOVIMetadata), профили 8.x/7, HDR10, HDR10+ и HLG',
-      '16-объектный TrueHD Atmos → Apple HRTF HQ / 7.1.4 + 3D DSP (12 obj) + HTDemucs 6-stem AI (14 obj, ~7.3× реалтайм), дрейф 0.0 мс, CoreAudio 4 мс',
-      'Портативный DMG 26.9 МБ (28 236 673 Б) с чистым LGPL-3.0-or-later FFmpeg 9.0.2 (96 dylib, 0 GPL), стриминг торрентов и 103/103 тестов PASS',
-    ],
-    mirrors: {
-      serverPath: './downloads/Epidaurus-0.2.0.dmg',
-      serverFileName: 'Epidaurus-0.2.0.dmg',
-      cloudFileName: 'Epidaurus-0.2.0.dmg',
-      sizeLabel: '26.9 МБ (.dmg)',
-      releaseTag: 'v0.2.0',
-      githubRepoUrl: 'https://github.com/Nikita56792/epidaurus',
-    },
-  },
-  {
-    id: 'kraken',
-    name: 'Kraken',
-    previousName: 'KrakenFS / Kraken Disk',
-    version: 'v0.4.0',
-    tagline:
-      'Прозрачное сжатие и дедупликация файлов на Mac',
-    platform: 'macOS 14+ · Apple Silicon',
-    license: 'Open Core (Apache-2.0 / BSD-3-Clause + проприетарный GUI)',
-    iconUrl: './media/apps/kraken-icon.png',
-    accentHex: '#34D399',
-    description:
-      'Виртуальный том «Kraken Disk» в Finder на базе NFSv3-loopback (с теневым кешем Fast Unpack и опциональным boot-daemon до входа в систему, без отключения SIP), in-place сжатие APFS (Fast Compress) и опциональный 100% BSD драйвер KrakenFS.kext (build 13) с побайтовой проверкой BLAKE3. Open Core: ядро и CLI под Apache-2.0, kext под BSD-3-Clause/BSD-2-Clause (0 APSL/libfuse), пермиссивный стек с libjxl 0.13.0 через jxl-codec-sys (0 GPL/LGPL) и проприетарное приложение Kraken.app (бесплатные официальные сборки для личного использования).',
-    architectureNote:
-      'Горячий слой записи → фоновый sealer (FastCDC + LZ4/Zstd + libjxl 0.13.0 / jxl-codec-sys + BLAKE3; 0 GPL/LGPL/APSL) → NFSv3 loopback (+ Fast Unpack 2 ГБ LRU) / APFS Fast Compress / KrakenFS.kext build 13 (100% BSD) + Kraken.app (GUI)',
-    measurementNote: "Kraken 0.4.0 Open Core (macOS 14+; 303 теста, 79/79 сценариев сбоев, 246/246 проверок KPI) на MacBook Pro с M4 Max, 48 ГБ памяти и SSD на 1 ТБ. Чтение измерено без прогрева кэша, в один поток, на данных со сжимаемостью около 2,2×; обычный APFS показал 5,0–5,75 ГБ/с.",
-    specs: [
-      { label: "KrakenFS · kext 13", value: "6,4–6,7 ГБ/с · 100% BSD (0 APSL / libfuse)" },
-      { label: "Kraken Disk · NFS", value: "3,7–4,7 ГБ/с · без снятия SIP" },
-      { label: "Office / HEVC, ZIP", value: "4,41× (7,09 ГБ) · HEVC / ZIP 1,00–1,05×" },
-      { label: "85 дней · 2,21M файлов", value: "469,17 → 180,73 ГБ (2,60×) · 0 потерь" },
-      { label: "Open Core / стек", value: "Apache-2.0 · kext BSD · Kraken.app проприетарный · 0 GPL/LGPL" },
-      { label: "Верификация / JXL", value: "303 теста · 79/79 crash · 246/246 KPI · libjxl 0.13.0" },
-    ],
-    highlights: [
-      'Open Core: ядро kraken-core, CLI kraken, kraken-nfs, бенчмарки и документация открыты под Apache-2.0; KrakenFS.kext build 13 + mount_krakenfs — 100% BSD (clean-room fuse_locking.c и fuse_nodehash.{h,c}, 0 APSL-2.0 и 0 libfuse); GUI Kraken.app и .pkg — проприетарные (LICENSE-COMMERCIAL.txt, бесплатные официальные сборки для личного использования)',
-      '100% пермиссивный стек без GPL/LGPL/AGPL/APSL: сжатие JPEG → JPEG XL без потерь переведено на libjxl 0.13.0 через jxl-codec-sys (BSD-3-Clause + Google Patents Grant), старый прототип fuse/ (macFUSE/LGPL) удалён',
-      'Обычный диск в Finder (NFSv3-loopback + Fast Unpack 2 ГБ LRU + опциональный boot-daemon до входа в систему без снятия SIP) и «Free Up Space…» с Fast Compress поверх APFS прямо на месте',
-      'Побайтовая целостность BLAKE3, 303 автоматических теста (0 сбоев), 79/79 сценариев сбоев/переполнения диска, 246/246 проверок KPI и 85 дней боевой эксплуатации (логи до 10 декабря на build 12: 469,17 → 180,73 ГБ, 2,60×, 2,21M файлов, 0 потерь)',
-    ],
-    screenshots: [
-      { src: './media/apps/kraken-disk-map.png', caption: 'Sunburst карта тома и экономии места' },
-      { src: './media/apps/kraken-free-up-space.png', caption: 'Free Up Space — поиск кандидатов по всему Mac' },
-      { src: './media/apps/kraken-statistics.png', caption: 'Статистика сжатия, дедупликации и проверки BLAKE3' },
-      { src: './media/apps/kraken-menu.png', caption: 'Виджет в строке меню macOS' },
-    ],
-    mirrors: {
-      serverPath: './downloads/Kraken-0.4.0.pkg',
-      serverFileName: 'Kraken-0.4.0.pkg',
-      cloudFileName: 'Kraken-0.4.0.pkg',
-      sizeLabel: '10.2 МБ (.pkg)',
-      releaseTag: 'v0.4.0',
-      githubRepoUrl: 'https://github.com/Nikita56792/kraken',
-    },
   },
 ];

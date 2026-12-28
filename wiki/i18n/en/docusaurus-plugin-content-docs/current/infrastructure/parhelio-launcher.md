@@ -117,7 +117,7 @@ To fetch clean BYOA patch packs and runtime kits (containing zero original game 
 `probe_all_mirrors()` tests both mirrors concurrently (`join_all`) in two stages:
 
 1. **Reachability and RTT check:** issues `GET /ping.txt` (`PING_TIMEOUT = 2500 ms`, `connect_timeout = 2000 ms`). A mirror is considered reachable only on HTTP 2xx with a response body starting with `ok`.
-2. **Throughput probe:** if the ping succeeds, a request with `Range: bytes=0-524287` (`512 KiB`, `SPEED_PROBE_TIMEOUT = 3500 ms`) is sent against a reference object (`/releases/Kraken-0.4.0.pkg`). Once at least `16,384 B` are received, `speed_mbps` is computed and rounded to `0.1 Mbps`.
+2. **Throughput probe:** if the ping succeeds, a request with `Range: bytes=0-524287` (`512 KiB`, `SPEED_PROBE_TIMEOUT = 3500 ms`) is sent against a reference object (`/releases/byoa/buckshot-wiiu-clean-v55.ppack` or `/releases/byoa/minecraft-dualscreen-v688.ppack`). Once at least `16,384 B` are received, `speed_mbps` is computed and rounded to `0.1 Mbps`.
 
 The recommended mirror (`mark_recommended`) is selected by `compare_mirror_quality`: higher `speed_mbps` wins, with lower `latency_ms` breaking ties or applying when throughput measurement is unavailable. The launcher caches the mirror ordering for five minutes. If the primary source is unavailable, the downloader falls back to the secondary mirror.
 

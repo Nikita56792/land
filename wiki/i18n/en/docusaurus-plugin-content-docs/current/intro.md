@@ -4,12 +4,12 @@ slug: /
 title: "Parhelio Engineering Documentation"
 sidebar_label: "Introduction & Knowledge Map"
 sidebar_position: 1
-description: "Central technical knowledge base for Parhelio: Nintendo Wii U architecture, deep dives into all 5 game ports, 2 native macOS apps, AsiWin (native Windows 11 ARM64 on Apple Silicon), Parhelio Launcher, and mirror infrastructure."
+description: "Central technical knowledge base for Parhelio: Nintendo Wii U architecture, deep dives into all 5 game ports, Parhelio Launcher, standalone builders, and mirror infrastructure."
 ---
 
 # Parhelio Engineering Documentation
 
-This section serves as the central technical knowledge base for **Parhelio** projects. The documentation covers five interconnected areas: hardware architecture and game porting methodologies for **Nintendo Wii U** (Cafe OS / PowerPC Espresso / Latte GX2), deep dives into all five Wii U ports, the architecture of two native **macOS (Apple Silicon)** applications, **AsiWin** (native bare-metal Windows 11 ARM64 on Apple Silicon), and client/server release delivery infrastructure (**Parhelio Launcher** and dual-circuit mirrors).
+This section serves as the central technical knowledge base for **Parhelio** projects. The documentation covers three interconnected areas: hardware architecture and game porting methodologies for **Nintendo Wii U** (Cafe OS / PowerPC Espresso / Latte GX2), deep dives into all five Wii U ports, and client/server build-tool delivery infrastructure (**Parhelio Launcher**, standalone builders, and dual-circuit mirrors).
 
 ---
 
@@ -18,9 +18,9 @@ This section serves as the central technical knowledge base for **Parhelio** pro
 The documentation is maintained as a formal engineering reference governed by four mandatory rules:
 
 1. **Grounded in source code and build artifacts.** Every module name, compiler flag, IPC command, DNS/CORS configuration, and binary size is verified directly against the repositories, `Cargo.toml`, deployment scripts, and the `public/launcher-catalog.json` manifest.
-2. **No marketing language.** Instead of qualitative claims, the docs report measurable parameters: target and internal render resolutions, eDRAM MEM1 (`32 MB`) and game MEM2 (`1 GB`) budgets, AOT method and shader counts, GPU/ANE pass latencies, and real frame-rate measurements.
+2. **No marketing language.** Instead of qualitative claims, the docs report measurable parameters: target and internal render resolutions, eDRAM MEM1 (`32 MB`) and game MEM2 (`1 GB`) budgets, AOT method and shader counts, GPU pass latencies, and real frame-rate measurements.
 3. **Strict separation of Cemu and physical Wii U benchmarks.** For R&D projects (`Subnautica`), measurements on the Cemu emulator and on physical Wii U hardware are recorded separately with explicit documentation of current bottlenecks.
-4. **Independent tool delivery and BYOA policy.** Desktop application installers (`Parhelio Launcher`, standalone builders, and macOS apps) and clean patch packs are distributed through Parhelio cloud mirrors (`parhelio-dl.s3.cloud.ru` for RU/CIS and `dl.parhelio.ru` for global traffic) with client-side `SmartMirror` route selection. Prebuilt WUP/WUHB game archives are not distributed — ports are built locally from the user's own legally owned game copy.
+4. **Independent tool delivery and BYOA policy.** `Parhelio Launcher` and standalone builder installers, along with clean patch packs, are distributed through Parhelio cloud mirrors (`parhelio-dl.s3.cloud.ru` for RU/CIS and `dl.parhelio.ru` for global traffic) with client-side `SmartMirror` route selection. Prebuilt WUP/WUHB game archives are not distributed — ports are built locally from the user's own legally owned game copy.
 
 ---
 
@@ -30,8 +30,6 @@ The documentation is maintained as a formal engineering reference governed by fo
 flowchart LR
     Root["Parhelio Documentation"] --> WiiU["Wii U Platform"]
     Root --> Games["5 Wii U Game Ports"]
-    Root --> Mac["2 macOS Applications"]
-    Root --> AsiWin["AsiWin (Windows 11 ARM64)"]
     Root --> Infra["Infrastructure"]
     Root --> Hist["History & Methodology"]
 
@@ -43,11 +41,6 @@ flowchart LR
     Games --> SR["Slime Rancher (Unity AOT)"]
     Games --> AC["Animal Crossing: NH (Recomp)"]
     Games --> SN["Subnautica (Unity AOT R&D)"]
-
-    Mac --> EP["Epidaurus (Rust + FFmpeg)"]
-    Mac --> KR["Kraken (NFSv3 + BLAKE3)"]
-
-    AsiWin --> AW["AsiWin Architecture (M4 / M2, Wave 11–13)"]
 
     Infra --> LN["Parhelio Launcher (Rust + Tauri v2)"]
     Infra --> MR["Mirrors, SmartMirror & Deploy"]
@@ -84,32 +77,13 @@ All ports are built locally on your computer from your own legally owned copy of
 
 ---
 
-## macOS Applications Summary Matrix (Apple Silicon)
-
-All applications are built natively for `arm64` macOS using Rust, Swift, and direct system frameworks (VideoToolbox, Metal, CoreAudio, NFSv3 loopback) without bundling heavy cross-platform runtimes.
-
-| Application | Version & OS | Stack | Key Subsystems & Metrics | Package |
-| :--- | :--- | :--- | :--- | :--- |
-| [Epidaurus](/mac/epidaurus/) | `v0.2.0` · macOS 15+ | Rust + LGPL FFmpeg 9.0.2 + C ABI + SwiftUI / AppKit | Multi-threaded VVdeC H.266 decoder (`302 FPS` NEON at 4K10), HDR10 / Dolby Vision Profile 5 Metal in EDR, 16-channel object-based Dolby Atmos TrueHD → Apple HRTF / 7.1.4, HTDemucs 6-stem 3D upmix, direct torrent streaming via `libtorrent 2.1.2` | `Epidaurus-0.2.0.dmg` (`26.9 MB`) |
-| [Kraken](/mac/kraken/) | `v0.4.0` · macOS 14+ arm64 (Open Core) | Open Core: `Apache-2.0` Rust core/NFS + `BSD-3-Clause` `KrakenFS.kext` build 13 + proprietary `Kraken.app` (SwiftUI) | Transparent compression (`2.1×–4.09×`) and BLAKE3 deduplication without disabling SIP, Fast Compress (APFS), NFS `fast-unpack`, `boot-daemon`, up to `14–20 GB/s` reads via in-RAM decompression, `jxl-codec-sys` + `libjxl 0.13.0`, zero GPL/LGPL/APSL, byte-exact integrity verification, Sunburst volume map, and "Free Up Space" migration | `Kraken-0.4.0.pkg` (`10.2 MB`) |
-
----
-
-## AsiWin (Native Windows 11 ARM64 on Apple Silicon)
-
-| Project | Target Silicon | Stack & Wave 11–13 Highlights | Source Code | Distribution |
-| :--- | :--- | :--- | :--- | :--- |
-| [AsiWin Architecture](/macwin/architecture/) | **M4 (`T8132`, `Mac16,13`)** live-verified primary (`14.5 s` cold boot, `0` PnP errors) · **M2 (`T8112`, `Mac14,2`)** live-verified (Wave 32) · M4 Max (`T6041`) staged | Thin EL2 `m1n1` hypervisor, Quiet `RELEASE` EDK2 `AsiWinPkg` + `asi-acpigen`, 10 in-repo ARM64 WDK drivers + 3 Borealis/Glass patched drivers (`AppleAgxWddm`, `AppleAne` MCDM NPU, `AppleIsp`) + 8 Mesa UMDs; **Wave 11** (42-bit AGX3 3D, DirectScanout/MPO3, Direct ICC vGIC), **Wave 12** (ANS2 LBA-firewall + compacted virtual GPT, 64 MiB AEAD Vault, DART lockdown, 16 KiB `W^X`, fTPM 2.0 + Secure Boot, RAMOOPS, Ed25519 A/B), **Wave 13** (M4 `FEAT_NV2` nested virt) | [Nikita56792/asiwin](https://github.com/Nikita56792/asiwin) (`MIT` / `BSD-2-Clause-Patent` / `GPL-2.0-or-later OR MIT`) | Source-only (no prebuilt installer published yet) |
-
----
-
 ## Infrastructure, Release Delivery, Launcher, and History
 
 | Document | Scope & Core Components |
 | :--- | :--- |
 | [Parhelio Launcher](/infrastructure/parhelio-launcher/) | Native desktop app built with **Rust + Tauri v2** (`v1.5.3`, source: [parhelio-launcher](https://github.com/Nikita56792/parhelio-launcher), MIT) plus 4 dedicated per-game standalone builders ([parhelio-builders](https://github.com/Nikita56792/parhelio-builders)): local BYOA port building from your own game copies, clean patch-pack downloads with bidirectional failover, cross-platform SD/USB detection (`diskutil` on macOS), local `.wuhb` / WUP packaging, WUP decryption for Cemu, and CI builds for macOS / Windows / Linux (`.AppImage` and `.deb`). |
 | [Mirrors & Deployment](/infrastructure/mirrors-and-deploy/) | Dual-circuit topology (`parhelio.ru` on Yandex Object Storage + Cloud.ru `parhelio-dl.s3.cloud.ru` vs. `global.parhelio.ru` on Cloudflare Workers + R2 `dl.parhelio.ru`), `SmartMirror` selection, `Cache-Control` and CORS policies, desktop installer & clean BYOA pack hosting, and direct GitHub-independent deployment. |
-| [History & AI Models](/history/creation-and-ai/) | Factual timeline of Parhelio (September 2025 – December 2026), AI models and coding agents used per project, and the deterministic verification gates (`Unicorn` 0-ULP, `crscan.py`, `ASan`/`UBSan`, WUP crypto, Kraken `303` tests + `79/79` crash + `246/246` KPI checks, AsiWin `verify_specs.py` `23` checks) behind bare-metal delivery. |
+| [History & AI Models](/history/creation-and-ai/) | Factual timeline of Parhelio (September 2025 – December 2026), AI models and coding agents used per project, and the deterministic verification gates (`Unicorn` 0-ULP, `crscan.py`, `ASan`/`UBSan`, WUP crypto) behind bare-metal Wii U delivery. |
 
 :::tip Searching by Technical Terms
 The documentation header includes a local full-text search index (`@easyops-cn/docusaurus-search-local`) supporting both Russian and English: you can search directly by Title ID, `.rpl` module names, HTTP headers, IPC commands, and compiler flags.

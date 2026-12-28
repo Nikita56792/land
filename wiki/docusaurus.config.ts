@@ -17,7 +17,7 @@ const english = process.env.DOCUSAURUS_CURRENT_LOCALE === 'en';
 
 const config: Config = {
   title: english ? 'Parhelio — Technical documentation' : 'Parhelio — Техническая документация',
-  tagline: english ? 'Engineering documentation for Nintendo Wii U ports and native Apple Silicon software' : 'Инженерная база знаний по портам Nintendo Wii U (Cafe OS / GX2) и нативному ПО для Apple Silicon',
+  tagline: english ? 'Engineering documentation for Nintendo Wii U ports' : 'Инженерная база знаний по портам Nintendo Wii U (Cafe OS / GX2)',
   favicon: 'img/favicon.svg',
 
   url: 'https://parhelio.ru',
@@ -107,16 +107,6 @@ const config: Config = {
           value: `<a class="navbar__link" href="/#games">${english ? 'Wii U games' : 'Игры Wii U'}</a>`,
         },
         {
-          type: 'html',
-          position: 'left',
-          value: `<a class="navbar__link" href="/#apps">${english ? 'Mac apps' : 'Приложения Mac'}</a>`,
-        },
-        {
-          type: 'html',
-          position: 'left',
-          value: '<a class="navbar__link" href="/#asiwin">AsiWin</a>',
-        },
-        {
           type: 'docSidebar',
           sidebarId: 'docsSidebar',
           position: 'left',
@@ -148,14 +138,6 @@ const config: Config = {
             {label: 'Slime Rancher', to: '/games/slime-rancher/'},
             {label: 'Animal Crossing: NH', to: '/games/animal-crossing/'},
             {label: 'Subnautica', to: '/games/subnautica/'},
-          ],
-        },
-        {
-          title: 'Приложения macOS и AsiWin',
-          items: [
-            {label: 'Epidaurus', to: '/mac/epidaurus/'},
-            {label: 'Kraken', to: '/mac/kraken/'},
-            {label: 'AsiWin (Windows 11 ARM64)', to: '/macwin/architecture/'},
           ],
         },
         {

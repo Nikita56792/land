@@ -2,19 +2,15 @@ import { SupportLinks } from "../shared/SupportLinks";
 import { ContactEmail } from "../shared/ContactEmail";
 import { useEffect, useRef, useState } from "react";
 import { BookOpen, AppWindowMac } from "lucide-react";
-import { MAC_APPS, WIIU_PORTS, STUDIO_INFO } from "./data/catalog";
+import { WIIU_PORTS, STUDIO_INFO } from "./data/catalog";
 import { updates } from "./data/editorial";
-import { ASIWIN_PRESENTATION } from "./data/asiwin-page";
-import { AsiWinHomeBanner, AsiWinPage, asiwinIcon } from "./AsiWinPage";
 import { FeaturedProjects } from "./FeaturedProjects";
-import { GameLibrary, MacLibrary, Journal } from "./Library";
-import { PortDetail, MacDetail, Article, LauncherPage } from "./Details";
+import { GameLibrary, Journal } from "./Library";
+import { PortDetail, Article, LauncherPage } from "./Details";
 import { LOCALE_OPTIONS, useI18n, type Locale } from "./i18n";
 
-const defaultRoute =
-  location.hostname === "asiwin.parhelio.ru" ? "asiwin" : "home";
 const route = () =>
-  location.hash.slice(1).replace(/^\/+|\/+$/g, "") || defaultRoute;
+  location.hash.slice(1).replace(/^\/+|\/+$/g, "") || "home";
 
 export default function App() {
   const { locale, setLocale, t, docsUrl, articleTitle } = useI18n();
@@ -22,13 +18,10 @@ export default function App() {
   const main = useRef<HTMLElement>(null);
   const [section, id] = path.split("/");
   const game = WIIU_PORTS.find((g) => g.slug === id);
-  const app = MAC_APPS.find((a) => a.id === id);
   const note = updates.find((n) => n.slug === id);
 
   const sections: readonly [string, string][] = [
     ["games", t.navGames],
-    ["apps", t.navApps],
-    ["asiwin", "AsiWin"],
     ["updates", t.navUpdates],
   ];
 
@@ -48,10 +41,6 @@ export default function App() {
       <>
         <FeaturedProjects />
         <GameLibrary />
-        <MacLibrary />
-        <div className="asiwin-entry">
-          <AsiWinHomeBanner />
-        </div>
         <Journal />
       </>
     );
@@ -59,12 +48,6 @@ export default function App() {
   } else if (path === "games") {
     content = <GameLibrary standalone />;
     title = t.titleGames;
-  } else if (path === "apps") {
-    content = <MacLibrary standalone />;
-    title = t.titleApps;
-  } else if (path === "asiwin") {
-    content = <AsiWinPage />;
-    title = ASIWIN_PRESENTATION[locale].title;
   } else if (path === "updates") {
     content = <Journal standalone />;
     title = t.titleUpdates;
@@ -74,9 +57,6 @@ export default function App() {
   } else if (game && path === "games/" + id) {
     content = <PortDetail game={game} />;
     title = game.title;
-  } else if (app && path === "apps/" + id) {
-    content = <MacDetail app={app} />;
-    title = app.name;
   } else if (note && path === "updates/" + id) {
     content = <Article note={note} />;
     title = articleTitle(note.slug);
@@ -94,9 +74,7 @@ export default function App() {
 
   useEffect(() => {
     document.title = title + " — Parhelio";
-    const favicon = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
-    if (favicon) favicon.href = path === "asiwin" ? asiwinIcon : "./favicon.svg";
-  }, [title, path]);
+  }, [title]);
 
   return (
     <>

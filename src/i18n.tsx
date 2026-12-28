@@ -6,15 +6,14 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import type { GamePort, MacApp } from "./data/catalog";
-import { appNotes, noteTitles, portNotes } from "./data/copy";
+import type { GamePort } from "./data/catalog";
+import { noteTitles, portNotes } from "./data/copy";
 import {
   formatDate as formatEditorialDate,
   stories,
   type PortUpdate,
 } from "./data/editorial";
 import {
-  APP_TRANSLATIONS,
   PORT_TRANSLATIONS,
   type NonRuLocale,
 } from "./data/translations-ports";
@@ -77,7 +76,6 @@ export interface UiStrings {
   skipToContent: string;
   navAria: string;
   navGames: string;
-  navApps: string;
   navUpdates: string;
   docs: string;
   launcher: string;
@@ -88,7 +86,6 @@ export interface UiStrings {
   mailAppLabel: string;
   titleHome: string;
   titleGames: string;
-  titleApps: string;
   titleUpdates: string;
   titleLauncher: string;
   notFoundTitle: string;
@@ -96,7 +93,6 @@ export interface UiStrings {
   featuredAction: string;
   featuredSceneAlt: string;
   featuredProjects: string;
-  featuredAppAction: string;
   portsHeading: string;
   portStatusAria: string;
   filterAll: string;
@@ -104,7 +100,6 @@ export interface UiStrings {
   filterWip: string;
   statusAvailable: string;
   statusWip: string;
-  appsHeading: string;
   journalHeading: string;
   allEntries: string;
   filesHeading: string;
@@ -118,15 +113,10 @@ export interface UiStrings {
   gamepadHeading: string;
   aboutBuildHeading: string;
   faqHeading: string;
-  documentationLink: string;
   sourceCodeLink: string;
-  featuresHeading: string;
-  measuresHeading: string;
   issuesHeading: string;
   planHeading: string;
   portDisclaimer: string;
-  interfaceHeading: string;
-  closeLabel: string;
   buildChangesSummary: string;
   portPageLink: string;
   launcherLead: string;
@@ -157,7 +147,6 @@ const UI_STRINGS: Record<Locale, UiStrings> = {
     skipToContent: "К содержимому",
     navAria: "Разделы",
     navGames: "Порты Wii U",
-    navApps: "Приложения Mac",
     navUpdates: "Журнал",
     docs: "Документация",
     launcher: "Лаунчер",
@@ -166,16 +155,14 @@ const UI_STRINGS: Record<Locale, UiStrings> = {
     emailCopied: "Скопировано",
     openInMail: "Открыть в почте",
     mailAppLabel: "Почтовое приложение",
-    titleHome: "Порты для Wii U и приложения для Mac",
+    titleHome: "Порты для Nintendo Wii U",
     titleGames: "Каталог портов",
-    titleApps: "Приложения для Mac",
     titleUpdates: "Журнал разработки",
     titleLauncher: "Лаунчер",
     notFoundTitle: "Страница не найдена",
     backHome: "На главную",
     featuredAction: "Открыть страницу порта",
     featuredProjects: "Подборка проектов",
-    featuredAppAction: "Открыть страницу приложения",
     featuredSceneAlt: "Игроки Minecraft на берегу реки между лесом и горами",
     portsHeading: "Каталог портов",
     portStatusAria: "Статус порта",
@@ -184,7 +171,6 @@ const UI_STRINGS: Record<Locale, UiStrings> = {
     filterWip: "В разработке",
     statusAvailable: "Доступен",
     statusWip: "В разработке",
-    appsHeading: "Приложения для Mac",
     journalHeading: "Журнал разработки",
     allEntries: "Все записи",
     filesHeading: "Файлы",
@@ -199,16 +185,11 @@ const UI_STRINGS: Record<Locale, UiStrings> = {
     gamepadHeading: "GamePad",
     aboutBuildHeading: "О сборке",
     faqHeading: "Вопросы об игре",
-    documentationLink: "Документация",
     sourceCodeLink: "Исходный код",
-    featuresHeading: "Возможности",
-    measuresHeading: "Результаты измерений",
     issuesHeading: "Известные проблемы",
     planHeading: "Планы",
     portDisclaimer:
       "Независимый проект, не связанный с Nintendo и правообладателями оригинальных игр.",
-    interfaceHeading: "Интерфейс",
-    closeLabel: "Закрыть",
     buildChangesSummary: "Изменения в сборке",
     portPageLink: "Страница порта",
     launcherLead:
@@ -241,7 +222,6 @@ const UI_STRINGS: Record<Locale, UiStrings> = {
     skipToContent: "Skip to content",
     navAria: "Sections",
     navGames: "Wii U Ports",
-    navApps: "Mac Apps",
     navUpdates: "Journal",
     docs: "Docs",
     launcher: "Launcher",
@@ -250,16 +230,14 @@ const UI_STRINGS: Record<Locale, UiStrings> = {
     emailCopied: "Copied",
     openInMail: "Open in mail",
     mailAppLabel: "Mail app",
-    titleHome: "Wii U ports and Mac apps",
+    titleHome: "Nintendo Wii U ports",
     titleGames: "Port catalog",
-    titleApps: "Mac apps",
     titleUpdates: "Development journal",
     titleLauncher: "Launcher",
     notFoundTitle: "Page not found",
     backHome: "Back to home",
     featuredAction: "Open port page",
     featuredProjects: "Featured projects",
-    featuredAppAction: "View app",
     featuredSceneAlt: "Minecraft players by a river between forest and mountains",
     portsHeading: "Port catalog",
     portStatusAria: "Port status",
@@ -268,7 +246,6 @@ const UI_STRINGS: Record<Locale, UiStrings> = {
     filterWip: "In development",
     statusAvailable: "Available",
     statusWip: "In development",
-    appsHeading: "Mac apps",
     journalHeading: "Development journal",
     allEntries: "All entries",
     filesHeading: "Files",
@@ -283,16 +260,11 @@ const UI_STRINGS: Record<Locale, UiStrings> = {
     gamepadHeading: "GamePad",
     aboutBuildHeading: "Build details",
     faqHeading: "Questions",
-    documentationLink: "Documentation",
     sourceCodeLink: "Source code",
-    featuresHeading: "Specifications",
-    measuresHeading: "Benchmark results",
     issuesHeading: "Known issues",
     planHeading: "Planned changes",
     portDisclaimer:
       "Independent project not affiliated with Nintendo or the original game publishers.",
-    interfaceHeading: "Interface",
-    closeLabel: "Close",
     buildChangesSummary: "Build changelog",
     portPageLink: "Port page",
     launcherLead:
@@ -325,7 +297,6 @@ const UI_STRINGS: Record<Locale, UiStrings> = {
     skipToContent: "Zum Inhalt springen",
     navAria: "Bereiche",
     navGames: "Wii U-Ports",
-    navApps: "Mac-Apps",
     navUpdates: "Journal",
     docs: "Doku",
     launcher: "Launcher",
@@ -334,16 +305,14 @@ const UI_STRINGS: Record<Locale, UiStrings> = {
     emailCopied: "Kopiert",
     openInMail: "Im Mailprogramm öffnen",
     mailAppLabel: "Mail-App",
-    titleHome: "Wii U-Ports und Mac-Apps",
+    titleHome: "Nintendo Wii U-Ports",
     titleGames: "Port-Katalog",
-    titleApps: "Mac-Apps",
     titleUpdates: "Entwicklungsjournal",
     titleLauncher: "Launcher",
     notFoundTitle: "Seite nicht gefunden",
     backHome: "Zur Startseite",
     featuredAction: "Port-Seite öffnen",
     featuredProjects: "Ausgewählte Projekte",
-    featuredAppAction: "Zur App",
     featuredSceneAlt: "Minecraft-Spieler am Fluss zwischen Wald und Bergen",
     portsHeading: "Port-Katalog",
     portStatusAria: "Port-Status",
@@ -352,7 +321,6 @@ const UI_STRINGS: Record<Locale, UiStrings> = {
     filterWip: "In Entwicklung",
     statusAvailable: "Verfügbar",
     statusWip: "In Entwicklung",
-    appsHeading: "Mac-Apps",
     journalHeading: "Entwicklungsjournal",
     allEntries: "Alle Einträge",
     filesHeading: "Dateien",
@@ -367,16 +335,11 @@ const UI_STRINGS: Record<Locale, UiStrings> = {
     gamepadHeading: "GamePad",
     aboutBuildHeading: "Über den Build",
     faqHeading: "Fragen zum Spiel",
-    documentationLink: "Dokumentation",
     sourceCodeLink: "Quellcode",
-    featuresHeading: "Funktionen",
-    measuresHeading: "Messergebnisse",
     issuesHeading: "Bekannte Probleme",
     planHeading: "Geplante Änderungen",
     portDisclaimer:
       "Unabhängiges Projekt ohne Verbindung zu Nintendo oder den ursprünglichen Rechteinhabern.",
-    interfaceHeading: "Oberfläche",
-    closeLabel: "Schließen",
     buildChangesSummary: "Änderungen im Build",
     portPageLink: "Port-Seite",
     launcherLead:
@@ -409,7 +372,6 @@ const UI_STRINGS: Record<Locale, UiStrings> = {
     skipToContent: "Aller au contenu",
     navAria: "Sections",
     navGames: "Ports Wii U",
-    navApps: "Apps Mac",
     navUpdates: "Journal",
     docs: "Docs",
     launcher: "Lanceur",
@@ -418,16 +380,14 @@ const UI_STRINGS: Record<Locale, UiStrings> = {
     emailCopied: "Copié",
     openInMail: "Ouvrir dans la messagerie",
     mailAppLabel: "Application Mail",
-    titleHome: "Portages Wii U et apps Mac",
+    titleHome: "Portages Nintendo Wii U",
     titleGames: "Catalogue des ports",
-    titleApps: "Apps Mac",
     titleUpdates: "Journal de développement",
     titleLauncher: "Lanceur",
     notFoundTitle: "Page introuvable",
     backHome: "Retour à l'accueil",
     featuredAction: "Ouvrir la page du port",
     featuredProjects: "Projets à découvrir",
-    featuredAppAction: "Voir l’application",
     featuredSceneAlt:
       "Joueurs de Minecraft au bord d'une rivière entre forêt et montagnes",
     portsHeading: "Catalogue des ports",
@@ -437,7 +397,6 @@ const UI_STRINGS: Record<Locale, UiStrings> = {
     filterWip: "En développement",
     statusAvailable: "Disponible",
     statusWip: "En développement",
-    appsHeading: "Apps Mac",
     journalHeading: "Journal de développement",
     allEntries: "Tous les articles",
     filesHeading: "Fichiers",
@@ -452,16 +411,11 @@ const UI_STRINGS: Record<Locale, UiStrings> = {
     gamepadHeading: "GamePad",
     aboutBuildHeading: "À propos du build",
     faqHeading: "Questions",
-    documentationLink: "Documentation",
     sourceCodeLink: "Code source",
-    featuresHeading: "Spécifications",
-    measuresHeading: "Résultats des mesures",
     issuesHeading: "Problèmes connus",
     planHeading: "Évolutions prévues",
     portDisclaimer:
       "Projet indépendant, non affilié à Nintendo ni aux ayants droit des jeux originaux.",
-    interfaceHeading: "Interface",
-    closeLabel: "Fermer",
     buildChangesSummary: "Journal des modifications",
     portPageLink: "Page du port",
     launcherLead:
@@ -494,7 +448,6 @@ const UI_STRINGS: Record<Locale, UiStrings> = {
     skipToContent: "Ir al contenido",
     navAria: "Secciones",
     navGames: "Ports Wii U",
-    navApps: "Apps Mac",
     navUpdates: "Diario",
     docs: "Docs",
     launcher: "Launcher",
@@ -503,16 +456,14 @@ const UI_STRINGS: Record<Locale, UiStrings> = {
     emailCopied: "Copiado",
     openInMail: "Abrir en el correo",
     mailAppLabel: "App de correo",
-    titleHome: "Ports para Wii U y apps para Mac",
+    titleHome: "Ports para Nintendo Wii U",
     titleGames: "Catálogo de ports",
-    titleApps: "Apps para Mac",
     titleUpdates: "Diario de desarrollo",
     titleLauncher: "Launcher",
     notFoundTitle: "Página no encontrada",
     backHome: "Volver al inicio",
     featuredAction: "Abrir página del port",
     featuredProjects: "Proyectos destacados",
-    featuredAppAction: "Ver aplicación",
     featuredSceneAlt:
       "Jugadores de Minecraft junto a un río entre bosques y montañas",
     portsHeading: "Catálogo de ports",
@@ -522,7 +473,6 @@ const UI_STRINGS: Record<Locale, UiStrings> = {
     filterWip: "En desarrollo",
     statusAvailable: "Disponible",
     statusWip: "En desarrollo",
-    appsHeading: "Apps para Mac",
     journalHeading: "Diario de desarrollo",
     allEntries: "Todas las entradas",
     filesHeading: "Archivos",
@@ -537,16 +487,11 @@ const UI_STRINGS: Record<Locale, UiStrings> = {
     gamepadHeading: "GamePad",
     aboutBuildHeading: "Sobre la compilación",
     faqHeading: "Preguntas",
-    documentationLink: "Documentación",
     sourceCodeLink: "Código fuente",
-    featuresHeading: "Especificaciones",
-    measuresHeading: "Resultados de las pruebas",
     issuesHeading: "Problemas conocidos",
     planHeading: "Próximos cambios",
     portDisclaimer:
       "Proyecto independiente sin relación con Nintendo ni con los titulares de los juegos originales.",
-    interfaceHeading: "Interfaz",
-    closeLabel: "Cerrar",
     buildChangesSummary: "Cambios en la compilación",
     portPageLink: "Página del port",
     launcherLead:
@@ -579,7 +524,6 @@ const UI_STRINGS: Record<Locale, UiStrings> = {
     skipToContent: "本文へスキップ",
     navAria: "セクション",
     navGames: "Wii U ポート",
-    navApps: "Mac アプリ",
     navUpdates: "開発日誌",
     docs: "ドキュメント",
     launcher: "ランチャー",
@@ -588,16 +532,14 @@ const UI_STRINGS: Record<Locale, UiStrings> = {
     emailCopied: "コピーしました",
     openInMail: "メールで開く",
     mailAppLabel: "メールアプリ",
-    titleHome: "Wii U ポートと Mac アプリ",
+    titleHome: "Nintendo Wii U ポート",
     titleGames: "ポート一覧",
-    titleApps: "Mac アプリ",
     titleUpdates: "開発日誌",
     titleLauncher: "ランチャー",
     notFoundTitle: "ページが見つかりません",
     backHome: "ホームへ戻る",
     featuredAction: "ポートページを開く",
     featuredProjects: "注目のプロジェクト",
-    featuredAppAction: "アプリの詳細を見る",
     featuredSceneAlt: "森と山に囲まれた川辺の Minecraft プレイヤー",
     portsHeading: "ポート一覧",
     portStatusAria: "ポートの状態",
@@ -606,7 +548,6 @@ const UI_STRINGS: Record<Locale, UiStrings> = {
     filterWip: "開発中",
     statusAvailable: "公開中",
     statusWip: "開発中",
-    appsHeading: "Mac アプリ",
     journalHeading: "開発日誌",
     allEntries: "すべての記事",
     filesHeading: "ファイル",
@@ -621,16 +562,11 @@ const UI_STRINGS: Record<Locale, UiStrings> = {
     gamepadHeading: "GamePad",
     aboutBuildHeading: "ビルド情報",
     faqHeading: "よくある質問",
-    documentationLink: "ドキュメント",
     sourceCodeLink: "ソースコード",
-    featuresHeading: "主な仕様",
-    measuresHeading: "測定結果",
     issuesHeading: "既知の問題",
     planHeading: "今後の予定",
     portDisclaimer:
       "本プロジェクトは任天堂および原作権利者とは無関係の独立したプロジェクトです。",
-    interfaceHeading: "インターフェース",
-    closeLabel: "閉じる",
     buildChangesSummary: "ビルドの変更点",
     portPageLink: "ポートページ",
     launcherLead:
@@ -682,13 +618,6 @@ export interface I18nContextValue {
     gallery: { src: string; caption: string }[];
     faq: { q: string; a: string }[];
     developerCredit: string;
-  };
-  appNote: (id: string) => string;
-  appDetail: (app: MacApp) => {
-    note: string;
-    measurementNote?: string;
-    specs: { label: string; value: string }[];
-    screenshots: { src: string; caption: string }[];
   };
   articleTitle: (slug: string) => string;
   articleContent: (note: PortUpdate) => {
@@ -772,33 +701,6 @@ export function I18nProvider({ children }: { children: ReactNode }) {
       };
     };
 
-    const appNote = (id: string) => {
-      if (locale === "ru") return appNotes[id] ?? "";
-      return APP_TRANSLATIONS[locale][id]?.note ?? appNotes[id] ?? "";
-    };
-
-    const appDetail = (app: MacApp) => {
-      const baseShots = app.screenshots ?? [];
-      if (locale === "ru") {
-        return {
-          note: appNotes[app.id] ?? "",
-          measurementNote: app.measurementNote,
-          specs: app.specs,
-          screenshots: baseShots,
-        };
-      }
-      const tr = APP_TRANSLATIONS[locale][app.id];
-      return {
-        note: tr?.note ?? appNotes[app.id] ?? "",
-        measurementNote: tr?.measurementNote,
-        specs: tr?.specs ?? app.specs,
-        screenshots: baseShots.map((shot, idx) => ({
-          src: shot.src,
-          caption: tr?.screenshotCaptions?.[idx] ?? shot.caption,
-        })),
-      };
-    };
-
     const articleTitle = (slug: string) => {
       if (locale === "ru") return noteTitles[slug] ?? "";
       return (
@@ -833,8 +735,6 @@ export function I18nProvider({ children }: { children: ReactNode }) {
       docsUrl,
       portNote,
       portDetail,
-      appNote,
-      appDetail,
       articleTitle,
       articleContent,
     };

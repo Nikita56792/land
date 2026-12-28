@@ -283,16 +283,9 @@ export const stories: Record<string, GameStory> = {
   },
 };
 
-export const appNotes: Record<string, string> = {
-  epidaurus: 'Нативный медиаплеер для Apple Silicon: VVC/H.266, HDR/Dolby Vision (включая Profile 5 через Metal), 16-объектный TrueHD Atmos и торрент-стриминг.',
-  kraken: 'Прозрачное сжатие файлов в фоне и Sunburst-карта диска на Mac: Open Core (Apache-2.0 / BSD kext build 13) и проприетарный GUI Kraken.app.',
-};
-
 export interface PortUpdate {
   slug: string;
-  game?: keyof typeof stories;
-  href?: string;
-  subjectLabel?: string;
+  game: keyof typeof stories;
   kind: string;
   tag: string;
   date: string;
@@ -359,70 +352,6 @@ export const updates: PortUpdate[] = [
       'На реальной Wii U: 18.70 FPS на острове (до 20.55 FPS), 21.75 FPS в палатке, 21.10 FPS на титульном экране, 23 MiB свободной MEM2',
       '13 модулей Cafe OS (149 716 функций), 3-ядерный SMP, 2 278 уникальных C HLE (0-ULP Unicorn, 5 655+ Paired-Singles SIMD); инструментарий вынесен в switch-wiiu-recomp',
       '7 459 шейдеров GX2, Direct 576p HW Scanout; сохранения 0.33–0.43 с, 582/582 .bars IMA-ADPCM (stale=0), 66 793 файла в 3 WRFX v2 (3 352.8 MiB)',
-    ],
-  },
-  {
-    slug: 'asiwin-m2-m4-bringup',
-    href: '#asiwin',
-    subjectLabel: 'AsiWin',
-    kind: 'Wave 11–13 · M4 / M2',
-    tag: 'ASIWIN',
-    date: '2026-12-16',
-    title: 'AsiWin (Wave 11–13) — нативная Windows 11 ARM64 на M4 и M2: 3D GPU, NPU, EL2-защита и FEAT_NV2',
-    summary: 'Состояние репозитория от 16 декабря (f107c09): нативная Windows 11 ARM64 на Apple M4 (Mac16,13 / T8132) и M2 (Mac14,2 / T8112) с холодным стартом UEFI за 14.5 с и 0 ошибками в Диспетчере устройств, 3D-графика AppleAgxWddm, NPU 38 TOPS, EL2-изоляция и live-загрузка FEAT_NV2. Исходный код под MIT без готового установщика.',
-    intro:
-      'По состоянию на 16 декабря 2026 года (коммит f107c09) стек AsiWin подтверждён в живой bare-metal загрузке нативной Windows 11 ARM64 на Apple M4 (Mac16,13 / T8132) и Apple M2 (Mac14,2 / T8112): тихая RELEASE-сборка UEFI проходит холодный старт за 14.5 с, а система завершает загрузку с 0 ошибками в Диспетчере устройств. Проект публикуется как открытый исходный код под лицензией MIT без готового установщика для скачивания.',
-    heroImage: './media/apps/asiwin-hero.webp',
-    sections: [
-      {
-        heading: 'Wave 11 на M4: 3D-графика AppleAgxWddm, NPU и периферия',
-        body: 'В рамках Wave 11 на физическом Apple M4 (Mac16,13 / T8132) доведён графический и периферийный стек. 3D-драйвер AppleAgxWddm 0.1.895.14 работает вместе с Vulkan 1.4 Honeykrisp, нативными слоями AuroraD3D11 и AuroraD3D12 (ARM64X), DirectScanout/MPO3, в 66× более быстрой отправкой команд на GPU и настройкой VRAM под Pure-UMA. Подключены MCDM-драйвер нейропроцессора AppleAne 2.0.7.2 (38 TOPS), живая полноцветная HD/12MP камера (AppleIsp 1.0.0.22), запись с 3-микрофонного массива AOP (AppleAudio 1.0.0.33), подсветка клавиатуры FPWM1 (AppleInput 1.0.0.19 + AsiKbdBacklight), а также управление частотами CPPC v3 и чистое отключение питания через PMU (ApplePower 1.0.0.27).',
-      },
-      {
-        heading: 'Wave 12–13: EL2-безопасность и вложенная виртуализация FEAT_NV2',
-        body: 'Wave 12 усиливает изоляцию на уровне гипервизора EL2: LBA-фаервол ANS2 аппаратно отделяет разделы macOS APFS, Recovery и GPT от гостевой Windows, добавлены 64 MiB AEAD Vault, блокировка DART DMA и 16 KiB W^X, программный fTPM 2.0 с Secure Boot и аутентифицированным NVRAM, чёрный ящик RAMOOPS и откат A/B с проверкой подписей Ed25519. В Wave 13 на реальном Apple M4 выполнена живая загрузка движка вложенной виртуализации FEAT_NV2 для работы Hyper-V и WSL2.',
-      },
-      {
-        heading: 'Открытый репозиторий MIT и оставшиеся ограничения',
-        body: 'Готового установщика для скачивания пока нет — на текущем этапе доступна только кодовая база с открытым исходным кодом под лицензией MIT в репозитории github.com/Nikita56792/asiwin. Среди открытых задач остаются официальная WHQL-подпись драйверов (необходимая для античитов и HVCI), вывод изображения через внешний DisplayPort / USB4, а также аппаратный bring-up семейств Apple M4 Max/Pro и M3.',
-      },
-    ],
-    changelog: [
-      'Ревизия от 16 декабря (f107c09): живая bare-metal Windows 11 ARM64 на Apple M4 (Mac16,13 / T8132) и M2 (Mac14,2 / T8112) — холодный старт тихой RELEASE-сборки UEFI за 14.5 с, 0 ошибок в Диспетчере устройств',
-      'Wave 11 (GPU и NPU на M4): 3D AppleAgxWddm 0.1.895.14, Vulkan 1.4 Honeykrisp, нативные AuroraD3D11 и AuroraD3D12 ARM64X, DirectScanout/MPO3, 66× ускорение GPU submit, настройка VRAM Pure-UMA, MCDM NPU AppleAne 2.0.7.2 (38 TOPS)',
-      'Wave 11 (периферия и питание): полноцветная HD/12MP камера AppleIsp 1.0.0.22, 3-микрофонный захват AOP AppleAudio 1.0.0.33, подсветка клавиатуры FPWM1 (AppleInput 1.0.0.19 + AsiKbdBacklight), CPPC v3 и чистое выключение PMU (ApplePower 1.0.0.27)',
-      'Wave 12 (EL2-защита): ANS2 LBA-фаервол для изоляции macOS APFS/Recovery/GPT, 64 MiB AEAD Vault, DART DMA lockdown и 16 KiB W^X, fTPM 2.0 + Secure Boot + Auth NVRAM, RAMOOPS blackbox и A/B-откат Ed25519',
-      'Wave 13 и статус: живая загрузка движка FEAT_NV2 на M4 для Hyper-V/WSL2; готового установщика нет — только открытый MIT-репозиторий github.com/Nikita56792/asiwin; в работе WHQL-подпись (античиты/HVCI), внешний DP/USB4, bring-up M4 Max/Pro и M3',
-    ],
-  },
-  {
-    slug: 'kraken-epidaurus-m4-benchmarks',
-    href: '#apps/kraken',
-    subjectLabel: 'Kraken & Epidaurus',
-    kind: 'Приложения Mac',
-    tag: 'РЕЛИЗ',
-    date: '2026-12-10',
-    title: 'Kraken 0.4.0 Open Core и Epidaurus 0.2.0 — kext build 13 (BSD), замеры на M4 Max и 0 GPL',
-    summary: 'Обновление Kraken v0.4.0 Open Core (17 декабря): ядро Apache-2.0, 100% BSD драйвер KrakenFS.kext build 13 (0 APSL/libfuse), пермиссивный стек с libjxl 0.13.0 (0 GPL/LGPL), проприетарный Kraken.app и 303 теста; Epidaurus v0.2.0 — 473.8 fps в 4K HEVC, 418.1 fps в 4K AV1 и 167 fps в 4K60 VVC.',
-    intro:
-      'Оба нативных приложения Parhelio для Apple Silicon получили декабрьские обновления, перевод Kraken 0.4.0 на модель Open Core (17 декабря) и полный цикл аппаратных замеров на MacBook Pro с M4 Max.',
-    heroImage: './media/apps/kraken-disk-map.png',
-    sections: [
-      {
-        heading: 'Kraken 0.4.0 Open Core: kext build 13 (100% BSD), 0 GPL и 6.7 ГБ/с',
-        body: 'В сборке от 17 декабря установщик Kraken-0.4.0.pkg (10.2 МБ / 10 743 471 Б, minos 14.0 для kraken, kraken-nfs и Kraken.app, SHA-256 d2982975e9ae428b0b2bfce64d21ec7cad8deeaf1903fbaf677b51ef092562e4) переведён на модель Open Core: ядро kraken-core, CLI kraken, kraken-nfs, бенчмарки и документация открыты под Apache-2.0, драйвер KrakenFS.kext build 13 + mount_krakenfs стал на 100% BSD (BSD-3-Clause / BSD-2-Clause с чистой реализацией fuse_locking.c и fuse_nodehash.{h,c} поверх публичных KPI macOS, 0 APSL-2.0 и 0 libfuse), а графическое приложение Kraken.app (строка меню, Disk Map, Free Up Space, Finder Service, Preferences, Setup Wizard) и установщик распространяются под проприетарной лицензией (LICENSE-COMMERCIAL.txt рядом с LICENSE, NOTICE и THIRD_PARTY_NOTICES.txt; официальные сборки бесплатны для личного использования). Сторонний стек очищен от GPL/LGPL/AGPL/APSL: сжатие JPEG → JPEG XL без потерь переведено на libjxl 0.13.0 через jxl-codec-sys (BSD-3-Clause + Google Patents Grant вместо GPL jpegxl-sys), а старый прототип fuse/ (macFUSE/LGPL) удалён. Сборка прошла 303 автоматических теста (0 сбоев), 79/79 сценариев сбоев/переполнения диска и 246/246 проверок KPI. На M4 Max однопоточное холодное чтение через kext достигает 6.4–6.7 ГБ/с (STATFS 0.08–0.17 мс), через NFS с FastUnpack (2 GiB LRU) — 3.7–4.7 ГБ/с, а APFS Fast Compress (LZBITMAP) — до 14.0 ГБ/с в многопотоке. За 85 дней непрерывной эксплуатации на рабочем томе (логи до 10 декабря на build 12) объём сжат с 469.17 до 180.73 ГБ (2.60× по 2 207 970 файлам: Office 4.41×, HEVC/ZIP 1.00–1.05×) при 0 потерянных файлов и 0 ошибках scrub на 3 928 136 чанках.',
-      },
-      {
-        heading: 'Epidaurus 0.2.0: Dolby Vision Profile 5 на Metal, чистый LGPL FFmpeg 9.0.2 и замеры на M4 Max',
-        body: 'Портативная сборка Epidaurus-0.2.0.dmg уменьшилась до 26.9 МБ (28 236 673 Б, ~18.2K LOC, 103/103 тестов PASS) за счёт чистого LGPL-3.0-or-later FFmpeg 9.0.2 (96 dylib, 0 GPL dylib). Добавлен Dolby Vision Profile 5 (IPTPQc2 → LMS → BT.2020 PQ через собственный Metal compute shader с покадровым RPU AVDOVIMetadata) наряду с профилями 8.x/7, HDR10, HDR10+ и HLG. На M4 Max плеер декодирует 4K 10-bit HEVC HDR10 на 473.8 fps, 4K 10-bit AV1 на 418.1 fps (dav1d SW 216.7 fps) и 4K60 VVC на 167 fps, держит дрейф A/V 0.0 мс, задержку CoreAudio 4 мс и перемотку ядра 1–4 мс, а 16-объектный TrueHD Atmos выводится в Apple HRTF HQ / 7.1.4 + 3D DSP (12 obj) + HTDemucs 6-stem AI (14 obj, ~7.3× реалтайм).',
-      },
-    ],
-    changelog: [
-      'Kraken-0.4.0.pkg (17 декабря, 10.2 МБ / 10 743 471 Б, minos 14.0, SHA-256 d2982975e9ae428b0b2bfce64d21ec7cad8deeaf1903fbaf677b51ef092562e4): модель Open Core — ядро/CLI/NFS (Apache-2.0), KrakenFS.kext build 13 (100% BSD), проприетарный GUI Kraken.app (LICENSE-COMMERCIAL.txt, бесплатные официальные сборки для личного использования)',
-      '100% пермиссивный стек (0 GPL/LGPL/AGPL/APSL): clean-room fuse_locking.c и fuse_nodehash.{h,c} поверх публичных KPI macOS (0 APSL/libfuse), libjxl 0.13.0 через jxl-codec-sys (BSD-3-Clause вместо GPL jpegxl-sys), удалён старый прототип fuse/ (macFUSE/LGPL)',
-      'Верификация и M4 Max: 303 теста (0 сбоев), 79/79 сценариев сбоев/переполнения диска, 246/246 проверок KPI; kext cold read 6.4–6.7 ГБ/с (STATFS 0.08–0.17 мс), NFS + FastUnpack 2 GiB LRU 3.7–4.7 ГБ/с, APFS Fast Compress LZBITMAP до 14.0 ГБ/с',
-      '85 дней эксплуатации Kraken (логи до 10 декабря на build 12): 469.17 → 180.73 ГБ (2.60×, 2 207 970 файлов, Office 4.41×, HEVC/ZIP 1.00–1.05×), 0 потерянных файлов и 0 ошибок scrub на 3 928 136 чанках',
-      'Epidaurus-0.2.0.dmg (26.9 МБ / 28 236 673 Б, ~18.2K LOC, 103/103 тестов, FFmpeg 9.0.2 LGPL с 0 GPL dylib): Dolby Vision Profile 5 (Metal IPTPQc2), 4K HEVC 473.8 fps, 4K AV1 418.1 fps (dav1d 216.7 fps), 4K60 VVC 167 fps, 0.0 мс A/V drift, 4 мс CoreAudio, 1–4 мс core seek, 16-obj Atmos + HTDemucs (~7.3×)',
     ],
   },
   {

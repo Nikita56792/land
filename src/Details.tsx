@@ -2,8 +2,6 @@ import { GameMedia } from "./GameMedia";
 import {
   Download,
   MonitorDown,
-  Maximize2,
-  X,
   BookOpen,
   Code2,
   Monitor,
@@ -15,13 +13,11 @@ import {
   LAUNCHER_VERSION,
   WIIU_PORTS,
   makeDesktopArtifacts,
-  type MacApp,
   type GamePort,
 } from "./data/catalog";
 import { type PortUpdate, stories } from "./data/editorial";
 import {
   useEffect,
-  useRef,
   useState,
   type MouseEvent,
   type ReactNode,
@@ -31,7 +27,7 @@ import {
   defaultReleaseUrl,
   resolveReleaseUrl,
 } from "./lib/mirrors";
-import { AppIcon, GameFacts } from "./Library";
+import { GameFacts } from "./Library";
 import { useI18n } from "./i18n";
 
 type FileEntry = { name: string; meta: string; file: string; subtitle?: string };
@@ -295,124 +291,6 @@ export function PortDetail({ game }: { game: GamePort }) {
   );
 }
 
-function InterfaceGallery({ shots }: { shots: { src: string; caption: string }[] }) {
-  const { t } = useI18n();
-  const dialog = useRef<HTMLDialogElement>(null);
-  const [selected, setSelected] = useState<number | null>(null);
-  const shot = selected === null ? undefined : shots[selected];
-
-  return (
-    <section className="interface-section">
-      <h2>{t.interfaceHeading}</h2>
-      <div className="interface-gallery">
-        {shots.map((item, index) => (
-          <button
-            key={item.src}
-            className="interface-shot"
-            type="button"
-            aria-haspopup="dialog"
-            onClick={() => {
-              setSelected(index);
-              dialog.current?.showModal();
-            }}
-          >
-            <span className="interface-preview">
-              <img src={item.src} alt="" loading="lazy" />
-            </span>
-            <span className="interface-caption">
-              {item.caption}
-              <Maximize2 size={15} aria-hidden="true" />
-            </span>
-          </button>
-        ))}
-      </div>
-      <dialog
-        ref={dialog}
-        className="interface-dialog"
-        aria-label={shot?.caption ?? t.interfaceHeading}
-        onClose={() => setSelected(null)}
-        onClick={(event) => {
-          if (event.target === event.currentTarget) dialog.current?.close();
-        }}
-      >
-        {shot && (
-          <figure>
-            <div className="dialog-toolbar">
-              <figcaption>{shot.caption}</figcaption>
-              <button type="button" aria-label={t.closeLabel} onClick={() => dialog.current?.close()}>
-                <X size={20} aria-hidden="true" />
-              </button>
-            </div>
-            <img src={shot.src} alt={shot.caption} />
-          </figure>
-        )}
-      </dialog>
-    </section>
-  );
-}
-
-export function MacDetail({ app }: { app: MacApp }) {
-  const { t, docsUrl, appDetail } = useI18n();
-  const detail = appDetail(app);
-  const cover = app.id === "kraken" ? detail.screenshots[0] : undefined;
-  const gallery = cover ? detail.screenshots.slice(1) : detail.screenshots;
-  return (
-    <article className="detail block">
-      <a className="back" href="#apps">
-        {t.appsHeading}
-      </a>
-      <header className={cover ? "app-overview" : undefined}>
-        <div>
-          <div className="app-intro">
-            <AppIcon app={app} />
-            <div className="overline">
-              {app.platform} · {app.version}
-            </div>
-          </div>
-          <h1>{app.name}</h1>
-          <p className="lead">{detail.note}</p>
-        </div>
-        {cover && (
-          <figure>
-            <img className="still" src={cover.src} alt={cover.caption} />
-            <figcaption>{cover.caption}</figcaption>
-          </figure>
-        )}
-      </header>
-      <div className="detail-columns">
-        <div>
-          <Downloads
-            files={[
-              {
-                name: "macOS · Apple Silicon",
-                file: app.mirrors.cloudFileName || app.mirrors.serverFileName,
-                subtitle: app.mirrors.cloudFileName || app.mirrors.serverFileName,
-                meta: app.mirrors.sizeLabel,
-              },
-            ]}
-          />
-          <p className="detail-links">
-            <a className="text-link" href={docsUrl("mac/" + app.id + "/")}>
-              {t.documentationLink}
-            </a>
-            {app.mirrors.githubRepoUrl && (
-              <a className="text-link" href={app.mirrors.githubRepoUrl}>
-                {t.sourceCodeLink}
-              </a>
-            )}
-          </p>
-        </div>
-        <div>
-          <h2>{detail.measurementNote ? t.measuresHeading : t.featuresHeading}</h2>
-          {detail.measurementNote && <p className="measure-context">{detail.measurementNote}</p>}
-          <Specs rows={detail.specs} />
-        </div>
-      </div>
-      {gallery.length > 0 && <InterfaceGallery key={app.id} shots={gallery} />}
-    </article>
-  );
-}
-
 export function Article({ note }: { note: PortUpdate }) {
   const { t, formatDate, articleContent } = useI18n();
   const content = articleContent(note);
@@ -426,7 +304,7 @@ export function Article({ note }: { note: PortUpdate }) {
       <p className="lead">{content.intro}</p>
       <img
         className="still"
-        alt={note.subjectLabel ?? (note.game ? stories[note.game].name : content.title)}
+        alt={stories[note.game].name}
         src={note.heroImage}
       />
       {content.sections.map((s) => (
@@ -445,8 +323,8 @@ export function Article({ note }: { note: PortUpdate }) {
           </ul>
         </details>
       )}
-      <a className="text-link" href={note.href ?? "#games/" + note.game}>
-        {note.href ? t.featuredAppAction : t.portPageLink}
+      <a className="text-link" href={"#games/" + note.game}>
+        {t.portPageLink}
       </a>
     </article>
   );

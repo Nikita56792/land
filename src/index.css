@@ -263,23 +263,6 @@ main:focus {
   object-fit: cover;
   object-position: 56% center;
 }
-.feature-media-epidaurus {
-  background: radial-gradient(ellipse at 63% 28%, #cac8f5, #999cd5 50%, #5d639b);
-}
-.feature-media-epidaurus img {
-  object-fit: contain;
-  width: 47%;
-  height: 70%;
-  margin: auto;
-  filter: drop-shadow(0 14px 22px #34386044);
-}
-.feature-media-kraken {
-  background: linear-gradient(135deg, #bed0d8, #e1ecee 58%, #b8cdcf);
-}
-.feature-media-kraken img {
-  object-fit: contain;
-  padding: clamp(12px, 2vw, 36px);
-}
 .feature-dots {
   --dot-step: 26px;
   position: relative;
@@ -412,7 +395,6 @@ h3 {
   transform: scale(1.025);
 }
 .game:hover h3,
-.app-row:hover h3,
 .notes a:hover h3 {
   color: var(--violet);
 }
@@ -439,45 +421,11 @@ time,
 .wip {
   color: #7a5c39;
 }
-.game p,
-.app-row p {
+.game p {
   font-size: 16px;
   color: var(--muted);
   line-height: 1.48;
   margin-top: 7px;
-}
-.app-list {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  column-gap: 32px;
-}
-.app-row {
-  display: flex;
-  gap: 17px;
-  align-items: center;
-  border-top: 1px solid var(--line);
-  padding: 22px 0;
-}
-.app-row > .mono {
-  margin-left: auto;
-}
-.app-row h3 {
-  font-size: 21px;
-}
-.app-icon {
-  width: 50px;
-  height: 50px;
-  border-radius: 12px;
-  display: grid;
-  place-items: center;
-  flex: none;
-}
-.icon-kraken {
-  background: #26314a;
-  color: #bcd3e9;
-}
-.app-row p {
-  font-size: 15px;
 }
 .text-link,
 .back {
@@ -570,8 +518,7 @@ video {
   max-width: 690px;
 }
 .facts,
-.detail-links,
-.app-intro {
+.detail-links {
   display: flex;
   gap: 16px;
   align-items: center;
@@ -657,94 +604,6 @@ video {
 }
 .specs dd {
   margin: 0;
-}
-.interface-section {
-  border-top: 1px solid var(--line);
-  padding-top: 26px;
-}
-.interface-gallery {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr));
-  gap: clamp(16px, 2vw, 28px);
-}
-.interface-shot {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 0;
-  border: 0;
-  text-align: start;
-  background: transparent;
-  color: inherit;
-  cursor: zoom-in;
-}
-.interface-preview {
-  position: relative;
-  width: 100%;
-  aspect-ratio: 16 / 10;
-  background: #f0f0f3;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-}
-.interface-preview img {
-  position: absolute;
-  inset: 0;
-  padding: clamp(12px, 1.5vw, 22px);
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-}
-.interface-caption {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 10px;
-  width: 100%;
-  font-size: 15px;
-  line-height: 1.45;
-}
-.interface-caption svg {
-  flex-shrink: 0;
-  color: var(--muted);
-}
-.interface-shot:hover .interface-preview {
-  border-color: var(--violet);
-}
-.interface-dialog {
-  padding: 0;
-  max-width: 94vw;
-  max-height: 94dvh;
-  border: 0;
-  border-radius: 9px;
-  color: inherit;
-  background: white;
-}
-.interface-dialog::backdrop { background: rgb(24 23 30 / 78%); }
-.detail .interface-dialog figure { margin: 0; padding: 12px; }
-.interface-dialog img {
-  max-width: min(1250px, 86vw);
-  max-height: 76dvh;
-  margin-inline: auto;
-  object-fit: contain;
-}
-.dialog-toolbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 14px;
-  margin-bottom: 10px;
-}
-.dialog-toolbar figcaption { margin: 0; }
-.dialog-toolbar button {
-  display: grid;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  border: 0;
-  border-radius: 5px;
-  background: #f0f0f3;
-  color: inherit;
-  cursor: pointer;
 }
 .detail figure {
   margin: 14px 0;
@@ -885,7 +744,6 @@ li {
     font-size: 31px;
   }
   .games-grid,
-  .app-list,
   .detail-hero,
   .detail-columns {
     grid-template-columns: 1fr;
@@ -1464,32 +1322,12 @@ li {
 .feature-copy[data-project="acnh"] h1 {
   font-size: clamp(42px, 4.5vw, 72px);
 }
-.app-overview {
-  display: grid;
-  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
-  align-items: center;
-  gap: clamp(24px, 4vw, 64px);
-}
-.app-overview .still {
-  display: block;
-  max-height: 390px;
-  object-fit: contain;
-  object-position: left;
-}
-.measure-context {
-  color: var(--muted);
-  line-height: 1.55;
-  margin: 0 0 20px;
-}
 .release-status ul {
   margin: 0;
   padding-inline-start: 1.2em;
 }
 .release-status li + li {
   margin-top: 8px;
-}
-@media (max-width: 760px) {
-  .app-overview { grid-template-columns: 1fr; gap: 8px; }
 }
 .launcher-sha {
   margin-bottom: 24px;

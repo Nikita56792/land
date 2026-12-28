@@ -30,23 +30,6 @@ const sidebars: SidebarsConfig = {
     },
     {
       type: 'category',
-      label: 'Приложения для macOS',
-      collapsed: false,
-      items: [
-        'mac/epidaurus',
-        'mac/kraken',
-      ],
-    },
-    {
-      type: 'category',
-      label: 'AsiWin (Windows 11 ARM64)',
-      collapsed: false,
-      items: [
-        'macwin/architecture',
-      ],
-    },
-    {
-      type: 'category',
       label: 'Инфраструктура и лаунчер',
       collapsed: false,
       items: [

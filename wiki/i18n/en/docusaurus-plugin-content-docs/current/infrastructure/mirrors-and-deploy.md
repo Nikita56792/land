@@ -160,14 +160,7 @@ The `.github/workflows/deploy-pages.yml` workflow is kept only as a secondary mi
 
 ## 5. Published Desktop Release Registry (`/releases/`)
 
-All desktop application and builder installers below are replicated with identical filenames across both mirrors (`https://parhelio-dl.s3.cloud.ru/releases/<file>` and `https://dl.parhelio.ru/releases/<file>`). Exact verified sizes and `SHA-256` checksums for all `v1.5.3` installers are listed below (also published in `SHA256SUMS.txt` alongside each GitHub Release).
-
-### macOS Applications (Apple Silicon)
-
-| Application | Version | File in `/releases/` | Size | Format |
-| :--- | :--- | :--- | :--- | :--- |
-| **Epidaurus** | `v0.2.0` | `Epidaurus-0.2.0.dmg` | `26.9 MB` (`28,236,673 B`) | `.dmg` disk image (SHA-256 `1056c304...`) |
-| **Kraken** | `v0.4.0` | `Kraken-0.4.0.pkg` | `10.2 MB` (`10,743,471 B`) | `.pkg` installer (SHA-256 `d2982975...`) |
+All launcher and standalone builder installers below are replicated with identical filenames across both mirrors (`https://parhelio-dl.s3.cloud.ru/releases/<file>` and `https://dl.parhelio.ru/releases/<file>`). Exact verified sizes and `SHA-256` checksums for all `v1.5.3` installers are listed below (also published in `SHA256SUMS.txt` alongside each GitHub Release).
 
 ### Parhelio Launcher (`v1.5.3` — All Wii U Ports in One App)
 
